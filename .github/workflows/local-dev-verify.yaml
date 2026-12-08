@@ -132,6 +132,7 @@ jobs:
         run: |
           set -euo pipefail
           sed -i 's|<title>Worklenz</title>|<title>Worklenz Local Rebuild Check</title>|' worklenz-frontend/index.html
+          grep -q "Worklenz Local Rebuild Check" worklenz-frontend/index.html
           python3 /tmp/run_doc_block.py rebuild-frontend
 
           for i in $(seq 1 30); do
@@ -152,6 +153,7 @@ jobs:
         run: |
           set -euo pipefail
           sed -i 's|CSRF token refreshed|CSRF token refreshed (local rebuild check)|' worklenz-backend/src/app.ts
+          grep -q "local rebuild check" worklenz-backend/src/app.ts
           python3 /tmp/run_doc_block.py rebuild-backend
 
           for i in $(seq 1 30); do
