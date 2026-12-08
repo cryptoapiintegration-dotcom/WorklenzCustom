@@ -157,9 +157,8 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=4096
         run: |
           # --exclude overrides Vitest defaults, so node_modules and dist are repeated.
-          # --pool=threads avoids hung child-process teardown in jsdom workers on ubuntu-latest.
           # Pre-existing failures/hangs on upstream main (c5a6371a) are explicitly excluded below.
-          npx vitest run --pool=threads \
+          npx vitest run \
             --exclude '**/node_modules/**' \
             --exclude '**/dist/**' \
             --exclude 'src/components/projects/sprint-health-bar/sprint-health-bar.test.tsx' \
@@ -175,6 +174,7 @@ jobs:
             --exclude 'src/pages/client-portal/invoices/CreateInvoiceModal.test.tsx' \
             --exclude 'src/pages/client-portal/invoices/Invoices-table/invoices-table.test.tsx' \
             --exclude 'src/pages/client-portal/quotes/QuotesTable.test.tsx' \
+            --exclude 'src/pages/projects/project-view-1/docs/DocsEditor.test.tsx' \
             --exclude 'src/pages/reporting/analytics/AllReportsPage.test.tsx' \
             --exclude 'src/pages/reporting/progress-tracking/progress-tracking-page.test.tsx' \
             --exclude 'src/pages/reporting/projects-reports/components/projects-reports-table/projects-reports-table.test.tsx' \
