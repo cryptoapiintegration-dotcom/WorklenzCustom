@@ -494,6 +494,7 @@ if (req.path.startsWith("/client-portal") || req.originalUrl.startsWith("/api/cl
 - [ ] Tests included for new functionality
 - [ ] Performance considerations addressed
 - [ ] Security implications reviewed
+- [ ] If startup files changed (`docker-compose*.yml`, Dockerfiles, `.env.example`, `nginx/**`, `worklenz-backend/database/sql/**`, `worklenz-backend/database/00_init.sh`, `worklenz-backend/scripts/compose-migrate.js`), `LOCAL_DEVELOPMENT.md` is updated in the same PR and `Local Development Verification` CI passes
 
 ## 🎯 Task-Specific Rules
 
@@ -541,6 +542,7 @@ if (req.path.startsWith("/client-portal") || req.originalUrl.startsWith("/api/cl
 - ✅ **Document complex logic** - help future developers
 - ✅ **Consider performance impact** - optimize where possible
 - ✅ **Use UUID PKs in DB tables** - standardize on `UUID` primary keys with `uuid_generate_v4()` defaults
+- ✅ **Keep `LOCAL_DEVELOPMENT.md` in sync with startup changes** - any change to Docker Compose, Dockerfiles, `.env.example`, Nginx, or database initialization/migrations must update `LOCAL_DEVELOPMENT.md` in the same PR so `Local Development Verification` CI stays green
 
 ---
 

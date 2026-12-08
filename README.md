@@ -54,7 +54,8 @@ Self-hosted installations send an installation heartbeat by default. Set `WORKLE
 
 | Method | Guide |
 |--------|-------|
-| 🐳 Docker (Recommended) | [Quick Docker Setup](#quick-start-docker) |
+| 💻 Local Development (Docker from source — Recommended for dev) | [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) |
+| 🐳 Docker (Published images / Self-hosting) | [DOCKER_SETUP.md](DOCKER_SETUP.md) |
 | 🔧 Manual Installation | [Manual Dev Setup](#manual-installation) |
 
 <br>
@@ -142,63 +143,43 @@ Explore Worklenz's [product documentation](https://docs.worklenz.com/en/start/in
 <a id="quick-start-docker"></a>
 ### 🐳 Quick Start (Docker — Recommended)
 
+> **Developing locally from source?** Follow [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) (`docker-compose.local.yml`) to build and run WorklenzCustom from your checked-out branch. Running `docker-compose.yml` alone pulls published upstream images.
+>
 > **Upgrading?** Stop application writers and back up your data before running migrations. See [DOCKER_SETUP.md](DOCKER_SETUP.md#database-migrations-and-upgrades).
 
 The fastest way to get Worklenz running locally with all dependencies included. The supplied Compose file runs PostgreSQL, SeaweedFS, the application services, nginx, and a database backup container.
 
 **📋 Prerequisites:**
-- Docker and Docker Compose installed on your system
-- Git
+- Docker Engine and Docker Compose plugin installed on your system
+- Git and OpenSSL
 
 **🪜 Steps:**
 
-#### Option 1: Automated Setup (Easiest)
 ```bash
 # 📥 Clone the repository
-git clone https://github.com/Worklenz/worklenz.git
-cd worklenz
+git clone https://github.com/cryptoapiintegration-dotcom/WorklenzCustom.git
+cd WorklenzCustom
 
-# Run the automated setup script
-./quick-setup.sh
+# Follow LOCAL_DEVELOPMENT.md to generate .env, create a self-signed certificate,
+# and build/start the stack from source:
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
 ```
 
-This script will:
-- ✅ Create `.env` file with auto-generated security secrets
-- ✅ Configure URLs based on your domain (localhost or production)
-- ✅ Generate a self-signed certificate for localhost, or use a certificate you provision for your domain
-- ✅ Install and start all services
-
-#### Option 2: Manual Setup
-```bash
-# 📥 Clone the repository
-git clone https://github.com/Worklenz/worklenz.git
-cd worklenz
-
-# 📄 Copy and configure environment file
-cp .env.example .env
-# Edit .env and replace the example passwords and secrets.
-# Before starting nginx, provision nginx/ssl/cert.pem and nginx/ssl/key.pem.
-# For local testing only, see DOCKER_SETUP.md for a self-signed certificate.
-
-# ▶️ Start services (includes PostgreSQL and SeaweedFS)
-docker compose up -d
-```
+For self-hosting with published images, see [DOCKER_SETUP.md](DOCKER_SETUP.md).
 
 **🌐 Access the application:**
-- **Application**: https://localhost (HTTP redirects to HTTPS)
+- **Application**: https://localhost (HTTP redirects to HTTPS; register your first account at `https://localhost/auth/signup`)
+- **Client Portal**: http://localhost:5174
 - **SeaweedFS S3 API**: http://localhost:8333
 
-**🛠️ Management:**
+**🛠️ Common Docker Compose commands:**
 ```bash
-# Use the management script for common operations
-./manage.sh status    # View service status
-./manage.sh logs      # View logs
-./manage.sh backup    # Create database backup
-./manage.sh stop      # Stop all services
-./manage.sh start     # Start all services
+docker compose -f docker-compose.yml -f docker-compose.local.yml ps
+docker compose -f docker-compose.yml -f docker-compose.local.yml logs -f
+docker compose -f docker-compose.yml -f docker-compose.local.yml down
 ```
 
-**For detailed documentation**, see [DOCKER_SETUP.md](DOCKER_SETUP.md)
+**For detailed documentation**, see [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) (local source builds) and [DOCKER_SETUP.md](DOCKER_SETUP.md) (self-hosting with published images).
 
 **Video Guide**: For a visual walkthrough of the local Docker deployment process, check out our [step-by-step video guide](https://www.youtube.com/watch?v=AfwAKxJbqLg).
 
@@ -217,11 +198,11 @@ server that does not use Docker.
 
 1. 📥 Clone the repository:
 ```bash
-# Open a terminal and navigate to the directory where you want to clone Worklenz.
+# Open a terminal and navigate to the directory where you want to clone WorklenzCustom.
 cd /path/to/your/projects
 
-git clone https://github.com/Worklenz/worklenz.git
-cd worklenz
+git clone https://github.com/cryptoapiintegration-dotcom/WorklenzCustom.git
+cd WorklenzCustom
 git switch main
 ```
 
@@ -295,7 +276,7 @@ cd worklenz-frontend
 npm run dev
 ```
 
-6. 🌐 Access the application at http://localhost:5000
+6. 🌐 Access the application at http://localhost:5173 (Vite dev server)
 
 #### Production server (without Docker)
 
@@ -339,7 +320,7 @@ npm run build
 
 ### 🏠 Local Development
 
-For local development, follow the [Quick Start (Docker)](#quick-start-docker) section above.
+For local development from source in Docker, follow [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md).
 
 ### 🌍 Production Deployment
 

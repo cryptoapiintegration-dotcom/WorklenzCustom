@@ -1,5 +1,7 @@
 # Docker setup
 
+> **Developing locally from source?** Use [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) with `docker-compose.local.yml` to build and run `frontend`, `backend`, `migrate`, and `client-portal` from your local checkout.
+
 The supplied `docker-compose.yml` runs the application, PostgreSQL, SeaweedFS,
 nginx, and a database backup container. It uses version-pinned published images;
 these can differ from the source in your checkout. Review the image tags before
@@ -55,8 +57,8 @@ default points to each browser's localhost. After changing it, run
 generated `.env` and nginx configuration. Alternatively, configure the stack manually:
 
 ```bash
-git clone https://github.com/Worklenz/worklenz.git
-cd worklenz
+git clone https://github.com/cryptoapiintegration-dotcom/WorklenzCustom.git
+cd WorklenzCustom
 cp .env.example .env
 ```
 

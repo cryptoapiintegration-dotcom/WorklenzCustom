@@ -1,6 +1,8 @@
 # Setting up development environment
 
-Getting started with development is a breeze! Follow these steps and you'll be contributing in no time.
+> **Recommended path for local development:** Follow [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) to build and run WorklenzCustom locally in Docker from source with PostgreSQL, SeaweedFS, migrations, and Nginx pre-configured.
+
+Use the manual steps below only if you prefer running Node.js and PostgreSQL directly on your host machine.
 
 ## Requirements
 
@@ -16,8 +18,8 @@ Getting started with development is a breeze! Follow these steps and you'll be c
 **Clone the repository:**
 
    ```bash
-   git clone https://github.com/Worklenz/worklenz.git
-   cd worklenz
+   git clone https://github.com/cryptoapiintegration-dotcom/WorklenzCustom.git
+   cd WorklenzCustom
    ```
 
 ### Frontend installation
@@ -74,14 +76,7 @@ Getting started with development is a breeze! Follow these steps and you'll be c
    psql -U your_username -d worklenz_db -f database/sql/5_database_user.sql
    ```
    
-   Alternatively, you can use the provided shell script:
-   
-   ```bash
-   # Make sure the script is executable
-   chmod +x database/00-init-db.sh
-   # Run the script (may need modifications for local execution)
-   ./database/00-init-db.sh
-   ```
+   > Note: `database/00_init.sh` is intended for PostgreSQL container initialization (`/docker-entrypoint-initdb.d`) and is run automatically by Docker Compose.
 
 5. **Install Dependencies:**
 
@@ -89,7 +84,13 @@ Getting started with development is a breeze! Follow these steps and you'll be c
    npm install
    ```
 
-6. **Run the Development Server:**
+6. **Apply Versioned Migrations:**
+
+   ```bash
+   npm run migrate:up
+   ```
+
+7. **Run the Development Server:**
 
    ```bash
    npm run dev
@@ -97,7 +98,7 @@ Getting started with development is a breeze! Follow these steps and you'll be c
 
    This starts the development server allowing you to work on the project.
 
-7. **Run the Production Server:**
+8. **Run the Production Server:**
 
    **a. Build the project:**
 
@@ -113,9 +114,9 @@ Getting started with development is a breeze! Follow these steps and you'll be c
    npm start
    ```
 
-## Docker Setup (Alternative)
+## Docker Setup (Recommended)
 
-For the current Docker Compose installation, including required secrets,
-certificate setup, service ports and backups, follow [DOCKER_SETUP.md](DOCKER_SETUP.md).
+For local development built from source, follow [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md).
+For self-hosting with published images, follow [DOCKER_SETUP.md](DOCKER_SETUP.md).
 The Compose stack requires a configured `.env` file and an nginx certificate
 before startup.

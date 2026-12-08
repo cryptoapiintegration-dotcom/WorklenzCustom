@@ -1,0 +1,30 @@
+# Compose override for building and running WorklenzCustom locally from source.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+# See LOCAL_DEVELOPMENT.md for full setup, login, rebuild, and teardown instructions.
+
+services:
+  frontend:
+    image: worklenz-frontend:local
+    build:
+      context: ./worklenz-frontend
+      dockerfile: Dockerfile
+
+  backend:
+    image: worklenz-backend:local
+    build:
+      context: ./worklenz-backend
+      dockerfile: Dockerfile
+
+  migrate:
+    image: worklenz-backend:local
+    build:
+      context: ./worklenz-backend
+      dockerfile: Dockerfile
+
+  client-portal:
+    image: worklenz-client-portal:local
+    build:
+      context: ./worklenz-client-portal
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_URL:-https://localhost}/api/client-portal
