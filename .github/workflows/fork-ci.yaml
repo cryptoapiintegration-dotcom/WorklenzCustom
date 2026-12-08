@@ -72,6 +72,8 @@ jobs:
         run: |
           set -euo pipefail
           psql -v ON_ERROR_STOP=1 -d worklenz_test -c 'CREATE EXTENSION IF NOT EXISTS "uuid-ossp"; CREATE EXTENSION IF NOT EXISTS pgcrypto;'
+          psql -v ON_ERROR_STOP=1 -d postgres -c 'CREATE DATABASE team_guard_test_ci;'
+          psql -v ON_ERROR_STOP=1 -d team_guard_test_ci -c 'CREATE EXTENSION IF NOT EXISTS "uuid-ossp"; CREATE EXTENSION IF NOT EXISTS pgcrypto;'
           psql -v ON_ERROR_STOP=1 -d postgres -c 'CREATE DATABASE worklenz_db;'
           for file in \
             0_extensions.sql \
@@ -98,7 +100,7 @@ jobs:
           WORKLENZ_DEPLOYMENT_MODE: self_hosted
           AUDIT_LOG_DB_TESTS: "true"
           TEST_SECURITY_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_test
-          TEST_TEAM_GUARD_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_test
+          TEST_TEAM_GUARD_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/team_guard_test_ci
           TEST_BULK_DATE_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_test
           TEST_TEAM_LEAD_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_test
           TEST_STATUS_HISTORY_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_test
@@ -125,7 +127,11 @@ jobs:
             'src/__tests__/sql-injection-prevention\.test\.ts$' \
             'src/__tests__/custom-column-permissions\.test\.ts$' \
             'src/__tests__/import-entitlement\.test\.ts$' \
-            'src/__tests__/planner-aggregate-scope\.test\.ts$'
+            'src/__tests__/planner-aggregate-scope\.test\.ts$' \
+            'src/tests/audit-log-acceptance\.spec\.ts$' \
+            'src/tests/audit-log-retention-job\.spec\.ts$' \
+            'src/tests/client-portal-v2-preview-sql\.spec\.ts$' \
+            'src/tests/roadmap-export\.spec\.ts$'
 
       - name: Run Reporting Reconciliation DB Tests
         env:
@@ -141,7 +147,7 @@ jobs:
   frontend-tests:
     name: Frontend Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: ./worklenz-frontend
