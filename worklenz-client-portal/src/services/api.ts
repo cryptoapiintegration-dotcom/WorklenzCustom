@@ -1,6 +1,10 @@
-import axios, { AxiosInstance, AxiosResponse } from 'axios';
-import { ApiResponse, ClientUser, ClientToken, SignInCodeRequested } from '@/types';
+import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios';
+import { ApiResponse, ClientOrganization, ClientUser, ClientToken, SignInCodeRequested } from '@/types';
 import { getAccessRemovedReason, isAccessRevokedBody, signalAccessRemoved } from '@/utils/accessRemoved';
+
+interface RetryableAxiosRequestConfig extends AxiosRequestConfig {
+  _skipRetry?: boolean;
+}
 
 class ClientPortalAPI {
   private api: AxiosInstance;
@@ -187,31 +191,33 @@ class ClientPortalAPI {
   // Special method for initialization that bypasses interceptors
   async validateTokenForInit(): Promise<ApiResponse<ClientUser>> {
     try {
-      const response = await this.api.get('/profile', {
+      const config: RetryableAxiosRequestConfig = {
         // Add a flag to bypass the retry logic in interceptor
         _skipRetry: true
-      } as any);
+      };
+      const response = await this.api.get('/profile', config);
       return response.data;
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const axiosError = axios.isAxiosError(error) ? error : null;
       // A person whose access was ended while they were away should be told why, not dropped on the
       // sign-in page where a code that never arrives looks like a fault.
-      if (isAccessRevokedBody(error.response?.data)) {
-        signalAccessRemoved(getAccessRemovedReason(error.response?.data));
+      if (isAccessRevokedBody(axiosError?.response?.data)) {
+        signalAccessRemoved(getAccessRemovedReason(axiosError?.response?.data));
       }
       // If it's a 401 or 403, return a structured error instead of throwing
-      if (error.response?.status === 401 || error.response?.status === 403) {
+      if (axiosError?.response?.status === 401 || axiosError?.response?.status === 403) {
         return {
           done: false,
           message: 'Token invalid or access forbidden',
-          body: null
-        } as any;
+          body: null as unknown as ClientUser
+        };
       }
       throw error;
     }
   }
 
   // Organizations
-  async getOrganizations(): Promise<ApiResponse<{ organizations: any[] }>> {
+  async getOrganizations(): Promise<ApiResponse<{ organizations: ClientOrganization[] }>> {
     const response = await this.api.get('/organizations');
     return response.data;
   }

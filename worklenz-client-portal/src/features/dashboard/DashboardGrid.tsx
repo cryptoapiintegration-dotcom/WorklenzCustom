@@ -3,7 +3,7 @@ import { Responsive, WidthProvider } from 'react-grid-layout/legacy';
 import 'react-grid-layout/css/styles.css';
 import './dashboard-grid.css';
 import { WIDGET_META } from './layoutModel';
-import { WIDGET_COMPONENTS } from './widgets';
+import { DashboardWidget } from './widgets';
 import { WidgetFrame } from './WidgetFrame';
 import { DashboardStack } from './DashboardStack';
 import { useIsDesktop } from './useIsDesktop';
@@ -92,22 +92,19 @@ export const DashboardGrid = ({ data, layout }: DashboardGridProps) => {
         if (canArrange) layout.setGeometry(current);
       }}
     >
-      {visible.map(widget => {
-        const Body = WIDGET_COMPONENTS[widget.type];
-        return (
-          <div key={widget.type} data-widget={widget.type} tabIndex={-1} style={{ outline: 'none' }}>
-            <WidgetFrame
-              widget={widget}
-              isEditing={layout.isEditing}
-              layout={layout}
-              projects={data.projects}
-              isFlashing={flashing === widget.type}
-            >
-              <Body data={data} settings={widget.settings} />
-            </WidgetFrame>
-          </div>
-        );
-      })}
+      {visible.map(widget => (
+        <div key={widget.type} data-widget={widget.type} tabIndex={-1} style={{ outline: 'none' }}>
+          <WidgetFrame
+            widget={widget}
+            isEditing={layout.isEditing}
+            layout={layout}
+            projects={data.projects}
+            isFlashing={flashing === widget.type}
+          >
+            <DashboardWidget type={widget.type} data={data} settings={widget.settings} />
+          </WidgetFrame>
+        </div>
+      ))}
     </ResponsiveGrid>
   );
 };

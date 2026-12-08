@@ -11,7 +11,7 @@ import {
   theme,
 } from '@/shared/antd-imports';
 import type { MessageAttachmentsController } from './useMessageAttachments';
-import { formatFileSize } from './discussionUtils';
+import { formatFileSize } from './formatFileSize';
 
 interface AttachButtonProps {
   controller: MessageAttachmentsController;

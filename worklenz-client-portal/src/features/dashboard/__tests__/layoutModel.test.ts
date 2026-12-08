@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DashboardLayoutV2 } from '@/types/v2';
 import { GRID_COLS, applyGeometry, defaultLayout, moveWidget, reconcileLayout } from '../layoutModel';
-import { selectProjects } from '../widgets';
+import { selectProjects } from '../selectProjects';
 
 const ctx = { invoicesVisible: false };
 

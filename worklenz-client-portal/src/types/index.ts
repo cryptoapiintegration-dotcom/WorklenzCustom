@@ -55,7 +55,7 @@ export interface ClientService {
   name: string;
   description: string;
   status: string;
-  serviceData: any;
+  serviceData: Record<string, unknown>;
   isPublic: boolean;
   createdAt: string;
   updatedAt: string;
@@ -241,7 +241,7 @@ export interface ClientNotification {
   message: string;
   isRead: boolean;
   createdAt: string;
-  metadata: any;
+  metadata: Record<string, unknown>;
 }
 
 // API Response Types
@@ -330,7 +330,7 @@ export interface InvoiceDetails {
   request?: {
     id: string;
     requestNumber: string;
-    requestData: any;
+    requestData: Record<string, unknown>;
     notes: string;
     service: {
       id: string;

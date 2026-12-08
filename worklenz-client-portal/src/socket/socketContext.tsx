@@ -1,6 +1,4 @@
 import React, {
-  createContext,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -9,16 +7,7 @@ import React, {
 import io, { Socket } from 'socket.io-client';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { getClientPortalSocketUrl } from '@/shared/client-portal-socket';
-
-interface SocketContextType {
-  socket: Socket | null;
-  connected: boolean;
-}
-
-const SocketContext = createContext<SocketContextType>({
-  socket: null,
-  connected: false,
-});
+import { SocketContext } from './socketContextValue';
 
 /**
  * Connects to the Worklenz Socket.IO server with the client JWT once the user is authenticated.
@@ -97,5 +86,3 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   return <SocketContext.Provider value={value}>{children}</SocketContext.Provider>;
 };
-
-export const useSocket = () => useContext(SocketContext);

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   Card,
   Typography,
@@ -39,13 +39,7 @@ const InvoiceDetailsPage: React.FC = () => {
   const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
 
-  useEffect(() => {
-    if (id) {
-      fetchInvoiceDetails();
-    }
-  }, [id]);
-
-  const fetchInvoiceDetails = async () => {
+  const fetchInvoiceDetails = useCallback(async () => {
     try {
       setIsLoading(true);
       setError(null);
@@ -63,7 +57,13 @@ const InvoiceDetailsPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [id]);
+
+  useEffect(() => {
+    if (id) {
+      fetchInvoiceDetails();
+    }
+  }, [id, fetchInvoiceDetails]);
 
   const handleDownloadInvoice = async () => {
     try {
@@ -158,11 +158,12 @@ const InvoiceDetailsPage: React.FC = () => {
       setPaymentNotes("");
       setPaymentProofFile([]);
       fetchInvoiceDetails();
-    } catch (err: any) {
+    } catch (err: unknown) {
       // Show error message for unexpected errors (network errors, etc.)
       // Note: Expected errors (upload/payment failures) already show messages above
-      if (err?.response && !err?.message?.includes("Failed to")) {
-        const errorMessage = err?.response?.data?.message || "An unexpected error occurred";
+      const axiosErr = err as { response?: { data?: { message?: string } }; message?: string };
+      if (axiosErr?.response && !axiosErr?.message?.includes("Failed to")) {
+        const errorMessage = axiosErr?.response?.data?.message || "An unexpected error occurred";
         message.error(errorMessage);
       }
       console.error("Payment submission error:", err);

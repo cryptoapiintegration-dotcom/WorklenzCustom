@@ -4,8 +4,8 @@ import { Avatar, BankOutlined, Dropdown, Flex, Input, SearchOutlined, Tooltip, T
 import { useTranslation } from 'react-i18next';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useTeamSwitch } from '@/hooks/useTeamSwitch';
-import type { ClientOrganization } from '@/types';
 import { decodeHtmlEntities } from '@/utils/html-entities';
+import { teamDisplayName, teamSecondaryLabel } from './teamDisplay';
 
 // The pill is fully rounded, tinted with the portal's colour at a fixed opacity per theme.
 const PILL_TINT_LIGHT = 14;
@@ -13,19 +13,6 @@ const PILL_TINT_DARK = 28;
 const PILL_WIDTH = 230;
 
 const initialOf = (value: string | null | undefined): string => (value?.trim()[0] ?? 'T').toUpperCase();
-
-/**
- * What the client calls this portal: its Portal Title, or the common portal name when the operator has
- * not set one. The Worklenz team name is an internal label and is never shown to a client.
- */
-export const teamDisplayName = (team: ClientOrganization, defaultName: string): string =>
-  decodeHtmlEntities(team.portalTitle?.trim() || defaultName);
-
-/** The client company the person acts for in this portal, shown above its name. */
-export const teamSecondaryLabel = (team: ClientOrganization, defaultName: string): string | null => {
-  const clientName = decodeHtmlEntities(team.clientName);
-  return clientName && clientName !== teamDisplayName(team, defaultName) ? clientName : null;
-};
 
 /**
  * Top bar team (workspace) switcher, laid out like the main app's: a rounded pill with the current

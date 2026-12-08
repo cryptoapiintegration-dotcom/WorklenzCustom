@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useDispatch } from 'react-redux';
-import { useSocket } from '@/socket/socketContext';
+import { useSocket } from '@/socket/socketContextValue';
 import { clientPortalV2Api } from '@/store/api-v2';
 import {
   CLIENT_PORTAL_SOCKET,
@@ -101,6 +101,7 @@ export const useClientPortalRealtimeSync = () => {
       }
     };
 
+    const pendingTags = pending.current;
     if (socket.connected) hasConnected.current = true;
     join();
     socket.on('connect', handleConnect);
@@ -113,7 +114,7 @@ export const useClientPortalRealtimeSync = () => {
         socket.emit(CLIENT_PORTAL_SOCKET.JOIN_ROOM, { type: 'leave', token });
       }
       if (timer.current) clearTimeout(timer.current);
-      pending.current.clear();
+      pendingTags.clear();
     };
   }, [socket, token, dispatch]);
 };

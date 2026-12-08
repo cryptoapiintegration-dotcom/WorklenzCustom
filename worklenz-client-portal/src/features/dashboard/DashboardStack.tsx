@@ -1,5 +1,5 @@
 import './dashboard-stack.css';
-import { WIDGET_COMPONENTS } from './widgets';
+import { DashboardWidget } from './widgets';
 import type { ClientDashboardV2, DashboardWidgetInstance } from '@/types/v2';
 
 const CHART_HEIGHT = 320;
@@ -53,22 +53,20 @@ export const DashboardStack = ({ data, widgets }: { data: ClientDashboardV2; wid
         if (block.kind === 'tiles') {
           return (
             <div key={block.widgets.map(widget => widget.type).join('+')} className="dashboard-stack__item dashboard-stack__tiles">
-              {block.widgets.map(widget => {
-                const Body = WIDGET_COMPONENTS[widget.type];
-                return <Body key={widget.type} data={data} settings={widget.settings} />;
-              })}
+              {block.widgets.map(widget => (
+                <DashboardWidget key={widget.type} type={widget.type} data={data} settings={widget.settings} />
+              ))}
             </div>
           );
         }
         const { widget, wide } = block;
-        const Body = WIDGET_COMPONENTS[widget.type];
         return (
           <div
             key={widget.type}
             className={`dashboard-stack__item ${wide ? 'dashboard-stack__item--wide' : 'dashboard-stack__item--half'}`}
             style={widget.type.startsWith('chart-') ? { height: CHART_HEIGHT } : undefined}
           >
-            <Body data={data} settings={widget.settings} />
+            <DashboardWidget type={widget.type} data={data} settings={widget.settings} />
           </div>
         );
       })}

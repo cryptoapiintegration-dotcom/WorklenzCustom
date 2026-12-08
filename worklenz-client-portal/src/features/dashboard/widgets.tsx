@@ -9,6 +9,7 @@ import { ActionRow, DueTag, StatTile, StatusTag } from '@/components/v2';
 import { decodeHtmlEntities } from '@/utils/html-entities';
 import { targetPath } from '@/utils/targets';
 import type { ClientActivityV2, ClientDashboardV2, ClientProjectV2, DashboardWidgetType, ProjectCardField, ProjectsWidgetSettings } from '@/types/v2';
+import { selectProjects } from './selectProjects';
 
 export interface WidgetProps {
   data: ClientDashboardV2;
@@ -16,7 +17,7 @@ export interface WidgetProps {
 }
 
 /** The body of every dashboard widget, keyed by widget type. Each fills the cell it is given. */
-export const WIDGET_COMPONENTS: Record<DashboardWidgetType, React.ComponentType<WidgetProps>> = {
+const WIDGET_COMPONENTS: Record<DashboardWidgetType, React.ComponentType<WidgetProps>> = {
   'tile-active-projects': ({ data }) => <ActiveProjectsTile data={data} />,
   'tile-pending-actions': ({ data }) => <PendingActionsTile data={data} />,
   'tile-upcoming-milestones': ({ data }) => <UpcomingMilestonesTile data={data} />,
@@ -28,6 +29,11 @@ export const WIDGET_COMPONENTS: Record<DashboardWidgetType, React.ComponentType<
   'chart-projects-by-status': ({ data }) => <ProjectsByStatusChart projects={data.projects} />,
   'chart-project-progress': ({ data }) => <ProjectProgressChart projects={data.projects} />,
   'chart-open-items': ({ data }) => <OpenItemsChart projects={data.projects} />,
+};
+
+export const DashboardWidget: React.FC<WidgetProps & { type: DashboardWidgetType }> = ({ type, data, settings }) => {
+  const Body = WIDGET_COMPONENTS[type];
+  return <Body data={data} settings={settings} />;
 };
 
 const ActiveProjectsTile = ({ data }: { data: ClientDashboardV2 }) => {
@@ -196,12 +202,6 @@ const ActivityRow = ({ activity }: { activity: ClientActivityV2 }) => {
 // ─── Your projects ────────────────────────────────────────────────────────────────────────────
 
 const DEFAULT_FIELDS: ProjectCardField[] = ['status', 'progress', 'phase', 'nextMilestone', 'expectedCompletion'];
-
-/** The projects the widget is set to show. Ids that are no longer shared with the user are ignored. */
-export const selectProjects = (projects: ClientProjectV2[], settings?: ProjectsWidgetSettings): ClientProjectV2[] => {
-  const ids = settings?.projectIds ?? 'all';
-  return ids === 'all' ? projects : projects.filter(project => ids.includes(project.id));
-};
 
 const ProjectsWidget = ({ data, settings }: WidgetProps) => {
   const { t } = useTranslation();

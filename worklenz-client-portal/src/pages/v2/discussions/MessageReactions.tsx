@@ -3,7 +3,7 @@ import { Button, Flex, Popover, Tooltip, SmileOutlined, theme } from '@/shared/a
 import { useTranslation } from 'react-i18next';
 import type { ClientThreadMessageReactionV2 } from '@/types/v2';
 
-export const POPULAR_REACTION_EMOJIS = ['👍', '❤️', '😄', '🎉', '🚀', '👀', '🔥', '👏', '💯', '🙏'] as const;
+const POPULAR_REACTION_EMOJIS = ['👍', '❤️', '😄', '🎉', '🚀', '👀', '🔥', '👏', '💯', '🙏'] as const;
 
 interface MessageReactionsProps {
   messageId: string;

@@ -4,7 +4,7 @@ import { Button, Flex, PaperClipOutlined, Tooltip, theme } from '@/shared/antd-i
 import { useFileAccess } from '@/hooks/useFileActions';
 import { useGetFileAccessMutation } from '@/store/api-v2';
 import type { ClientThreadAttachmentV2 } from '@/types/v2';
-import { formatFileSize } from './discussionUtils';
+import { formatFileSize } from './formatFileSize';
 
 const IMAGE_TYPES = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp']);
 
