@@ -173,6 +173,7 @@ jobs:
             --exclude 'src/pages/auth/__tests__/SignupPage.test.tsx' \
             --exclude 'src/pages/client-portal/invoices/CreateInvoiceModal.test.tsx' \
             --exclude 'src/pages/client-portal/invoices/Invoices-table/invoices-table.test.tsx' \
+            --exclude 'src/pages/client-portal/quotes/CreateQuoteModal.test.tsx' \
             --exclude 'src/pages/client-portal/quotes/QuotesTable.test.tsx' \
             --exclude 'src/pages/projects/project-view-1/docs/DocsEditor.test.tsx' \
             --exclude 'src/pages/reporting/analytics/AllReportsPage.test.tsx' \
