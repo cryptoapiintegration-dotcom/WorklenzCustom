@@ -11,7 +11,7 @@ Unlike running `docker-compose.yml` alone (which pulls pre-built upstream images
 - **Docker Engine** and **Docker Compose plugin** (verified in CI on Docker Engine `29.4.2` and Docker Compose `v5.1.3`; `docker compose config` also verified on Docker Compose `v2.40.3`)
 - **Git** (verified in CI on `2.56.1`)
 - **OpenSSL** (verified in CI on `3.5.5`, used to generate secrets and a self-signed TLS certificate)
-- **Memory for Docker:** at least **6 GiB RAM** (**8 GiB recommended**) allocated to the Docker daemon (measured in CI during parallel `up -d --build`: `~5.0 GiB` peak / `+4.0 GiB` over baseline on a `15 GiB` runner; `frontend` and `client-portal` builds each configure `--max-old-space-size=4096`)
+- **Memory for Docker:** at least **6 GiB RAM** (**8 GiB recommended**) allocated to the Docker daemon (measured in CI during parallel `up -d --build`: `~5.0–5.4 GiB` peak / `+4.0–4.5 GiB` over baseline on a `15 GiB` runner; `frontend` and `client-portal` builds each configure `--max-old-space-size=4096`)
 - **Free host ports:** `80`, `443`, `3000`, `5000`, `5174`, `8333`
 - **Internet access** on first build/startup to pull base images, npm packages, and `dos2unix` in the PostgreSQL container
 
