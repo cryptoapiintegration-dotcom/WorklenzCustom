@@ -55,7 +55,7 @@ Self-hosted installations send an installation heartbeat by default. Set `WORKLE
 | Method | Guide |
 |--------|-------|
 | 💻 Local Development (Docker from source — Recommended for dev) | [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) |
-| 🐳 Docker (Published images / Self-hosting) | [Quick Docker Setup](#quick-start-docker) |
+| 🐳 Docker (Published images / Self-hosting) | [DOCKER_SETUP.md](DOCKER_SETUP.md) |
 | 🔧 Manual Installation | [Manual Dev Setup](#manual-installation) |
 
 <br>

@@ -76,12 +76,6 @@ Use the manual steps below only if you prefer running Node.js and PostgreSQL dir
    psql -U your_username -d worklenz_db -f database/sql/5_database_user.sql
    ```
    
-   Then apply versioned migrations:
-
-   ```bash
-   npm run migrate:up
-   ```
-
    > Note: `database/00_init.sh` is intended for PostgreSQL container initialization (`/docker-entrypoint-initdb.d`) and is run automatically by Docker Compose.
 
 5. **Install Dependencies:**
@@ -90,7 +84,13 @@ Use the manual steps below only if you prefer running Node.js and PostgreSQL dir
    npm install
    ```
 
-6. **Run the Development Server:**
+6. **Apply Versioned Migrations:**
+
+   ```bash
+   npm run migrate:up
+   ```
+
+7. **Run the Development Server:**
 
    ```bash
    npm run dev
@@ -98,7 +98,7 @@ Use the manual steps below only if you prefer running Node.js and PostgreSQL dir
 
    This starts the development server allowing you to work on the project.
 
-7. **Run the Production Server:**
+8. **Run the Production Server:**
 
    **a. Build the project:**
 

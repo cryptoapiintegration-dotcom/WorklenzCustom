@@ -80,7 +80,62 @@ jobs:
           docker compose -f docker-compose.yml -f docker-compose.local.yml config > /dev/null
 
       - name: Build and start stack from LOCAL_DEVELOPMENT.md
-        run: python3 /tmp/run_doc_block.py start
+        run: |
+          set -euo pipefail
+          cat <<'EOF' > /tmp/mem_sampler.py
+          import signal, sys, time
+
+          stop = False
+          def handle(_sig, _frame):
+              global stop
+              stop = True
+
+          signal.signal(signal.SIGTERM, handle)
+          signal.signal(signal.SIGINT, handle)
+
+          def read_used_mib():
+              info = {}
+              with open("/proc/meminfo", encoding="utf-8") as fh:
+                  for line in fh:
+                      parts = line.split()
+                      if len(parts) >= 2:
+                          info[parts[0].rstrip(":")] = int(parts[1])
+              total = info["MemTotal"]
+              avail = info["MemAvailable"]
+              return (total - avail) / 1024.0, total / 1024.0
+
+          baseline_mib, total_mib = read_used_mib()
+          peak_mib = baseline_mib
+          while not stop:
+              used_mib, _ = read_used_mib()
+              if used_mib > peak_mib:
+                  peak_mib = used_mib
+              time.sleep(2)
+
+          used_mib, _ = read_used_mib()
+          if used_mib > peak_mib:
+              peak_mib = used_mib
+
+          delta_mib = peak_mib - baseline_mib
+          print(
+              f"Memory during build+start: baseline={baseline_mib:.0f} MiB, "
+              f"peak={peak_mib:.0f} MiB ({peak_mib / 1024.0:.2f} GiB), "
+              f"delta=+{delta_mib:.0f} MiB (+{delta_mib / 1024.0:.2f} GiB), "
+              f"total={total_mib:.0f} MiB ({total_mib / 1024.0:.2f} GiB)",
+              flush=True,
+          )
+          EOF
+
+          python3 /tmp/mem_sampler.py > /tmp/mem_peak.txt &
+          SAMPLER_PID=$!
+          trap 'kill -TERM "${SAMPLER_PID}" 2>/dev/null || true; wait "${SAMPLER_PID}" 2>/dev/null || true' EXIT
+
+          python3 /tmp/run_doc_block.py start
+
+          kill -TERM "${SAMPLER_PID}" 2>/dev/null || true
+          wait "${SAMPLER_PID}" 2>/dev/null || true
+          trap - EXIT
+          cat /tmp/mem_peak.txt
 
       - name: Wait for frontend and backend readiness via https://localhost
         run: |
