@@ -1,0 +1,187 @@
+name: Local Development Verification
+
+on:
+  pull_request:
+    branches:
+      - 'main'
+    paths:
+      - 'docker-compose*.yml'
+      - 'worklenz-frontend/Dockerfile'
+      - 'worklenz-backend/Dockerfile'
+      - 'worklenz-client-portal/Dockerfile'
+      - '.env.example'
+      - 'nginx/**'
+      - 'worklenz-backend/database/sql/**'
+      - 'worklenz-backend/database/00_init.sh'
+      - 'worklenz-backend/scripts/compose-migrate.js'
+      - 'LOCAL_DEVELOPMENT.md'
+      - '.github/workflows/local-dev-verify.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-local-dev:
+    name: Verify Local Development Guide
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log runner tool versions and memory
+        run: |
+          docker --version
+          docker compose version
+          git --version
+          openssl version
+          free -h
+
+      - name: Prepare LOCAL_DEVELOPMENT.md command extractor
+        run: |
+          cat <<'EOF' > /tmp/run_doc_block.py
+          import re
+          import subprocess
+          import sys
+
+          if len(sys.argv) != 2:
+              sys.exit("Usage: run_doc_block.py <block-name>")
+
+          tag = sys.argv[1]
+          with open("LOCAL_DEVELOPMENT.md", encoding="utf-8") as fh:
+              doc = fh.read()
+
+          pattern = (
+              rf"<!--\s*local-dev:{re.escape(tag)}\s*-->\s*"
+              rf"```bash\n(.*?)\n```\s*"
+              rf"<!--\s*/local-dev:{re.escape(tag)}\s*-->"
+          )
+          match = re.search(pattern, doc, re.DOTALL)
+          if not match or not match.group(1).strip():
+              sys.exit(f"Missing or empty command block for local-dev:{tag} in LOCAL_DEVELOPMENT.md")
+
+          cmd = match.group(1)
+          print(f"=== Running LOCAL_DEVELOPMENT.md block [{tag}] ===", flush=True)
+          print(cmd, flush=True)
+          print("===", flush=True)
+          subprocess.run(["bash", "-euo", "pipefail", "-c", cmd], check=True)
+          EOF
+
+      - name: Run setup commands from LOCAL_DEVELOPMENT.md and validate Compose configs
+        run: |
+          python3 /tmp/run_doc_block.py env
+          python3 /tmp/run_doc_block.py ssl
+          docker compose config > /dev/null
+          docker compose -f docker-compose.yml -f docker-compose.local.yml config > /dev/null
+
+      - name: Build and start stack from LOCAL_DEVELOPMENT.md
+        run: python3 /tmp/run_doc_block.py start
+
+      - name: Wait for frontend and backend readiness via https://localhost
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 40); do
+            if curl -skf https://localhost | grep -q "<title>Worklenz</title>"; then
+              echo "Frontend is serving https://localhost"
+              break
+            fi
+            if [ "$i" -eq 40 ]; then
+              echo "Timed out waiting for frontend on https://localhost" >&2
+              exit 1
+            fi
+            sleep 3
+          done
+
+          for i in $(seq 1 30); do
+            if curl -skf https://localhost/csrf-token | grep -q '"done":true'; then
+              echo "Backend is serving https://localhost/csrf-token"
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              echo "Timed out waiting for backend on https://localhost/csrf-token" >&2
+              exit 1
+            fi
+            sleep 3
+          done
+
+          docker compose -f docker-compose.yml -f docker-compose.local.yml ps
+
+      - name: Verify user signup and login via https://localhost
+        run: |
+          set -euo pipefail
+          SIGNUP_RESP=$(curl -skfL -c /tmp/signup.cookies -b /tmp/signup.cookies \
+            -H "Content-Type: application/json" \
+            -d '{"name":"CI Local Dev","email":"ci-local-dev@example.com","password":"LocalDevPass123!"}' \
+            https://localhost/secure/signup)
+          echo "Signup response: ${SIGNUP_RESP}"
+          python3 -c 'import json, sys; d = json.loads(sys.argv[1]); assert d.get("authenticated") is True and d.get("done") is True, d' "${SIGNUP_RESP}"
+
+          LOGIN_RESP=$(curl -skfL -c /tmp/login.cookies -b /tmp/login.cookies \
+            -H "Content-Type: application/json" \
+            -d '{"email":"ci-local-dev@example.com","password":"LocalDevPass123!"}' \
+            https://localhost/secure/login)
+          echo "Login response: ${LOGIN_RESP}"
+          python3 -c 'import json, sys; d = json.loads(sys.argv[1]); assert d.get("authenticated") is True and d.get("done") is True, d' "${LOGIN_RESP}"
+
+      - name: Verify frontend edit and rebuild via LOCAL_DEVELOPMENT.md
+        run: |
+          set -euo pipefail
+          sed -i 's|<title>Worklenz</title>|<title>Worklenz Local Rebuild Check</title>|' worklenz-frontend/index.html
+          python3 /tmp/run_doc_block.py rebuild-frontend
+
+          for i in $(seq 1 30); do
+            if curl -skf https://localhost | grep -q "Worklenz Local Rebuild Check"; then
+              echo "Verified updated frontend HTML on https://localhost"
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              echo "Timed out waiting for updated frontend HTML" >&2
+              exit 1
+            fi
+            sleep 2
+          done
+
+          git checkout -- worklenz-frontend/index.html
+
+      - name: Verify backend edit and rebuild via LOCAL_DEVELOPMENT.md
+        run: |
+          set -euo pipefail
+          sed -i 's|CSRF token refreshed|CSRF token refreshed (local rebuild check)|' worklenz-backend/src/app.ts
+          python3 /tmp/run_doc_block.py rebuild-backend
+
+          for i in $(seq 1 30); do
+            if curl -skf https://localhost/csrf-token | grep -q "local rebuild check"; then
+              echo "Verified updated backend response on https://localhost/csrf-token"
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              echo "Timed out waiting for updated backend response" >&2
+              exit 1
+            fi
+            sleep 2
+          done
+
+          git checkout -- worklenz-backend/src/app.ts
+
+      - name: Verify stack stop via LOCAL_DEVELOPMENT.md
+        run: |
+          set -euo pipefail
+          python3 /tmp/run_doc_block.py stop
+          REMAINING=$(docker compose -f docker-compose.yml -f docker-compose.local.yml ps -q)
+          if [ -n "${REMAINING}" ]; then
+            echo "Containers still present after stop:" >&2
+            docker compose -f docker-compose.yml -f docker-compose.local.yml ps -a >&2
+            exit 1
+          fi
+          echo "All containers stopped cleanly."
+
+      - name: Dump Compose diagnostics on failure
+        if: failure()
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.local.yml ps -a || true
+          docker compose -f docker-compose.yml -f docker-compose.local.yml logs --tail=100 || true

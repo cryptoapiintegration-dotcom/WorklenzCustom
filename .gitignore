@@ -102,3 +102,6 @@ worklenz-backend/database/migrations-private/
 
 # Frontend dependency backup
 /worklenz-frontend/node_modules.bak/
+
+# Local database backups created by db-backup service
+pg_backups/
