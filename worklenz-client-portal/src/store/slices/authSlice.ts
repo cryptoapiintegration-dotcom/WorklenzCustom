@@ -30,8 +30,9 @@ export const verifySignInCode = createAsyncThunk(
         return response.body;
       }
       throw new Error(response.message || 'Sign-in failed');
-    } catch (error: any) {
-      const errorMessage = error?.response?.data?.message || error?.message || 'Sign-in failed';
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string } }; message?: string };
+      const errorMessage = err?.response?.data?.message || err?.message || 'Sign-in failed';
       return rejectWithValue(errorMessage);
     }
   }

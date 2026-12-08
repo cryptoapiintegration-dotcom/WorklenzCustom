@@ -265,7 +265,7 @@ const dashboardDto = (s: Subject): ClientDashboardV2 => {
 };
 
 // ─── Routing ──────────────────────────────────────────────────────────────────────────────────
-type Ctx = { s: Subject; params: string[]; query: URLSearchParams; body: Record<string, any> };
+type Ctx = { s: Subject; params: string[]; query: URLSearchParams; body: Record<string, unknown> };
 type Handler = (ctx: Ctx) => MockResult;
 const routes: Array<{ method: string; pattern: RegExp; handler: Handler }> = [];
 const route = (method: string, pattern: string, handler: Handler) =>
@@ -312,7 +312,7 @@ route('PUT', '/v2/me', ({ s, body }) => {
   if (typeof body.name === 'string') s.user.name = body.name.trim();
   if (typeof body.job_title === 'string') s.user.jobTitle = body.job_title.trim();
   if (typeof body.language === 'string') s.user.language = body.language;
-  if (body.timezone !== undefined) s.user.timezone = body.timezone;
+  if (body.timezone !== undefined) s.user.timezone = body.timezone as string | null;
   return ok(meDto(s), 'Saved');
 });
 route('POST', '/v2/me/account-deletion-request', ({ s }) => {
@@ -483,7 +483,7 @@ route('POST', '/v2/change-requests', ({ s, body }) => {
   const n = Math.max(...state.crs.map(c => Number(c.crNo.slice(3)))) + 1;
   const created: MockChangeRequest = {
     id: nextId('cr'), crNo: `CR-${String(n).padStart(4, '0')}`, projectId, title: String(body.title).trim(), requesterId: s.user.id, requester: s.user.name,
-    priority: body.priority ?? 'medium', submitted: nowIso(), status: 'submitted', description: String(body.description).trim(), notes: String(body.notes ?? '').trim(),
+    priority: (body.priority as MockChangeRequest['priority'] | undefined) ?? 'medium', submitted: nowIso(), status: 'submitted', description: String(body.description).trim(), notes: String(body.notes ?? '').trim(),
     attachments: ((body.attachment_file_ids as string[] | undefined) ?? []).map(id => state.files.find(f => f.id === id)?.name ?? 'attachment'),
     estimate: null, thread: [], timeline: [{ at: nowIso(), text: 'Submitted' }],
   };
@@ -653,7 +653,7 @@ route('PATCH', `/v2/organization/users/${ID}`, ({ s, params, body }) => {
     target.jobTitle = body.job_title.trim();
   }
   if (body.role !== undefined) {
-    if (!['admin', 'member', 'viewer'].includes(body.role)) return fail(400, 'INVALID_ROLE', 'Choose a valid role.');
+    if (body.role !== 'admin' && body.role !== 'member' && body.role !== 'viewer') return fail(400, 'INVALID_ROLE', 'Choose a valid role.');
     if (target.role === 'admin' && body.role !== 'admin' && state.users.filter(u => u.role === 'admin').length <= 1) return fail(409, 'LAST_ADMIN', 'An organization needs at least one Client Admin');
     target.role = body.role;
   }
@@ -695,7 +695,7 @@ route('DELETE', `/v2/organization/users/${ID}`, ({ s, params }) => {
 });
 
 /** Resolve one request. `path` is relative to /api/client-portal (leading slash, no query). */
-export const handleMockRequest = (method: string, path: string, query: URLSearchParams, body: Record<string, any>): MockResult | null => {
+export const handleMockRequest = (method: string, path: string, query: URLSearchParams, body: Record<string, unknown>): MockResult | null => {
   const matched = routes.find(r => r.method === method && r.pattern.test(path));
   if (!matched) return null;
   const s = subjectOrNull();

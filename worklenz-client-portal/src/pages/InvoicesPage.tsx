@@ -32,7 +32,7 @@ const InvoicesPage: React.FC = () => {
       const response = await clientPortalAPI.getInvoices({});
 
       if (response.done) {
-        const data = response.body as any;
+        const data = response.body as { invoices?: ClientInvoice[]; total?: number };
         setInvoices(data.invoices || []);
         setTotalInvoices(data.total || 0);
       } else {

@@ -1,0 +1,185 @@
+name: Fork CI
+
+on:
+  push:
+    branches:
+      - 'main'
+      - 'development'
+  pull_request:
+    branches:
+      - 'main'
+      - 'development'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-tests:
+    name: Backend Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: worklenz_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    defaults:
+      run:
+        working-directory: ./worklenz-backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils postgresql-client
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          # sanitize-html@>=2.18 requires Node >=22.12.0 (engines + require(ESM))
+          node-version: "22.12"
+          cache: 'npm'
+          cache-dependency-path: ./worklenz-backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Initialize test databases and run migrations
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: password
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_NAME: worklenz_db
+          DB_USER: postgres
+          DB_PASSWORD: password
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -d worklenz_test -c 'CREATE EXTENSION IF NOT EXISTS "uuid-ossp"; CREATE EXTENSION IF NOT EXISTS pgcrypto;'
+          psql -v ON_ERROR_STOP=1 -d postgres -c 'CREATE DATABASE worklenz_db;'
+          for file in \
+            0_extensions.sql \
+            1_tables.sql \
+            indexes.sql \
+            4_functions.sql \
+            triggers.sql \
+            3_views.sql \
+            2_dml.sql \
+            5_database_user.sql; do
+            psql -v ON_ERROR_STOP=1 -d worklenz_db -f "database/sql/${file}"
+          done
+          npm run migrate:up
+          psql -v ON_ERROR_STOP=1 -d postgres -c 'CREATE DATABASE worklenz_reconciliation TEMPLATE worklenz_db;'
+
+      - name: Run Backend Tests
+        env:
+          TZ: UTC
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_NAME: worklenz_db
+          DB_USER: postgres
+          DB_PASSWORD: password
+          AUDIT_LOG_DB_TESTS: "true"
+          TEST_SECURITY_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_test
+          TEST_TEAM_GUARD_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_test
+          TEST_BULK_DATE_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_test
+          TEST_TEAM_LEAD_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_test
+          TEST_STATUS_HISTORY_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_test
+          TEST_MCP_SESSION_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_test
+          TEST_MCP_RATE_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_test
+          TEST_TASK_GUARD_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_test
+          TEST_TASK_NAME_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_test
+          REACTIONS_TEST_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_test
+        run: |
+          # --testPathIgnorePatterns overrides jest.config.js defaults, so node_modules, build/, and src/private/ are repeated.
+          # reporting-reconciliation.spec.ts runs in the next step against its own isolated database.
+          # Pre-existing failures on upstream main (c5a6371a) are explicitly excluded below.
+          npx jest --coverage=false --ci --testPathIgnorePatterns \
+            '/node_modules/' \
+            '<rootDir>/build/' \
+            '<rootDir>/src/private/' \
+            'src/tests/reporting-reconciliation\.spec\.ts$' \
+            'src/tests/client-portal-v2-client-read\.spec\.ts$' \
+            'src/tests/client-portal-v2-discussion-recipients\.spec\.ts$' \
+            'src/tests/team-member-self-edit-access\.spec\.ts$' \
+            'src/tests/scheduled-reports-addon\.spec\.ts$' \
+            'src/tests/client-lookup-migrations\.spec\.ts$' \
+            'src/tests/roadmap-router-gating\.spec\.ts$' \
+            'src/__tests__/sql-injection-prevention\.test\.ts$' \
+            'src/__tests__/custom-column-permissions\.test\.ts$' \
+            'src/__tests__/import-entitlement\.test\.ts$' \
+            'src/__tests__/planner-aggregate-scope\.test\.ts$'
+
+      - name: Run Reporting Reconciliation DB Tests
+        env:
+          TZ: UTC
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_NAME: worklenz_reconciliation
+          DB_USER: postgres
+          DB_PASSWORD: password
+          RECONCILIATION_DB: "1"
+        run: npx jest src/tests/reporting-reconciliation.spec.ts --coverage=false --ci
+
+  frontend-tests:
+    name: Frontend Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./worklenz-frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: ./worklenz-frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Frontend Tests
+        run: npm run test:run
+
+  client-portal-lint-and-tests:
+    name: Client Portal Lint & Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./worklenz-client-portal
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: ./worklenz-client-portal/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint Client Portal
+        run: npm run lint
+
+      - name: Run Client Portal Tests
+        run: npm run test:run

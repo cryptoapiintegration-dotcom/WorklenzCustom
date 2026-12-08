@@ -5,25 +5,30 @@ import { resetScenario, setScenario } from '../scenario';
 
 const call = (method: string, path: string, body: Record<string, unknown> = {}, search = '') =>
   handleMockRequest(method, path, new URLSearchParams(search), body)!;
-const bodyOf = (r: { body: unknown }) => (r.body as { body: any }).body;
+const bodyOf = <T = Record<string, unknown>>(r: { body: unknown }): T => (r.body as { body: T }).body;
+
+type WithId = { id: string };
+type ApprovalSummary = WithId & { linked_item: { available: boolean }; can_decide: boolean };
+type ThreadSummary = WithId & { unread: boolean };
+type OrgSummary = { isCurrent: boolean; teamId: string };
 
 describe('mock /v2 access rules', () => {
   beforeEach(() => resetScenario());
 
   it('shows only assigned projects', () => {
     setScenario({ userId: 'u-sam' });
-    expect(bodyOf(call('GET', '/v2/projects')).map((p: any) => p.id)).toEqual(['p1']);
+    expect(bodyOf<WithId[]>(call('GET', '/v2/projects')).map(p => p.id)).toEqual(['p1']);
     expect(call('GET', '/v2/projects/p7').status).toBe(404);
   });
 
   it('returns 404, not 403, for an item staff made Internal Only, and drops it everywhere', () => {
     setScenario({ userId: 'u-alex', hiddenIds: ['t101'] });
-    expect(bodyOf(call('GET', '/v2/projects/p1/tasks')).some((t: any) => t.id === 't101')).toBe(false);
+    expect(bodyOf<WithId[]>(call('GET', '/v2/projects/p1/tasks')).some(t => t.id === 't101')).toBe(false);
     // its discussion thread is gone too
-    expect(bodyOf(call('GET', '/v2/threads')).some((t: any) => t.id === 'th2')).toBe(false);
+    expect(bodyOf<WithId[]>(call('GET', '/v2/threads')).some(t => t.id === 'th2')).toBe(false);
     expect(call('POST', '/v2/threads/comments', { thread_id: 'th2', text: 'hi' }).status).toBe(404);
     // a notification about it is not returned
-    expect(bodyOf(call('GET', '/v2/notifications')).items.some((n: any) => n.id === 'n2')).toBe(false);
+    expect(bodyOf<{ items: WithId[] }>(call('GET', '/v2/notifications')).items.some(n => n.id === 'n2')).toBe(false);
   });
 
   it('blocks a hidden file download with a 404', () => {
@@ -33,8 +38,8 @@ describe('mock /v2 access rules', () => {
 
   it('marks an approval whose linked file was hidden as no longer shared, but keeps it listed', () => {
     setScenario({ userId: 'u-alex', hiddenIds: ['f2'] });
-    const approval = bodyOf(call('GET', '/v2/approvals')).find((a: any) => a.id === 'ap123');
-    expect(approval.linked_item.available).toBe(false);
+    const approval = bodyOf<ApprovalSummary[]>(call('GET', '/v2/approvals')).find(a => a.id === 'ap123');
+    expect(approval?.linked_item.available).toBe(false);
   });
 
   it('answers 403 ACCESS_REVOKED for a revoked user on every route', () => {
@@ -59,7 +64,7 @@ describe('mock approval decisions', () => {
     setScenario({ userId: 'u-jamie' });
     expect(call('POST', '/v2/approvals/ap123/decision', { outcome: 'approved' }).status).toBe(403);
     setScenario({ userId: 'u-alex' });
-    expect(bodyOf(call('GET', '/v2/approvals')).find((a: any) => a.id === 'ap123').can_decide).toBe(true);
+    expect(bodyOf<ApprovalSummary[]>(call('GET', '/v2/approvals')).find(a => a.id === 'ap123')?.can_decide).toBe(true);
   });
 
   it('asks before recording changes requested with no comment, and records one decision only', () => {
@@ -71,7 +76,7 @@ describe('mock approval decisions', () => {
     expect(bodyOf(call('POST', '/v2/approvals/ap123/decision', { outcome: 'changes_requested', comment: '', confirm_empty: true })).recorded).toBe(true);
     // a double-click / second request records nothing more
     expect(bodyOf(call('POST', '/v2/approvals/ap123/decision', { outcome: 'approved' })).recorded).toBe(false);
-    const detail = bodyOf(call('GET', '/v2/approvals/ap123'));
+    const detail = bodyOf<{ status: string; history: unknown[] }>(call('GET', '/v2/approvals/ap123'));
     expect(detail.status).toBe('changes_requested');
     expect(detail.history.length).toBe(2);
   });
@@ -99,12 +104,12 @@ describe('mock discussions', () => {
 
   it('tracks unread per user and clears it on read', () => {
     setScenario({ userId: 'u-alex' });
-    expect(bodyOf(call('GET', '/v2/threads')).find((t: any) => t.id === 'th2').unread).toBe(false);
-    expect(bodyOf(call('GET', '/v2/threads')).find((t: any) => t.id === 'th1').unread).toBe(true);
+    expect(bodyOf<ThreadSummary[]>(call('GET', '/v2/threads')).find(t => t.id === 'th2')?.unread).toBe(false);
+    expect(bodyOf<ThreadSummary[]>(call('GET', '/v2/threads')).find(t => t.id === 'th1')?.unread).toBe(true);
     call('POST', '/v2/threads/th1/read');
-    expect(bodyOf(call('GET', '/v2/threads')).find((t: any) => t.id === 'th1').unread).toBe(false);
+    expect(bodyOf<ThreadSummary[]>(call('GET', '/v2/threads')).find(t => t.id === 'th1')?.unread).toBe(false);
     setScenario({ userId: 'u-jamie' });
-    expect(bodyOf(call('GET', '/v2/threads')).find((t: any) => t.id === 'th2').unread).toBe(true);
+    expect(bodyOf<ThreadSummary[]>(call('GET', '/v2/threads')).find(t => t.id === 'th2')?.unread).toBe(true);
   });
 });
 
@@ -112,14 +117,14 @@ describe('mock team switching', () => {
   beforeEach(() => resetScenario());
 
   it('lists every team for a multi-team login and marks the current one', () => {
-    const teams = bodyOf(call('GET', '/organizations')).organizations;
+    const teams = bodyOf<{ organizations: OrgSummary[] }>(call('GET', '/organizations')).organizations;
     expect(teams.length).toBeGreaterThan(1);
-    expect(teams.filter((t: any) => t.isCurrent)).toHaveLength(1);
+    expect(teams.filter(t => t.isCurrent)).toHaveLength(1);
   });
 
   it('lists only the default team for a single-team login', () => {
     setScenario({ multiTeam: false });
-    expect(bodyOf(call('GET', '/organizations')).organizations).toHaveLength(1);
+    expect(bodyOf<{ organizations: OrgSummary[] }>(call('GET', '/organizations')).organizations).toHaveLength(1);
   });
 
   it('switches the team and the signed-in context follows', () => {
@@ -127,8 +132,8 @@ describe('mock team switching', () => {
     const res = call('POST', '/organizations/switch', { organizationId: 'org-northwind' });
     expect(res.status).toBe(200);
     expect(bodyOf(call('GET', '/v2/me')).operatorName).not.toBe(before);
-    const current = bodyOf(call('GET', '/organizations')).organizations.find((t: any) => t.isCurrent);
-    expect(current.teamId).toBe('org-northwind');
+    const current = bodyOf<{ organizations: OrgSummary[] }>(call('GET', '/organizations')).organizations.find(t => t.isCurrent);
+    expect(current?.teamId).toBe('org-northwind');
   });
 
   it('refuses a team the login does not belong to', () => {
