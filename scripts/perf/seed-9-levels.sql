@@ -64,6 +64,9 @@ BEGIN
     RAISE EXCEPTION 'User % is not a member of project %', v_user_id, v_project_id;
   END IF;
 
+  -- Mark benchmark user onboarding complete so browser navigation goes directly to /worklenz/projects/:id
+  UPDATE users SET setup_completed = TRUE WHERE id = v_user_id;
+
   -- Clean any existing tasks in this benchmark project
   DELETE FROM tasks WHERE project_id = v_project_id;
 
