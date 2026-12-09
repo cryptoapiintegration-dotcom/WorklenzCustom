@@ -937,12 +937,14 @@ async function captureHallmarkStates(context, projectUrl, chain1Ids, emptyLeafTa
     }
   }
 
-  // C) Depth still loading (fail-closed state on Level 8, where add-subtask normally appears once loaded)
-  {
+  // C) Depth still loading (fail-closed state on Level 8, where add-subtask normally appears once loaded) in dark and light themes
+  for (const theme of ['dark', 'light']) {
     const page = await context.newPage();
     try {
       // Use taller viewport so breadcrumb "Loading..." AND the Sub Tasks section are both visible in one frame
       await page.setViewport({ width: 1440, height: 1400, deviceScaleFactor: 1 });
+      await page.goto(projectUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
+      await page.evaluate(t => localStorage.setItem('theme', t), theme);
       await page.goto(projectUrl, { waitUntil: 'networkidle2', timeout: 60000 });
       await dismissCookieBanner(page);
       await expandNineLevelChain(page, chain1Ids);
@@ -975,45 +977,19 @@ async function captureHallmarkStates(context, projectUrl, chain1Ids, emptyLeafTa
         return !addBtn;
       });
       if (!failClosedVerified) {
-        throw new Error('Expected add-subtask button to be hidden while Level 8 hierarchy depth is still loading');
+        throw new Error(`Expected add-subtask button to be hidden while Level 8 hierarchy depth is still loading (${theme})`);
       }
       await sleep(150);
+      const shotName =
+        theme === 'dark'
+          ? 'state-drawer-depth-loading-1440w.png'
+          : 'state-drawer-depth-loading-light-1440w.png';
       await page.screenshot({
-        path: join(screenshotsDir, 'state-drawer-depth-loading-1440w.png'),
+        path: join(screenshotsDir, shotName),
         fullPage: false,
       });
-      captured.push('state-drawer-depth-loading-1440w.png');
+      captured.push(shotName);
       if (releaseAncestor) releaseAncestor();
-
-      // Also capture depth-loading fail-closed state in light theme
-      releaseAncestor = null;
-      await page.setRequestInterception(false);
-      await page.evaluate(() => localStorage.setItem('theme', 'light'));
-      await page.goto(projectUrl, { waitUntil: 'networkidle2', timeout: 60000 });
-      await dismissCookieBanner(page);
-      await expandNineLevelChain(page, chain1Ids);
-      await page.setRequestInterception(true);
-      await openTaskDrawerForRow(page, level8Id);
-      await page.waitForFunction(
-        () => {
-          const bc = document.querySelector('.task-hierarchy-breadcrumb');
-          const sec = document.querySelector('[data-drawer-subtasks-section="true"]');
-          return Boolean(bc && /Loading/i.test(bc.textContent || '') && sec);
-        },
-        { timeout: 10000 }
-      );
-      await page.evaluate(() => {
-        const body = document.querySelector('.ant-drawer-body');
-        if (body) body.scrollTop = 0;
-      });
-      await sleep(150);
-      await page.screenshot({
-        path: join(screenshotsDir, 'state-drawer-depth-loading-light-1440w.png'),
-        fullPage: false,
-      });
-      captured.push('state-drawer-depth-loading-light-1440w.png');
-      if (releaseAncestor) releaseAncestor();
-      await page.evaluate(() => localStorage.setItem('theme', 'dark'));
     } finally {
       await page.close();
     }
