@@ -717,13 +717,13 @@ async function verifyCreateSubtaskL8ToL9(context, projectUrl, projectId, chain1I
   return { viaTable, viaDrawer, parentLevel8Id: level8Id };
 }
 
-async function captureHallmarkStates(context, projectUrl, chain1Ids, emptyTopTaskId, screenshotsDir) {
-  if (!emptyTopTaskId) {
-    throw new Error('emptyTopTaskId is required for empty-state Hallmark capture');
+async function captureHallmarkStates(context, projectUrl, chain1Ids, emptyLeafTaskId, screenshotsDir) {
+  if (!emptyLeafTaskId) {
+    throw new Error('emptyLeafTaskId is required for empty-state Hallmark capture');
   }
   const captured = [];
 
-  // A) Empty drawer subtasks state (seeded Top Task 021 with 0 subtasks) + focus ring in list
+  // A) Empty drawer subtasks state (seeded leaf Chain 01 - L2 - 2 with 0 subtasks) + focus ring in list
   {
     const page = await context.newPage();
     try {
@@ -744,7 +744,7 @@ async function captureHallmarkStates(context, projectUrl, chain1Ids, emptyTopTas
 
       // Expand Chain 01 - L1 so Chain 01 - L2 - 2 (0 subtasks, always above the fold) is in DOM
       await page.click(expandSel);
-      await openTaskDrawerForRow(page, emptyTopTaskId);
+      await openTaskDrawerForRow(page, emptyLeafTaskId);
       await page.waitForSelector('.ant-drawer-content button[aria-label*="Add new sub task" i]', {
         timeout: 15000,
       });
@@ -821,7 +821,7 @@ async function captureHallmarkStates(context, projectUrl, chain1Ids, emptyTopTas
       });
 
       await page.click(l2ExpandSel);
-      await page.waitForSelector(`${l2ExpandSel} .anticon-loading`, { timeout: 10000 });
+      await page.waitForSelector(`[data-drawer-subtask-loading="${chain1Ids[1]}"]`, { timeout: 10000 });
       await sleep(150);
       await page.screenshot({ path: join(screenshotsDir, 'state-drawer-loading-1440w.png'), fullPage: false });
       captured.push('state-drawer-loading-1440w.png');
@@ -893,7 +893,7 @@ async function captureHallmarkStates(context, projectUrl, chain1Ids, emptyTopTas
   return captured;
 }
 
-async function verifyUiAndCapture(context, baseUrl, projectId, chain1Ids, archivedChainIds, emptyTopTaskId) {
+async function verifyUiAndCapture(context, baseUrl, projectId, chain1Ids, archivedChainIds, emptyLeafTaskId) {
   mkdirSync(SCREENSHOTS_DIR, { recursive: true });
   mkdirSync(HTML_DIR, { recursive: true });
 
@@ -971,7 +971,7 @@ async function verifyUiAndCapture(context, baseUrl, projectId, chain1Ids, archiv
 
     await sleep(400);
     await saveRenderedHtml(page, join(HTML_DIR, 'task-drawer-tree-9-levels.html'));
-    // Capture top of drawer (L1 header + subtasks section start) across all 8 widths
+    // Capture start of Sub Tasks section (Sub Tasks heading + top tree rows L2..L9) across all 8 widths
     uiSummary.captures.taskDrawerTree9LevelsTop = await captureWidths(
       page,
       'task-drawer-tree-9-levels-top',
@@ -979,22 +979,23 @@ async function verifyUiAndCapture(context, baseUrl, projectId, chain1Ids, archiv
       overflowFailures,
       async p => {
         await p.evaluate(() => {
-          const body = document.querySelector('.ant-drawer-body');
-          if (body) body.scrollTop = 0;
+          const sec = document.querySelector('[data-drawer-subtasks-section="true"]');
+          const panel = sec?.closest('.ant-collapse-item') || sec;
+          if (panel) panel.scrollIntoView({ block: 'start' });
         });
       }
     );
-    // Capture expanded tree scrolled to bottom (L6-L9) across all 8 widths
+    // Capture end of expanded tree (L9-1/2/3, siblings L8-2..L2-3, and '+ Add new sub task' button) across all 8 widths
     uiSummary.captures.taskDrawerTree9Levels = await captureWidths(
       page,
       'task-drawer-tree-9-levels',
       SCREENSHOTS_DIR,
       overflowFailures,
       async p => {
-        await p.evaluate(id => {
-          const leaf = document.querySelector(`[data-drawer-subtask-id="${id}"]`);
-          if (leaf) leaf.scrollIntoView({ block: 'end' });
-        }, level9Id);
+        await p.evaluate(() => {
+          const addBtn = document.querySelector('.ant-drawer-content button[aria-label*="Add new sub task" i]');
+          if (addBtn) addBtn.scrollIntoView({ block: 'end' });
+        });
       }
     );
 
@@ -1091,7 +1092,7 @@ async function verifyUiAndCapture(context, baseUrl, projectId, chain1Ids, archiv
     context,
     projectUrl,
     chain1Ids,
-    emptyTopTaskId,
+    emptyLeafTaskId,
     SCREENSHOTS_DIR
   );
 
@@ -1120,7 +1121,7 @@ async function verifyUiAndCapture(context, baseUrl, projectId, chain1Ids, archiv
 
 async function main() {
   const perfData = JSON.parse(readFileSync(PERF_JSON, 'utf8'));
-  const { projectId, chain1Ids, archivedChainIds, emptyTopTaskId } = perfData;
+  const { projectId, chain1Ids, archivedChainIds, emptyLeafTaskId } = perfData;
   if (!projectId || !Array.isArray(chain1Ids) || chain1Ids.length < 9) {
     throw new Error(`Invalid perf JSON at ${PERF_JSON}`);
   }
@@ -1206,7 +1207,7 @@ async function main() {
         projectId,
         chain1Ids,
         archivedChainIds,
-        emptyTopTaskId
+        emptyLeafTaskId
       );
       console.log('UI verification and 8-width capture complete.');
     }

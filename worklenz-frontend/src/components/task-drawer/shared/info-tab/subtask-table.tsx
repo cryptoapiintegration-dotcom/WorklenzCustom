@@ -783,12 +783,33 @@ const SubTaskTable = ({
           isLoadingChildren={isLoadingChildren}
           onToggleExpand={handleToggleExpand}
         />
+        {isExpanded && isLoadingChildren && nodeId && (
+          <div
+            data-drawer-subtask-loading={nodeId}
+            role="status"
+            style={{
+              padding: `6px 8px 6px ${48 + treeLevel * 10}px`,
+              fontSize: 12,
+              color: token.colorTextSecondary,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            <LoadingOutlined style={{ fontSize: 13, color: token.colorPrimary }} />
+            <span>
+              {typeof t === 'function'
+                ? t('taskHeader.loadingHierarchy', { defaultValue: 'Loading hierarchy...' })
+                : 'Loading hierarchy...'}
+            </span>
+          </div>
+        )}
         {isExpanded && hasError && nodeId && (
           <div
             data-drawer-subtask-error={nodeId}
             role="alert"
             style={{
-              padding: `4px 8px 4px ${48 + treeLevel * 10}px`,
+              padding: `6px 8px 6px ${48 + treeLevel * 10}px`,
               fontSize: 12,
               color: token.colorError,
               display: 'flex',
@@ -802,9 +823,8 @@ const SubTaskTable = ({
                 : 'Failed to load subtasks'}
             </span>
             <Button
-              type="link"
+              type="default"
               size="small"
-              style={{ padding: 0, height: 'auto', fontSize: 12 }}
               onClick={() => fetchNestedSubtasks(nodeId)}
             >
               {typeof t === 'function'

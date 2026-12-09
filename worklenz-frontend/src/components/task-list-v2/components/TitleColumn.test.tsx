@@ -123,5 +123,6 @@ describe('TitleColumn 9-level hierarchy', () => {
     expect(screen.queryByRole('button', { name: 'taskInfoTab.subTasks.title' })).not.toBeInTheDocument();
     expect(screen.queryByText('2')).not.toBeInTheDocument();
     expect(container.querySelectorAll('div.w-2.sm\\:w-4.flex-shrink-0')).toHaveLength(8);
+    expect(container.querySelector('[data-expand-placeholder="true"]')).toBeInTheDocument();
   });
 });

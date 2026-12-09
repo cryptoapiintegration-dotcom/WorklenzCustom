@@ -272,7 +272,7 @@ export const TitleColumn: React.FC<TitleColumnProps> = memo(
                 <div key={i} className="w-2 sm:w-4 flex-shrink-0" />
               ))}
 
-              {depth < MAX_TASK_LEVELS - 1 && (
+              {depth < MAX_TASK_LEVELS - 1 ? (
                 <button
                   type="button"
                   data-expand-subtasks={task.id}
@@ -295,6 +295,12 @@ export const TitleColumn: React.FC<TitleColumnProps> = memo(
                     <RightOutlined className="text-gray-600 dark:text-gray-400" />
                   </div>
                 </button>
+              ) : (
+                <span
+                  aria-hidden="true"
+                  data-expand-placeholder="true"
+                  className="inline-block h-4 w-4 mr-1 flex-shrink-0"
+                />
               )}
 
               {isSubtask && <div className="w-1 flex-shrink-0" />}
