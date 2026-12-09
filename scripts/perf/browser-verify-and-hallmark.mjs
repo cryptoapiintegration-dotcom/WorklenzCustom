@@ -54,22 +54,20 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function login(page) {
   await page.goto(`${BASE_URL}/auth/login`, { waitUntil: 'networkidle2', timeout: 60000 });
-  // Authenticate via API inside the browser context so cookies & session match exactly.
-  const authResult = await page.evaluate(
-    async ({ email, password }) => {
-      const res = await fetch('/secure/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ email, password }),
-      });
-      return { ok: res.ok, status: res.status, body: await res.json() };
-    },
-    { email: EMAIL, password: PASSWORD }
-  );
-  if (!authResult.ok || !authResult.body?.authenticated) {
-    throw new Error(`Browser login failed: ${JSON.stringify(authResult)}`);
-  }
+  await page.waitForSelector('#login_email', { timeout: 20000 });
+  await page.type('#login_email', EMAIL, { delay: 10 });
+  await page.click('button[type="submit"]');
+
+  await page.waitForSelector('#login_password', { timeout: 20000 });
+  await page.type('#login_password', PASSWORD, { delay: 10 });
+  await Promise.all([
+    page.waitForFunction(
+      () => window.location.pathname.startsWith('/worklenz'),
+      { timeout: 30000 }
+    ),
+    page.click('button[type="submit"]'),
+  ]);
+  console.log(`Browser logged in, landed at ${page.url()}`);
 }
 
 async function measureProjectViewToRows(browser, projectId) {
@@ -81,14 +79,25 @@ async function measureProjectViewToRows(browser, projectId) {
     await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
 
     await page.goto(projectUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
-    await page.waitForFunction(
-      measureName => {
-        const entries = performance.getEntriesByName(measureName);
-        return entries.length > 0;
-      },
-      { timeout: 45000 },
-      MEASURE_NAME
-    );
+    try {
+      await page.waitForFunction(
+        measureName => {
+          const entries = performance.getEntriesByName(measureName);
+          return entries.length > 0;
+        },
+        { timeout: 45000 },
+        MEASURE_NAME
+      );
+    } catch (err) {
+      const diag = await page.evaluate(() => ({
+        url: window.location.href,
+        title: document.title,
+        rows: document.querySelectorAll('[data-task-id]').length,
+        marks: performance.getEntriesByType('mark').map(m => m.name),
+        measures: performance.getEntriesByType('measure').map(m => m.name),
+      }));
+      throw new Error(`${err.message} | diagnostics=${JSON.stringify(diag)}`);
+    }
 
     const duration = await page.evaluate(measureName => {
       const entries = performance.getEntriesByName(measureName);
@@ -197,7 +206,7 @@ async function verifyUiAndCapture(browser, projectId, chain1Ids) {
   {
     const page = await browser.newPage();
     await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
-    await page.goto(`${BASE_URL}/auth/login`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.goto(projectUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.evaluate(() => localStorage.setItem('theme', 'light'));
     await page.goto(projectUrl, { waitUntil: 'networkidle2', timeout: 60000 });
 
@@ -317,7 +326,7 @@ async function verifyUiAndCapture(browser, projectId, chain1Ids) {
   {
     const page = await browser.newPage();
     await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
-    await page.goto(`${BASE_URL}/auth/login`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.goto(projectUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.evaluate(() => localStorage.setItem('theme', 'dark'));
     await page.goto(projectUrl, { waitUntil: 'networkidle2', timeout: 60000 });
 
