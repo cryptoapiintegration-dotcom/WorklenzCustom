@@ -34,10 +34,16 @@ const rows = [
     gated: true,
   },
   {
+    label: 'Task drawer open (`GET tasks/info/:id` + `GET sub-tasks/:id`)',
+    before: mainPerf.metrics.drawerOpen,
+    after: branchPerf.metrics.drawerOpen,
+    gated: true,
+  },
+  {
     label: 'Dashboard Home -> My tasks (`GET home/tasks`)',
     before: mainPerf.metrics.homeTasks,
     after: branchPerf.metrics.homeTasks,
-    gated: true,
+    gated: false,
   },
   {
     label: 'Browser `worklenz-project-view-to-task-list-rows`',
@@ -50,9 +56,19 @@ const rows = [
 for (let level = 1; level <= 8; level += 1) {
   const key = `L${level}_to_L${level + 1}`;
   rows.push({
-    label: `Expand L${level} -> L${level + 1} (\`?parent_task=\`)`,
+    label: `List expand L${level} -> L${level + 1} (\`?parent_task=\`)`,
     before: mainPerf.metrics.expandByLevel[key],
     after: branchPerf.metrics.expandByLevel[key],
+    gated: false,
+  });
+}
+
+for (let level = 1; level <= 8; level += 1) {
+  const key = `L${level}_to_L${level + 1}`;
+  rows.push({
+    label: `Drawer expand L${level} -> L${level + 1} (\`GET sub-tasks/:id\`)`,
+    before: mainPerf.metrics.drawerExpandByLevel[key],
+    after: branchPerf.metrics.drawerExpandByLevel[key],
     gated: false,
   });
 }

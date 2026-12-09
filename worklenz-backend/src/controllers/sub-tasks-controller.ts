@@ -60,7 +60,8 @@ export default class SubTasksController extends WorklenzControllerBase {
               t.completed_at,
               (SELECT phase_id FROM task_phase WHERE task_id = t.id) AS phase_id,
               (SELECT pp.name FROM project_phases pp WHERE pp.id = (SELECT phase_id FROM task_phase WHERE task_id = t.id)) AS phase_name,
-              (SELECT pp.color_code FROM project_phases pp WHERE pp.id = (SELECT phase_id FROM task_phase WHERE task_id = t.id)) AS phase_color
+              (SELECT pp.color_code FROM project_phases pp WHERE pp.id = (SELECT phase_id FROM task_phase WHERE task_id = t.id)) AS phase_color,
+              (SELECT COUNT(*)::INTEGER FROM tasks st WHERE st.parent_task_id = t.id AND st.archived IS FALSE) AS sub_tasks_count
         FROM tasks t
                 INNER JOIN task_statuses ts ON ts.id = t.status_id
                 INNER JOIN task_priorities tp ON tp.id = t.priority_id

@@ -10,6 +10,7 @@ on:
       - 'worklenz-frontend/src/components/task-list-v2/**'
       - 'worklenz-frontend/src/components/task-drawer/**'
       - 'worklenz-backend/src/controllers/tasks-controller-v2.ts'
+      - 'worklenz-backend/src/controllers/sub-tasks-controller.ts'
   workflow_dispatch:
     inputs:
       base_ref:

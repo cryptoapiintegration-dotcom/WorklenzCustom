@@ -11,4 +11,4 @@ Reproducible scripts for seeding a 9-level hierarchy dataset, measuring API and 
 
 ## Running in CI
 
-Trigger `.github/workflows/subtask-depth-perf-hallmark.yaml` via `workflow_dispatch` on your branch. It runs the identical seed and measurements against `main` and against the branch, uploads the JSON/Markdown comparison and 8-width Hallmark screenshots as artifacts, and enforces the `p50_branch <= p50_main + 10%` gate for list open and Home -> My tasks.
+Trigger `.github/workflows/subtask-depth-perf-hallmark.yaml` via `workflow_dispatch` (or automatically on PRs touching task-list / task-drawer / perf files). It runs the identical seed and measurements against `main` and against the branch (list open, list expand L1..L9, task drawer open `tasks/info` + `sub-tasks`, drawer expand L1..L9, Home -> My tasks, browser `worklenz-project-view-to-task-list-rows`), verifies 9-level expansion in both the list and the task drawer, uploads the JSON/Markdown comparison and 8-width Hallmark screenshots (light/dark list, drawer 9-level tree, drawer level 9) as artifacts, and enforces the `p50_branch <= p50_main + 10%` gate for list open and task drawer open.

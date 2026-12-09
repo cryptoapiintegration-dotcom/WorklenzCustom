@@ -1,8 +1,9 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockAvatars = vi.fn();
+const mockGetSubTasks = vi.fn();
 
 const { mockTaskDrawerState } = vi.hoisted(() => ({
   mockTaskDrawerState: {
@@ -71,11 +72,18 @@ vi.mock('@/features/task-management/task-management.slice', () => ({
   reorderSubtasks: vi.fn(),
 }));
 
+vi.mock('@/api/tasks/subtasks.api.service', () => ({
+  subTasksApiService: {
+    getSubTasks: (...args: unknown[]) => mockGetSubTasks(...args),
+  },
+}));
+
 import SubTaskTable from './subtask-table';
 
 describe('SubTaskTable', () => {
   beforeEach(() => {
     mockAvatars.mockClear();
+    mockGetSubTasks.mockReset();
     mockTaskDrawerState.taskHierarchyDepth = 0;
   });
 
@@ -176,5 +184,57 @@ describe('SubTaskTable', () => {
     );
 
     expect(screen.queryByRole('button', { name: /add new sub task/i })).not.toBeInTheDocument();
+  });
+
+  it('lazily expands nested subtasks in a tree up to level 9 and hides expand on level 9', async () => {
+    // Open a level 7 task (depth 6): direct child is level 8 (depth 7), its child is level 9 (depth 8)
+    mockTaskDrawerState.taskHierarchyDepth = 6;
+    mockGetSubTasks.mockResolvedValue({
+      done: true,
+      body: [
+        {
+          id: 'subtask-l9',
+          name: 'Level 9 child',
+          priority_name: 'Medium',
+          priority_color: '#1890ff',
+          status_name: 'To Do',
+          status_color: '#cccccc',
+          sub_tasks_count: 1,
+          names: [],
+        },
+      ],
+    });
+
+    const { container } = render(
+      <SubTaskTable
+        subTasks={[
+          {
+            id: 'subtask-l8',
+            name: 'Level 8 child',
+            priority_name: 'High',
+            priority_color: '#ff7875',
+            status_name: 'To Do',
+            status_color: '#cccccc',
+            sub_tasks_count: 1,
+            names: [],
+          } as any,
+        ]}
+        loadingSubTasks={false}
+        refreshSubTasks={vi.fn()}
+        canCreateTask={true}
+        t={(key: string, opts?: any) => opts?.defaultValue ?? key}
+      />
+    );
+
+    const expandL8 = container.querySelector('[data-drawer-subtask-expand="subtask-l8"]');
+    expect(expandL8).not.toBeNull();
+    fireEvent.click(expandL8!);
+
+    await waitFor(() => {
+      expect(screen.getByText('Level 9 child')).toBeInTheDocument();
+    });
+    expect(mockGetSubTasks).toHaveBeenCalledWith('subtask-l8');
+    // Level 9 child (depth 8) must NOT render an expand button even if sub_tasks_count > 0
+    expect(container.querySelector('[data-drawer-subtask-expand="subtask-l9"]')).toBeNull();
   });
 });

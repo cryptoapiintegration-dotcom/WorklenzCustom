@@ -81,20 +81,40 @@ class SessionClient {
   }
 
   async request(path, { method = 'GET', body = null, useCsrf = false } = {}) {
-    const headers = { Accept: 'application/json' };
-    const cookie = this.cookieHeader();
-    if (cookie) headers.Cookie = cookie;
-    if (body !== null) headers['Content-Type'] = 'application/json';
-    if (useCsrf && this.csrfToken) headers['X-CSRF-Token'] = this.csrfToken;
-
     const start = performance.now();
-    const res = await fetch(`${this.baseUrl}${path}`, {
-      method,
-      headers,
-      body: body !== null ? JSON.stringify(body) : undefined,
-      redirect: 'follow',
-    });
-    this.captureCookies(res);
+    let currentUrl = `${this.baseUrl}${path}`;
+    let currentMethod = method;
+    let currentBody = body !== null ? JSON.stringify(body) : undefined;
+    let res = null;
+
+    for (let hop = 0; hop < 8; hop += 1) {
+      const headers = { Accept: 'application/json' };
+      const cookie = this.cookieHeader();
+      if (cookie) headers.Cookie = cookie;
+      if (currentBody !== undefined) headers['Content-Type'] = 'application/json';
+      if (useCsrf && this.csrfToken) headers['X-CSRF-Token'] = this.csrfToken;
+
+      res = await fetch(currentUrl, {
+        method: currentMethod,
+        headers,
+        body: currentBody,
+        redirect: 'manual',
+      });
+      this.captureCookies(res);
+
+      if (res.status >= 300 && res.status < 400) {
+        const location = res.headers.get('location');
+        if (!location) break;
+        currentUrl = new URL(location, currentUrl).toString();
+        if (res.status === 301 || res.status === 302 || res.status === 303) {
+          currentMethod = 'GET';
+          currentBody = undefined;
+        }
+        continue;
+      }
+      break;
+    }
+
     const text = await res.text();
     const durationMs = performance.now() - start;
 
@@ -304,6 +324,44 @@ async function main() {
     }
   );
 
+  // Measure task drawer open (form view model + direct subtasks) for a task with a 9-level chain
+  const drawerRootId = chain1Ids[0];
+  console.log(`Measuring task drawer open for ${drawerRootId} (${ITERATIONS} iterations)...`);
+  const drawerOpenDurations = [];
+  for (let i = 0; i < WARMUP + ITERATIONS; i += 1) {
+    const start = performance.now();
+    const [infoRes, subRes] = await Promise.all([
+      client.request(`/api/v1/tasks/info/${drawerRootId}?project_id=${projectId}`),
+      client.request(`/api/v1/sub-tasks/${drawerRootId}`),
+    ]);
+    const elapsed = performance.now() - start;
+    if (!infoRes.json?.done || !subRes.json?.done || !Array.isArray(subRes.json?.body)) {
+      throw new Error(`Unexpected drawer open response`);
+    }
+    if (i >= WARMUP) {
+      drawerOpenDurations.push(elapsed);
+    }
+  }
+  const drawerOpen = summarize(drawerOpenDurations);
+
+  // Measure lazy drawer expansion per level (GET /api/v1/sub-tasks/:parentId)
+  const drawerExpandByLevel = {};
+  for (let level = 1; level <= 8; level += 1) {
+    const parentId = chain1Ids[level - 1];
+    console.log(`Measuring drawer expand L${level} -> L${level + 1} (sub-tasks/${parentId})...`);
+    drawerExpandByLevel[`L${level}_to_L${level + 1}`] = await measureEndpoint(
+      client,
+      `/api/v1/sub-tasks/${parentId}`,
+      json => {
+        if (!json?.done || !Array.isArray(json?.body) || json.body.length !== 3) {
+          throw new Error(
+            `Expected 3 drawer subtasks for L${level} (${parentId}), got ${json?.body?.length}`
+          );
+        }
+      }
+    );
+  }
+
   const result = {
     timestamp: new Date().toISOString(),
     baseUrl: BASE_URL,
@@ -315,7 +373,9 @@ async function main() {
     metrics: {
       listOpen,
       homeTasks,
+      drawerOpen,
       expandByLevel,
+      drawerExpandByLevel,
     },
   };
 
@@ -326,6 +386,7 @@ async function main() {
       {
         listOpen: { p50: listOpen.p50Ms, p95: listOpen.p95Ms },
         homeTasks: { p50: homeTasks.p50Ms, p95: homeTasks.p95Ms },
+        drawerOpen: { p50: drawerOpen.p50Ms, p95: drawerOpen.p95Ms },
       },
       null,
       2

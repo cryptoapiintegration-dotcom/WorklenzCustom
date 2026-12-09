@@ -124,7 +124,7 @@ async function expandNineLevelChain(page, chain1Ids) {
       const row = document.querySelector(`[data-task-id="${id}"]`);
       if (!row) return false;
       const btn =
-        row.querySelector('button[aria-label="Expand subtasks"]') ||
+        row.querySelector(`button[data-expand-subtasks="${id}"]`) ||
         row.querySelector('button[aria-expanded="false"]') ||
         row.querySelector('button');
       if (!btn) return false;
@@ -144,9 +144,7 @@ async function expandNineLevelChain(page, chain1Ids) {
   const level9Checks = await page.evaluate(id => {
     const row = document.querySelector(`[data-task-id="${id}"]`);
     if (!row) return { exists: false };
-    const expandBtn = row.querySelector(
-      'button[aria-label="Expand subtasks"], button[aria-label="Collapse subtasks"]'
-    );
+    const expandBtn = row.querySelector(`button[data-expand-subtasks="${id}"]`);
     return {
       exists: true,
       hasExpandButton: Boolean(expandBtn),
@@ -209,13 +207,14 @@ async function verifyUiAndCapture(browser, projectId, chain1Ids) {
     await saveRenderedHtml(page, join(HTML_DIR, 'task-list-light.html'));
     uiSummary.captures.taskListLight = await captureWidths(page, 'task-list-light', SCREENSHOTS_DIR);
 
-    // 2) Open Level 9 task in the Task Drawer and verify editing + no add-subtask button
+    // 2) Open Level 1 task in the Task Drawer, expand the 9-level subtask tree inside SubTaskTable,
+    //    capture 8 Hallmark widths, then click Level 9 to open it and verify no add-subtask button.
     await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
     await sleep(250);
-    const level9Id = chain1Ids[8];
+    const level1Id = chain1Ids[0];
     await page.evaluate(id => {
       const row = document.querySelector(`[data-task-id="${id}"]`);
-      if (!row) throw new Error(`Level 9 row ${id} missing`);
+      if (!row) throw new Error(`Level 1 row ${id} missing`);
       const openBtn = Array.from(row.querySelectorAll('button')).find(b =>
         /open/i.test(b.textContent || '')
       );
@@ -224,9 +223,66 @@ async function verifyUiAndCapture(browser, projectId, chain1Ids) {
       } else {
         row.click();
       }
-    }, level9Id);
+    }, level1Id);
 
     await page.waitForSelector('.ant-drawer-content', { timeout: 20000 });
+    // Expand L2 -> L3 -> ... -> L9 inside drawer SubTaskTable
+    for (let level = 2; level <= 8; level += 1) {
+      const parentSubtaskId = chain1Ids[level - 1];
+      const nextSubtaskId = chain1Ids[level];
+      await page.waitForSelector(`[data-drawer-subtask-expand="${parentSubtaskId}"]`, {
+        timeout: 20000,
+      });
+      await page.evaluate(id => {
+        const btn = document.querySelector(`[data-drawer-subtask-expand="${id}"]`);
+        if (!btn) throw new Error(`Drawer expand button missing for ${id}`);
+        btn.click();
+      }, parentSubtaskId);
+      await page.waitForSelector(`[data-drawer-subtask-id="${nextSubtaskId}"]`, {
+        timeout: 20000,
+      });
+    }
+
+    const level9Id = chain1Ids[8];
+    const drawerTreeCheck = await page.evaluate(id => {
+      const row = document.querySelector(`[data-drawer-subtask-id="${id}"]`);
+      const expandBtn = document.querySelector(`[data-drawer-subtask-expand="${id}"]`);
+      return {
+        level9VisibleInTree: Boolean(row),
+        level9DepthAttr: row?.getAttribute('data-drawer-subtask-depth') || null,
+        level9HasExpandButton: Boolean(expandBtn),
+      };
+    }, level9Id);
+
+    if (!drawerTreeCheck.level9VisibleInTree || drawerTreeCheck.level9HasExpandButton) {
+      throw new Error(`Drawer 9-level tree verification failed: ${JSON.stringify(drawerTreeCheck)}`);
+    }
+    uiSummary.drawerTreeCheck = drawerTreeCheck;
+
+    await sleep(400);
+    await saveRenderedHtml(page, join(HTML_DIR, 'task-drawer-tree-9-levels.html'));
+    uiSummary.captures.taskDrawerTree9Levels = await captureWidths(
+      page,
+      'task-drawer-tree-9-levels',
+      SCREENSHOTS_DIR
+    );
+
+    // Click Level 9 inside the drawer tree to open Level 9 task in the drawer
+    await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
+    await sleep(250);
+    await page.evaluate(id => {
+      const row = document.querySelector(`[data-drawer-subtask-id="${id}"]`);
+      if (!row) throw new Error(`Level 9 drawer tree row ${id} missing`);
+      row.click();
+    }, level9Id);
+
+    await page.waitForFunction(
+      () => {
+        const drawer = document.querySelector('.ant-drawer-content');
+        return Boolean(drawer && (drawer.textContent || '').includes('Chain 01 - L9 - 1'));
+      },
+      { timeout: 20000 }
+    );
     await sleep(1500); // allow hierarchy breadcrumb to finish loading all 8 ancestors
 
     const drawerCheck = await page.evaluate(() => {

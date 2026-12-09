@@ -248,11 +248,11 @@ export const TitleColumn: React.FC<TitleColumnProps> = memo(
               {depth < MAX_TASK_LEVELS - 1 && (
                 <button
                   type="button"
-                  aria-label={
-                    task.show_sub_tasks
-                      ? t('collapseSubtasks', { defaultValue: 'Collapse subtasks' })
-                      : t('expandSubtasks', { defaultValue: 'Expand subtasks' })
-                  }
+                  data-expand-subtasks={task.id}
+                  aria-label={t('indicators.tooltips.subtasks_plural', {
+                    count: task.sub_tasks_count ?? 0,
+                    defaultValue: 'Subtasks',
+                  })}
                   aria-expanded={!!task.show_sub_tasks}
                   onClick={handleToggleExpansion}
                   className={`flex h-4 w-4 items-center justify-center rounded-sm text-xs mr-1 hover:border hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 motion-safe:hover:scale-110 transition-colors motion-reduce:transition-none duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex-shrink-0 ${

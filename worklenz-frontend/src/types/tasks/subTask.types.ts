@@ -16,4 +16,5 @@ export interface ISubTask extends IProjectTask {
   min?: number;
   max?: number;
   color_code?: string;
+  sub_tasks_count?: number;
 }
