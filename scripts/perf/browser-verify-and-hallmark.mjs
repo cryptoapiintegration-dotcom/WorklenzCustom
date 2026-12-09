@@ -742,7 +742,8 @@ async function captureHallmarkStates(context, projectUrl, chain1Ids, emptyTopTas
       await page.screenshot({ path: join(screenshotsDir, 'state-focus-list-1440w.png'), fullPage: false });
       captured.push('state-focus-list-1440w.png');
 
-      // Open seeded empty top-level task by deterministic ID (fail if missing)
+      // Expand Chain 01 - L1 so Chain 01 - L2 - 2 (0 subtasks, always above the fold) is in DOM
+      await page.click(expandSel);
       await openTaskDrawerForRow(page, emptyTopTaskId);
       await page.waitForSelector('.ant-drawer-content button[aria-label*="Add new sub task" i]', {
         timeout: 15000,
