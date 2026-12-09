@@ -190,7 +190,7 @@ const SortableSubtaskRow = ({
           alignItems: 'center',
           gap: 6,
           minWidth: 0,
-          paddingLeft: treeLevel * 10,
+          paddingLeft: `calc(${treeLevel} * var(--subtask-indent-step, 10px))`,
         }}
       >
         {canExpand ? (
@@ -430,6 +430,8 @@ const SubTaskTable = ({
   const resolvedHierarchyDepth = typeof taskHierarchyDepth === 'number' ? taskHierarchyDepth : null;
   // Fail closed when hierarchy depth is still loading or unknown so level 9 cannot create level 10.
   const isAtMaxDepth = resolvedHierarchyDepth === null || resolvedHierarchyDepth >= MAX_TASK_LEVELS - 1;
+  const isConfirmedAtMaxDepth =
+    resolvedHierarchyDepth !== null && resolvedHierarchyDepth >= MAX_TASK_LEVELS - 1;
   const currentSession = getUserSession();
   const { projectView } = useTabSearchParam();
   const dispatch = useAppDispatch();
@@ -933,6 +935,22 @@ const SubTaskTable = ({
               defaultValue: '+ Add new sub task',
             })}
           </Button>
+        ) : isConfirmedAtMaxDepth ? (
+          <div
+            data-drawer-max-depth-hint="true"
+            style={{
+              fontSize: 12,
+              color: token.colorTextSecondary,
+              padding: '4px 0',
+            }}
+          >
+            {typeof t === 'function'
+              ? t('taskInfoTab.subTasks.maxDepthReached', {
+                  count: MAX_TASK_LEVELS,
+                  defaultValue: `Maximum nesting depth (${MAX_TASK_LEVELS} levels) reached`,
+                })
+              : `Maximum nesting depth (${MAX_TASK_LEVELS} levels) reached`}
+          </div>
         ) : null}
       </Flex>
     </Flex>

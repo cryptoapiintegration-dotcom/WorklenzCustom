@@ -118,7 +118,8 @@
       "confirmDeleteYes": "是",
       "confirmDeleteNo": "否",
       "deleteSubTask": "删除子任务",
-      "loadError": "无法加载子任务"
+      "loadError": "无法加载子任务",
+      "maxDepthReached": "已达到最大嵌套深度（{{count}} 级）"
     },
     "dependencies": {
       "title": "依赖项",

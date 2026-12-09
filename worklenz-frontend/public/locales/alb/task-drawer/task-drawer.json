@@ -118,7 +118,8 @@
       "confirmDeleteYes": "Po",
       "confirmDeleteNo": "Jo",
       "deleteSubTask": "Fshi nëndetyrën",
-      "loadError": "Dështoi ngarkimi i nëndetyrave"
+      "loadError": "Dështoi ngarkimi i nëndetyrave",
+      "maxDepthReached": "U arrit thellësia maksimale e ndërthurjes ({{count}} nivele)"
     },
     "dependencies": {
       "title": "Varësitë",

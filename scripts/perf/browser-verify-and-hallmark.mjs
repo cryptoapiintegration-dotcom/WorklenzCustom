@@ -731,7 +731,7 @@ async function captureHallmarkStates(context, projectUrl, chain1Ids, emptyLeafTa
       await page.goto(projectUrl, { waitUntil: 'networkidle2', timeout: 60000 });
       await dismissCookieBanner(page);
 
-      // Focus ring on list expand button (keyboard focus)
+      // Focus ring on list expand button (keyboard focus, dark theme)
       const expandSel = `button[data-expand-subtasks="${chain1Ids[0]}"]`;
       await page.waitForSelector(expandSel, { timeout: 20000 });
       await page.evaluate(sel => {
@@ -741,6 +741,25 @@ async function captureHallmarkStates(context, projectUrl, chain1Ids, emptyLeafTa
       await sleep(200);
       await page.screenshot({ path: join(screenshotsDir, 'state-focus-list-1440w.png'), fullPage: false });
       captured.push('state-focus-list-1440w.png');
+
+      // Focus ring on list expand button (light theme)
+      await page.evaluate(() => localStorage.setItem('theme', 'light'));
+      await page.goto(projectUrl, { waitUntil: 'networkidle2', timeout: 60000 });
+      await dismissCookieBanner(page);
+      await page.waitForSelector(expandSel, { timeout: 20000 });
+      await page.evaluate(sel => {
+        const btn = document.querySelector(sel);
+        if (btn) btn.focus();
+      }, expandSel);
+      await sleep(200);
+      await page.screenshot({ path: join(screenshotsDir, 'state-focus-list-light-1440w.png'), fullPage: false });
+      captured.push('state-focus-list-light-1440w.png');
+
+      // Restore dark theme before continuing
+      await page.evaluate(() => localStorage.setItem('theme', 'dark'));
+      await page.goto(projectUrl, { waitUntil: 'networkidle2', timeout: 60000 });
+      await dismissCookieBanner(page);
+      await page.waitForSelector(expandSel, { timeout: 20000 });
 
       // Expand Chain 01 - L1 so Chain 01 - L2 - 2 (0 subtasks, always above the fold) is in DOM
       await page.click(expandSel);
@@ -826,13 +845,32 @@ async function captureHallmarkStates(context, projectUrl, chain1Ids, emptyLeafTa
       await page.screenshot({ path: join(screenshotsDir, 'state-drawer-loading-1440w.png'), fullPage: false });
       captured.push('state-drawer-loading-1440w.png');
 
-      // Release with 500 so error state renders immediately
+      // Release with 500 so error state renders immediately (dark theme)
       mode = 'error';
       if (releaseLoading) releaseLoading();
       await page.waitForSelector(`[data-drawer-subtask-error="${chain1Ids[1]}"]`, { timeout: 10000 });
       await sleep(150);
       await page.screenshot({ path: join(screenshotsDir, 'state-drawer-error-1440w.png'), fullPage: false });
       captured.push('state-drawer-error-1440w.png');
+
+      // Capture drawer error state in light theme as well
+      await page.evaluate(() => localStorage.setItem('theme', 'light'));
+      await page.goto(projectUrl, { waitUntil: 'networkidle2', timeout: 60000 });
+      await dismissCookieBanner(page);
+      await openTaskDrawerForRow(page, chain1Ids[0]);
+      await page.waitForSelector(l2ExpandSel, { timeout: 20000 });
+      await page.click(l2ExpandSel);
+      await page.waitForSelector(`[data-drawer-subtask-error="${chain1Ids[1]}"]`, { timeout: 10000 });
+      await page.evaluate(sel => {
+        const el = document.querySelector(sel);
+        if (el) el.scrollIntoView({ block: 'center' });
+      }, `[data-drawer-subtask-error="${chain1Ids[1]}"]`);
+      await sleep(150);
+      await page.screenshot({ path: join(screenshotsDir, 'state-drawer-error-light-1440w.png'), fullPage: false });
+      captured.push('state-drawer-error-light-1440w.png');
+
+      // Restore dark theme
+      await page.evaluate(() => localStorage.setItem('theme', 'dark'));
     } finally {
       await page.close();
     }
@@ -1126,6 +1164,21 @@ async function verifyUiAndCapture(context, baseUrl, projectId, chain1Ids, archiv
         );
       }
     );
+
+    // Also capture Level 9 drawer in dark theme (max-depth hint check in both themes)
+    await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
+    await sleep(200);
+    await openTaskDrawerForRow(page, chain1Ids[8]);
+    await page.waitForSelector('[data-drawer-max-depth-hint="true"]', { timeout: 20000 });
+    await page.evaluate(() => {
+      const sec = document.querySelector('[data-drawer-subtasks-section="true"]');
+      if (sec) sec.scrollIntoView({ block: 'center' });
+    });
+    await sleep(200);
+    await page.screenshot({
+      path: join(SCREENSHOTS_DIR, 'task-drawer-l9-dark-1440w.png'),
+      fullPage: false,
+    });
     await page.close();
   }
 

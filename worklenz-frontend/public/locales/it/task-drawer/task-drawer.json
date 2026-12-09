@@ -118,7 +118,8 @@
       "confirmDeleteYes": "Sì",
       "confirmDeleteNo": "No",
       "deleteSubTask": "Elimina attività secondaria",
-      "loadError": "Impossibile caricare le sottoattività"
+      "loadError": "Impossibile caricare le sottoattività",
+      "maxDepthReached": "Profondità massima di nidificazione ({{count}} livelli) raggiunta"
     },
     "dependencies": {
       "title": "Dipendenze",

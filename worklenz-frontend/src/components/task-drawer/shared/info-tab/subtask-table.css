@@ -10,10 +10,33 @@
 
 /* Sortable subtask row */
 .subtask-list {
+  --subtask-indent-step: 10px;
   display: flex;
   flex-direction: column;
   gap: 2px;
   overflow-x: auto;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(140, 140, 140, 0.45) transparent;
+}
+
+.subtask-list::-webkit-scrollbar {
+  height: 6px;
+}
+
+.subtask-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.subtask-list::-webkit-scrollbar-thumb {
+  background: rgba(140, 140, 140, 0.45);
+  border-radius: 3px;
+}
+
+@media (max-width: 480px) {
+  .subtask-list {
+    --subtask-indent-step: 6px;
+  }
 }
 
 .subtask-row {

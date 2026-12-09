@@ -192,6 +192,7 @@ describe('SubTaskTable', () => {
     );
 
     expect(screen.queryByRole('button', { name: /add new sub task/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/maximum nesting depth \(9 levels\) reached/i)).toBeInTheDocument();
   });
 
   it('lazily expands nested subtasks in a tree up to level 9 and hides expand on level 9', async () => {
@@ -260,6 +261,7 @@ describe('SubTaskTable', () => {
     );
 
     expect(screen.queryByRole('button', { name: /add new sub task/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/maximum nesting depth/i)).not.toBeInTheDocument();
   });
 
   it('decrements parent sub_tasks_count and collapses expand control when deleting last nested child', async () => {
