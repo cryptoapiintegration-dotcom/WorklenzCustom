@@ -36,7 +36,7 @@ BEGIN
   SELECT id INTO v_status_id
   FROM task_statuses
   WHERE project_id = v_project_id
-  ORDER BY sort_order ASC, created_at ASC
+  ORDER BY sort_order ASC, id ASC
   LIMIT 1;
 
   IF v_status_id IS NULL THEN
