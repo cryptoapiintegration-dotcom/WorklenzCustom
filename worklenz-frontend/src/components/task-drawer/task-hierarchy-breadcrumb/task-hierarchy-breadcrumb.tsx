@@ -150,7 +150,15 @@ const TaskHierarchyBreadcrumb: React.FC<TaskHierarchyBreadcrumbProps> = ({
     const decodedProjectName = decodeHtmlEntities(projectName);
     parts.push(
       <Tooltip key="project" title={decodedProjectName.length > 30 ? decodedProjectName : ''} trigger="hover">
-        <Typography.Text style={{ color: mutedColor, fontSize: '12px', fontWeight: 400 }}>
+        <Typography.Text
+          style={{
+            color: mutedColor,
+            fontSize: '12px',
+            fontWeight: 400,
+            whiteSpace: 'nowrap',
+            flexShrink: 0,
+          }}
+        >
           {truncateText(decodedProjectName, 30)}
         </Typography.Text>
       </Tooltip>
@@ -171,6 +179,8 @@ const TaskHierarchyBreadcrumb: React.FC<TaskHierarchyBreadcrumbProps> = ({
               fontSize: '12px',
               fontWeight: 400,
               cursor: 'pointer',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
             }}
           >
             {truncated}
@@ -190,11 +200,29 @@ const TaskHierarchyBreadcrumb: React.FC<TaskHierarchyBreadcrumbProps> = ({
           {t('taskHeader.loadingHierarchy', 'Loading...')}
         </Typography.Text>
       ) : (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'nowrap', overflow: 'hidden' }}>
+        <div
+          className="task-hierarchy-breadcrumb-track"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+            flexWrap: 'nowrap',
+            overflowX: 'auto',
+            maxWidth: '100%',
+            scrollbarWidth: 'none',
+          }}
+        >
           {parts.map((part, index) => (
             <React.Fragment key={index}>
               {index > 0 && (
-                <Typography.Text style={{ color: separatorColor, fontSize: '12px', userSelect: 'none' }}>
+                <Typography.Text
+                  style={{
+                    color: separatorColor,
+                    fontSize: '12px',
+                    userSelect: 'none',
+                    flexShrink: 0,
+                  }}
+                >
                   /
                 </Typography.Text>
               )}

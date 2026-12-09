@@ -325,4 +325,38 @@ describe('SubTaskTable', () => {
       expect(container.querySelector('[data-drawer-subtask-expand="subtask-l2"]')).toBeNull();
     });
   });
+
+  it('shows inline error with retry button when lazy nested subtask fetch fails', async () => {
+    mockTaskDrawerState.taskHierarchyDepth = 0;
+    mockGetSubTasks.mockRejectedValueOnce(new Error('Network error'));
+
+    const { container } = render(
+      <SubTaskTable
+        subTasks={[
+          {
+            id: 'subtask-err',
+            name: 'Parent with failing children',
+            priority_name: 'High',
+            priority_color: '#ff7875',
+            status_name: 'To Do',
+            status_color: '#cccccc',
+            sub_tasks_count: 1,
+            names: [],
+          } as any,
+        ]}
+        loadingSubTasks={false}
+        refreshSubTasks={vi.fn()}
+        canCreateTask={true}
+        t={(key: string, opts?: any) => opts?.defaultValue ?? key}
+      />
+    );
+
+    const expandBtn = container.querySelector('[data-drawer-subtask-expand="subtask-err"]');
+    expect(expandBtn).not.toBeNull();
+    fireEvent.click(expandBtn!);
+
+    await waitFor(() => {
+      expect(container.querySelector('[data-drawer-subtask-error="subtask-err"]')).not.toBeNull();
+    });
+  });
 });

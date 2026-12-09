@@ -142,7 +142,8 @@ const SortableSubtaskRow = ({
     transition,
     opacity: isDragging ? 0.4 : 1,
     display: 'grid',
-    gridTemplateColumns: '32px minmax(140px, 1fr) 80px 80px 100px 48px 72px',
+    gridTemplateColumns: '32px minmax(240px, 1fr) 80px 80px 100px 48px 72px',
+    minWidth: 660,
     alignItems: 'center',
     gap: 8,
     padding: '4px 8px',
@@ -189,7 +190,7 @@ const SortableSubtaskRow = ({
           alignItems: 'center',
           gap: 6,
           minWidth: 0,
-          paddingLeft: treeLevel * 12,
+          paddingLeft: treeLevel * 10,
         }}
       >
         {canExpand ? (
@@ -227,18 +228,21 @@ const SortableSubtaskRow = ({
           <span style={{ display: 'inline-block', width: 16, flexShrink: 0 }} aria-hidden="true" />
         )}
 
-        <span
-          style={{
-            fontSize: 13,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-            minWidth: 0,
-            flex: 1,
-          }}
-        >
-          {decodeHtmlEntities(subtask.name)}
-        </span>
+        <Tooltip title={decodeHtmlEntities(subtask.name)} placement="topLeft">
+          <span
+            title={decodeHtmlEntities(subtask.name)}
+            style={{
+              fontSize: 13,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              minWidth: 0,
+              flex: 1,
+            }}
+          >
+            {decodeHtmlEntities(subtask.name)}
+          </span>
+        </Tooltip>
 
         {canExpand && (
           <span
@@ -410,6 +414,7 @@ const SubTaskTable = ({
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [childrenByParentId, setChildrenByParentId] = useState<Record<string, ISubTask[]>>({});
   const [loadingByParentId, setLoadingByParentId] = useState<Record<string, boolean>>({});
+  const [errorByParentId, setErrorByParentId] = useState<Record<string, boolean>>({});
 
   // Ref-based flag: true while we are waiting for the ack to our own drag emit.
   // Using a ref avoids stale closures in the socket listener without causing
@@ -439,7 +444,26 @@ const SubTaskTable = ({
     setExpandedIds({});
     setChildrenByParentId({});
     setLoadingByParentId({});
+    setErrorByParentId({});
   }, [selectedTaskId]);
+
+  const fetchNestedSubtasks = useCallback(async (subtaskId: string) => {
+    setLoadingByParentId(prev => ({ ...prev, [subtaskId]: true }));
+    setErrorByParentId(prev => ({ ...prev, [subtaskId]: false }));
+    try {
+      const res = await subTasksApiService.getSubTasks(subtaskId);
+      if (res?.done && Array.isArray(res.body)) {
+        setChildrenByParentId(prev => ({ ...prev, [subtaskId]: res.body }));
+      } else {
+        setErrorByParentId(prev => ({ ...prev, [subtaskId]: true }));
+      }
+    } catch (error) {
+      logger.error('Error fetching nested subtasks in drawer:', error);
+      setErrorByParentId(prev => ({ ...prev, [subtaskId]: true }));
+    } finally {
+      setLoadingByParentId(prev => ({ ...prev, [subtaskId]: false }));
+    }
+  }, []);
 
   const handleToggleExpand = useCallback(
     async (subtaskId: string) => {
@@ -450,22 +474,13 @@ const SubTaskTable = ({
       }
 
       setExpandedIds(prev => ({ ...prev, [subtaskId]: true }));
-      if (subtaskId in childrenByParentId || loadingByParentId[subtaskId]) {
+      if ((subtaskId in childrenByParentId && !errorByParentId[subtaskId]) || loadingByParentId[subtaskId]) {
         return;
       }
 
-      setLoadingByParentId(prev => ({ ...prev, [subtaskId]: true }));
-      try {
-        const res = await subTasksApiService.getSubTasks(subtaskId);
-        const rows = res?.done && Array.isArray(res.body) ? res.body : [];
-        setChildrenByParentId(prev => ({ ...prev, [subtaskId]: rows }));
-      } catch (error) {
-        logger.error('Error fetching nested subtasks in drawer:', error);
-      } finally {
-        setLoadingByParentId(prev => ({ ...prev, [subtaskId]: false }));
-      }
+      await fetchNestedSubtasks(subtaskId);
     },
-    [expandedIds, childrenByParentId, loadingByParentId]
+    [expandedIds, childrenByParentId, errorByParentId, loadingByParentId, fetchNestedSubtasks]
   );
 
   useEffect(() => {
@@ -750,6 +765,7 @@ const SubTaskTable = ({
     const nodeId = subtask.id ?? '';
     const isExpanded = Boolean(nodeId && expandedIds[nodeId]);
     const isLoadingChildren = Boolean(nodeId && loadingByParentId[nodeId]);
+    const hasError = Boolean(nodeId && errorByParentId[nodeId]);
     const children = nodeId ? childrenByParentId[nodeId] || [] : [];
 
     return (
@@ -768,7 +784,33 @@ const SubTaskTable = ({
           isLoadingChildren={isLoadingChildren}
           onToggleExpand={handleToggleExpand}
         />
+        {isExpanded && hasError && nodeId && (
+          <div
+            data-drawer-subtask-error={nodeId}
+            role="alert"
+            style={{
+              padding: `4px 8px 4px ${48 + treeLevel * 10}px`,
+              fontSize: 12,
+              color: token.colorError,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            <Button
+              type="link"
+              size="small"
+              style={{ padding: 0, height: 'auto', fontSize: 12 }}
+              onClick={() => fetchNestedSubtasks(nodeId)}
+            >
+              {typeof t === 'function'
+                ? t('taskInfoTab.subTasks.refreshSubTasks', { defaultValue: 'Refresh Sub Tasks' })
+                : 'Refresh Sub Tasks'}
+            </Button>
+          </div>
+        )}
         {isExpanded &&
+          !hasError &&
           absoluteDepth < MAX_TASK_LEVELS - 1 &&
           children.map(child => renderSubtaskNode(child, treeLevel + 1, nodeId || undefined))}
       </div>
@@ -776,7 +818,7 @@ const SubTaskTable = ({
   };
 
   return (
-    <Flex vertical gap={12}>
+    <Flex vertical gap={12} data-drawer-subtasks-section="true">
       <Flex vertical gap={6}>
         {localSubTasks.length > 0 && (
           <DndContext

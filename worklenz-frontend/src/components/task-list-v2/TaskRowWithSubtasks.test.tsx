@@ -117,10 +117,13 @@ describe('TaskRowWithSubtasks 9-level hierarchy', () => {
     expect(screen.getByTestId('task-row-level-9')).toHaveAttribute('data-depth', '8');
     expect(screen.getByRole('button', { name: /addSubTaskText/i })).toBeInTheDocument();
 
-    // Level 9 wrapper (depth 8 -> palette slot 2) cycles the existing 3-level palette
-    const wrapper = container.querySelector('.subtask-row-wrapper');
-    expect(wrapper?.className).toContain('tl-subtask-bg-2');
-    expect(wrapper?.className).toContain('border-violet-400');
+    // Level 8 (depth 7 -> palette slot 1) and Level 9 (depth 8 -> palette slot 2) render flat
+    // without nested wrappers so table columns stay aligned with the header.
+    const wrappers = container.querySelectorAll('.subtask-row-wrapper');
+    expect(wrappers).toHaveLength(2);
+    expect(wrappers[0].querySelector('.subtask-row-wrapper')).toBeNull();
+    expect(wrappers[1].className).toContain('tl-subtask-bg-2');
+    expect(wrappers[1].querySelector('.bg-violet-400')).not.toBeNull();
   });
 
   it('hides the add subtask row and does not render children at level 9 (depth 8)', () => {

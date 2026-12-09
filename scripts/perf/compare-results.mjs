@@ -106,9 +106,13 @@ if (ui) {
     : 0;
   const archivedCount = ui.archivedUiChain?.visibleLevels ?? 0;
   const overflowFailures = Array.isArray(ui.overflowFailures) ? ui.overflowFailures.length : 0;
+  const createL9 = ui.createSubtaskL8ToL9;
   lines.push('### UI Verification Summary');
   lines.push('');
   lines.push(`- Levels L1–L9 opened in drawer, name & status edited and persisted: **${editedCount}/9**`);
+  lines.push(
+    `- Create L8 -> L9 subtask via UI: table **${createL9?.viaTable ? 'PASS' : 'FAIL'}**, drawer **${createL9?.viaDrawer ? 'PASS' : 'FAIL'}**`
+  );
   lines.push(`- Archived 9-level chain visible in UI archived mode: **${archivedCount}/9**`);
   lines.push(`- Horizontal overflow across 8 Hallmark widths (4 screens): **${overflowFailures} failures**`);
   lines.push('');

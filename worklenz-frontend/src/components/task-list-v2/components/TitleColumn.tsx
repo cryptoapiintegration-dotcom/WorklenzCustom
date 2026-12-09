@@ -245,7 +245,7 @@ export const TitleColumn: React.FC<TitleColumnProps> = memo(
 
     return (
       <div
-        className="flex items-center group/row pl-1 border-r border-b border-t border-gray-200 dark:border-gray-700 overflow-hidden transition-colors hover:bg-black/5 dark:hover:bg-white/5"
+        className="relative flex items-center group/row pl-1 pr-2 border-r border-b border-t border-gray-200 dark:border-gray-700 overflow-hidden transition-colors hover:bg-black/5 dark:hover:bg-white/5"
         style={{ width, height: '40px', minHeight: '40px' }}
         onClick={() => {
           if (showTaskDrawer && !editTaskName && !task.is_parent_container) {
@@ -269,7 +269,7 @@ export const TitleColumn: React.FC<TitleColumnProps> = memo(
               {isSubtask && <div className="w-2 flex-shrink-0" />}
 
               {Array.from({ length: depth }).map((_, i) => (
-                <div key={i} className="w-4 flex-shrink-0" />
+                <div key={i} className="w-2 sm:w-4 flex-shrink-0" />
               ))}
 
               {depth < MAX_TASK_LEVELS - 1 && (
@@ -463,9 +463,9 @@ export const TitleColumn: React.FC<TitleColumnProps> = memo(
 
             </div>{/* end flex items-center flex-1 */}
 
-            {/* Open button - inline so it pushes task name, not overlaps it */}
+            {/* Open button - overlay on hover/focus so it never steals width from deep task titles at rest */}
             <button
-              className="pointer-events-none group-hover/row:pointer-events-auto focus-visible:pointer-events-auto opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 px-3 py-1.5 text-xs text-gray-600 dark:text-gray-300 hover:text-gray-800 dark:hover:text-gray-100 hover:bg-black/5 dark:hover:bg-white/10 border border-solid border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 cursor-pointer rounded-md shadow-sm hover:shadow-md flex items-center gap-1 flex-shrink-0 mr-2"
+              className="absolute right-2 top-1/2 -translate-y-1/2 z-10 pointer-events-none group-hover/row:pointer-events-auto focus-visible:pointer-events-auto opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 px-3 py-1.5 text-xs text-gray-600 dark:text-gray-300 hover:text-gray-800 dark:hover:text-gray-100 hover:bg-black/5 dark:hover:bg-white/10 border border-solid border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 cursor-pointer rounded-md shadow-sm hover:shadow-md flex items-center gap-1 flex-shrink-0"
               onClick={e => {
                 e.stopPropagation();
                 handleOpenTaskInDrawer();

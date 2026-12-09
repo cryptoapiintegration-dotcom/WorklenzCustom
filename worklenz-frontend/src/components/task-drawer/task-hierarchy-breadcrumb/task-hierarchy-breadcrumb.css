@@ -1,5 +1,11 @@
 .task-hierarchy-breadcrumb {
   margin-bottom: 4px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.task-hierarchy-breadcrumb-track::-webkit-scrollbar {
+  display: none;
 }
 
 .task-hierarchy-breadcrumb .ant-breadcrumb {

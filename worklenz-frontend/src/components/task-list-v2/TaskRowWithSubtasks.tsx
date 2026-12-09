@@ -167,7 +167,7 @@ const AddSubtaskRow: React.FC<AddSubtaskRowProps> = memo(
                 <div className="flex items-center w-full h-full">
                   <div className="w-2" />
                   {Array.from({ length: depth }).map((_, i) => (
-                    <div key={i} className="w-4 flex-shrink-0" />
+                    <div key={i} className="w-2 sm:w-4 flex-shrink-0" />
                   ))}
                   <div className="w-1" />
 
@@ -175,6 +175,7 @@ const AddSubtaskRow: React.FC<AddSubtaskRowProps> = memo(
                     !isAdding ? (
                       <button
                         type="button"
+                        data-add-subtask-parent={parentTaskId}
                         onClick={() => {
                           if (onActivate) {
                             onActivate();
@@ -259,16 +260,16 @@ const getSubtaskBackgroundColor = (depth: number) => {
   }
 };
 
-const getBorderColor = (depth: number) => {
+const getAccentStripeColor = (depth: number) => {
   switch (getSubtaskPaletteIndex(depth)) {
     case 1:
-      return 'border-blue-300 dark:border-blue-600';
+      return 'bg-blue-300 dark:bg-blue-600';
     case 2:
-      return 'border-violet-400 dark:border-violet-500';
+      return 'bg-violet-400 dark:bg-violet-500';
     case 3:
-      return 'border-purple-400 dark:border-purple-500';
+      return 'bg-purple-400 dark:bg-purple-500';
     default:
-      return 'border-blue-300 dark:border-blue-600';
+      return 'bg-blue-300 dark:bg-blue-600';
   }
 };
 
@@ -408,21 +409,35 @@ const TaskRowWithSubtasks: React.FC<TaskRowWithSubtasksProps> = memo(
 
     const canHaveSubtasks = effectiveDepth < maxDepth;
 
+    const mainRow = (
+      <TaskRow
+        taskId={taskId}
+        projectId={projectId}
+        visibleColumns={visibleColumns}
+        isFirstInGroup={isFirstInGroup}
+        updateTaskCustomColumnValue={updateTaskCustomColumnValue}
+        isSubtask={depth > 0}
+        depth={depth}
+        canCreateTask={canCreateTask}
+        enableSubtaskDnd={enableSubtaskDnd}
+        isGuest={isGuest}
+      />
+    );
+
     return (
       <>
-        {/* Main task row */}
-        <TaskRow
-          taskId={taskId}
-          projectId={projectId}
-          visibleColumns={visibleColumns}
-          isFirstInGroup={isFirstInGroup}
-          updateTaskCustomColumnValue={updateTaskCustomColumnValue}
-          isSubtask={depth > 0}
-          depth={depth}
-          canCreateTask={canCreateTask}
-          enableSubtaskDnd={enableSubtaskDnd}
-          isGuest={isGuest}
-        />
+        {/* Main task row (flat wrapper for depth > 0 so columns never shift right relative to table header) */}
+        {depth > 0 ? (
+          <div className={`subtask-row-wrapper relative ${getSubtaskBackgroundColor(depth)}`}>
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute left-0 top-0 bottom-0 z-10 w-1 ${getAccentStripeColor(depth)}`}
+            />
+            {mainRow}
+          </div>
+        ) : (
+          mainRow
+        )}
 
         {/* Subtasks and add subtask row when expanded */}
         {canHaveSubtasks && task.show_sub_tasks && (
@@ -434,25 +449,21 @@ const TaskRowWithSubtasks: React.FC<TaskRowWithSubtasksProps> = memo(
               </>
             )}
 
-            {/* Subtasks participate in the outer task-list DndContext for reorder + move-to-parent */}
+            {/* Subtasks render flat so borders never nest or offset columns */}
             {!isLoadingSubtasks &&
               filteredSubtasks.map((subtask: Task) => (
-                <div
+                <TaskRowWithSubtasks
                   key={subtask.id}
-                  className={`subtask-row-wrapper ${getSubtaskBackgroundColor(effectiveDepth + 1)} border-l-4 ${getBorderColor(effectiveDepth + 1)}`}
-                >
-                  <TaskRowWithSubtasks
-                    taskId={subtask.id}
-                    projectId={projectId}
-                    visibleColumns={visibleColumns}
-                    updateTaskCustomColumnValue={updateTaskCustomColumnValue}
-                    depth={effectiveDepth + 1}
-                    maxDepth={maxDepth}
-                    canCreateTask={canCreateTask}
-                    enableSubtaskDnd={true}
-                    isGuest={isGuest}
-                  />
-                </div>
+                  taskId={subtask.id}
+                  projectId={projectId}
+                  visibleColumns={visibleColumns}
+                  updateTaskCustomColumnValue={updateTaskCustomColumnValue}
+                  depth={effectiveDepth + 1}
+                  maxDepth={maxDepth}
+                  canCreateTask={canCreateTask}
+                  enableSubtaskDnd={true}
+                  isGuest={isGuest}
+                />
               ))}
 
             {/* Add subtask row - only show when not loading and task creation is allowed */}
@@ -462,8 +473,12 @@ const TaskRowWithSubtasks: React.FC<TaskRowWithSubtasksProps> = memo(
               !isGuest &&
               !task.assignee_scope_readonly && (
               <div
-                className={`${getSubtaskBackgroundColor(effectiveDepth + 1)} border-l-4 ${getBorderColor(effectiveDepth + 1)}`}
+                className={`relative ${getSubtaskBackgroundColor(effectiveDepth + 1)}`}
               >
+                <div
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute left-0 top-0 bottom-0 z-10 w-1 ${getAccentStripeColor(effectiveDepth + 1)}`}
+                />
                 <AddSubtaskRow
                   parentTaskId={taskId}
                   projectId={projectId}
