@@ -32,9 +32,9 @@
 
 .subtask-list {
   --subtask-indent-step: 16px;
-  --subtask-handle-col: 32px;
-  --subtask-name-min: 300px;
-  --subtask-row-min-width: 776px;
+  --subtask-handle-col: 24px;
+  --subtask-name-min: 0px;
+  --subtask-row-min-width: 0px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -68,7 +68,7 @@
     --subtask-indent-step: 8px;
     --subtask-handle-col: 20px;
     --subtask-name-min: 240px;
-    --subtask-row-min-width: 704px;
+    --subtask-row-min-width: 588px;
   }
 }
 

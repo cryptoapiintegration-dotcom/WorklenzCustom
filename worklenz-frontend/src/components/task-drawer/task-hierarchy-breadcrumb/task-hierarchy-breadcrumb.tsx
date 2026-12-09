@@ -219,7 +219,7 @@ const TaskHierarchyBreadcrumb: React.FC<TaskHierarchyBreadcrumbProps> = ({
         <Tooltip key="collapsed-ancestors" title={hiddenPathTooltip} trigger="hover">
           <Typography.Text
             style={{
-              color: mutedColor,
+              color: linkColor,
               fontSize: '12px',
               fontWeight: 400,
               whiteSpace: 'nowrap',

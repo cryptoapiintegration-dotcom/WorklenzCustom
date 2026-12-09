@@ -143,11 +143,11 @@ const SortableSubtaskRow = ({
     opacity: isDragging ? 0.4 : 1,
     display: 'grid',
     gridTemplateColumns:
-      'var(--subtask-handle-col, 32px) minmax(var(--subtask-name-min, 300px), 1fr) 80px 80px 100px 48px 72px',
-    minWidth: 'var(--subtask-row-min-width, 776px)',
+      'var(--subtask-handle-col, 24px) minmax(var(--subtask-name-min, 0px), 1fr) 56px 68px 56px 44px 56px',
+    minWidth: 'var(--subtask-row-min-width, 0px)',
     alignItems: 'center',
-    gap: 8,
-    padding: '4px 8px',
+    gap: 6,
+    padding: '4px 6px',
     borderRadius: 4,
     minHeight: 36,
     cursor: 'pointer',
@@ -342,12 +342,13 @@ const SortableSubtaskRow = ({
 
       {/* Assignees */}
       <div
+        data-drawer-subtask-assignees="true"
         style={{
           display: 'flex',
           justifyContent: 'center',
           minWidth: 0,
-          width: 48,
-          maxWidth: 48,
+          width: 44,
+          maxWidth: 44,
           overflow: 'hidden',
         }}
         onClick={e => e.stopPropagation()}

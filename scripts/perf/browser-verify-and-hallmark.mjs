@@ -1051,12 +1051,45 @@ async function verifyUiAndCapture(context, baseUrl, projectId, chain1Ids, archiv
       'task-drawer-tree-9-levels-top',
       SCREENSHOTS_DIR,
       overflowFailures,
-      async p => {
-        await p.evaluate(() => {
+      async (p, w) => {
+        const drawerScrollCheck = await p.evaluate(width => {
           const sec = document.querySelector('[data-drawer-subtasks-section="true"]');
           const panel = sec?.closest('.ant-collapse-item') || sec;
           if (panel) panel.scrollIntoView({ block: 'start' });
-        });
+          const list = document.querySelector('.subtask-list');
+          const wrapper = document.querySelector('.subtask-list-wrapper');
+          const assignees = document.querySelector('[data-drawer-subtask-assignees="true"]');
+          if (!list) return { width, missingList: true };
+          const listRect = list.getBoundingClientRect();
+          const assigneesRect = assignees ? assignees.getBoundingClientRect() : null;
+          return {
+            width,
+            scrollWidth: list.scrollWidth,
+            clientWidth: list.clientWidth,
+            hasRightOverflowClass: Boolean(wrapper && wrapper.classList.contains('has-right-overflow')),
+            assigneesVisible: Boolean(
+              assigneesRect && assigneesRect.width > 0 && assigneesRect.right <= listRect.right + 1
+            ),
+          };
+        }, w);
+        if (w > 480) {
+          if (drawerScrollCheck.missingList) {
+            throw new Error(`Drawer .subtask-list missing at ${w}w`);
+          }
+          if (drawerScrollCheck.scrollWidth > drawerScrollCheck.clientWidth + 1) {
+            throw new Error(
+              `Drawer .subtask-list unexpectedly overflows horizontally at ${w}w: ${JSON.stringify(drawerScrollCheck)}`
+            );
+          }
+          if (drawerScrollCheck.hasRightOverflowClass) {
+            throw new Error(`Drawer right-overflow fade unexpectedly active at ${w}w`);
+          }
+          if (!drawerScrollCheck.assigneesVisible) {
+            throw new Error(
+              `Drawer assignees column is not fully visible at ${w}w: ${JSON.stringify(drawerScrollCheck)}`
+            );
+          }
+        }
       }
     );
     // Capture end of expanded tree (L9-1/2/3, siblings L8-2..L2-3, and '+ Add new sub task' button) across all 8 widths
@@ -1177,13 +1210,31 @@ async function verifyUiAndCapture(context, baseUrl, projectId, chain1Ids, archiv
         timeout: 20000,
       });
     }
+    // Capture dark-theme drawer 9-level tree top on desktop (1440) + end of tree on mobile (320/375/414) and desktop (1440)
+    await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
+    await sleep(250);
+    await page.evaluate(() => {
+      const sec = document.querySelector('[data-drawer-subtasks-section="true"]');
+      const panel = sec?.closest('.ant-collapse-item') || sec;
+      if (panel) panel.scrollIntoView({ block: 'start' });
+    });
+    await sleep(150);
+    await page.screenshot({
+      path: join(SCREENSHOTS_DIR, 'task-drawer-tree-9-levels-top-dark-1440w.png'),
+      fullPage: false,
+    });
+
     for (const w of [320, 375, 414, 1440]) {
       await page.setViewport({ width: w, height: 900, deviceScaleFactor: 1 });
       await sleep(250);
       await page.evaluate(() => {
-        const sec = document.querySelector('[data-drawer-subtasks-section="true"]');
-        const panel = sec?.closest('.ant-collapse-item') || sec;
-        if (panel) panel.scrollIntoView({ block: 'start' });
+        const addBtn = document.querySelector('.ant-drawer-content button[aria-label*="Add new sub task" i]');
+        if (addBtn) {
+          addBtn.scrollIntoView({ block: 'end' });
+        } else {
+          const sec = document.querySelector('[data-drawer-subtasks-section="true"]');
+          if (sec) sec.scrollIntoView({ block: 'end' });
+        }
       });
       await sleep(150);
       await page.screenshot({
