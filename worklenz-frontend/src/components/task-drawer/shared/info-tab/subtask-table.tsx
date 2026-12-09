@@ -142,8 +142,9 @@ const SortableSubtaskRow = ({
     transition,
     opacity: isDragging ? 0.4 : 1,
     display: 'grid',
-    gridTemplateColumns: 'var(--subtask-handle-col, 32px) minmax(240px, 1fr) 80px 80px 100px 48px 72px',
-    minWidth: 716,
+    gridTemplateColumns:
+      'var(--subtask-handle-col, 32px) minmax(var(--subtask-name-min, 300px), 1fr) 80px 80px 100px 48px 72px',
+    minWidth: 'var(--subtask-row-min-width, 776px)',
     alignItems: 'center',
     gap: 8,
     padding: '4px 8px',
