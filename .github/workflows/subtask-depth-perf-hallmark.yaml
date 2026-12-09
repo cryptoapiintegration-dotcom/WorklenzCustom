@@ -86,6 +86,10 @@ jobs:
             -keyout nginx/ssl/key.pem -out nginx/ssl/cert.pem \
             -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1'
 
+          # Disable nginx rate limiting in this ephemeral CI benchmark stack so rapid
+          # API benchmarks and parallel browser asset loads do not trigger HTTP 503.
+          sed -i 's/^\([[:space:]]*\)limit_req /\1# limit_req /g' nginx/conf.d/worklenz.conf
+
           docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
 
           for i in $(seq 1 40); do
