@@ -9,7 +9,7 @@ import {
   MinusCircleOutlined,
   RetweetOutlined,
 } from '@/shared/antd-imports';
-import { Button, Input, Tooltip, notification } from '@/shared/antd-imports';
+import { Button, Input, Tooltip, notification, theme } from '@/shared/antd-imports';
 import type { InputRef } from '@/shared/antd-imports';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -38,6 +38,57 @@ import { isSoftwareProjectType } from '@/lib/project/software-project';
 import { IssueTypeBadge } from '@/components/projects/software/issue-type-badge';
 import { IssueTypePicker } from './IssueTypePicker';
 import { MAX_TASK_LEVELS } from '../constants/hierarchy';
+
+interface InlineTitleInputProps {
+  inputRef: React.RefObject<InputRef | null>;
+  value: string;
+  onChange: (value: string) => void;
+  onSave: () => void;
+  onCancel: () => void;
+}
+
+const InlineTitleInput: React.FC<InlineTitleInputProps> = ({
+  inputRef,
+  value,
+  onChange,
+  onSave,
+  onCancel,
+}) => {
+  const { token } = theme.useToken();
+  return (
+    <Input
+      ref={inputRef}
+      variant="borderless"
+      value={value}
+      onChange={e => onChange(e.target.value)}
+      maxLength={250}
+      autoFocus
+      onPressEnter={onSave}
+      onBlur={onSave}
+      onKeyDown={e => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          onCancel();
+        }
+      }}
+      className="text-sm"
+      style={{
+        width: '100%',
+        height: '40px',
+        margin: '0',
+        padding: '8px 12px',
+        border: `1px solid ${token.colorPrimary}`,
+        backgroundColor: token.controlItemBgHover,
+        borderRadius: '3px',
+        fontSize: '14px',
+        lineHeight: '22px',
+        boxSizing: 'border-box',
+        outline: 'none',
+        boxShadow: `0 0 0 2px ${token.colorPrimaryBg}`,
+      }}
+    />
+  );
+};
 
 interface TitleColumnProps {
   width: string;
@@ -77,6 +128,7 @@ export const TitleColumn: React.FC<TitleColumnProps> = memo(
     const navigate = useNavigate();
     const { t } = useTranslation('task-list-table');
     const { t: tDuplicate } = useTranslation('task-duplicate');
+    const { t: tDrawer } = useTranslation('task-drawer/task-drawer');
     const inputRef = useRef<InputRef>(null);
     const wrapperRef = useRef<HTMLDivElement>(null);
     const [copyToProjectOpen, setCopyToProjectOpen] = useState(false);
@@ -203,32 +255,12 @@ export const TitleColumn: React.FC<TitleColumnProps> = memo(
       >
         {editTaskName ? (
           <div className="flex-1" style={{ height: '40px' }} ref={wrapperRef}>
-            <Input
-              ref={inputRef}
-              variant="borderless"
+            <InlineTitleInput
+              inputRef={inputRef}
               value={taskName}
-              onChange={e => onTaskNameChange(e.target.value)}
-              maxLength={250}
-              autoFocus
-              onPressEnter={handleTaskNameSave}
-              onBlur={handleTaskNameSave}
-              onKeyDown={e => {
-                if (e.key === 'Escape') {
-                  e.preventDefault();
-                  onCancelEdit();
-                }
-              }}
-              className="text-sm border border-blue-500 bg-blue-500/5 ring-2 ring-blue-500/10 rounded-[3px]"
-              style={{
-                width: '100%',
-                height: '40px',
-                margin: '0',
-                padding: '8px 12px',
-                fontSize: '14px',
-                lineHeight: '22px',
-                boxSizing: 'border-box',
-                outline: 'none',
-              }}
+              onChange={onTaskNameChange}
+              onSave={handleTaskNameSave}
+              onCancel={onCancelEdit}
             />
           </div>
         ) : (
@@ -244,7 +276,7 @@ export const TitleColumn: React.FC<TitleColumnProps> = memo(
                 <button
                   type="button"
                   data-expand-subtasks={task.id}
-                  aria-label={task.show_sub_tasks ? 'Collapse subtasks' : 'Expand subtasks'}
+                  aria-label={tDrawer('taskInfoTab.subTasks.title')}
                   aria-expanded={!!task.show_sub_tasks}
                   onClick={handleToggleExpansion}
                   className={`flex h-4 w-4 items-center justify-center rounded-sm text-xs mr-1 hover:border hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 motion-safe:hover:scale-110 transition-colors motion-reduce:transition-none duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex-shrink-0 ${
