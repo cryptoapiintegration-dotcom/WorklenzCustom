@@ -420,10 +420,12 @@ const SubTaskTable = ({
 
   const themeMode = useAppSelector(state => state.themeReducer.mode);
   const { projectId } = useAppSelector(state => state.projectReducer);
-  const { taskFormViewModel, selectedTaskId, taskHierarchyDepth = 0 } = useAppSelector(
+  const { taskFormViewModel, selectedTaskId, taskHierarchyDepth } = useAppSelector(
     state => state.taskDrawerReducer
   );
-  const isAtMaxDepth = taskHierarchyDepth >= MAX_TASK_LEVELS - 1;
+  const resolvedHierarchyDepth = typeof taskHierarchyDepth === 'number' ? taskHierarchyDepth : null;
+  // Fail closed when hierarchy depth is still loading or unknown so level 9 cannot create level 10.
+  const isAtMaxDepth = resolvedHierarchyDepth === null || resolvedHierarchyDepth >= MAX_TASK_LEVELS - 1;
   const currentSession = getUserSession();
   const { projectView } = useTabSearchParam();
   const dispatch = useAppDispatch();
@@ -654,14 +656,41 @@ const SubTaskTable = ({
       );
 
       if (parentTaskIdOverride) {
+        let remainingCount = 0;
         setChildrenByParentId(prev => {
           const siblings = prev[parentTaskIdOverride];
-          if (!siblings) return prev;
-          return {
-            ...prev,
-            [parentTaskIdOverride]: siblings.filter(item => item.id !== taskId),
-          };
+          const remaining = siblings ? siblings.filter(item => item.id !== taskId) : [];
+          remainingCount = remaining.length;
+
+          const next: Record<string, ISubTask[]> = {};
+          for (const [key, list] of Object.entries(prev)) {
+            if (key === parentTaskIdOverride) {
+              next[key] = remaining;
+            } else {
+              next[key] = list.map(item =>
+                item.id === parentTaskIdOverride
+                  ? { ...item, sub_tasks_count: Math.max(0, (item.sub_tasks_count ?? 1) - 1) }
+                  : item
+              );
+            }
+          }
+          if (!(parentTaskIdOverride in next)) {
+            next[parentTaskIdOverride] = remaining;
+          }
+          return next;
         });
+
+        setLocalSubTasks(prev =>
+          prev.map(item =>
+            item.id === parentTaskIdOverride
+              ? { ...item, sub_tasks_count: Math.max(0, (item.sub_tasks_count ?? 1) - 1) }
+              : item
+          )
+        );
+
+        if (remainingCount === 0) {
+          setExpandedIds(prev => ({ ...prev, [parentTaskIdOverride]: false }));
+        }
       } else {
         refreshSubTasks();
       }
@@ -716,7 +745,8 @@ const SubTaskTable = ({
     treeLevel: number,
     parentIdForDelete?: string
   ): React.ReactNode => {
-    const absoluteDepth = taskHierarchyDepth + 1 + treeLevel;
+    const absoluteDepth =
+      resolvedHierarchyDepth === null ? MAX_TASK_LEVELS - 1 : resolvedHierarchyDepth + 1 + treeLevel;
     const nodeId = subtask.id ?? '';
     const isExpanded = Boolean(nodeId && expandedIds[nodeId]);
     const isLoadingChildren = Boolean(nodeId && loadingByParentId[nodeId]);

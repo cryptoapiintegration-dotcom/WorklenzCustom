@@ -9,6 +9,7 @@ on:
       - '.github/workflows/subtask-depth-perf-hallmark.yaml'
       - 'worklenz-frontend/src/components/task-list-v2/**'
       - 'worklenz-frontend/src/components/task-drawer/**'
+      - 'worklenz-frontend/src/pages/projects/projectView/project-view-header.module.css'
       - 'worklenz-backend/src/controllers/tasks-controller-v2.ts'
       - 'worklenz-backend/src/controllers/sub-tasks-controller.ts'
   workflow_dispatch:
@@ -60,13 +61,23 @@ jobs:
           fi
           which google-chrome || which chromium-browser || true
 
-      - name: Helper script to run stack setup and profiling build
+      - name: Helper script to run isolated stack setup
         run: |
           cat <<'EOF' > /tmp/setup_stack.sh
           #!/usr/bin/env bash
           set -euo pipefail
           REPO_DIR="$1"
+          PROJECT_NAME="$2"
+          HTTP_PORT="$3"
+          HTTPS_PORT="$4"
+          FRONT_PORT="$5"
+          BACK_PORT="$6"
+          PORTAL_PORT="$7"
+          S3_PORT="$8"
+
           cd "${REPO_DIR}"
+          BASE_URL="https://localhost:${HTTPS_PORT}"
+          WS_URL="wss://localhost:${HTTPS_PORT}"
 
           DB_PASS=$(openssl rand -hex 16)
           SESS_SEC=$(openssl rand -hex 32)
@@ -79,6 +90,12 @@ jobs:
             -e "s|^COOKIE_SECRET=.*|COOKIE_SECRET=${COOK_SEC}|" \
             -e "s|^JWT_SECRET=.*|JWT_SECRET=${JWT_SEC}|" \
             -e "s|^S3_SECRET_ACCESS_KEY=.*|S3_SECRET_ACCESS_KEY=${S3_SEC}|" \
+            -e "s|^VITE_API_URL=.*|VITE_API_URL=${BASE_URL}|" \
+            -e "s|^VITE_SOCKET_URL=.*|VITE_SOCKET_URL=${WS_URL}|" \
+            -e "s|^FRONTEND_URL=.*|FRONTEND_URL=${BASE_URL}|" \
+            -e "s|^SOCKET_IO_CORS=.*|SOCKET_IO_CORS=${BASE_URL}|" \
+            -e "s|^SEAWEEDFS_S3_PORT=.*|SEAWEEDFS_S3_PORT=${S3_PORT}|" \
+            -e "s|^S3_PUBLIC_URL=.*|S3_PUBLIC_URL=http://localhost:${S3_PORT}/worklenz-bucket|" \
             .env.example > .env
 
           mkdir -p nginx/ssl
@@ -90,27 +107,39 @@ jobs:
           # API benchmarks and parallel browser asset loads do not trigger HTTP 503.
           sed -i 's/^\([[:space:]]*\)limit_req /\1# limit_req /g' nginx/conf.d/worklenz.conf
 
-          docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+          # Isolate container names, image tags, and host ports so main and branch stacks
+          # can run side by side for paired interleaved browser timing.
+          sed -i '/^[[:space:]]*container_name:/d' docker-compose.yml
+          sed -i \
+            -e "s|\"5000:5000\"|\"${FRONT_PORT}:5000\"|g" \
+            -e "s|\"3000:3000\"|\"${BACK_PORT}:3000\"|g" \
+            -e "s|\"5174:5174\"|\"${PORTAL_PORT}:5174\"|g" \
+            -e "s|\"80:80\"|\"${HTTP_PORT}:80\"|g" \
+            -e "s|\"443:443\"|\"${HTTPS_PORT}:443\"|g" \
+            docker-compose.yml
+          sed -i "s|:local|:${PROJECT_NAME}|g" docker-compose.local.yml
+
+          COMPOSE_PROJECT_NAME="${PROJECT_NAME}" docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
 
           for i in $(seq 1 40); do
-            if curl -skf https://localhost | grep -q "<title>Worklenz</title>"; then
+            if curl -skf "${BASE_URL}" | grep -q "<title>Worklenz</title>"; then
               break
             fi
             if [ "$i" -eq 40 ]; then
-              echo "Timed out waiting for frontend" >&2
-              docker compose -f docker-compose.yml -f docker-compose.local.yml logs --tail=60 >&2
+              echo "Timed out waiting for frontend (${PROJECT_NAME})" >&2
+              COMPOSE_PROJECT_NAME="${PROJECT_NAME}" docker compose -f docker-compose.yml -f docker-compose.local.yml logs --tail=60 >&2
               exit 1
             fi
             sleep 3
           done
 
           for i in $(seq 1 30); do
-            if curl -skf https://localhost/csrf-token | grep -q '"done":true'; then
+            if curl -skf "${BASE_URL}/csrf-token" | grep -q '"done":true'; then
               break
             fi
             if [ "$i" -eq 30 ]; then
-              echo "Timed out waiting for backend" >&2
-              docker compose -f docker-compose.yml -f docker-compose.local.yml logs --tail=60 backend >&2
+              echo "Timed out waiting for backend (${PROJECT_NAME})" >&2
+              COMPOSE_PROJECT_NAME="${PROJECT_NAME}" docker compose -f docker-compose.yml -f docker-compose.local.yml logs --tail=60 backend >&2
               exit 1
             fi
             sleep 3
@@ -118,37 +147,43 @@ jobs:
           EOF
           chmod +x /tmp/setup_stack.sh
 
-      - name: Benchmark base ref (main)
+      - name: Start both stacks (main and branch) and run API benchmarks
         run: |
           set -euo pipefail
-          /tmp/setup_stack.sh "${GITHUB_WORKSPACE}/main-repo"
+          /tmp/setup_stack.sh "${GITHUB_WORKSPACE}/main-repo" wl-main 18080 8443 15000 13000 15174 18333
           cd "${GITHUB_WORKSPACE}/main-repo"
-          NODE_TLS_REJECT_UNAUTHORIZED=0 node "${GITHUB_WORKSPACE}/branch-repo/scripts/perf/benchmark-subtask-depth.mjs" \
-            --base-url https://localhost \
+          COMPOSE_PROJECT_NAME=wl-main NODE_TLS_REJECT_UNAUTHORIZED=0 node "${GITHUB_WORKSPACE}/branch-repo/scripts/perf/benchmark-subtask-depth.mjs" \
+            --base-url https://localhost:8443 \
             --out /tmp/perf-artifacts/perf-main.json
-          NODE_PATH=/tmp/perf-tools/node_modules node "${GITHUB_WORKSPACE}/branch-repo/scripts/perf/browser-verify-and-hallmark.mjs" \
-            --base-url https://localhost \
-            --perf-json /tmp/perf-artifacts/perf-main.json \
-            --out /tmp/perf-artifacts/browser-perf-main.json
-          docker compose -f docker-compose.yml -f docker-compose.local.yml down -v
 
-      - name: Benchmark branch, verify 9 levels, and capture Hallmark screenshots
-        run: |
-          set -euo pipefail
-          /tmp/setup_stack.sh "${GITHUB_WORKSPACE}/branch-repo"
+          /tmp/setup_stack.sh "${GITHUB_WORKSPACE}/branch-repo" wl-branch 28080 9443 25000 23000 25174 28333
           cd "${GITHUB_WORKSPACE}/branch-repo"
-          NODE_TLS_REJECT_UNAUTHORIZED=0 node scripts/perf/benchmark-subtask-depth.mjs \
-            --base-url https://localhost \
+          COMPOSE_PROJECT_NAME=wl-branch NODE_TLS_REJECT_UNAUTHORIZED=0 node scripts/perf/benchmark-subtask-depth.mjs \
+            --base-url https://localhost:9443 \
             --verify-archived \
             --out /tmp/perf-artifacts/perf-branch.json
+
+      - name: Run 20 interleaved browser runs, full 9-level UI verification, and Hallmark capture
+        run: |
+          set -euo pipefail
+          cd "${GITHUB_WORKSPACE}/branch-repo"
           NODE_PATH=/tmp/perf-tools/node_modules node scripts/perf/browser-verify-and-hallmark.mjs \
-            --base-url https://localhost \
+            --main-base-url https://localhost:8443 \
+            --main-perf-json /tmp/perf-artifacts/perf-main.json \
+            --main-out /tmp/perf-artifacts/browser-perf-main.json \
+            --base-url https://localhost:9443 \
             --perf-json /tmp/perf-artifacts/perf-branch.json \
             --out /tmp/perf-artifacts/browser-perf-branch.json \
+            --runs 20 \
             --verify-ui \
             --screenshots-dir /tmp/perf-artifacts/screenshots \
             --html-dir /tmp/perf-artifacts/html
-          docker compose -f docker-compose.yml -f docker-compose.local.yml down -v
+
+      - name: Tear down stacks
+        if: always()
+        run: |
+          cd "${GITHUB_WORKSPACE}/main-repo" && COMPOSE_PROJECT_NAME=wl-main docker compose -f docker-compose.yml -f docker-compose.local.yml down -v || true
+          cd "${GITHUB_WORKSPACE}/branch-repo" && COMPOSE_PROJECT_NAME=wl-branch docker compose -f docker-compose.yml -f docker-compose.local.yml down -v || true
 
       - name: Run Hallmark sloplint Floor check
         run: |

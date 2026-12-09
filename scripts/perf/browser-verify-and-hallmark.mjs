@@ -1,17 +1,10 @@
 #!/usr/bin/env node
 /**
- * Browser profiling, 9-level UI verification, and Hallmark 8-width screenshot capture.
+ * Browser profiling (including interleaved main vs branch 20-run mode),
+ * full 9-level UI verification (expand, edit name/status on L1-L9, archived 9-level UI),
+ * and Hallmark 8-width screenshot capture.
  *
  * Uses puppeteer-core + system Chrome (installed in CI).
- *
- * Usage:
- *   node scripts/perf/browser-verify-and-hallmark.mjs \
- *     --base-url https://localhost \
- *     --perf-json /tmp/perf-results.json \
- *     --out /tmp/browser-perf.json \
- *     [--verify-ui] \
- *     [--screenshots-dir /tmp/hallmark-screenshots] \
- *     [--html-dir /tmp/hallmark-html]
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -34,11 +27,17 @@ const hasFlag = flag => args.includes(flag);
 const BASE_URL = (getArg('--base-url', 'https://localhost') || '').replace(/\/+$/, '');
 const PERF_JSON = getArg('--perf-json', '/tmp/perf-results.json');
 const OUT_PATH = getArg('--out', '/tmp/browser-perf.json');
+
+// Optional interleaved comparison mode (runs main and branch alternately in isolated browser contexts)
+const MAIN_BASE_URL = getArg('--main-base-url', null)?.replace(/\/+$/, '') || null;
+const MAIN_PERF_JSON = getArg('--main-perf-json', null);
+const MAIN_OUT_PATH = getArg('--main-out', null);
+
 const SCREENSHOTS_DIR = getArg('--screenshots-dir', '/tmp/hallmark-screenshots');
 const HTML_DIR = getArg('--html-dir', '/tmp/hallmark-html');
 const EMAIL = getArg('--email', 'perf-bench@example.com');
 const PASSWORD = getArg('--password', 'PerfBenchPass123!');
-const RUNS = Number(getArg('--runs', '5'));
+const RUNS = Number(getArg('--runs', '20'));
 const VERIFY_UI = hasFlag('--verify-ui');
 const CHROME_PATH =
   getArg('--chrome', process.env.CHROME_PATH || process.env.PUPPETEER_EXECUTABLE_PATH) ||
@@ -50,37 +49,39 @@ const percentile = (values, p) => {
   return Number(sorted[idx].toFixed(2));
 };
 
+const summarizeSamples = durations => ({
+  measureName: MEASURE_NAME,
+  count: durations.length,
+  minMs: Number(Math.min(...durations).toFixed(2)),
+  p50Ms: percentile(durations, 50),
+  p95Ms: percentile(durations, 95),
+  maxMs: Number(Math.max(...durations).toFixed(2)),
+  samplesMs: durations,
+});
+
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-async function login(page) {
-  page.on('pageerror', err => console.error('[browser pageerror]', err.message));
+async function login(page, baseUrl) {
+  page.on('pageerror', err => console.error(`[browser pageerror ${baseUrl}]`, err.message));
   page.on('console', msg => {
     if (msg.type() === 'error') {
-      console.error('[browser console.error]', msg.text());
+      console.error(`[browser console.error ${baseUrl}]`, msg.text());
     }
   });
 
-  await page.goto(`${BASE_URL}/auth/login`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.goto(`${baseUrl}/auth/login`, { waitUntil: 'domcontentloaded', timeout: 60000 });
   try {
     await page.waitForSelector('#login_email', { timeout: 25000 });
   } catch (err) {
     const diag = await page.evaluate(() => ({
       url: window.location.href,
       title: document.title,
-      inputs: Array.from(document.querySelectorAll('input')).map(el => ({
-        id: el.id,
-        name: el.name,
-        type: el.type,
-        placeholder: el.placeholder,
-      })),
       bodySnippet: (document.body?.innerText || '').slice(0, 600),
-      htmlSnippet: (document.body?.innerHTML || '').slice(0, 800),
     }));
-    throw new Error(`Login email input not found: ${err.message} | diag=${JSON.stringify(diag)}`);
+    throw new Error(`Login email input not found at ${baseUrl}: ${err.message} | diag=${JSON.stringify(diag)}`);
   }
 
   await page.type('#login_email', EMAIL, { delay: 10 });
-  // Step 1 Next button has onClick={goNext} (no htmlType="submit"); Enter triggers goNext()
   await page.keyboard.press('Enter');
 
   await page.waitForSelector('#login_password', { timeout: 20000 });
@@ -93,32 +94,41 @@ async function login(page) {
     page.click('button[type="submit"]'),
   ]);
   await page.waitForNetworkIdle({ idleTime: 500, timeout: 15000 }).catch(() => {});
-  console.log(`Browser logged in, landed at ${page.url()}`);
+  console.log(`Browser logged in at ${baseUrl}, landed at ${page.url()}`);
 }
 
-async function measureProjectViewToRows(browser, projectId) {
-  const durations = [];
-  const projectUrl = `${BASE_URL}/worklenz/projects/${projectId}?tab=tasks-list&pinned_tab=tasks-list`;
-
-  for (let run = 0; run < RUNS; run += 1) {
-    const page = await browser.newPage();
-    const pageErrors = [];
-    const failedRequests = [];
-    page.on('pageerror', err => pageErrors.push(err.message));
-    page.on('response', res => {
-      if (res.status() >= 400) {
-        failedRequests.push(`${res.status()} ${res.url()}`);
-      }
+async function dismissCookieBanner(page) {
+  await page.evaluate(() => {
+    const buttons = Array.from(document.querySelectorAll('button'));
+    const acceptBtn = buttons.find(b => {
+      const text = (b.textContent || '').trim();
+      return /^Accept$/i.test(text) || /^Reject$/i.test(text);
     });
-    await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
+    if (acceptBtn) {
+      acceptBtn.click();
+    }
+  });
+  await sleep(200);
+}
 
+async function measureSingleProjectViewToRows(context, baseUrl, projectId, label) {
+  const projectUrl = `${baseUrl}/worklenz/projects/${projectId}?tab=tasks-list&pinned_tab=tasks-list`;
+  const page = await context.newPage();
+  const pageErrors = [];
+  const failedRequests = [];
+  page.on('pageerror', err => pageErrors.push(err.message));
+  page.on('response', res => {
+    if (res.status() >= 400) {
+      failedRequests.push(`${res.status()} ${res.url()}`);
+    }
+  });
+
+  try {
+    await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
     await page.goto(projectUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
     try {
       await page.waitForFunction(
-        measureName => {
-          const entries = performance.getEntriesByName(measureName);
-          return entries.length > 0;
-        },
+        measureName => performance.getEntriesByName(measureName).length > 0,
         { timeout: 45000 },
         MEASURE_NAME
       );
@@ -132,7 +142,11 @@ async function measureProjectViewToRows(browser, projectId) {
         bodySnippet: (document.body?.innerText || '').slice(0, 500),
       }));
       throw new Error(
-        `${err.message} | diagnostics=${JSON.stringify({ ...diag, pageErrors, failedRequests: failedRequests.slice(0, 10) })}`
+        `[${label}] ${err.message} | diagnostics=${JSON.stringify({
+          ...diag,
+          pageErrors,
+          failedRequests: failedRequests.slice(0, 10),
+        })}`
       );
     }
 
@@ -142,50 +156,87 @@ async function measureProjectViewToRows(browser, projectId) {
     }, MEASURE_NAME);
 
     if (typeof duration !== 'number' || Number.isNaN(duration)) {
-      throw new Error(`Invalid ${MEASURE_NAME} measurement on run ${run + 1}: ${duration}`);
+      throw new Error(`[${label}] Invalid ${MEASURE_NAME} measurement: ${duration}`);
     }
-    durations.push(Number(duration.toFixed(2)));
+    return Number(duration.toFixed(2));
+  } finally {
     await page.close();
+  }
+}
+
+async function measureProjectViewToRows(context, baseUrl, projectId, runs) {
+  // 1 warmup run (excluded from samples)
+  await measureSingleProjectViewToRows(context, baseUrl, projectId, 'warmup');
+  const durations = [];
+  for (let run = 0; run < runs; run += 1) {
+    durations.push(await measureSingleProjectViewToRows(context, baseUrl, projectId, `run-${run + 1}`));
+  }
+  return summarizeSamples(durations);
+}
+
+async function measureInterleaved(mainContext, mainBaseUrl, mainProjectId, branchContext, branchBaseUrl, branchProjectId, runs) {
+  // Warm up both stacks once before paired measurements
+  await measureSingleProjectViewToRows(mainContext, mainBaseUrl, mainProjectId, 'warmup-main');
+  await measureSingleProjectViewToRows(branchContext, branchBaseUrl, branchProjectId, 'warmup-branch');
+
+  const mainSamples = [];
+  const branchSamples = [];
+
+  for (let run = 0; run < runs; run += 1) {
+    if (run % 2 === 0) {
+      mainSamples.push(
+        await measureSingleProjectViewToRows(mainContext, mainBaseUrl, mainProjectId, `main-${run + 1}`)
+      );
+      branchSamples.push(
+        await measureSingleProjectViewToRows(branchContext, branchBaseUrl, branchProjectId, `branch-${run + 1}`)
+      );
+    } else {
+      branchSamples.push(
+        await measureSingleProjectViewToRows(branchContext, branchBaseUrl, branchProjectId, `branch-${run + 1}`)
+      );
+      mainSamples.push(
+        await measureSingleProjectViewToRows(mainContext, mainBaseUrl, mainProjectId, `main-${run + 1}`)
+      );
+    }
   }
 
   return {
-    measureName: MEASURE_NAME,
-    count: durations.length,
-    minMs: Number(Math.min(...durations).toFixed(2)),
-    p50Ms: percentile(durations, 50),
-    p95Ms: percentile(durations, 95),
-    maxMs: Number(Math.max(...durations).toFixed(2)),
-    samplesMs: durations,
+    mainPerf: summarizeSamples(mainSamples),
+    branchPerf: summarizeSamples(branchSamples),
   };
 }
 
-async function expandNineLevelChain(page, chain1Ids) {
+async function expandNineLevelChain(page, chainIds) {
   for (let level = 1; level <= 8; level += 1) {
-    const taskId = chain1Ids[level - 1];
-    const nextTaskId = chain1Ids[level];
+    const taskId = chainIds[level - 1];
+    const nextTaskId = chainIds[level];
 
     await page.waitForSelector(`[data-task-id="${taskId}"]`, { timeout: 30000 });
-    const clicked = await page.evaluate(id => {
-      const row = document.querySelector(`[data-task-id="${id}"]`);
-      if (!row) return false;
-      const btn =
-        row.querySelector(`button[data-expand-subtasks="${id}"]`) ||
-        row.querySelector('button[aria-expanded="false"]') ||
-        row.querySelector('button');
-      if (!btn) return false;
-      btn.click();
-      return true;
-    }, taskId);
+    const alreadyVisible = await page.evaluate(
+      nextId => Boolean(document.querySelector(`[data-task-id="${nextId}"]`)),
+      nextTaskId
+    );
+    if (!alreadyVisible) {
+      const clicked = await page.evaluate(id => {
+        const row = document.querySelector(`[data-task-id="${id}"]`);
+        if (!row) return false;
+        const btn =
+          row.querySelector(`button[data-expand-subtasks="${id}"]`) ||
+          row.querySelector('button[aria-expanded="false"]') ||
+          row.querySelector('button');
+        if (!btn) return false;
+        btn.click();
+        return true;
+      }, taskId);
 
-    if (!clicked) {
-      throw new Error(`Could not find expand button for level ${level} task ${taskId}`);
+      if (!clicked) {
+        throw new Error(`Could not find expand button for level ${level} task ${taskId}`);
+      }
+      await page.waitForSelector(`[data-task-id="${nextTaskId}"]`, { timeout: 30000 });
     }
-
-    await page.waitForSelector(`[data-task-id="${nextTaskId}"]`, { timeout: 30000 });
   }
 
-  // Assert level 9 has NO expand button and NO add-subtask row directly under it
-  const level9Id = chain1Ids[8];
+  const level9Id = chainIds[8];
   const level9Checks = await page.evaluate(id => {
     const row = document.querySelector(`[data-task-id="${id}"]`);
     if (!row) return { exists: false };
@@ -206,19 +257,56 @@ async function expandNineLevelChain(page, chain1Ids) {
   return level9Checks;
 }
 
-async function captureWidths(page, prefix, screenshotsDir) {
+async function captureWidths(page, prefix, screenshotsDir, overflowFailures) {
   const reports = [];
   for (const width of HALLMARK_WIDTHS) {
     await page.setViewport({ width, height: 900, deviceScaleFactor: 1 });
     await sleep(300);
     const shotPath = join(screenshotsDir, `${prefix}-${width}w.png`);
     await page.screenshot({ path: shotPath, fullPage: false });
-    const metrics = await page.evaluate(() => ({
-      innerWidth: window.innerWidth,
-      docScrollWidth: document.documentElement.scrollWidth,
-      bodyScrollWidth: document.body.scrollWidth,
-    }));
-    reports.push({ width, screenshot: `${prefix}-${width}w.png`, ...metrics });
+    const metrics = await page.evaluate(() => {
+      const iw = window.innerWidth;
+      const docSw = document.documentElement.scrollWidth;
+      const bodySw = document.body.scrollWidth;
+      const offenders = [];
+      if (docSw > iw) {
+        for (const el of Array.from(document.querySelectorAll('*'))) {
+          const rect = el.getBoundingClientRect();
+          if (rect.width > 0 && rect.right > iw + 1) {
+            const cls = typeof el.className === 'string' ? el.className.slice(0, 80) : '';
+            offenders.push({
+              tag: el.tagName,
+              cls,
+              right: Math.round(rect.right),
+              width: Math.round(rect.width),
+            });
+            if (offenders.length >= 8) break;
+          }
+        }
+      }
+      return {
+        innerWidth: iw,
+        docScrollWidth: docSw,
+        bodyScrollWidth: bodySw,
+        offenders,
+      };
+    });
+    if (metrics.docScrollWidth > metrics.innerWidth) {
+      overflowFailures.push({
+        screen: prefix,
+        width,
+        innerWidth: metrics.innerWidth,
+        docScrollWidth: metrics.docScrollWidth,
+        offenders: metrics.offenders,
+      });
+    }
+    reports.push({
+      width,
+      screenshot: `${prefix}-${width}w.png`,
+      innerWidth: metrics.innerWidth,
+      docScrollWidth: metrics.docScrollWidth,
+      bodyScrollWidth: metrics.bodyScrollWidth,
+    });
   }
   return reports;
 }
@@ -228,50 +316,288 @@ async function saveRenderedHtml(page, outFile) {
   writeFileSync(outFile, html, 'utf8');
 }
 
-async function verifyUiAndCapture(browser, projectId, chain1Ids) {
+async function openTaskDrawerForRow(page, taskId) {
+  await page.waitForSelector(`[data-task-id="${taskId}"]`, { timeout: 20000 });
+  await page.evaluate(id => {
+    const row = document.querySelector(`[data-task-id="${id}"]`);
+    if (!row) throw new Error(`Row ${id} missing`);
+    row.scrollIntoView({ block: 'center' });
+    const openBtn = Array.from(row.querySelectorAll('button')).find(b =>
+      /open/i.test(b.textContent || '')
+    );
+    if (openBtn) {
+      openBtn.click();
+    } else {
+      row.click();
+    }
+  }, taskId);
+  await page.waitForSelector('.ant-drawer-content', { timeout: 20000 });
+}
+
+async function closeTaskDrawer(page) {
+  const hasDrawer = await page.evaluate(() => Boolean(document.querySelector('.ant-drawer-open')));
+  if (!hasDrawer) return;
+  await page.evaluate(() => {
+    const closeBtn = document.querySelector('.ant-drawer-close');
+    if (closeBtn) closeBtn.click();
+  });
+  await page
+    .waitForFunction(() => !document.querySelector('.ant-drawer-open'), { timeout: 10000 })
+    .catch(async () => {
+      await page.keyboard.press('Escape');
+      await sleep(300);
+    });
+  await sleep(250);
+}
+
+async function verifyEditAllNineLevels(context, projectUrl, projectId, chain1Ids) {
+  const page = await context.newPage();
+  const levelEdits = [];
+  try {
+    await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
+    await page.goto(projectUrl, { waitUntil: 'networkidle2', timeout: 60000 });
+    await dismissCookieBanner(page);
+    await expandNineLevelChain(page, chain1Ids);
+
+    for (let level = 1; level <= 9; level += 1) {
+      const taskId = chain1Ids[level - 1];
+      const expectedBaseSnippet = `Chain 01 - L${level}`;
+
+      await openTaskDrawerForRow(page, taskId);
+      await page.waitForFunction(
+        snippet => {
+          const titleEl = document.querySelector('.ant-drawer-content .task-name-display');
+          return Boolean(titleEl && (titleEl.textContent || '').includes(snippet));
+        },
+        { timeout: 20000 },
+        expectedBaseSnippet
+      );
+      await page.waitForSelector('.ant-drawer-content .task-drawer-status-select', { timeout: 20000 });
+
+      const beforeState = await page.evaluate(
+        async ({ id, pid }) => {
+          const res = await fetch(`/api/v1/tasks/info?task_id=${id}&project_id=${pid}`, {
+            credentials: 'include',
+          });
+          const json = await res.json();
+          const t = json?.body?.task || {};
+          return { name: t.name || '', statusId: t.status_id || null };
+        },
+        { id: taskId, pid: projectId }
+      );
+
+      // Edit task name in drawer
+      const editedName = `${beforeState.name} [E${level}]`;
+      await page.click('.ant-drawer-content .task-name-display');
+      const inputSelector = '.ant-drawer-content input.task-name-input, .ant-drawer-content .task-name-input input';
+      await page.waitForSelector(inputSelector, { timeout: 10000 });
+      await page.click(inputSelector, { clickCount: 3 });
+      await page.keyboard.down('Control');
+      await page.keyboard.press('KeyA');
+      await page.keyboard.up('Control');
+      await page.keyboard.press('Backspace');
+      await page.type(inputSelector, editedName, { delay: 5 });
+      await page.keyboard.press('Enter');
+      await sleep(300);
+
+      // Edit task status in drawer
+      await page.click('.ant-drawer-content .task-drawer-status-select .ant-select-selector');
+      await page.waitForSelector(
+        '.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option',
+        { timeout: 10000 }
+      );
+      const chosenStatusLabel = await page.evaluate(() => {
+        const dropdown = Array.from(document.querySelectorAll('.ant-select-dropdown')).find(
+          d => !d.classList.contains('ant-select-dropdown-hidden')
+        );
+        if (!dropdown) return null;
+        const options = Array.from(dropdown.querySelectorAll('.ant-select-item-option'));
+        const nextOpt = options.find(opt => opt.getAttribute('aria-selected') !== 'true');
+        if (!nextOpt) return null;
+        nextOpt.click();
+        return (nextOpt.textContent || '').trim();
+      });
+      if (!chosenStatusLabel) {
+        throw new Error(`Could not pick alternate status option on level ${level} (${taskId})`);
+      }
+
+      // Poll backend via authenticated browser fetch to confirm persistence
+      let persisted = { nameSaved: false, statusSaved: false, afterName: '', afterStatusId: null };
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        await sleep(250);
+        const after = await page.evaluate(
+          async ({ id, pid }) => {
+            const res = await fetch(`/api/v1/tasks/info?task_id=${id}&project_id=${pid}`, {
+              credentials: 'include',
+            });
+            const json = await res.json();
+            const t = json?.body?.task || {};
+            return { name: t.name || '', statusId: t.status_id || null };
+          },
+          { id: taskId, pid: projectId }
+        );
+        persisted = {
+          nameSaved: after.name === editedName,
+          statusSaved: Boolean(after.statusId && after.statusId !== beforeState.statusId),
+          afterName: after.name,
+          afterStatusId: after.statusId,
+        };
+        if (persisted.nameSaved && persisted.statusSaved) break;
+      }
+
+      if (!persisted.nameSaved || !persisted.statusSaved) {
+        throw new Error(
+          `Level ${level} (${taskId}) edit persistence failed: before=${JSON.stringify(beforeState)} after=${JSON.stringify(persisted)}`
+        );
+      }
+
+      levelEdits.push({
+        level,
+        taskId,
+        chosenStatusLabel,
+        nameSaved: persisted.nameSaved,
+        statusSaved: persisted.statusSaved,
+      });
+
+      await closeTaskDrawer(page);
+    }
+
+    return levelEdits;
+  } finally {
+    await page.close();
+  }
+}
+
+async function verifyArchivedUiNineLevels(context, projectUrl, archivedChainIds) {
+  if (!Array.isArray(archivedChainIds) || archivedChainIds.length < 9) {
+    throw new Error(`Missing archivedChainIds in perf JSON (got ${archivedChainIds?.length || 0})`);
+  }
+
+  const page = await context.newPage();
+  try {
+    await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
+    await page.goto(projectUrl, { waitUntil: 'networkidle2', timeout: 60000 });
+    await dismissCookieBanner(page);
+
+    // Open Filters panel and toggle "Show Archived"
+    const openedFilters = await page.evaluate(() => {
+      const btns = Array.from(document.querySelectorAll('button'));
+      const filterBtn = btns.find(b => /Filters/i.test(b.textContent || ''));
+      if (!filterBtn) return false;
+      filterBtn.click();
+      return true;
+    });
+    if (!openedFilters) {
+      throw new Error('Filters button not found when verifying archived mode in UI');
+    }
+
+    await page.waitForFunction(
+      () =>
+        Array.from(document.querySelectorAll('label')).some(l =>
+          /Show Archived/i.test(l.textContent || '')
+        ),
+      { timeout: 10000 }
+    );
+
+    await page.evaluate(() => {
+      const label = Array.from(document.querySelectorAll('label')).find(l =>
+        /Show Archived/i.test(l.textContent || '')
+      );
+      const checkbox = label?.querySelector('input[type="checkbox"]');
+      if (!checkbox) throw new Error('Show Archived checkbox not found');
+      if (!checkbox.checked) checkbox.click();
+    });
+    await page.keyboard.press('Escape');
+    await sleep(400);
+
+    // Wait for archived chain root and expand all 9 levels in UI
+    await page.waitForSelector(`[data-task-id="${archivedChainIds[0]}"]`, { timeout: 30000 });
+    for (let level = 1; level <= 8; level += 1) {
+      const parentId = archivedChainIds[level - 1];
+      const childId = archivedChainIds[level];
+      const childAlreadyVisible = await page.evaluate(
+        id => Boolean(document.querySelector(`[data-task-id="${id}"]`)),
+        childId
+      );
+      if (!childAlreadyVisible) {
+        const clicked = await page.evaluate(id => {
+          const row = document.querySelector(`[data-task-id="${id}"]`);
+          const btn =
+            row?.querySelector(`button[data-expand-subtasks="${id}"]`) ||
+            row?.querySelector('button[aria-expanded="false"]') ||
+            row?.querySelector('button');
+          if (!btn) return false;
+          btn.click();
+          return true;
+        }, parentId);
+        if (!clicked) {
+          throw new Error(`Could not expand archived level ${level} (${parentId}) in UI`);
+        }
+        await page.waitForSelector(`[data-task-id="${childId}"]`, { timeout: 20000 });
+      }
+    }
+
+    const visibleIds = await page.evaluate(
+      ids => ids.filter(id => Boolean(document.querySelector(`[data-task-id="${id}"]`))),
+      archivedChainIds
+    );
+
+    if (visibleIds.length !== 9) {
+      throw new Error(
+        `Archived 9-level UI check failed: only ${visibleIds.length}/9 levels visible`
+      );
+    }
+
+    return {
+      visibleLevels: visibleIds.length,
+      rootId: archivedChainIds[0],
+      leafId: archivedChainIds[8],
+    };
+  } finally {
+    await page.close();
+  }
+}
+
+async function verifyUiAndCapture(context, baseUrl, projectId, chain1Ids, archivedChainIds) {
   mkdirSync(SCREENSHOTS_DIR, { recursive: true });
   mkdirSync(HTML_DIR, { recursive: true });
 
-  const projectUrl = `${BASE_URL}/worklenz/projects/${projectId}?tab=tasks-list&pinned_tab=tasks-list`;
+  const projectUrl = `${baseUrl}/worklenz/projects/${projectId}?tab=tasks-list&pinned_tab=tasks-list`;
+  const overflowFailures = [];
   const uiSummary = {
     level9RowCheck: null,
+    drawerTreeCheck: null,
     drawerLevel9Check: null,
+    levelEdits: [],
+    archivedUiChain: null,
+    overflowFailures,
     captures: {},
   };
 
   // 1) Light theme: expand 9 levels & capture 8 widths
   {
-    const page = await browser.newPage();
+    const page = await context.newPage();
     await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
     await page.goto(projectUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.evaluate(() => localStorage.setItem('theme', 'light'));
     await page.goto(projectUrl, { waitUntil: 'networkidle2', timeout: 60000 });
+    await dismissCookieBanner(page);
 
     uiSummary.level9RowCheck = await expandNineLevelChain(page, chain1Ids);
     await sleep(400);
     await saveRenderedHtml(page, join(HTML_DIR, 'task-list-light.html'));
-    uiSummary.captures.taskListLight = await captureWidths(page, 'task-list-light', SCREENSHOTS_DIR);
+    uiSummary.captures.taskListLight = await captureWidths(
+      page,
+      'task-list-light',
+      SCREENSHOTS_DIR,
+      overflowFailures
+    );
 
-    // 2) Open Level 1 task in the Task Drawer, expand the 9-level subtask tree inside SubTaskTable,
-    //    capture 8 Hallmark widths, then click Level 9 to open it and verify no add-subtask button.
+    // 2) Open Level 1 task in Drawer, expand 9-level tree inside SubTaskTable, capture 8 widths
     await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
     await sleep(250);
-    const level1Id = chain1Ids[0];
-    await page.evaluate(id => {
-      const row = document.querySelector(`[data-task-id="${id}"]`);
-      if (!row) throw new Error(`Level 1 row ${id} missing`);
-      const openBtn = Array.from(row.querySelectorAll('button')).find(b =>
-        /open/i.test(b.textContent || '')
-      );
-      if (openBtn) {
-        openBtn.click();
-      } else {
-        row.click();
-      }
-    }, level1Id);
+    await openTaskDrawerForRow(page, chain1Ids[0]);
 
-    await page.waitForSelector('.ant-drawer-content', { timeout: 20000 });
-    // Expand L2 -> L3 -> ... -> L9 inside drawer SubTaskTable
     for (let level = 2; level <= 8; level += 1) {
       const parentSubtaskId = chain1Ids[level - 1];
       const nextSubtaskId = chain1Ids[level];
@@ -292,6 +618,8 @@ async function verifyUiAndCapture(browser, projectId, chain1Ids) {
     const drawerTreeCheck = await page.evaluate(id => {
       const row = document.querySelector(`[data-drawer-subtask-id="${id}"]`);
       const expandBtn = document.querySelector(`[data-drawer-subtask-expand="${id}"]`);
+      const list = document.querySelector('.subtask-list');
+      if (list) list.scrollIntoView({ block: 'start' });
       return {
         level9VisibleInTree: Boolean(row),
         level9DepthAttr: row?.getAttribute('data-drawer-subtask-depth') || null,
@@ -309,10 +637,11 @@ async function verifyUiAndCapture(browser, projectId, chain1Ids) {
     uiSummary.captures.taskDrawerTree9Levels = await captureWidths(
       page,
       'task-drawer-tree-9-levels',
-      SCREENSHOTS_DIR
+      SCREENSHOTS_DIR,
+      overflowFailures
     );
 
-    // Click Level 9 inside the drawer tree to open Level 9 task in the drawer
+    // 3) Click Level 9 inside drawer tree to open Level 9 task and verify no add-subtask button
     await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
     await sleep(250);
     await page.evaluate(id => {
@@ -328,7 +657,7 @@ async function verifyUiAndCapture(browser, projectId, chain1Ids) {
       },
       { timeout: 20000 }
     );
-    await sleep(1500); // allow hierarchy breadcrumb to finish loading all 8 ancestors
+    await sleep(1500);
 
     const drawerCheck = await page.evaluate(() => {
       const drawer = document.querySelector('.ant-drawer-content');
@@ -354,32 +683,49 @@ async function verifyUiAndCapture(browser, projectId, chain1Ids) {
     uiSummary.captures.taskDrawerLevel9 = await captureWidths(
       page,
       'task-drawer-l9',
-      SCREENSHOTS_DIR
+      SCREENSHOTS_DIR,
+      overflowFailures
     );
     await page.close();
   }
 
-  // 3) Dark theme: expand 9 levels & capture 8 widths
+  // 4) Dark theme: expand 9 levels & capture 8 widths
   {
-    const page = await browser.newPage();
+    const page = await context.newPage();
     await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
     await page.goto(projectUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.evaluate(() => localStorage.setItem('theme', 'dark'));
     await page.goto(projectUrl, { waitUntil: 'networkidle2', timeout: 60000 });
+    await dismissCookieBanner(page);
 
     await expandNineLevelChain(page, chain1Ids);
     await sleep(400);
     await saveRenderedHtml(page, join(HTML_DIR, 'task-list-dark.html'));
-    uiSummary.captures.taskListDark = await captureWidths(page, 'task-list-dark', SCREENSHOTS_DIR);
+    uiSummary.captures.taskListDark = await captureWidths(
+      page,
+      'task-list-dark',
+      SCREENSHOTS_DIR,
+      overflowFailures
+    );
     await page.close();
   }
+
+  // 5) Verify editing name and status on every level L1-L9 in the drawer (after clean screenshots)
+  console.log('Verifying drawer open + name/status edit persistence across levels L1-L9...');
+  uiSummary.levelEdits = await verifyEditAllNineLevels(context, projectUrl, projectId, chain1Ids);
+  console.log(`Verified ${uiSummary.levelEdits.length}/9 levels edited and persisted.`);
+
+  // 6) Verify archived 9-level chain in UI archived mode
+  console.log('Verifying 9-level archived chain in UI archived mode...');
+  uiSummary.archivedUiChain = await verifyArchivedUiNineLevels(context, projectUrl, archivedChainIds);
+  console.log(`Verified archived UI chain: ${uiSummary.archivedUiChain.visibleLevels}/9 levels visible.`);
 
   return uiSummary;
 }
 
 async function main() {
   const perfData = JSON.parse(readFileSync(PERF_JSON, 'utf8'));
-  const { projectId, chain1Ids } = perfData;
+  const { projectId, chain1Ids, archivedChainIds } = perfData;
   if (!projectId || !Array.isArray(chain1Ids) || chain1Ids.length < 9) {
     throw new Error(`Invalid perf JSON at ${PERF_JSON}`);
   }
@@ -397,30 +743,84 @@ async function main() {
   });
 
   try {
-    // Authenticate once per browser session so nginx login_limit (5r/m) is never triggered.
-    const authPage = await browser.newPage();
-    await login(authPage);
-    await authPage.close();
+    const branchContext = await browser.createBrowserContext();
+    const branchAuthPage = await branchContext.newPage();
+    await login(branchAuthPage, BASE_URL);
+    await branchAuthPage.close();
 
-    console.log(`Measuring browser ${MEASURE_NAME} (${RUNS} runs)...`);
-    const browserPerf = await measureProjectViewToRows(browser, projectId);
-    console.log(`Browser ${MEASURE_NAME}: p50=${browserPerf.p50Ms}ms, p95=${browserPerf.p95Ms}ms`);
+    let branchBrowserPerf;
+    if (MAIN_BASE_URL && MAIN_PERF_JSON && MAIN_OUT_PATH) {
+      const mainPerfData = JSON.parse(readFileSync(MAIN_PERF_JSON, 'utf8'));
+      const mainContext = await browser.createBrowserContext();
+      const mainAuthPage = await mainContext.newPage();
+      await login(mainAuthPage, MAIN_BASE_URL);
+      await mainAuthPage.close();
+
+      console.log(`Measuring interleaved browser ${MEASURE_NAME} (${RUNS} paired runs)...`);
+      const { mainPerf, branchPerf } = await measureInterleaved(
+        mainContext,
+        MAIN_BASE_URL,
+        mainPerfData.projectId,
+        branchContext,
+        BASE_URL,
+        projectId,
+        RUNS
+      );
+      await mainContext.close();
+
+      console.log(
+        `Interleaved ${MEASURE_NAME}: main p50=${mainPerf.p50Ms}ms (p95=${mainPerf.p95Ms}ms) vs branch p50=${branchPerf.p50Ms}ms (p95=${branchPerf.p95Ms}ms)`
+      );
+      writeFileSync(
+        MAIN_OUT_PATH,
+        `${JSON.stringify(
+          {
+            timestamp: new Date().toISOString(),
+            projectId: mainPerfData.projectId,
+            browserPerf: mainPerf,
+            uiVerification: null,
+          },
+          null,
+          2
+        )}\n`,
+        'utf8'
+      );
+      branchBrowserPerf = branchPerf;
+    } else {
+      console.log(`Measuring browser ${MEASURE_NAME} (${RUNS} runs)...`);
+      branchBrowserPerf = await measureProjectViewToRows(branchContext, BASE_URL, projectId, RUNS);
+      console.log(`Browser ${MEASURE_NAME}: p50=${branchBrowserPerf.p50Ms}ms, p95=${branchBrowserPerf.p95Ms}ms`);
+    }
 
     let uiVerification = null;
     if (VERIFY_UI) {
       console.log('Running 9-level UI verification & 8-width Hallmark screenshot capture...');
-      uiVerification = await verifyUiAndCapture(browser, projectId, chain1Ids);
+      uiVerification = await verifyUiAndCapture(
+        branchContext,
+        BASE_URL,
+        projectId,
+        chain1Ids,
+        archivedChainIds
+      );
       console.log('UI verification and 8-width capture complete.');
     }
 
     const output = {
       timestamp: new Date().toISOString(),
       projectId,
-      browserPerf,
+      browserPerf: branchBrowserPerf,
       uiVerification,
     };
     writeFileSync(OUT_PATH, `${JSON.stringify(output, null, 2)}\n`, 'utf8');
     console.log(`Wrote browser verification output to ${OUT_PATH}`);
+
+    if (uiVerification?.overflowFailures?.length > 0) {
+      throw new Error(
+        `Horizontal overflow detected on ${uiVerification.overflowFailures.length} width(s): ${JSON.stringify(uiVerification.overflowFailures)}`
+      );
+    }
+
+    await branchContext.close();
   } finally {
     await browser.close();
   }

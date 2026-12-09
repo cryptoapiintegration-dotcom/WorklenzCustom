@@ -276,6 +276,9 @@ async function main() {
     md5Uuid('perf-chain-1-L1'),
     ...Array.from({ length: 8 }, (_, idx) => md5Uuid(`perf-chain-1-L${idx + 2}-C1`)),
   ];
+  const archivedChainIds = Array.from({ length: 9 }, (_, idx) =>
+    md5Uuid(`perf-archived-L${idx + 1}`)
+  );
 
   if (VERIFY_ARCHIVED) {
     console.log('Verifying archived 9-level chain...');
@@ -373,6 +376,7 @@ async function main() {
     projectId,
     userId,
     chain1Ids,
+    archivedChainIds,
     iterations: ITERATIONS,
     warmup: WARMUP,
     metrics: {

@@ -96,7 +96,7 @@ describe('TitleColumn 9-level hierarchy', () => {
       />
     );
 
-    expect(screen.getByRole('button', { name: 'Subtasks' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Expand subtasks' })).toBeInTheDocument();
     expect(screen.getByText('2')).toBeInTheDocument();
     expect(container.querySelectorAll('div.w-4.flex-shrink-0')).toHaveLength(7);
     expect(container.querySelectorAll('div.w-6.flex-shrink-0')).toHaveLength(0);
@@ -120,7 +120,7 @@ describe('TitleColumn 9-level hierarchy', () => {
       />
     );
 
-    expect(screen.queryByRole('button', { name: 'Subtasks' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Expand subtasks' })).not.toBeInTheDocument();
     expect(screen.queryByText('2')).not.toBeInTheDocument();
     expect(container.querySelectorAll('div.w-4.flex-shrink-0')).toHaveLength(8);
   });

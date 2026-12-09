@@ -44,12 +44,17 @@ const TaskHierarchyBreadcrumb: React.FC<TaskHierarchyBreadcrumbProps> = ({
   const task = taskFormViewModel?.task;
   const isSubTask = task?.is_sub_task || !!task?.parent_task_id;
 
-  const fetchHierarchyPath = async (currentTaskId: string): Promise<TaskHierarchyItem[]> => {
-    if (!projectId) return [];
+  const fetchHierarchyPath = async (
+    currentTaskId: string
+  ): Promise<{ path: TaskHierarchyItem[]; complete: boolean }> => {
+    if (!projectId) return { path: [], complete: false };
     const path: TaskHierarchyItem[] = [];
     const visited = new Set<string>();
     let taskId = currentTaskId;
-    while (taskId && !visited.has(taskId)) {
+    while (taskId) {
+      if (visited.has(taskId)) {
+        return { path, complete: false };
+      }
       visited.add(taskId);
       try {
         const response = await tasksApiService.getFormViewModel(taskId, projectId);
@@ -62,14 +67,14 @@ const TaskHierarchyBreadcrumb: React.FC<TaskHierarchyBreadcrumbProps> = ({
           });
           taskId = taskData.parent_task_id || '';
         } else {
-          break;
+          return { path, complete: false };
         }
       } catch (error) {
         console.error('Error fetching task in hierarchy:', error);
-        break;
+        return { path, complete: false };
       }
     }
-    return path;
+    return { path, complete: true };
   };
 
   useEffect(() => {
@@ -77,23 +82,40 @@ const TaskHierarchyBreadcrumb: React.FC<TaskHierarchyBreadcrumbProps> = ({
     const currentTaskId = task?.id ?? null;
 
     const loadHierarchy = async () => {
-      if (!isSubTask || !task?.parent_task_id || !projectId) {
+      if (!task?.id) {
+        setHierarchyPath([]);
+        dispatch(setTaskHierarchyDepth({ taskId: currentTaskId, depth: null }));
+        return;
+      }
+      if (!isSubTask || !task.parent_task_id) {
         setHierarchyPath([]);
         dispatch(setTaskHierarchyDepth({ taskId: currentTaskId, depth: 0 }));
         return;
       }
+      if (!projectId) {
+        setHierarchyPath([]);
+        dispatch(setTaskHierarchyDepth({ taskId: currentTaskId, depth: null }));
+        return;
+      }
+      // Fail closed until the full ancestor chain is resolved.
+      dispatch(setTaskHierarchyDepth({ taskId: currentTaskId, depth: null }));
       setLoading(true);
       try {
-        const path = await fetchHierarchyPath(task.parent_task_id);
+        const { path, complete } = await fetchHierarchyPath(task.parent_task_id);
         if (!isCancelled) {
           setHierarchyPath(path);
-          dispatch(setTaskHierarchyDepth({ taskId: currentTaskId, depth: path.length }));
+          dispatch(
+            setTaskHierarchyDepth({
+              taskId: currentTaskId,
+              depth: complete ? path.length : null,
+            })
+          );
         }
       } catch (error) {
         console.error('Error loading task hierarchy:', error);
         if (!isCancelled) {
           setHierarchyPath([]);
-          dispatch(setTaskHierarchyDepth({ taskId: currentTaskId, depth: 0 }));
+          dispatch(setTaskHierarchyDepth({ taskId: currentTaskId, depth: null }));
         }
       } finally {
         if (!isCancelled) {
