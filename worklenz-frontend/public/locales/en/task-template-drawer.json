@@ -14,6 +14,6 @@
   "subtaskCount": "{{count}} subtask(s)",
   "subtaskHierarchyInfo": "When checked, subtasks are saved under their parent task. When unchecked, subtasks are saved as separate main tasks.",
   "deeperTasksWarningTitle": "{{count}} task(s) deeper than level 3 will not be included in the template",
-  "deeperTasksWarningDescription": "Task templates support up to 3 levels of nesting. Uncheck \"Include subtask hierarchy\" to save all tasks as top-level items, or confirm below to continue without deeper tasks.",
+  "deeperTasksWarningDescription": "Task templates support up to 3 levels of nesting. Uncheck \"{{label}}\" to save all tasks as top-level items, or confirm below to continue without deeper tasks.",
   "confirmDropDeeperTasks": "I understand that {{count}} task(s) deeper than level 3 will be excluded"
 }

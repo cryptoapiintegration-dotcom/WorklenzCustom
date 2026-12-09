@@ -464,8 +464,11 @@ const TaskTemplateDrawer = ({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
                   <Typography.Text type="secondary" style={{ fontSize: 13 }}>
                     {t('deeperTasksWarningDescription', {
+                      label: t('includeSubtasks', {
+                        defaultValue: 'Include subtask hierarchy',
+                      }),
                       defaultValue:
-                        'Task templates support up to 3 levels of nesting. Uncheck "Include subtask hierarchy" to save all tasks as top-level items, or confirm below to continue without deeper tasks.',
+                        'Task templates support up to 3 levels of nesting. Uncheck "{{label}}" to save all tasks as top-level items, or confirm below to continue without deeper tasks.',
                     })}
                   </Typography.Text>
                   <Checkbox

@@ -14,6 +14,6 @@
   "subtaskCount": "{{count}} 子任务",
   "subtaskHierarchyInfo": "选中后，子任务将保存在其父任务下。取消选中时，子任务将保存为单独的主任务。",
   "deeperTasksWarningTitle": "超过第 3 层的 {{count}} 个任务将不会包含在模板中",
-  "deeperTasksWarningDescription": "任务模板最多支持 3 层嵌套。取消勾选“包含子任务层级”可将所有任务保存为顶层任务，或在下方确认以排除更深层任务后继续保存。",
+  "deeperTasksWarningDescription": "任务模板最多支持 3 层嵌套。取消勾选“{{label}}”可将所有任务保存为顶层任务，或在下方确认以排除更深层任务后继续保存。",
   "confirmDropDeeperTasks": "我了解超过第 3 层的 {{count}} 个任务将被排除"
 }

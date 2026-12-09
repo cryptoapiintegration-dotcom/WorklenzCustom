@@ -14,6 +14,6 @@
   "subtaskCount": "{{count}} sottoattività",
   "subtaskHierarchyInfo": "Se selezionato, le sottoattività vengono salvate sotto l’attività principale. Altrimenti vengono salvate come attività principali separate.",
   "deeperTasksWarningTitle": "{{count}} attività oltre il livello 3 non verranno incluse nel modello",
-  "deeperTasksWarningDescription": "I modelli di attività supportano fino a 3 livelli di nidificazione. Deseleziona \"Includi gerarchia delle sottoattività\" per salvare tutte le attività come principali, oppure conferma qui sotto per continuare senza le attività più profonde.",
+  "deeperTasksWarningDescription": "I modelli di attività supportano fino a 3 livelli di nidificazione. Deseleziona \"{{label}}\" per salvare tutte le attività come principali, oppure conferma qui sotto per continuare senza le attività più profonde.",
   "confirmDropDeeperTasks": "Comprendo che {{count}} attività oltre il livello 3 verranno escluse"
 }

@@ -11,10 +11,13 @@ let mockSelectedTasks: any[] = [];
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { defaultValue?: string; count?: number }) => {
+    t: (key: string, options?: { defaultValue?: string; count?: number; label?: string }) => {
       let text = options?.defaultValue ?? key;
       if (options?.count !== undefined) {
         text = text.replace(/\{\{count\}\}/g, String(options.count));
+      }
+      if (options?.label !== undefined) {
+        text = text.replace(/\{\{label\}\}/g, options.label);
       }
       return text;
     },
