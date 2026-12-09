@@ -117,7 +117,8 @@
       "confirmDeleteSubTask": "Czy na pewno chcesz usunąć to podzadanie?",
       "confirmDeleteYes": "Tak",
       "confirmDeleteNo": "Nie",
-      "deleteSubTask": "Usuń zadanie podrzędne"
+      "deleteSubTask": "Usuń zadanie podrzędne",
+      "loadError": "Nie udało się załadować podzadań"
     },
     "dependencies": {
       "title": "Zależności",

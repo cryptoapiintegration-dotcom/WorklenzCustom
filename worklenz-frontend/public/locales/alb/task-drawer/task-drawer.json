@@ -117,7 +117,8 @@
       "confirmDeleteSubTask": "Jeni i sigurt që dëshironi ta fshini këtë nëndetyrë?",
       "confirmDeleteYes": "Po",
       "confirmDeleteNo": "Jo",
-      "deleteSubTask": "Fshi nëndetyrën"
+      "deleteSubTask": "Fshi nëndetyrën",
+      "loadError": "Dështoi ngarkimi i nëndetyrave"
     },
     "dependencies": {
       "title": "Varësitë",

@@ -395,6 +395,7 @@ async function runInterleavedMainAndBranch() {
   const archivedChainIds = Array.from({ length: 9 }, (_, idx) =>
     md5Uuid(`perf-archived-L${idx + 1}`)
   );
+  const emptyTopTaskId = md5Uuid('perf-top-21');
 
   if (VERIFY_ARCHIVED) {
     console.log('Verifying archived 9-level chain on branch...');
@@ -491,6 +492,7 @@ async function runInterleavedMainAndBranch() {
     userId: mainUserId,
     chain1Ids,
     archivedChainIds,
+    emptyTopTaskId,
     iterations: ITERATIONS,
     warmup: WARMUP,
     interleaved: true,
@@ -509,6 +511,7 @@ async function runInterleavedMainAndBranch() {
     userId: branchUserId,
     chain1Ids,
     archivedChainIds,
+    emptyTopTaskId,
     iterations: ITERATIONS,
     warmup: WARMUP,
     interleaved: true,
@@ -560,6 +563,7 @@ async function main() {
   const archivedChainIds = Array.from({ length: 9 }, (_, idx) =>
     md5Uuid(`perf-archived-L${idx + 1}`)
   );
+  const emptyTopTaskId = md5Uuid('perf-top-21');
 
   if (VERIFY_ARCHIVED) {
     console.log('Verifying archived 9-level chain...');
@@ -658,6 +662,7 @@ async function main() {
     userId,
     chain1Ids,
     archivedChainIds,
+    emptyTopTaskId,
     iterations: ITERATIONS,
     warmup: WARMUP,
     metrics: {

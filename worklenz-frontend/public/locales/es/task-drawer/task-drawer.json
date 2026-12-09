@@ -117,7 +117,8 @@
       "confirmDeleteSubTask": "¿Estás seguro de que quieres eliminar esta subtarea?",
       "confirmDeleteYes": "Sí",
       "confirmDeleteNo": "No",
-      "deleteSubTask": "Eliminar subtarea"
+      "deleteSubTask": "Eliminar subtarea",
+      "loadError": "No se pudieron cargar las subtareas"
     },
     "dependencies": {
       "title": "Dependencias",

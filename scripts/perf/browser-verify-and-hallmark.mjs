@@ -717,10 +717,13 @@ async function verifyCreateSubtaskL8ToL9(context, projectUrl, projectId, chain1I
   return { viaTable, viaDrawer, parentLevel8Id: level8Id };
 }
 
-async function captureHallmarkStates(context, projectUrl, chain1Ids, screenshotsDir) {
+async function captureHallmarkStates(context, projectUrl, chain1Ids, emptyTopTaskId, screenshotsDir) {
+  if (!emptyTopTaskId) {
+    throw new Error('emptyTopTaskId is required for empty-state Hallmark capture');
+  }
   const captured = [];
 
-  // A) Empty drawer subtasks state (a top-level task with no subtasks) + focus ring in list
+  // A) Empty drawer subtasks state (seeded Top Task 021 with 0 subtasks) + focus ring in list
   {
     const page = await context.newPage();
     try {
@@ -739,33 +742,29 @@ async function captureHallmarkStates(context, projectUrl, chain1Ids, screenshots
       await page.screenshot({ path: join(screenshotsDir, 'state-focus-list-1440w.png'), fullPage: false });
       captured.push('state-focus-list-1440w.png');
 
-      // Open an ordinary top-level task with 0 subtasks (empty subtask section)
-      const emptyTaskId = await page.evaluate(() => {
-        const rows = Array.from(document.querySelectorAll('[data-task-id]'));
-        const target = rows.find(r => /Top-level Task/i.test(r.textContent || ''));
-        return target?.getAttribute('data-task-id') || null;
+      // Open seeded empty top-level task by deterministic ID (fail if missing)
+      await openTaskDrawerForRow(page, emptyTopTaskId);
+      await page.waitForSelector('.ant-drawer-content button[aria-label*="Add new sub task" i]', {
+        timeout: 15000,
       });
-      if (emptyTaskId) {
-        await openTaskDrawerForRow(page, emptyTaskId);
-        await sleep(600);
-        await page.evaluate(() => {
-          const sec = document.querySelector('[data-drawer-subtasks-section="true"]');
-          if (sec) sec.scrollIntoView({ block: 'center' });
-        });
-        await sleep(200);
-        await page.screenshot({ path: join(screenshotsDir, 'state-drawer-empty-1440w.png'), fullPage: false });
-        captured.push('state-drawer-empty-1440w.png');
+      await page.evaluate(() => {
+        const sec = document.querySelector('[data-drawer-subtasks-section="true"]');
+        if (!sec) throw new Error('Subtasks section missing on empty task drawer');
+        sec.scrollIntoView({ block: 'center' });
+      });
+      await sleep(200);
+      await page.screenshot({ path: join(screenshotsDir, 'state-drawer-empty-1440w.png'), fullPage: false });
+      captured.push('state-drawer-empty-1440w.png');
 
-        await page.setViewport({ width: 375, height: 900, deviceScaleFactor: 1 });
-        await sleep(250);
-        await page.evaluate(() => {
-          const sec = document.querySelector('[data-drawer-subtasks-section="true"]');
-          if (sec) sec.scrollIntoView({ block: 'center' });
-        });
-        await sleep(200);
-        await page.screenshot({ path: join(screenshotsDir, 'state-drawer-empty-375w.png'), fullPage: false });
-        captured.push('state-drawer-empty-375w.png');
-      }
+      await page.setViewport({ width: 375, height: 900, deviceScaleFactor: 1 });
+      await sleep(250);
+      await page.evaluate(() => {
+        const sec = document.querySelector('[data-drawer-subtasks-section="true"]');
+        if (sec) sec.scrollIntoView({ block: 'center' });
+      });
+      await sleep(200);
+      await page.screenshot({ path: join(screenshotsDir, 'state-drawer-empty-375w.png'), fullPage: false });
+      captured.push('state-drawer-empty-375w.png');
     } finally {
       await page.close();
     }
@@ -838,39 +837,46 @@ async function captureHallmarkStates(context, projectUrl, chain1Ids, screenshots
     }
   }
 
-  // C) Depth still loading (fail-closed state in drawer)
+  // C) Depth still loading (fail-closed state on Level 8, where add-subtask normally appears once loaded)
   {
     const page = await context.newPage();
     try {
-      await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
+      // Use taller viewport so breadcrumb "Loading..." AND the Sub Tasks section are both visible in one frame
+      await page.setViewport({ width: 1440, height: 1400, deviceScaleFactor: 1 });
       await page.goto(projectUrl, { waitUntil: 'networkidle2', timeout: 60000 });
       await dismissCookieBanner(page);
       await expandNineLevelChain(page, chain1Ids);
 
+      const level7Id = chain1Ids[6];
       const level8Id = chain1Ids[7];
-      const level9Id = chain1Ids[8];
       let releaseAncestor = null;
       await page.setRequestInterception(true);
       page.on('request', req => {
-        if (req.url().includes(`/api/v1/tasks/info?task_id=${level8Id}`)) {
+        if (req.url().includes(`/api/v1/tasks/info?task_id=${level7Id}`)) {
           releaseAncestor = () => req.continue();
           return;
         }
         req.continue();
       });
 
-      await openTaskDrawerForRow(page, level9Id);
+      await openTaskDrawerForRow(page, level8Id);
       await page.waitForFunction(
         () => {
           const bc = document.querySelector('.task-hierarchy-breadcrumb');
-          return Boolean(bc && /Loading/i.test(bc.textContent || ''));
+          const sec = document.querySelector('[data-drawer-subtasks-section="true"]');
+          return Boolean(bc && /Loading/i.test(bc.textContent || '') && sec);
         },
         { timeout: 10000 }
       );
-      await page.evaluate(() => {
-        const sec = document.querySelector('[data-drawer-subtasks-section="true"]');
-        if (sec) sec.scrollIntoView({ block: 'center' });
+      const failClosedVerified = await page.evaluate(() => {
+        const body = document.querySelector('.ant-drawer-body');
+        if (body) body.scrollTop = 0;
+        const addBtn = document.querySelector('.ant-drawer-content button[aria-label*="Add new sub task" i]');
+        return !addBtn;
       });
+      if (!failClosedVerified) {
+        throw new Error('Expected add-subtask button to be hidden while Level 8 hierarchy depth is still loading');
+      }
       await sleep(150);
       await page.screenshot({
         path: join(screenshotsDir, 'state-drawer-depth-loading-1440w.png'),
@@ -886,7 +892,7 @@ async function captureHallmarkStates(context, projectUrl, chain1Ids, screenshots
   return captured;
 }
 
-async function verifyUiAndCapture(context, baseUrl, projectId, chain1Ids, archivedChainIds) {
+async function verifyUiAndCapture(context, baseUrl, projectId, chain1Ids, archivedChainIds, emptyTopTaskId) {
   mkdirSync(SCREENSHOTS_DIR, { recursive: true });
   mkdirSync(HTML_DIR, { recursive: true });
 
@@ -1084,6 +1090,7 @@ async function verifyUiAndCapture(context, baseUrl, projectId, chain1Ids, archiv
     context,
     projectUrl,
     chain1Ids,
+    emptyTopTaskId,
     SCREENSHOTS_DIR
   );
 
@@ -1112,7 +1119,7 @@ async function verifyUiAndCapture(context, baseUrl, projectId, chain1Ids, archiv
 
 async function main() {
   const perfData = JSON.parse(readFileSync(PERF_JSON, 'utf8'));
-  const { projectId, chain1Ids, archivedChainIds } = perfData;
+  const { projectId, chain1Ids, archivedChainIds, emptyTopTaskId } = perfData;
   if (!projectId || !Array.isArray(chain1Ids) || chain1Ids.length < 9) {
     throw new Error(`Invalid perf JSON at ${PERF_JSON}`);
   }
@@ -1197,7 +1204,8 @@ async function main() {
         BASE_URL,
         projectId,
         chain1Ids,
-        archivedChainIds
+        archivedChainIds,
+        emptyTopTaskId
       );
       console.log('UI verification and 8-width capture complete.');
     }

@@ -165,12 +165,12 @@ const TaskHierarchyBreadcrumb: React.FC<TaskHierarchyBreadcrumbProps> = ({
     );
   }
 
-  // 2. Parent tasks — clickable but still muted style
+  // 2. Parent tasks — clickable, collapse middle ancestors when depth > 3 so root and nearest parents always stay visible
   if (isSubTask && !loading) {
-    hierarchyPath.forEach(hierarchyTask => {
+    const renderAncestorNode = (hierarchyTask: TaskHierarchyItem) => {
       const truncated = truncateText(hierarchyTask.name, 25);
       const showTooltip = hierarchyTask.name.length > 25;
-      parts.push(
+      return (
         <Tooltip key={hierarchyTask.id} title={showTooltip ? hierarchyTask.name : ''} trigger="hover">
           <Typography.Text
             onClick={() => handleNavigateToTask(hierarchyTask.id)}
@@ -187,12 +187,40 @@ const TaskHierarchyBreadcrumb: React.FC<TaskHierarchyBreadcrumbProps> = ({
           </Typography.Text>
         </Tooltip>
       );
-    });
+    };
+
+    if (hierarchyPath.length > 3) {
+      const first = hierarchyPath[0];
+      const middle = hierarchyPath.slice(1, -2);
+      const tail = hierarchyPath.slice(-2);
+      const hiddenPathTooltip = middle.map(item => item.name).join(' / ');
+
+      parts.push(renderAncestorNode(first));
+      parts.push(
+        <Tooltip key="collapsed-ancestors" title={hiddenPathTooltip} trigger="hover">
+          <Typography.Text
+            style={{
+              color: mutedColor,
+              fontSize: '12px',
+              fontWeight: 400,
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
+              cursor: 'default',
+            }}
+          >
+            …
+          </Typography.Text>
+        </Tooltip>
+      );
+      tail.forEach(item => parts.push(renderAncestorNode(item)));
+    } else {
+      hierarchyPath.forEach(hierarchyTask => parts.push(renderAncestorNode(hierarchyTask)));
+    }
   }
 
   if (parts.length === 0) return null;
 
-  // Render parts joined by " / " separator — plain text, no Breadcrumb component
+  // Render parts joined by " / " separator — wraps between whole crumbs without breaking words
   return (
     <div className="task-hierarchy-breadcrumb">
       {loading ? (
@@ -205,11 +233,10 @@ const TaskHierarchyBreadcrumb: React.FC<TaskHierarchyBreadcrumbProps> = ({
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: 4,
-            flexWrap: 'nowrap',
-            overflowX: 'auto',
+            columnGap: 4,
+            rowGap: 2,
+            flexWrap: 'wrap',
             maxWidth: '100%',
-            scrollbarWidth: 'none',
           }}
         >
           {parts.map((part, index) => (

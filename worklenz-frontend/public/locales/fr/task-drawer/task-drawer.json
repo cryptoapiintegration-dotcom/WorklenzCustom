@@ -117,7 +117,8 @@
       "confirmDeleteSubTask": "Êtes-vous sûr de vouloir supprimer cette sous-tâche ?",
       "confirmDeleteYes": "Oui",
       "confirmDeleteNo": "Non",
-      "deleteSubTask": "Supprimer la sous-tâche"
+      "deleteSubTask": "Supprimer la sous-tâche",
+      "loadError": "Échec du chargement des sous-tâches"
     },
     "dependencies": {
       "title": "Dépendances",

@@ -143,7 +143,7 @@ const SortableSubtaskRow = ({
     opacity: isDragging ? 0.4 : 1,
     display: 'grid',
     gridTemplateColumns: '32px minmax(240px, 1fr) 80px 80px 100px 48px 72px',
-    minWidth: 660,
+    minWidth: 716,
     alignItems: 'center',
     gap: 8,
     padding: '4px 8px',
@@ -230,7 +230,6 @@ const SortableSubtaskRow = ({
 
         <Tooltip title={decodeHtmlEntities(subtask.name)} placement="topLeft">
           <span
-            title={decodeHtmlEntities(subtask.name)}
             style={{
               fontSize: 13,
               overflow: 'hidden',
@@ -797,6 +796,11 @@ const SubTaskTable = ({
               gap: 8,
             }}
           >
+            <span>
+              {typeof t === 'function'
+                ? t('taskInfoTab.subTasks.loadError', { defaultValue: 'Failed to load subtasks' })
+                : 'Failed to load subtasks'}
+            </span>
             <Button
               type="link"
               size="small"
