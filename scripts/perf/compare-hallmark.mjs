@@ -47,6 +47,7 @@ function normalizeMessage(msg) {
   return msg
     .replace(/\s*\|\s*fix:.*$/, '')
     .replace(/\.css-[a-z0-9]+/gi, '.css-HASH')
+    .replace(/_([a-zA-Z0-9-]+)_[a-z0-9]{5}_(\d+)/g, '_$1_HASH_$2')
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, 'UUID')
     .trim();
 }
