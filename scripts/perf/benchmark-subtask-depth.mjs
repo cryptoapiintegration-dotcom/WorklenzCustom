@@ -38,7 +38,7 @@ const DB_NAME = getArg('--db-name', process.env.DB_NAME || 'worklenz_db');
 
 const md5Uuid = input => {
   const h = createHash('md5').update(input).digest('hex');
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 };
 
 const percentile = (values, p) => {

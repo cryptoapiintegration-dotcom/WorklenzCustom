@@ -32,6 +32,7 @@ DECLARE
   v_level INTEGER;
   v_child INTEGER;
   v_idx INTEGER;
+  v_hex TEXT;
 BEGIN
   SELECT id INTO v_status_id
   FROM task_statuses
@@ -68,7 +69,8 @@ BEGIN
 
   -- 1) 20 chains of 9 levels with 3 children per level
   FOR v_chain IN 1..20 LOOP
-    v_root_id := md5('perf-chain-' || v_chain || '-L1')::uuid;
+    v_hex := md5('perf-chain-' || v_chain || '-L1');
+    v_root_id := (substr(v_hex, 1, 8) || '-' || substr(v_hex, 9, 4) || '-4' || substr(v_hex, 14, 3) || '-8' || substr(v_hex, 18, 3) || '-' || substr(v_hex, 21, 12))::uuid;
     INSERT INTO tasks (
       id, name, project_id, status_id, priority_id, reporter_id,
       parent_task_id, task_no, sort_order, status_sort_order,
@@ -92,7 +94,8 @@ BEGIN
     FOR v_level IN 2..9 LOOP
       v_next_parent_id := NULL;
       FOR v_child IN 1..3 LOOP
-        v_child_id := md5('perf-chain-' || v_chain || '-L' || v_level || '-C' || v_child)::uuid;
+        v_hex := md5('perf-chain-' || v_chain || '-L' || v_level || '-C' || v_child);
+        v_child_id := (substr(v_hex, 1, 8) || '-' || substr(v_hex, 9, 4) || '-4' || substr(v_hex, 14, 3) || '-8' || substr(v_hex, 18, 3) || '-' || substr(v_hex, 21, 12))::uuid;
         INSERT INTO tasks (
           id, name, project_id, status_id, priority_id, reporter_id,
           parent_task_id, task_no, sort_order, status_sort_order,
@@ -122,7 +125,8 @@ BEGIN
 
   -- 2) Remaining 280 top-level tasks (total 300 top-level active tasks)
   FOR v_idx IN 21..300 LOOP
-    v_root_id := md5('perf-top-' || v_idx)::uuid;
+    v_hex := md5('perf-top-' || v_idx);
+    v_root_id := (substr(v_hex, 1, 8) || '-' || substr(v_hex, 9, 4) || '-4' || substr(v_hex, 14, 3) || '-8' || substr(v_hex, 18, 3) || '-' || substr(v_hex, 21, 12))::uuid;
     INSERT INTO tasks (
       id, name, project_id, status_id, priority_id, reporter_id,
       parent_task_id, task_no, sort_order, status_sort_order,
@@ -141,7 +145,8 @@ BEGIN
   -- 3) 1 archived 9-level chain for archived-mode verification
   v_parent_id := NULL;
   FOR v_level IN 1..9 LOOP
-    v_child_id := md5('perf-archived-L' || v_level)::uuid;
+    v_hex := md5('perf-archived-L' || v_level);
+    v_child_id := (substr(v_hex, 1, 8) || '-' || substr(v_hex, 9, 4) || '-4' || substr(v_hex, 14, 3) || '-8' || substr(v_hex, 18, 3) || '-' || substr(v_hex, 21, 12))::uuid;
     INSERT INTO tasks (
       id, name, project_id, status_id, priority_id, reporter_id,
       parent_task_id, task_no, sort_order, status_sort_order,
