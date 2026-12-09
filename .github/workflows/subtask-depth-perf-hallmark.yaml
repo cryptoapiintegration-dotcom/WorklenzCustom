@@ -171,6 +171,7 @@ jobs:
             --main-base-url https://localhost:8443 \
             --main-perf-json /tmp/perf-artifacts/perf-main.json \
             --main-out /tmp/perf-artifacts/browser-perf-main.json \
+            --main-html-dir /tmp/perf-artifacts/html-main \
             --base-url https://localhost:9443 \
             --perf-json /tmp/perf-artifacts/perf-branch.json \
             --out /tmp/perf-artifacts/browser-perf-branch.json \
@@ -185,21 +186,26 @@ jobs:
           cd "${GITHUB_WORKSPACE}/main-repo" && COMPOSE_PROJECT_NAME=wl-main docker compose -f docker-compose.yml -f docker-compose.local.yml down -v || true
           cd "${GITHUB_WORKSPACE}/branch-repo" && COMPOSE_PROJECT_NAME=wl-branch docker compose -f docker-compose.yml -f docker-compose.local.yml down -v || true
 
-      - name: Run Hallmark sloplint Floor check
+      - name: Run Hallmark sloplint Floor gate (component + main vs branch render diff)
         run: |
           set -euo pipefail
-          {
-            echo "=== Hallmark sloplint Floor (modified TSX components) ==="
-            node /tmp/hallmark/skills/hallmark/scripts/sloplint.mjs --tier floor --scope component \
-              branch-repo/worklenz-frontend/src/components/task-list-v2/TaskRowWithSubtasks.tsx \
-              branch-repo/worklenz-frontend/src/components/task-list-v2/components/TitleColumn.tsx \
-              branch-repo/worklenz-frontend/src/components/task-drawer/shared/info-tab/subtask-table.tsx \
-              branch-repo/worklenz-frontend/src/components/task-drawer/task-hierarchy-breadcrumb/task-hierarchy-breadcrumb.tsx
-            echo ""
-            echo "=== Hallmark sloplint --render (saved HTML snapshots; login-gated app deviation) ==="
-            NODE_PATH=/tmp/perf-tools/node_modules node /tmp/hallmark/skills/hallmark/scripts/sloplint.mjs \
-              --tier floor --scope app --render /tmp/perf-artifacts/html || true
-          } | tee /tmp/perf-artifacts/hallmark-sloplint.txt
+          echo "=== Hallmark sloplint Floor (modified TSX components) ===" | tee /tmp/perf-artifacts/hallmark-sloplint.txt
+          node /tmp/hallmark/skills/hallmark/scripts/sloplint.mjs --tier floor --scope component \
+            branch-repo/worklenz-frontend/src/components/task-list-v2/TaskRowWithSubtasks.tsx \
+            branch-repo/worklenz-frontend/src/components/task-list-v2/components/TitleColumn.tsx \
+            branch-repo/worklenz-frontend/src/components/task-drawer/shared/info-tab/subtask-table.tsx \
+            branch-repo/worklenz-frontend/src/components/task-drawer/task-hierarchy-breadcrumb/task-hierarchy-breadcrumb.tsx \
+            | tee -a /tmp/perf-artifacts/hallmark-sloplint.txt
+          echo "" | tee -a /tmp/perf-artifacts/hallmark-sloplint.txt
+          echo "=== Hallmark sloplint --render diff gate (main vs branch, 0 new Floor FAIL) ===" | tee -a /tmp/perf-artifacts/hallmark-sloplint.txt
+          NODE_PATH=/tmp/perf-tools/node_modules node branch-repo/scripts/perf/compare-hallmark.mjs \
+            --sloplint /tmp/hallmark/skills/hallmark/scripts/sloplint.mjs \
+            --main-html-dir /tmp/perf-artifacts/html-main \
+            --branch-html-dir /tmp/perf-artifacts/html \
+            --out-md /tmp/perf-artifacts/hallmark-diff.md \
+            --out-txt /tmp/perf-artifacts/hallmark-render-diff.txt \
+            | tee -a /tmp/perf-artifacts/hallmark-sloplint.txt
+          cat /tmp/perf-artifacts/hallmark-diff.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Compare main vs branch performance
         run: |

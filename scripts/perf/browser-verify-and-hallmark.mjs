@@ -35,6 +35,7 @@ const MAIN_OUT_PATH = getArg('--main-out', null);
 
 const SCREENSHOTS_DIR = getArg('--screenshots-dir', '/tmp/hallmark-screenshots');
 const HTML_DIR = getArg('--html-dir', '/tmp/hallmark-html');
+const MAIN_HTML_DIR = getArg('--main-html-dir', null);
 const EMAIL = getArg('--email', 'perf-bench@example.com');
 const PASSWORD = getArg('--password', 'PerfBenchPass123!');
 const RUNS = Number(getArg('--runs', '20'));
@@ -314,6 +315,69 @@ async function captureWidths(page, prefix, screenshotsDir, overflowFailures) {
 async function saveRenderedHtml(page, outFile) {
   const html = await page.content();
   writeFileSync(outFile, html, 'utf8');
+}
+
+async function captureMainHtmlSnapshots(context, baseUrl, projectId, chain1Ids, mainHtmlDir) {
+  mkdirSync(mainHtmlDir, { recursive: true });
+  const projectUrl = `${baseUrl}/worklenz/projects/${projectId}?tab=tasks-list&pinned_tab=tasks-list`;
+
+  // Expand up to level 3 on main (main's max visible list depth)
+  const expandUpToLevel3 = async page => {
+    for (let level = 1; level <= 2; level += 1) {
+      const taskId = chain1Ids[level - 1];
+      const nextTaskId = chain1Ids[level];
+      await page.waitForSelector(`[data-task-id="${taskId}"]`, { timeout: 30000 });
+      const alreadyVisible = await page.evaluate(
+        id => Boolean(document.querySelector(`[data-task-id="${id}"]`)),
+        nextTaskId
+      );
+      if (!alreadyVisible) {
+        await page.evaluate(id => {
+          const row = document.querySelector(`[data-task-id="${id}"]`);
+          const btn = row?.querySelector('button');
+          if (btn) btn.click();
+        }, taskId);
+        await page.waitForSelector(`[data-task-id="${nextTaskId}"]`, { timeout: 30000 }).catch(() => {});
+      }
+    }
+  };
+
+  // Light list + drawer snapshots on main
+  {
+    const page = await context.newPage();
+    await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
+    await page.goto(projectUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.evaluate(() => localStorage.setItem('theme', 'light'));
+    await page.goto(projectUrl, { waitUntil: 'networkidle2', timeout: 60000 });
+    await dismissCookieBanner(page);
+    await expandUpToLevel3(page);
+    await sleep(400);
+    await saveRenderedHtml(page, join(mainHtmlDir, 'task-list-light.html'));
+
+    await openTaskDrawerForRow(page, chain1Ids[0]);
+    await sleep(800);
+    await saveRenderedHtml(page, join(mainHtmlDir, 'task-drawer-tree-9-levels.html'));
+
+    await closeTaskDrawer(page);
+    await openTaskDrawerForRow(page, chain1Ids[2]);
+    await sleep(1000);
+    await saveRenderedHtml(page, join(mainHtmlDir, 'task-drawer-l9.html'));
+    await page.close();
+  }
+
+  // Dark list snapshot on main
+  {
+    const page = await context.newPage();
+    await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
+    await page.goto(projectUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.evaluate(() => localStorage.setItem('theme', 'dark'));
+    await page.goto(projectUrl, { waitUntil: 'networkidle2', timeout: 60000 });
+    await dismissCookieBanner(page);
+    await expandUpToLevel3(page);
+    await sleep(400);
+    await saveRenderedHtml(page, join(mainHtmlDir, 'task-list-dark.html'));
+    await page.close();
+  }
 }
 
 async function openTaskDrawerForRow(page, taskId) {
@@ -766,6 +830,16 @@ async function main() {
         projectId,
         RUNS
       );
+      if (MAIN_HTML_DIR) {
+        console.log(`Capturing baseline HTML snapshots on main into ${MAIN_HTML_DIR}...`);
+        await captureMainHtmlSnapshots(
+          mainContext,
+          MAIN_BASE_URL,
+          mainPerfData.projectId,
+          mainPerfData.chain1Ids,
+          MAIN_HTML_DIR
+        );
+      }
       await mainContext.close();
 
       console.log(

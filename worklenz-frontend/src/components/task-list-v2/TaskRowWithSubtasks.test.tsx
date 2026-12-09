@@ -119,7 +119,7 @@ describe('TaskRowWithSubtasks 9-level hierarchy', () => {
 
     // Level 9 wrapper (depth 8 -> palette slot 2) cycles the existing 3-level palette
     const wrapper = container.querySelector('.subtask-row-wrapper');
-    expect(wrapper?.className).toContain('bg-blue-50/40');
+    expect(wrapper?.className).toContain('tl-subtask-bg-2');
     expect(wrapper?.className).toContain('border-violet-400');
   });
 

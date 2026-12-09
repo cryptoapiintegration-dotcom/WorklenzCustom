@@ -249,13 +249,13 @@ const getSubtaskPaletteIndex = (depth: number) =>
 const getSubtaskBackgroundColor = (depth: number) => {
   switch (getSubtaskPaletteIndex(depth)) {
     case 1:
-      return 'bg-gray-50 dark:bg-[#1a1a1a]';
+      return 'tl-subtask-bg-1';
     case 2:
-      return 'bg-blue-50/40 dark:bg-[#1a2030]';
+      return 'tl-subtask-bg-2';
     case 3:
-      return 'bg-purple-50/40 dark:bg-[#1e1a2e]';
+      return 'tl-subtask-bg-3';
     default:
-      return 'bg-gray-50 dark:bg-[#1a1a1a]';
+      return 'tl-subtask-bg-1';
   }
 };
 

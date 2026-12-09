@@ -56,10 +56,14 @@ html[data-theme="light"] {
   --tl-sticky-cell-drag-bg: #f2f2f2;
   --tl-group-header-bg: #ffffff;
   --tl-backlog-group-header-bg: #f5f5f5;
+  --tl-subtask-bg-1: #f9fafb;
+  --tl-subtask-bg-2: rgb(239 246 255 / 0.4);
+  --tl-subtask-bg-3: rgb(250 245 255 / 0.4);
   --tl-theme-ease: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-html[data-theme="dark"] {
+html[data-theme="dark"],
+html.dark {
   --tl-surface-bg: #141414;
   --tl-header-bg: #141414;
   --tl-sticky-cell-bg: #141414;
@@ -67,7 +71,22 @@ html[data-theme="dark"] {
   --tl-sticky-cell-drag-bg: #202020;
   --tl-group-header-bg: #1f1f1f;
   --tl-backlog-group-header-bg: #141414;
+  --tl-subtask-bg-1: #1a1a1a;
+  --tl-subtask-bg-2: #1a2030;
+  --tl-subtask-bg-3: #1e1a2e;
   --tl-theme-ease: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.tl-subtask-bg-1 {
+  background-color: var(--tl-subtask-bg-1);
+}
+
+.tl-subtask-bg-2 {
+  background-color: var(--tl-subtask-bg-2);
+}
+
+.tl-subtask-bg-3 {
+  background-color: var(--tl-subtask-bg-3);
 }
 
 /* While a View Transition animates the old/new snapshots, freeze
