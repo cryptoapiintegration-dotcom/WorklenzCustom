@@ -106,12 +106,13 @@ const harnessHtmlContent = `<!doctype html>
 
 const harnessTsxContent = `import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { ConfigProvider, theme as antdTheme } from 'antd';
+import { ConfigProvider } from 'antd';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import i18next from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
 import './index.css';
+import { getThemeConfig } from './config/theme.config';
 import enTranslations from '../public/locales/en/task-template-drawer.json';
 import deTranslations from '../public/locales/de/task-template-drawer.json';
 import TaskTemplateDrawerHead from './components/task-templates/task-template-drawer';
@@ -192,6 +193,9 @@ const store = configureStore({
     bulkActionReducer: () => ({
       selectedTasks: deepTasks,
     }),
+    themeReducer: () => ({
+      mode: themeMode,
+    }),
   },
 });
 
@@ -205,18 +209,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <Provider store={store}>
       <I18nextProvider i18n={i18n}>
-        <ConfigProvider
-          theme={{
-            algorithm:
-              themeMode === 'dark'
-                ? antdTheme.darkAlgorithm
-                : antdTheme.defaultAlgorithm,
-            token: {
-              colorPrimary: '#1890ff',
-              borderRadius: 6,
-            },
-          }}
-        >
+        <ConfigProvider theme={getThemeConfig(themeMode)}>
           <div style={{ minHeight: '100vh', background: bgLayout }}>
             <DrawerComponent
               showDrawer={true}
@@ -488,17 +481,26 @@ async function run() {
         await page.waitForSelector('.ant-alert-warning', { timeout: 15000 });
         await page.evaluate(() => document.fonts?.ready);
 
-        // Focus confirmation checkbox on 1280px to verify focus ring contrast and single ring
+        // Focus confirmation checkbox via keyboard Tab on 1280px to verify :focus-visible ring
+        // contrast, single ring, and dark-mode disabled Save button styling
         let focusMetrics = null;
         if (width === 1280) {
-          await page.evaluate(() => {
-            const input = document.querySelector(
-              '.task-template-drawer-depth-confirm .ant-checkbox-input'
-            );
-            if (input instanceof HTMLElement) input.focus();
-          });
+          let reachedViaTab = false;
+          for (let step = 0; step < 15; step += 1) {
+            await page.keyboard.press('Tab');
+            const isTargetFocused = await page.evaluate(() => {
+              const target = document.querySelector(
+                '.task-template-drawer-depth-confirm .ant-checkbox-input'
+              );
+              return Boolean(target && document.activeElement === target);
+            });
+            if (isTargetFocused) {
+              reachedViaTab = true;
+              break;
+            }
+          }
 
-          focusMetrics = await page.evaluate(() => {
+          focusMetrics = await page.evaluate((tabOk) => {
             const parseRgba = (str) => {
               const m = String(str).match(
                 /rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/
@@ -536,6 +538,7 @@ async function run() {
             const innerEl = document.querySelector(
               '.task-template-drawer-depth-confirm .ant-checkbox-inner'
             );
+            const saveBtn = document.querySelector('button[aria-label="Save"]');
 
             const alertBg = parseRgba(getComputedStyle(alertEl).backgroundColor);
             const descFgRaw = parseRgba(getComputedStyle(descEl).color);
@@ -564,23 +567,33 @@ async function run() {
             const innerHasNoOutline =
               innerStyle.outlineStyle === 'none' || innerStyle.outlineWidth === '0px';
 
+            const saveDisabledBg = saveBtn ? getComputedStyle(saveBtn).backgroundColor : '';
+            const saveDisabledNotPrimary =
+              saveDisabledBg !== 'rgb(24, 144, 255)' &&
+              saveDisabledBg !== 'rgb(23, 125, 220)';
+
             return {
+              reachedViaTab: tabOk,
               descContrast,
               ringContrast,
               offsetMatchesBg,
               innerHasNoOutline,
+              saveDisabledBg,
+              saveDisabledNotPrimary,
               wrapShadow,
             };
-          });
+          }, reachedViaTab);
 
           if (
+            !focusMetrics.reachedViaTab ||
             focusMetrics.descContrast < 4.5 ||
             focusMetrics.ringContrast < 3.0 ||
             !focusMetrics.offsetMatchesBg ||
-            !focusMetrics.innerHasNoOutline
+            !focusMetrics.innerHasNoOutline ||
+            !focusMetrics.saveDisabledNotPrimary
           ) {
             console.error(
-              `Contrast/focus check failed in ${themeMode} theme:`,
+              `Contrast/focus/disabled check failed in ${themeMode} theme:`,
               JSON.stringify(focusMetrics)
             );
             exitCode = 1;
@@ -647,6 +660,26 @@ async function run() {
           path: join(SCREENSHOTS_DIR, shotName),
           fullPage: false,
         });
+
+        // Verify mouse click on checkbox does NOT show :focus-visible ring
+        if (width === 1280 && focusMetrics) {
+          await page.click('.task-template-drawer-depth-confirm');
+          const clickShadow = await page.evaluate(() => {
+            const wrapEl = document.querySelector('.task-template-drawer-depth-confirm-wrap');
+            return wrapEl ? getComputedStyle(wrapEl).boxShadow : '';
+          });
+          const clickHasRing = clickShadow !== 'none' && /rgba?\([^)]+\)/.test(clickShadow) &&
+            [...clickShadow.matchAll(/rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+(?:\s*,\s*([\d.]+))?\s*\)/g)]
+              .some((m) => m[1] === undefined || Number(m[1]) > 0);
+          focusMetrics.clickHasNoRing = !clickHasRing;
+          if (clickHasRing) {
+            console.error(
+              `Mouse click should not show focus-visible ring in ${themeMode} theme:`,
+              clickShadow
+            );
+            exitCode = 1;
+          }
+        }
 
         const passed =
           pageErrors.length === 0 &&

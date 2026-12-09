@@ -211,6 +211,7 @@ const TaskTemplateDrawer = ({
   const [confirmDropDeeperTasks, setConfirmDropDeeperTasks] = useState(false);
 
   const { selectedTasks } = useAppSelector(state => state.bulkActionReducer);
+  const themeMode = useAppSelector(state => state.themeReducer?.mode);
 
   const hasAnySubtasks = useMemo(
     () => sourceTasks.some(task => task.sub_tasks && task.sub_tasks.length > 0),
@@ -222,7 +223,7 @@ const TaskTemplateDrawer = ({
     [sourceTasks, includeSubtasks]
   );
 
-  const isDarkTheme = /^#0+$/i.test(token.colorBgBase.trim());
+  const isDarkTheme = themeMode === 'dark';
   const depthAlertStyle = useMemo(
     () =>
       ({
@@ -402,7 +403,7 @@ const TaskTemplateDrawer = ({
             'Task templates support up to 3 levels of nesting. Uncheck "{{label}}" to save all tasks as top-level items, or confirm below to continue without deeper tasks.',
         })}
       </Typography.Text>
-      <div className="task-template-drawer-depth-confirm-wrap rounded focus-within:ring-2 focus-within:ring-[var(--depth-confirm-focus-ring)] focus-within:ring-offset-2 focus-within:ring-offset-[var(--depth-confirm-focus-offset)]">
+      <div className="task-template-drawer-depth-confirm-wrap rounded focus-visible:ring-2 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--depth-confirm-focus-ring)] has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-[var(--depth-confirm-focus-offset)]">
         <Checkbox
           className="task-template-drawer-depth-confirm !items-start [word-break:normal] [overflow-wrap:break-word] [&_.ant-checkbox]:self-start [&_.ant-checkbox]:mt-[3px] [&_.ant-checkbox]:top-0 [&_.ant-checkbox-input:focus-visible+.ant-checkbox-inner]:![outline:none] [&_.ant-checkbox-input:focus-visible+.ant-checkbox-inner]:!shadow-none"
           checked={confirmDropDeeperTasks}

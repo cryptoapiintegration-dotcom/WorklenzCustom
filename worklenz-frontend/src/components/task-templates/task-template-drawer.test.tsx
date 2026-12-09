@@ -34,6 +34,9 @@ vi.mock('@/hooks/useAppSelector', () => ({
       bulkActionReducer: {
         selectedTasks: mockSelectedTasks,
       },
+      themeReducer: {
+        mode: 'light',
+      },
     }),
 }));
 

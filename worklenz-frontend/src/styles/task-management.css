@@ -464,12 +464,12 @@ html.dark .ant-modal-error .ant-modal-confirm-content {
   border-color: #505050;
 }
 
-.dark .ant-btn-primary {
+.dark .ant-btn-primary:not(:disabled) {
   background-color: #1890ff;
   border-color: #1890ff;
 }
 
-.dark .ant-btn-primary:hover {
+.dark .ant-btn-primary:not(:disabled):hover {
   background-color: #40a9ff;
   border-color: #40a9ff;
 }
