@@ -539,6 +539,7 @@ async function run() {
               '.task-template-drawer-depth-confirm .ant-checkbox-inner'
             );
             const saveBtn = document.querySelector('button[aria-label="Save"]');
+            const cancelBtn = document.querySelector('button[aria-label="Cancel"]');
 
             const alertBg = parseRgba(getComputedStyle(alertEl).backgroundColor);
             const descFgRaw = parseRgba(getComputedStyle(descEl).color);
@@ -568,9 +569,14 @@ async function run() {
               innerStyle.outlineStyle === 'none' || innerStyle.outlineWidth === '0px';
 
             const saveDisabledBg = saveBtn ? getComputedStyle(saveBtn).backgroundColor : '';
+            const saveDisabledColor = saveBtn ? getComputedStyle(saveBtn).color : '';
+            const cancelColor = cancelBtn ? getComputedStyle(cancelBtn).color : '';
             const saveDisabledNotPrimary =
               saveDisabledBg !== 'rgb(24, 144, 255)' &&
               saveDisabledBg !== 'rgb(23, 125, 220)';
+            const saveDisabledTextMuted =
+              Boolean(saveDisabledColor && cancelColor) &&
+              saveDisabledColor !== cancelColor;
 
             return {
               reachedViaTab: tabOk,
@@ -579,7 +585,10 @@ async function run() {
               offsetMatchesBg,
               innerHasNoOutline,
               saveDisabledBg,
+              saveDisabledColor,
+              cancelColor,
               saveDisabledNotPrimary,
+              saveDisabledTextMuted,
               wrapShadow,
             };
           }, reachedViaTab);
@@ -590,7 +599,8 @@ async function run() {
             focusMetrics.ringContrast < 3.0 ||
             !focusMetrics.offsetMatchesBg ||
             !focusMetrics.innerHasNoOutline ||
-            !focusMetrics.saveDisabledNotPrimary
+            !focusMetrics.saveDisabledNotPrimary ||
+            !focusMetrics.saveDisabledTextMuted
           ) {
             console.error(
               `Contrast/focus/disabled check failed in ${themeMode} theme:`,
