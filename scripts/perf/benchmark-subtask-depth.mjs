@@ -36,7 +36,9 @@ const BRANCH_COMPOSE_PROJECT = getArg('--branch-compose-project', null);
 const EMAIL = getArg('--email', 'perf-bench@example.com');
 const PASSWORD = getArg('--password', 'PerfBenchPass123!');
 const ITERATIONS = Number(getArg('--iterations', '50'));
+const LEVEL_ITERATIONS = Number(getArg('--level-iterations', '20'));
 const WARMUP = Number(getArg('--warmup', '5'));
+const LEVEL_WARMUP = Number(getArg('--level-warmup', '3'));
 const DELAY_MS = Number(getArg('--delay-ms', '15'));
 const VERIFY_ARCHIVED = hasFlag('--verify-archived');
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -256,8 +258,16 @@ async function measureEndpoint(client, path, validate) {
   return summarize(durations);
 }
 
-async function measureInterleavedEndpoint(mainClient, mainPath, branchClient, branchPath, validate) {
-  for (let i = 0; i < WARMUP; i += 1) {
+async function measureInterleavedEndpoint(
+  mainClient,
+  mainPath,
+  branchClient,
+  branchPath,
+  validate,
+  iterations = ITERATIONS,
+  warmup = WARMUP
+) {
+  for (let i = 0; i < warmup; i += 1) {
     const mRes = await mainClient.request(mainPath);
     if (validate) validate(mRes.json);
     const bRes = await branchClient.request(branchPath);
@@ -266,7 +276,7 @@ async function measureInterleavedEndpoint(mainClient, mainPath, branchClient, br
   }
   const mainDurations = [];
   const branchDurations = [];
-  for (let i = 0; i < ITERATIONS; i += 1) {
+  for (let i = 0; i < iterations; i += 1) {
     if (i % 2 === 0) {
       const mRes = await mainClient.request(mainPath);
       if (validate) validate(mRes.json);
@@ -412,7 +422,7 @@ async function runInterleavedMainAndBranch() {
   const branchExpandByLevel = {};
   for (let level = 1; level <= 8; level += 1) {
     const parentId = chain1Ids[level - 1];
-    console.log(`Measuring interleaved expand L${level} -> L${level + 1} (${ITERATIONS} pairs)...`);
+    console.log(`Measuring interleaved expand L${level} -> L${level + 1} (${LEVEL_ITERATIONS} pairs)...`);
     const pair = await measureInterleavedEndpoint(
       mainClient,
       `/api/v1/tasks/list/v3/${mainProjectId}?archived=false&group=status&parent_task=${parentId}`,
@@ -422,7 +432,9 @@ async function runInterleavedMainAndBranch() {
         if (!json?.done || !Array.isArray(json?.body?.allTasks) || json.body.allTasks.length !== 3) {
           throw new Error(`Expected 3 subtasks for level ${level} (${parentId})`);
         }
-      }
+      },
+      LEVEL_ITERATIONS,
+      LEVEL_WARMUP
     );
     mainExpandByLevel[`L${level}_to_L${level + 1}`] = pair.main;
     branchExpandByLevel[`L${level}_to_L${level + 1}`] = pair.branch;
@@ -453,7 +465,7 @@ async function runInterleavedMainAndBranch() {
   const branchDrawerExpand = {};
   for (let level = 1; level <= 8; level += 1) {
     const parentId = chain1Ids[level - 1];
-    console.log(`Measuring interleaved drawer expand L${level} -> L${level + 1} (${ITERATIONS} pairs)...`);
+    console.log(`Measuring interleaved drawer expand L${level} -> L${level + 1} (${LEVEL_ITERATIONS} pairs)...`);
     const pair = await measureInterleavedEndpoint(
       mainClient,
       `/api/v1/sub-tasks/${parentId}`,
@@ -463,7 +475,9 @@ async function runInterleavedMainAndBranch() {
         if (!json?.done || !Array.isArray(json?.body) || json.body.length !== 3) {
           throw new Error(`Expected 3 drawer subtasks for L${level} (${parentId})`);
         }
-      }
+      },
+      LEVEL_ITERATIONS,
+      LEVEL_WARMUP
     );
     mainDrawerExpand[`L${level}_to_L${level + 1}`] = pair.main;
     branchDrawerExpand[`L${level}_to_L${level + 1}`] = pair.branch;
