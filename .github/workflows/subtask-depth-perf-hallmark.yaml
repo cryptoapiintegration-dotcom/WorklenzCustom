@@ -54,7 +54,7 @@ jobs:
           mkdir -p /tmp/perf-tools /tmp/perf-artifacts/screenshots /tmp/perf-artifacts/html
           cd /tmp/perf-tools
           npm init -y > /dev/null
-          npm install --no-audit --no-fund puppeteer-core
+          npm install --no-audit --no-fund puppeteer-core@24.22.0
           npx --yes skills add nutlope/hallmark -y || git clone --depth 1 https://github.com/nutlope/hallmark.git /tmp/hallmark
           if [ ! -d /tmp/hallmark ]; then
             git clone --depth 1 https://github.com/nutlope/hallmark.git /tmp/hallmark
