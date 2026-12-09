@@ -279,7 +279,7 @@ export const TitleColumn: React.FC<TitleColumnProps> = memo(
                   aria-label={tDrawer('taskInfoTab.subTasks.title')}
                   aria-expanded={!!task.show_sub_tasks}
                   onClick={handleToggleExpansion}
-                  className={`flex h-4 w-4 items-center justify-center rounded-sm text-xs mr-1 hover:border hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 motion-safe:hover:scale-110 transition-colors motion-reduce:transition-none duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex-shrink-0 ${
+                  className={`flex h-4 w-4 items-center justify-center rounded-sm text-xs mr-1 hover:border hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 motion-safe:hover:scale-110 transition-colors motion-reduce:transition-none duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 flex-shrink-0 ${
                     task.sub_tasks_count != null && task.sub_tasks_count > 0
                       ? 'opacity-100'
                       : 'opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100'

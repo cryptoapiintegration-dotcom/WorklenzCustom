@@ -59,6 +59,7 @@ html[data-theme="light"] {
   --tl-subtask-bg-1: #f9fafb;
   --tl-subtask-bg-2: rgb(239 246 255 / 0.4);
   --tl-subtask-bg-3: rgb(250 245 255 / 0.4);
+  --tl-error-text: #cf1322;
   --tl-theme-ease: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -74,6 +75,7 @@ html.dark {
   --tl-subtask-bg-1: #1a1a1a;
   --tl-subtask-bg-2: #1a2030;
   --tl-subtask-bg-3: #1e1a2e;
+  --tl-error-text: #ff7875;
   --tl-theme-ease: cubic-bezier(0.4, 0, 0.2, 1);
 }
 

@@ -811,7 +811,7 @@ const SubTaskTable = ({
             style={{
               padding: `6px 8px 6px ${48 + treeLevel * 10}px`,
               fontSize: 12,
-              color: token.colorError,
+              color: 'var(--tl-error-text)',
               display: 'flex',
               alignItems: 'center',
               gap: 8,
