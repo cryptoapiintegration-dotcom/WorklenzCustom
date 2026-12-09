@@ -1,17 +1,16 @@
 #!/usr/bin/env node
 /**
- * Runs Hallmark static + render-tier Floor checks (baseline vs warning) and
- * captures 8-width screenshots (light & dark themes) for TaskTemplateDrawer.
- *
- * Uses worklenz-frontend's local vite binary directly (detached process group)
- * so cleanup never leaves orphaned processes holding stdio pipes open.
+ * Runs Hallmark static + render-tier Floor checks (origin/main vs PR head,
+ * compared per theme, gate, and element) and captures 8-width screenshots
+ * (light & dark themes) for TaskTemplateDrawer with full app CSS (index.css).
  *
  * Usage:
  *   HALLMARK_PUPPETEER=/tmp/hallmark-tools \
  *   NODE_PATH=/tmp/hallmark-tools/node_modules \
  *   node scripts/hallmark/capture-template-drawer.mjs \
  *     --hallmark-dir /tmp/hallmark \
- *     --out-dir /tmp/hallmark-artifacts
+ *     --out-dir /tmp/hallmark-artifacts \
+ *     --base-ref origin/main
  */
 
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -27,6 +26,7 @@ const THEMES = ['light', 'dark'];
 const PORT = Number(process.env.HALLMARK_PORT || '4179');
 const CHROME_PATH =
   process.env.CHROME_PATH ||
+  process.env.CHROMIUM_PATH ||
   process.env.PUPPETEER_EXECUTABLE_PATH ||
   '/usr/bin/google-chrome';
 
@@ -41,6 +41,7 @@ const FRONTEND_DIR = join(REPO_ROOT, 'worklenz-frontend');
 const HALLMARK_DIR = resolve(getArg('--hallmark-dir', '/tmp/hallmark'));
 const SLOPLINT_PATH = join(HALLMARK_DIR, 'skills', 'hallmark', 'scripts', 'sloplint.mjs');
 const OUT_DIR = resolve(getArg('--out-dir', '/tmp/hallmark-artifacts'));
+const BASE_REF_ARG = getArg('--base-ref', '');
 const SCREENSHOTS_DIR = join(OUT_DIR, 'screenshots');
 const RENDER_SHOTS_DIR = join(OUT_DIR, 'hallmark-render-shots');
 const HALLMARK_LOCAL_SHOTS = join(REPO_ROOT, '.hallmark', 'shots');
@@ -48,9 +49,46 @@ const HALLMARK_LOCAL_SHOTS = join(REPO_ROOT, '.hallmark', 'shots');
 mkdirSync(SCREENSHOTS_DIR, { recursive: true });
 mkdirSync(RENDER_SHOTS_DIR, { recursive: true });
 
+const DRAWER_REL_PATH =
+  'worklenz-frontend/src/components/task-templates/task-template-drawer.tsx';
+const BASE_DRAWER_TMP = join(
+  FRONTEND_DIR,
+  'src',
+  'components',
+  'task-templates',
+  '__hallmark_template_drawer_base.tsx'
+);
 const HARNESS_HTML = join(FRONTEND_DIR, 'hallmark-template-drawer.html');
 const HARNESS_TSX = join(FRONTEND_DIR, 'src', '__hallmark_template_drawer_entry.tsx');
 const VITE_BIN = join(FRONTEND_DIR, 'node_modules', '.bin', 'vite');
+
+function resolveBaseRef() {
+  const candidates = BASE_REF_ARG ? [BASE_REF_ARG] : ['origin/main', 'main'];
+  for (const ref of candidates) {
+    const check = spawnSync('git', ['rev-parse', '--verify', `${ref}^{commit}`], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+    });
+    if (check.status === 0) {
+      return { ref, sha: check.stdout.trim() };
+    }
+  }
+  throw new Error(
+    `Cannot resolve base ref (${candidates.join(', ')}). Ensure origin/main is fetched (e.g. fetch-depth: 0).`
+  );
+}
+
+function readGitFile(ref, relPath) {
+  const res = spawnSync('git', ['show', `${ref}:${relPath}`], {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+    maxBuffer: 10 * 1024 * 1024,
+  });
+  if (res.status !== 0) {
+    throw new Error(`git show ${ref}:${relPath} failed: ${res.stderr}`);
+  }
+  return res.stdout;
+}
 
 const harnessHtmlContent = `<!doctype html>
 <html lang="en">
@@ -58,11 +96,6 @@ const harnessHtmlContent = `<!doctype html>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Task Template Drawer Hallmark Preview</title>
-    <style>
-      html, body {
-        margin: 0;
-      }
-    </style>
   </head>
   <body>
     <div id="root"></div>
@@ -78,60 +111,33 @@ import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import i18next from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
+import './index.css';
 import enTranslations from '../public/locales/en/task-template-drawer.json';
-import TaskTemplateDrawer from './components/task-templates/task-template-drawer';
+import deTranslations from '../public/locales/de/task-template-drawer.json';
+import TaskTemplateDrawerHead from './components/task-templates/task-template-drawer';
+import TaskTemplateDrawerBase from './components/task-templates/__hallmark_template_drawer_base';
 
 const params = new URLSearchParams(window.location.search);
 const themeMode = params.get('theme') === 'dark' ? 'dark' : 'light';
-const previewMode = params.get('mode') === 'baseline' ? 'baseline' : 'warning';
+const version = params.get('version') === 'base' ? 'base' : 'head';
+const lng = params.get('lng') === 'de' ? 'de' : 'en';
+
+document.documentElement.lang = lng;
+document.documentElement.className = themeMode;
+document.documentElement.setAttribute('data-theme', themeMode);
 
 const i18n = i18next.createInstance();
 i18n.use(initReactI18next).init({
-  lng: 'en',
+  lng,
   fallbackLng: 'en',
   ns: ['task-template-drawer'],
   defaultNS: 'task-template-drawer',
   resources: {
-    en: {
-      'task-template-drawer': enTranslations,
-    },
+    en: { 'task-template-drawer': enTranslations },
+    de: { 'task-template-drawer': deTranslations },
   },
   interpolation: { escapeValue: false },
 });
-
-const baselineTasks = [
-  {
-    id: 'l1',
-    name: 'Release v2.0 Migration Plan',
-    total_minutes: 120,
-    sub_tasks: [
-      {
-        id: 'l2',
-        name: 'Database Schema Verification',
-        total_minutes: 60,
-        sub_tasks: [
-          {
-            id: 'l3',
-            name: 'Validate Foreign Key Constraints',
-            total_minutes: 30,
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'l1-b',
-    name: 'Customer Onboarding Checklist',
-    total_minutes: 45,
-    sub_tasks: [
-      {
-        id: 'l2-b',
-        name: 'Import Asana Workspace',
-        total_minutes: 30,
-      },
-    ],
-  },
-];
 
 const deepTasks = [
   {
@@ -184,13 +190,16 @@ const deepTasks = [
 const store = configureStore({
   reducer: {
     bulkActionReducer: () => ({
-      selectedTasks: previewMode === 'baseline' ? baselineTasks : deepTasks,
+      selectedTasks: deepTasks,
     }),
   },
 });
 
 const bgLayout = themeMode === 'dark' ? '#141414' : '#f5f5f5';
 document.body.style.backgroundColor = bgLayout;
+
+const DrawerComponent =
+  version === 'base' ? TaskTemplateDrawerBase : TaskTemplateDrawerHead;
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
@@ -209,7 +218,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           }}
         >
           <div style={{ minHeight: '100vh', background: bgLayout }}>
-            <TaskTemplateDrawer
+            <DrawerComponent
               showDrawer={true}
               selectedTemplateId={null}
               onClose={() => undefined}
@@ -242,6 +251,8 @@ function runSloplint(sloplintArgs) {
     encoding: 'utf8',
     env: {
       ...process.env,
+      CHROME_PATH,
+      PUPPETEER_EXECUTABLE_PATH: CHROME_PATH,
       HALLMARK_PUPPETEER: process.env.HALLMARK_PUPPETEER || '/tmp/hallmark-tools',
     },
     maxBuffer: 20 * 1024 * 1024,
@@ -253,14 +264,36 @@ function runSloplint(sloplintArgs) {
   };
 }
 
-function countFailGates(findings) {
-  const counts = new Map();
+/**
+ * Normalize a render-tier finding into a stable (theme, gate, element) key
+ * so PR head findings are compared against origin/main per rule and element.
+ */
+function findingKey(f) {
+  const rawFile = String(f.file || '');
+  const themeMatch = rawFile.match(/theme=(light|dark)/);
+  const theme = themeMatch ? themeMatch[1] : 'unknown';
+  const gate = String(f.gate || '');
+  // Extract element descriptor from evidence while stripping volatile numeric ratios/coords
+  const element = String(f.evidence || '')
+    .replace(/\b\d+(?:\.\d+)?:\d+(?:\.\d+)?\b/g, '<ratio>')
+    .replace(/\b\d+(?:\.\d+)?px\b/g, '<px>')
+    .trim();
+  return `${theme} | gate ${gate} | ${element}`;
+}
+
+function buildFailMultiset(findings) {
+  const map = new Map();
   for (const f of findings || []) {
     if (f.grade !== 'FAIL') continue;
-    const key = String(f.gate);
-    counts.set(key, (counts.get(key) || 0) + 1);
+    const key = findingKey(f);
+    const entry = map.get(key) || { count: 0, samples: [] };
+    entry.count += 1;
+    if (entry.samples.length < 2) {
+      entry.samples.push({ gate: f.gate, file: f.file, evidence: f.evidence });
+    }
+    map.set(key, entry);
   }
-  return counts;
+  return map;
 }
 
 function stopProcessGroup(proc) {
@@ -279,6 +312,10 @@ function stopProcessGroup(proc) {
 }
 
 async function run() {
+  const base = resolveBaseRef();
+  const baseSource = readGitFile(base.ref, DRAWER_REL_PATH);
+
+  writeFileSync(BASE_DRAWER_TMP, baseSource, 'utf8');
   writeFileSync(HARNESS_HTML, harnessHtmlContent, 'utf8');
   writeFileSync(HARNESS_TSX, harnessTsxContent, 'utf8');
 
@@ -314,7 +351,7 @@ async function run() {
       'floor',
       '--scope',
       'component',
-      'worklenz-frontend/src/components/task-templates/task-template-drawer.tsx',
+      DRAWER_REL_PATH,
     ]);
     console.log('=== Hallmark static Floor (--scope component) ===');
     console.log(staticRes.stdout.trim());
@@ -323,10 +360,10 @@ async function run() {
       exitCode = 1;
     }
 
-    // 2. Hallmark render-tier Floor check: baseline (3-level, no warning) vs warning (5-level)
+    // 2. Hallmark render-tier Floor check: origin/main (base) vs PR branch (head)
     rmSync(HALLMARK_LOCAL_SHOTS, { recursive: true, force: true });
 
-    const baselineRes = runSloplint([
+    const baseRes = runSloplint([
       '--tier',
       'floor',
       '--scope',
@@ -334,19 +371,21 @@ async function run() {
       '--render',
       '--json',
       '--url',
-      `${baseUrl}?theme=light&mode=baseline`,
+      `${baseUrl}?theme=light&version=base`,
       '--url',
-      `${baseUrl}?theme=dark&mode=baseline`,
+      `${baseUrl}?theme=dark&version=base`,
     ]);
-    const baselineJson = JSON.parse(baselineRes.stdout);
-    if (baselineJson.summary?.render !== 'ran') {
-      throw new Error(`Baseline Hallmark render tier did not run: ${JSON.stringify(baselineJson.summary)}`);
+    const baseJson = JSON.parse(baseRes.stdout);
+    if (baseJson.summary?.render !== 'ran') {
+      throw new Error(
+        `Base (${base.ref}) Hallmark render tier did not run: ${JSON.stringify(baseJson.summary)}`
+      );
     }
 
-    // Clear baseline shots so render-shots artifact contains the PR warning shots
+    // Clear base shots so render-shots artifact contains the PR head shots
     rmSync(HALLMARK_LOCAL_SHOTS, { recursive: true, force: true });
 
-    const warningRes = runSloplint([
+    const headRes = runSloplint([
       '--tier',
       'floor',
       '--scope',
@@ -354,42 +393,46 @@ async function run() {
       '--render',
       '--json',
       '--url',
-      `${baseUrl}?theme=light&mode=warning`,
+      `${baseUrl}?theme=light&version=head`,
       '--url',
-      `${baseUrl}?theme=dark&mode=warning`,
+      `${baseUrl}?theme=dark&version=head`,
     ]);
-    const warningJson = JSON.parse(warningRes.stdout);
-    if (warningJson.summary?.render !== 'ran') {
-      throw new Error(`Warning Hallmark render tier did not run: ${JSON.stringify(warningJson.summary)}`);
+    const headJson = JSON.parse(headRes.stdout);
+    if (headJson.summary?.render !== 'ran') {
+      throw new Error(
+        `PR head Hallmark render tier did not run: ${JSON.stringify(headJson.summary)}`
+      );
     }
 
     if (existsSync(HALLMARK_LOCAL_SHOTS)) {
       cpSync(HALLMARK_LOCAL_SHOTS, RENDER_SHOTS_DIR, { recursive: true });
     }
 
-    const baselineFails = countFailGates(baselineJson.findings);
-    const warningFails = countFailGates(warningJson.findings);
+    // Compare FAIL findings against origin/main per (theme, gate, element)
+    const baseFailMap = buildFailMultiset(baseJson.findings);
+    const headFailMap = buildFailMultiset(headJson.findings);
     const regressions = [];
-    for (const [gate, count] of warningFails.entries()) {
-      const baseCount = baselineFails.get(gate) || 0;
-      if (count > baseCount) {
+
+    for (const [key, headEntry] of headFailMap.entries()) {
+      const baseCount = baseFailMap.get(key)?.count || 0;
+      if (headEntry.count > baseCount) {
         regressions.push({
-          gate,
-          baselineCount: baseCount,
-          warningCount: count,
-          samples: warningJson.findings
-            .filter((f) => f.grade === 'FAIL' && String(f.gate) === gate)
-            .slice(0, 3),
+          key,
+          baseCount,
+          headCount: headEntry.count,
+          samples: headEntry.samples,
         });
       }
     }
 
     const renderComparison = {
+      baseRef: base.ref,
+      baseSha: base.sha,
       staticExitCode: staticRes.status,
-      baselineSummary: baselineJson.summary,
-      warningSummary: warningJson.summary,
-      baselineFailGates: Object.fromEntries(baselineFails),
-      warningFailGates: Object.fromEntries(warningFails),
+      baseSummary: baseJson.summary,
+      headSummary: headJson.summary,
+      baseFailCount: (baseJson.findings || []).filter((f) => f.grade === 'FAIL').length,
+      headFailCount: (headJson.findings || []).filter((f) => f.grade === 'FAIL').length,
       regressions,
     };
 
@@ -404,21 +447,25 @@ async function run() {
         '=== Static Floor (--scope component) ===',
         staticRes.stdout.trim(),
         '',
-        '=== Render Floor Comparison (baseline vs warning) ===',
+        `=== Render Floor Comparison (${base.ref} ${base.sha.slice(0, 8)} vs PR head, per theme/gate/element) ===`,
         JSON.stringify(renderComparison, null, 2),
       ].join('\n') + '\n',
       'utf8'
     );
 
-    console.log('=== Hallmark render Floor comparison ===');
+    console.log('=== Hallmark render Floor comparison (main vs head) ===');
     console.log(JSON.stringify(renderComparison, null, 2));
 
     if (regressions.length > 0) {
-      console.error('New Hallmark render Floor FAIL regressions detected:', JSON.stringify(regressions, null, 2));
+      console.error(
+        'New Hallmark render Floor FAIL regressions vs main detected:',
+        JSON.stringify(regressions, null, 2)
+      );
       exitCode = 1;
     }
 
-    // 3. Capture full 8-width (320..1920) x 2 themes (light/dark) screenshots for visual acceptance
+    // 3. Capture full 8-width (320..1920) x 2 themes (light/dark) screenshots
+    //    and verify contrast, single focus ring, and German 320px layout
     browser = await puppeteer.launch({
       executablePath: CHROME_PATH,
       headless: 'new',
@@ -433,13 +480,112 @@ async function run() {
         const pageErrors = [];
         page.on('pageerror', (err) => pageErrors.push(err.message));
 
-        await page.goto(`${baseUrl}?theme=${themeMode}&mode=warning`, {
+        await page.goto(`${baseUrl}?theme=${themeMode}&version=head`, {
           waitUntil: 'networkidle0',
           timeout: 60000,
         });
 
         await page.waitForSelector('.ant-alert-warning', { timeout: 15000 });
         await page.evaluate(() => document.fonts?.ready);
+
+        // Focus confirmation checkbox on 1280px to verify focus ring contrast and single ring
+        let focusMetrics = null;
+        if (width === 1280) {
+          await page.evaluate(() => {
+            const input = document.querySelector(
+              '.task-template-drawer-depth-confirm .ant-checkbox-input'
+            );
+            if (input instanceof HTMLElement) input.focus();
+          });
+
+          focusMetrics = await page.evaluate(() => {
+            const parseRgba = (str) => {
+              const m = String(str).match(
+                /rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/
+              );
+              if (!m) return null;
+              return {
+                r: Number(m[1]),
+                g: Number(m[2]),
+                b: Number(m[3]),
+                a: m[4] === undefined ? 1 : Number(m[4]),
+              };
+            };
+            const blendOver = (fg, bg) => ({
+              r: fg.r * fg.a + bg.r * (1 - fg.a),
+              g: fg.g * fg.a + bg.g * (1 - fg.a),
+              b: fg.b * fg.a + bg.b * (1 - fg.a),
+              a: 1,
+            });
+            const relLum = ({ r, g, b }) => {
+              const lin = [r, g, b].map((v) => {
+                const s = v / 255;
+                return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+              });
+              return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+            };
+            const contrast = (c1, c2) => {
+              const l1 = relLum(c1);
+              const l2 = relLum(c2);
+              return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+            };
+
+            const alertEl = document.querySelector('.ant-alert-warning');
+            const descEl = document.querySelector('.task-template-drawer-depth-description');
+            const wrapEl = document.querySelector('.task-template-drawer-depth-confirm-wrap');
+            const innerEl = document.querySelector(
+              '.task-template-drawer-depth-confirm .ant-checkbox-inner'
+            );
+
+            const alertBg = parseRgba(getComputedStyle(alertEl).backgroundColor);
+            const descFgRaw = parseRgba(getComputedStyle(descEl).color);
+            const descFg = descFgRaw && alertBg ? blendOver(descFgRaw, alertBg) : null;
+            const descContrast =
+              descFg && alertBg ? Number(contrast(descFg, alertBg).toFixed(2)) : 0;
+
+            const wrapShadow = getComputedStyle(wrapEl).boxShadow;
+            const visibleShadowColors = [...wrapShadow.matchAll(/rgba?\([^)]+\)/g)]
+              .map((m) => parseRgba(m[0]))
+              .filter((c) => c && c.a > 0);
+            // Tailwind ring-offset-2 + ring-2 emits two visible shadows: [offsetColor, ringColor]
+            const offsetColor = visibleShadowColors[0] || null;
+            const ringColorRaw = visibleShadowColors[1] || null;
+            const ringColor =
+              ringColorRaw && alertBg ? blendOver(ringColorRaw, alertBg) : null;
+            const ringContrast =
+              ringColor && alertBg ? Number(contrast(ringColor, alertBg).toFixed(2)) : 0;
+            const offsetMatchesBg =
+              Boolean(offsetColor && alertBg) &&
+              Math.abs(offsetColor.r - alertBg.r) <= 2 &&
+              Math.abs(offsetColor.g - alertBg.g) <= 2 &&
+              Math.abs(offsetColor.b - alertBg.b) <= 2;
+
+            const innerStyle = getComputedStyle(innerEl);
+            const innerHasNoOutline =
+              innerStyle.outlineStyle === 'none' || innerStyle.outlineWidth === '0px';
+
+            return {
+              descContrast,
+              ringContrast,
+              offsetMatchesBg,
+              innerHasNoOutline,
+              wrapShadow,
+            };
+          });
+
+          if (
+            focusMetrics.descContrast < 4.5 ||
+            focusMetrics.ringContrast < 3.0 ||
+            !focusMetrics.offsetMatchesBg ||
+            !focusMetrics.innerHasNoOutline
+          ) {
+            console.error(
+              `Contrast/focus check failed in ${themeMode} theme:`,
+              JSON.stringify(focusMetrics)
+            );
+            exitCode = 1;
+          }
+        }
 
         const metrics = await page.evaluate(() => {
           const docOverflow =
@@ -471,6 +617,17 @@ async function run() {
             ? modalRect.left >= -1 && modalRect.right <= window.innerWidth + 1
             : false;
 
+          const checkboxBox = document
+            .querySelector('.task-template-drawer-depth-confirm .ant-checkbox')
+            ?.getBoundingClientRect();
+          const checkboxWrapper = document
+            .querySelector('.task-template-drawer-depth-confirm')
+            ?.getBoundingClientRect();
+          const checkboxAlignedTop =
+            checkboxBox && checkboxWrapper
+              ? checkboxBox.top - checkboxWrapper.top <= 8
+              : false;
+
           return {
             innerWidth: window.innerWidth,
             docScrollWidth: document.documentElement.scrollWidth,
@@ -481,6 +638,7 @@ async function run() {
             alertHasWarningText: alertText.includes('2 task(s) deeper than level 3'),
             saveDisabled: Boolean(saveBtn?.hasAttribute('disabled')),
             buttonsOverlap,
+            checkboxAlignedTop,
           };
         });
 
@@ -498,7 +656,8 @@ async function run() {
           metrics.alertVisible &&
           metrics.alertHasWarningText &&
           metrics.saveDisabled &&
-          !metrics.buttonsOverlap;
+          !metrics.buttonsOverlap &&
+          metrics.checkboxAlignedTop;
 
         if (!passed) {
           exitCode = 1;
@@ -511,21 +670,65 @@ async function run() {
           passed,
           pageErrors,
           metrics,
+          ...(focusMetrics ? { focusMetrics } : {}),
         });
 
         await page.close();
       }
     }
 
+    // 4. Verify German locale at 320px (no horizontal overflow, checkbox top-aligned)
+    const dePage = await browser.newPage();
+    await dePage.setViewport({ width: 320, height: 900, deviceScaleFactor: 1 });
+    await dePage.goto(`${baseUrl}?theme=light&version=head&lng=de`, {
+      waitUntil: 'networkidle0',
+      timeout: 60000,
+    });
+    await dePage.waitForSelector('.ant-alert-warning', { timeout: 15000 });
+    await dePage.evaluate(() => document.fonts?.ready);
+    const deMetrics = await dePage.evaluate(() => {
+      const desc = document.querySelector('.task-template-drawer-depth-description');
+      const descStyle = desc ? getComputedStyle(desc) : null;
+      const checkboxBox = document
+        .querySelector('.task-template-drawer-depth-confirm .ant-checkbox')
+        ?.getBoundingClientRect();
+      const checkboxWrapper = document
+        .querySelector('.task-template-drawer-depth-confirm')
+        ?.getBoundingClientRect();
+      return {
+        docOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+        wordBreak: descStyle?.wordBreak || '',
+        checkboxTopOffset:
+          checkboxBox && checkboxWrapper
+            ? Number((checkboxBox.top - checkboxWrapper.top).toFixed(1))
+            : -1,
+      };
+    });
+    await dePage.screenshot({
+      path: join(SCREENSHOTS_DIR, 'template-drawer-de-light-320.png'),
+      fullPage: false,
+    });
+    await dePage.close();
+
+    if (
+      deMetrics.docOverflow ||
+      deMetrics.wordBreak !== 'normal' ||
+      deMetrics.checkboxTopOffset < 0 ||
+      deMetrics.checkboxTopOffset > 8
+    ) {
+      console.error('German 320px layout check failed:', JSON.stringify(deMetrics));
+      exitCode = 1;
+    }
+
     writeFileSync(
       join(OUT_DIR, 'hallmark-layout-report.json'),
-      JSON.stringify({ widths: HALLMARK_WIDTHS, themes: THEMES, results }, null, 2),
+      JSON.stringify({ widths: HALLMARK_WIDTHS, themes: THEMES, results, deMetrics }, null, 2),
       'utf8'
     );
 
     if (exitCode === 0) {
       console.log(
-        `Hallmark static + render Floor checks and ${results.length} screenshots passed.`
+        `Hallmark static + render Floor checks (vs ${base.ref} ${base.sha.slice(0, 8)}) and ${results.length} screenshots (+ de 320px) passed.`
       );
     }
   } catch (err) {
@@ -537,6 +740,7 @@ async function run() {
       await browser.close().catch(() => undefined);
     }
     stopProcessGroup(viteProc);
+    rmSync(BASE_DRAWER_TMP, { force: true });
     rmSync(HARNESS_HTML, { force: true });
     rmSync(HARNESS_TSX, { force: true });
     rmSync(join(REPO_ROOT, '.hallmark'), { recursive: true, force: true });

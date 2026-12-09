@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import {
   Alert,
   Button,
@@ -222,6 +222,19 @@ const TaskTemplateDrawer = ({
     [sourceTasks, includeSubtasks]
   );
 
+  const isDarkTheme = /^#0+$/i.test(token.colorBgBase.trim());
+  const depthAlertStyle = useMemo(
+    () =>
+      ({
+        marginBottom: 16,
+        '--depth-confirm-focus-ring': isDarkTheme
+          ? token.colorPrimaryTextHover
+          : token.colorPrimaryTextActive,
+        '--depth-confirm-focus-offset': token.colorWarningBg,
+      }) as CSSProperties,
+    [isDarkTheme, token.colorPrimaryTextActive, token.colorPrimaryTextHover, token.colorWarningBg]
+  );
+
   const requiresDepthConfirmation = deeperTasksCount > 0;
   const isSaveBlockedByDepth = requiresDepthConfirmation && !confirmDropDeeperTasks;
 
@@ -371,6 +384,40 @@ const TaskTemplateDrawer = ({
 
   const title = selectedTemplateId ? t('editTaskTemplate') : t('createTaskTemplate');
 
+  const depthWarningDescription = (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
+      <Typography.Text
+        className="task-template-drawer-depth-description"
+        style={{
+          fontSize: 13,
+          wordBreak: 'normal',
+          overflowWrap: 'break-word',
+        }}
+      >
+        {t('deeperTasksWarningDescription', {
+          label: t('includeSubtasks', {
+            defaultValue: 'Include subtask hierarchy',
+          }),
+          defaultValue:
+            'Task templates support up to 3 levels of nesting. Uncheck "{{label}}" to save all tasks as top-level items, or confirm below to continue without deeper tasks.',
+        })}
+      </Typography.Text>
+      <div className="task-template-drawer-depth-confirm-wrap rounded focus-within:ring-2 focus-within:ring-[var(--depth-confirm-focus-ring)] focus-within:ring-offset-2 focus-within:ring-offset-[var(--depth-confirm-focus-offset)]">
+        <Checkbox
+          className="task-template-drawer-depth-confirm !items-start [word-break:normal] [overflow-wrap:break-word] [&_.ant-checkbox]:self-start [&_.ant-checkbox]:mt-[3px] [&_.ant-checkbox]:top-0 [&_.ant-checkbox-input:focus-visible+.ant-checkbox-inner]:![outline:none] [&_.ant-checkbox-input:focus-visible+.ant-checkbox-inner]:!shadow-none"
+          checked={confirmDropDeeperTasks}
+          onChange={e => setConfirmDropDeeperTasks(e.target.checked)}
+        >
+          {t('confirmDropDeeperTasks', {
+            count: deeperTasksCount,
+            defaultValue:
+              'I understand that {{count}} task(s) deeper than level 3 will be excluded',
+          })}
+        </Checkbox>
+      </div>
+    </div>
+  );
+
   return (
     <Modal
       className="task-template-drawer-modal"
@@ -448,10 +495,7 @@ const TaskTemplateDrawer = ({
         )}
 
         {requiresDepthConfirmation && (
-          <div
-            className="task-template-drawer-depth-alert focus-within:ring-2 focus-within:ring-offset-1 rounded"
-            style={{ marginBottom: 16 }}
-          >
+          <div className="task-template-drawer-depth-alert" style={depthAlertStyle}>
             <Alert
               type="warning"
               showIcon
@@ -460,30 +504,7 @@ const TaskTemplateDrawer = ({
                 defaultValue:
                   '{{count}} task(s) deeper than level 3 will not be included in the template',
               })}
-              description={
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
-                  <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-                    {t('deeperTasksWarningDescription', {
-                      label: t('includeSubtasks', {
-                        defaultValue: 'Include subtask hierarchy',
-                      }),
-                      defaultValue:
-                        'Task templates support up to 3 levels of nesting. Uncheck "{{label}}" to save all tasks as top-level items, or confirm below to continue without deeper tasks.',
-                    })}
-                  </Typography.Text>
-                  <Checkbox
-                    className="focus-visible:ring-2 focus-visible:ring-offset-2"
-                    checked={confirmDropDeeperTasks}
-                    onChange={e => setConfirmDropDeeperTasks(e.target.checked)}
-                  >
-                    {t('confirmDropDeeperTasks', {
-                      count: deeperTasksCount,
-                      defaultValue:
-                        'I understand that {{count}} task(s) deeper than level 3 will be excluded',
-                    })}
-                  </Checkbox>
-                </div>
-              }
+              description={depthWarningDescription}
             />
           </div>
         )}
