@@ -165,6 +165,20 @@ class ImportsService {
     );
   }
 
+  async appendProviderWarnings(
+    jobId: string,
+    warnings: Array<{ message: string; context?: Record<string, unknown> }>,
+  ) {
+    for (const warning of warnings) {
+      await this.appendLog(
+        jobId,
+        "warning",
+        warning.message,
+        warning.context || {},
+      );
+    }
+  }
+
   async upsertHierarchy(
     jobId: string,
     rows: Array<{

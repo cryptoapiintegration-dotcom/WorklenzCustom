@@ -12,5 +12,8 @@
   "includeSubtasks": "Unteraufgabenhierarchie einbeziehen",
   "subtasksLabel": "Teilaufgabe(n)",
   "subtaskCount": "{{count}} Unteraufgabe(n)",
-  "subtaskHierarchyInfo": "Wenn diese Option aktiviert ist, werden Unteraufgaben unter ihrer übergeordneten Aufgabe gespeichert. Wenn diese Option deaktiviert ist, werden Unteraufgaben als separate Hauptaufgaben gespeichert."
+  "subtaskHierarchyInfo": "Wenn diese Option aktiviert ist, werden Unteraufgaben unter ihrer übergeordneten Aufgabe gespeichert. Wenn diese Option deaktiviert ist, werden Unteraufgaben als separate Hauptaufgaben gespeichert.",
+  "deeperTasksWarningTitle": "{{count}} Aufgabe(n) tiefer als Ebene 3 werden nicht in die Vorlage aufgenommen",
+  "deeperTasksWarningDescription": "Aufgabenvorlagen unterstützen bis zu 3 Verschachtelungsebenen. Deaktivieren Sie \"{{label}}\", um alle Aufgaben als Hauptaufgaben zu speichern, oder bestätigen Sie unten, um ohne tiefere Aufgaben fortzufahren.",
+  "confirmDropDeeperTasks": "Ich verstehe, dass {{count}} Aufgabe(n) tiefer als Ebene 3 ausgeschlossen werden"
 }
