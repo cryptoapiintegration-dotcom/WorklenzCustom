@@ -1,15 +1,25 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockAvatars = vi.fn();
+const mockGetSubTasks = vi.fn();
+const mockDeleteTask = vi.fn();
+
+const { mockTaskDrawerState } = vi.hoisted(() => ({
+  mockTaskDrawerState: {
+    taskFormViewModel: { task: { sub_tasks_count: 1 } },
+    selectedTaskId: 'task-1',
+    taskHierarchyDepth: 0 as number | null,
+  },
+}));
 
 vi.mock('@/hooks/useAppSelector', () => ({
   useAppSelector: (selector: (state: any) => any) =>
     selector({
       themeReducer: { mode: 'light' },
       projectReducer: { projectId: 'project-1' },
-      taskDrawerReducer: { taskFormViewModel: { task: { sub_tasks_count: 1 } }, selectedTaskId: 'task-1' },
+      taskDrawerReducer: mockTaskDrawerState,
     }),
 }));
 
@@ -63,11 +73,26 @@ vi.mock('@/features/task-management/task-management.slice', () => ({
   reorderSubtasks: vi.fn(),
 }));
 
+vi.mock('@/api/tasks/subtasks.api.service', () => ({
+  subTasksApiService: {
+    getSubTasks: (...args: unknown[]) => mockGetSubTasks(...args),
+  },
+}));
+
+vi.mock('@/api/tasks/tasks.api.service', () => ({
+  tasksApiService: {
+    deleteTask: (...args: unknown[]) => mockDeleteTask(...args),
+  },
+}));
+
 import SubTaskTable from './subtask-table';
 
 describe('SubTaskTable', () => {
   beforeEach(() => {
     mockAvatars.mockClear();
+    mockGetSubTasks.mockReset();
+    mockDeleteTask.mockReset();
+    mockTaskDrawerState.taskHierarchyDepth = 0;
   });
 
   it('caps multiple assignees in the subtask row to keep the action column clear', () => {
@@ -135,5 +160,205 @@ describe('SubTaskTable', () => {
     );
 
     expect(screen.getByRole('button', { name: /add new sub task/i })).toBeEnabled();
+  });
+
+  it('shows the add sub task button for a level 8 task (hierarchy depth 7)', () => {
+    mockTaskDrawerState.taskHierarchyDepth = 7;
+
+    render(
+      <SubTaskTable
+        subTasks={[]}
+        loadingSubTasks={false}
+        refreshSubTasks={vi.fn()}
+        canCreateTask={true}
+        t={(key: string, opts?: any) => opts?.defaultValue ?? key}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: /add new sub task/i })).toBeEnabled();
+  });
+
+  it('hides the add sub task button for a level 9 task (hierarchy depth 8)', () => {
+    mockTaskDrawerState.taskHierarchyDepth = 8;
+
+    render(
+      <SubTaskTable
+        subTasks={[]}
+        loadingSubTasks={false}
+        refreshSubTasks={vi.fn()}
+        canCreateTask={true}
+        t={(key: string, opts?: any) => opts?.defaultValue ?? key}
+      />
+    );
+
+    expect(screen.queryByRole('button', { name: /add new sub task/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/maximum nesting depth \(9 levels\) reached/i)).toBeInTheDocument();
+  });
+
+  it('lazily expands nested subtasks in a tree up to level 9 and hides expand on level 9', async () => {
+    // Open a level 7 task (depth 6): direct child is level 8 (depth 7), its child is level 9 (depth 8)
+    mockTaskDrawerState.taskHierarchyDepth = 6;
+    mockGetSubTasks.mockResolvedValue({
+      done: true,
+      body: [
+        {
+          id: 'subtask-l9',
+          name: 'Level 9 child',
+          priority_name: 'Medium',
+          priority_color: '#1890ff',
+          status_name: 'To Do',
+          status_color: '#cccccc',
+          sub_tasks_count: 1,
+          names: [],
+        },
+      ],
+    });
+
+    const { container } = render(
+      <SubTaskTable
+        subTasks={[
+          {
+            id: 'subtask-l8',
+            name: 'Level 8 child',
+            priority_name: 'High',
+            priority_color: '#ff7875',
+            status_name: 'To Do',
+            status_color: '#cccccc',
+            sub_tasks_count: 1,
+            names: [],
+          } as any,
+        ]}
+        loadingSubTasks={false}
+        refreshSubTasks={vi.fn()}
+        canCreateTask={true}
+        t={(key: string, opts?: any) => opts?.defaultValue ?? key}
+      />
+    );
+
+    const expandL8 = container.querySelector('[data-drawer-subtask-expand="subtask-l8"]');
+    expect(expandL8).not.toBeNull();
+    fireEvent.click(expandL8!);
+
+    await waitFor(() => {
+      expect(screen.getByText('Level 9 child')).toBeInTheDocument();
+    });
+    expect(mockGetSubTasks).toHaveBeenCalledWith('subtask-l8');
+    // Level 9 child (depth 8) must NOT render an expand button even if sub_tasks_count > 0
+    expect(container.querySelector('[data-drawer-subtask-expand="subtask-l9"]')).toBeNull();
+  });
+
+  it('hides the add sub task button while hierarchy depth is unknown (fail closed)', () => {
+    mockTaskDrawerState.taskHierarchyDepth = null;
+
+    render(
+      <SubTaskTable
+        subTasks={[]}
+        loadingSubTasks={false}
+        refreshSubTasks={vi.fn()}
+        canCreateTask={true}
+        t={(key: string, opts?: any) => opts?.defaultValue ?? key}
+      />
+    );
+
+    expect(screen.queryByRole('button', { name: /add new sub task/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/maximum nesting depth/i)).not.toBeInTheDocument();
+  });
+
+  it('decrements parent sub_tasks_count and collapses expand control when deleting last nested child', async () => {
+    mockTaskDrawerState.taskHierarchyDepth = 0;
+    mockDeleteTask.mockResolvedValue({ done: true });
+    mockGetSubTasks.mockResolvedValue({
+      done: true,
+      body: [
+        {
+          id: 'subtask-l3',
+          name: 'Only nested child',
+          priority_name: 'Low',
+          priority_color: '#1890ff',
+          status_name: 'To Do',
+          status_color: '#cccccc',
+          sub_tasks_count: 0,
+          names: [],
+        },
+      ],
+    });
+
+    const { container } = render(
+      <SubTaskTable
+        subTasks={[
+          {
+            id: 'subtask-l2',
+            name: 'Parent subtask',
+            priority_name: 'High',
+            priority_color: '#ff7875',
+            status_name: 'To Do',
+            status_color: '#cccccc',
+            sub_tasks_count: 1,
+            names: [],
+          } as any,
+        ]}
+        loadingSubTasks={false}
+        refreshSubTasks={vi.fn()}
+        canCreateTask={true}
+        t={(key: string, opts?: any) => opts?.defaultValue ?? key}
+      />
+    );
+
+    const expandL2 = container.querySelector('[data-drawer-subtask-expand="subtask-l2"]');
+    expect(expandL2).not.toBeNull();
+    fireEvent.click(expandL2!);
+
+    await waitFor(() => {
+      expect(screen.getByText('Only nested child')).toBeInTheDocument();
+    });
+
+    const childRow = container.querySelector('[data-drawer-subtask-id="subtask-l3"]');
+    expect(childRow).not.toBeNull();
+    const childDeleteTrigger = childRow!.querySelector('.anticon-delete')?.closest('button');
+    expect(childDeleteTrigger).not.toBeNull();
+    fireEvent.click(childDeleteTrigger!);
+
+    const confirmBtn = await screen.findByRole('button', { name: /yes/i });
+    fireEvent.click(confirmBtn);
+
+    await waitFor(() => {
+      expect(mockDeleteTask).toHaveBeenCalledWith('subtask-l3');
+      expect(screen.queryByText('Only nested child')).not.toBeInTheDocument();
+      expect(container.querySelector('[data-drawer-subtask-expand="subtask-l2"]')).toBeNull();
+    });
+  });
+
+  it('shows inline error with retry button when lazy nested subtask fetch fails', async () => {
+    mockTaskDrawerState.taskHierarchyDepth = 0;
+    mockGetSubTasks.mockRejectedValueOnce(new Error('Network error'));
+
+    const { container } = render(
+      <SubTaskTable
+        subTasks={[
+          {
+            id: 'subtask-err',
+            name: 'Parent with failing children',
+            priority_name: 'High',
+            priority_color: '#ff7875',
+            status_name: 'To Do',
+            status_color: '#cccccc',
+            sub_tasks_count: 1,
+            names: [],
+          } as any,
+        ]}
+        loadingSubTasks={false}
+        refreshSubTasks={vi.fn()}
+        canCreateTask={true}
+        t={(key: string, opts?: any) => opts?.defaultValue ?? key}
+      />
+    );
+
+    const expandBtn = container.querySelector('[data-drawer-subtask-expand="subtask-err"]');
+    expect(expandBtn).not.toBeNull();
+    fireEvent.click(expandBtn!);
+
+    await waitFor(() => {
+      expect(container.querySelector('[data-drawer-subtask-error="subtask-err"]')).not.toBeNull();
+    });
   });
 });

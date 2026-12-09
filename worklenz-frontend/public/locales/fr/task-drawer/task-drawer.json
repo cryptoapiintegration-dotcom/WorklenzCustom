@@ -117,7 +117,10 @@
       "confirmDeleteSubTask": "Êtes-vous sûr de vouloir supprimer cette sous-tâche ?",
       "confirmDeleteYes": "Oui",
       "confirmDeleteNo": "Non",
-      "deleteSubTask": "Supprimer la sous-tâche"
+      "deleteSubTask": "Supprimer la sous-tâche",
+      "loadError": "Échec du chargement des sous-tâches",
+      "maxDepthReached": "Profondeur maximale d'imbrication ({{count}} niveaux) atteinte",
+      "loadingSubTasks": "Chargement des sous-tâches..."
     },
     "dependencies": {
       "title": "Dépendances",

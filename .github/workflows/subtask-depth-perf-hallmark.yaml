@@ -1,0 +1,232 @@
+name: Subtask Depth Perf & Hallmark
+
+on:
+  pull_request:
+    branches:
+      - 'main'
+    paths:
+      - 'scripts/perf/**'
+      - '.github/workflows/subtask-depth-perf-hallmark.yaml'
+      - 'worklenz-frontend/src/components/task-list-v2/**'
+      - 'worklenz-frontend/src/components/task-drawer/**'
+      - 'worklenz-frontend/src/pages/projects/projectView/project-view-header.module.css'
+      - 'worklenz-backend/src/controllers/tasks-controller-v2.ts'
+      - 'worklenz-backend/src/controllers/sub-tasks-controller.ts'
+  workflow_dispatch:
+    inputs:
+      base_ref:
+        description: 'Base ref to benchmark against'
+        required: false
+        default: 'main'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  perf-and-hallmark:
+    name: Perf Benchmark (main vs branch) & Hallmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          path: branch-repo
+
+      - name: Checkout base ref (${{ inputs.base_ref || 'main' }})
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.base_ref || 'main' }}
+          path: main-repo
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install puppeteer-core and Hallmark skill
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/perf-tools /tmp/perf-artifacts/screenshots /tmp/perf-artifacts/html
+          cd /tmp/perf-tools
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund puppeteer-core@24.22.0
+          npx --yes skills add nutlope/hallmark -y || git clone --depth 1 https://github.com/nutlope/hallmark.git /tmp/hallmark
+          if [ ! -d /tmp/hallmark ]; then
+            git clone --depth 1 https://github.com/nutlope/hallmark.git /tmp/hallmark
+          fi
+          which google-chrome || which chromium-browser || true
+
+      - name: Helper script to run isolated stack setup
+        run: |
+          cat <<'EOF' > /tmp/setup_stack.sh
+          #!/usr/bin/env bash
+          set -euo pipefail
+          REPO_DIR="$1"
+          PROJECT_NAME="$2"
+          HTTP_PORT="$3"
+          HTTPS_PORT="$4"
+          FRONT_PORT="$5"
+          BACK_PORT="$6"
+          PORTAL_PORT="$7"
+          S3_PORT="$8"
+
+          cd "${REPO_DIR}"
+          BASE_URL="https://localhost:${HTTPS_PORT}"
+          WS_URL="wss://localhost:${HTTPS_PORT}"
+
+          DB_PASS=$(openssl rand -hex 16)
+          SESS_SEC=$(openssl rand -hex 32)
+          COOK_SEC=$(openssl rand -hex 32)
+          JWT_SEC=$(openssl rand -hex 32)
+          S3_SEC=$(openssl rand -hex 24)
+          sed \
+            -e "s|^DB_PASSWORD=.*|DB_PASSWORD=${DB_PASS}|" \
+            -e "s|^SESSION_SECRET=.*|SESSION_SECRET=${SESS_SEC}|" \
+            -e "s|^COOKIE_SECRET=.*|COOKIE_SECRET=${COOK_SEC}|" \
+            -e "s|^JWT_SECRET=.*|JWT_SECRET=${JWT_SEC}|" \
+            -e "s|^S3_SECRET_ACCESS_KEY=.*|S3_SECRET_ACCESS_KEY=${S3_SEC}|" \
+            -e "s|^VITE_API_URL=.*|VITE_API_URL=${BASE_URL}|" \
+            -e "s|^VITE_SOCKET_URL=.*|VITE_SOCKET_URL=${WS_URL}|" \
+            -e "s|^FRONTEND_URL=.*|FRONTEND_URL=${BASE_URL}|" \
+            -e "s|^SOCKET_IO_CORS=.*|SOCKET_IO_CORS=${BASE_URL}|" \
+            -e "s|^SEAWEEDFS_S3_PORT=.*|SEAWEEDFS_S3_PORT=${S3_PORT}|" \
+            -e "s|^S3_PUBLIC_URL=.*|S3_PUBLIC_URL=http://localhost:${S3_PORT}/worklenz-bucket|" \
+            .env.example > .env
+
+          mkdir -p nginx/ssl
+          openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+            -keyout nginx/ssl/key.pem -out nginx/ssl/cert.pem \
+            -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1'
+
+          # Disable nginx rate limiting in this ephemeral CI benchmark stack so rapid
+          # API benchmarks and parallel browser asset loads do not trigger HTTP 503.
+          sed -i 's/^\([[:space:]]*\)limit_req /\1# limit_req /g' nginx/conf.d/worklenz.conf
+
+          # Isolate container names, volume names, image tags, and host ports so main and branch stacks
+          # can run side by side for paired interleaved browser timing.
+          sed -i '/^[[:space:]]*container_name:/d' docker-compose.yml
+          sed -i '/^[[:space:]]*name: worklenz_seaweedfs_data$/d' docker-compose.yml
+          sed -i \
+            -e "s|\"5000:5000\"|\"${FRONT_PORT}:5000\"|g" \
+            -e "s|\"3000:3000\"|\"${BACK_PORT}:3000\"|g" \
+            -e "s|\"5174:5174\"|\"${PORTAL_PORT}:5174\"|g" \
+            -e "s|\"80:80\"|\"${HTTP_PORT}:80\"|g" \
+            -e "s|\"443:443\"|\"${HTTPS_PORT}:443\"|g" \
+            docker-compose.yml
+          sed -i "s|:local|:${PROJECT_NAME}|g" docker-compose.local.yml
+
+          COMPOSE_PROJECT_NAME="${PROJECT_NAME}" docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+
+          for i in $(seq 1 40); do
+            if curl -skf "${BASE_URL}" | grep -q "<title>Worklenz</title>"; then
+              break
+            fi
+            if [ "$i" -eq 40 ]; then
+              echo "Timed out waiting for frontend (${PROJECT_NAME})" >&2
+              COMPOSE_PROJECT_NAME="${PROJECT_NAME}" docker compose -f docker-compose.yml -f docker-compose.local.yml logs --tail=60 >&2
+              exit 1
+            fi
+            sleep 3
+          done
+
+          for i in $(seq 1 30); do
+            if curl -skf "${BASE_URL}/csrf-token" | grep -q '"done":true'; then
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              echo "Timed out waiting for backend (${PROJECT_NAME})" >&2
+              COMPOSE_PROJECT_NAME="${PROJECT_NAME}" docker compose -f docker-compose.yml -f docker-compose.local.yml logs --tail=60 backend >&2
+              exit 1
+            fi
+            sleep 3
+          done
+          EOF
+          chmod +x /tmp/setup_stack.sh
+
+      - name: Start both stacks (main and branch) and run interleaved API benchmarks (50 iterations)
+        run: |
+          set -euo pipefail
+          /tmp/setup_stack.sh "${GITHUB_WORKSPACE}/main-repo" wl-main 18080 8443 15000 13000 15174 18333
+          /tmp/setup_stack.sh "${GITHUB_WORKSPACE}/branch-repo" wl-branch 28080 9443 25000 23000 25174 28333
+          cd "${GITHUB_WORKSPACE}/branch-repo"
+          NODE_TLS_REJECT_UNAUTHORIZED=0 node scripts/perf/benchmark-subtask-depth.mjs \
+            --main-base-url https://localhost:8443 \
+            --main-repo-dir "${GITHUB_WORKSPACE}/main-repo" \
+            --main-compose-project wl-main \
+            --main-out /tmp/perf-artifacts/perf-main.json \
+            --base-url https://localhost:9443 \
+            --branch-repo-dir "${GITHUB_WORKSPACE}/branch-repo" \
+            --branch-compose-project wl-branch \
+            --out /tmp/perf-artifacts/perf-branch.json \
+            --iterations 50 \
+            --warmup 5 \
+            --delay-ms 15 \
+            --verify-archived
+
+      - name: Run 20 interleaved browser runs, full 9-level UI verification, and Hallmark capture
+        run: |
+          set -euo pipefail
+          cd "${GITHUB_WORKSPACE}/branch-repo"
+          NODE_PATH=/tmp/perf-tools/node_modules node scripts/perf/browser-verify-and-hallmark.mjs \
+            --main-base-url https://localhost:8443 \
+            --main-perf-json /tmp/perf-artifacts/perf-main.json \
+            --main-out /tmp/perf-artifacts/browser-perf-main.json \
+            --main-html-dir /tmp/perf-artifacts/html-main \
+            --base-url https://localhost:9443 \
+            --perf-json /tmp/perf-artifacts/perf-branch.json \
+            --out /tmp/perf-artifacts/browser-perf-branch.json \
+            --runs 20 \
+            --verify-ui \
+            --screenshots-dir /tmp/perf-artifacts/screenshots \
+            --html-dir /tmp/perf-artifacts/html
+
+      - name: Tear down stacks
+        if: always()
+        run: |
+          cd "${GITHUB_WORKSPACE}/main-repo" && COMPOSE_PROJECT_NAME=wl-main docker compose -f docker-compose.yml -f docker-compose.local.yml down -v || true
+          cd "${GITHUB_WORKSPACE}/branch-repo" && COMPOSE_PROJECT_NAME=wl-branch docker compose -f docker-compose.yml -f docker-compose.local.yml down -v || true
+
+      - name: Run Hallmark sloplint Floor gate (component + main vs branch render diff)
+        run: |
+          set -euo pipefail
+          echo "=== Hallmark sloplint Floor (modified TSX components) ===" | tee /tmp/perf-artifacts/hallmark-sloplint.txt
+          node /tmp/hallmark/skills/hallmark/scripts/sloplint.mjs --tier floor --scope component \
+            branch-repo/worklenz-frontend/src/components/task-list-v2/TaskRowWithSubtasks.tsx \
+            branch-repo/worklenz-frontend/src/components/task-list-v2/components/TitleColumn.tsx \
+            branch-repo/worklenz-frontend/src/components/task-drawer/shared/info-tab/subtask-table.tsx \
+            branch-repo/worklenz-frontend/src/components/task-drawer/task-hierarchy-breadcrumb/task-hierarchy-breadcrumb.tsx \
+            | tee -a /tmp/perf-artifacts/hallmark-sloplint.txt
+          echo "" | tee -a /tmp/perf-artifacts/hallmark-sloplint.txt
+          echo "=== Hallmark sloplint --render diff gate (main vs branch, 0 new Floor FAIL) ===" | tee -a /tmp/perf-artifacts/hallmark-sloplint.txt
+          NODE_PATH=/tmp/perf-tools/node_modules node branch-repo/scripts/perf/compare-hallmark.mjs \
+            --sloplint /tmp/hallmark/skills/hallmark/scripts/sloplint.mjs \
+            --main-html-dir /tmp/perf-artifacts/html-main \
+            --branch-html-dir /tmp/perf-artifacts/html \
+            --out-md /tmp/perf-artifacts/hallmark-diff.md \
+            --out-txt /tmp/perf-artifacts/hallmark-render-diff.txt \
+            | tee -a /tmp/perf-artifacts/hallmark-sloplint.txt
+          cat /tmp/perf-artifacts/hallmark-diff.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Compare main vs branch performance
+        run: |
+          set -euo pipefail
+          node branch-repo/scripts/perf/compare-results.mjs \
+            --main-perf /tmp/perf-artifacts/perf-main.json \
+            --branch-perf /tmp/perf-artifacts/perf-branch.json \
+            --main-browser /tmp/perf-artifacts/browser-perf-main.json \
+            --branch-browser /tmp/perf-artifacts/browser-perf-branch.json \
+            --out /tmp/perf-artifacts/perf-comparison.md
+          cat /tmp/perf-artifacts/perf-comparison.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload perf and Hallmark artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: subtask-depth-perf-and-hallmark
+          path: /tmp/perf-artifacts
+          retention-days: 14

@@ -117,7 +117,10 @@
       "confirmDeleteSubTask": "¿Estás seguro de que quieres eliminar esta subtarea?",
       "confirmDeleteYes": "Sí",
       "confirmDeleteNo": "No",
-      "deleteSubTask": "Eliminar subtarea"
+      "deleteSubTask": "Eliminar subtarea",
+      "loadError": "No se pudieron cargar las subtareas",
+      "maxDepthReached": "Se alcanzó la profundidad máxima de anidación ({{count}} niveles)",
+      "loadingSubTasks": "Cargando subtareas..."
     },
     "dependencies": {
       "title": "Dependencias",

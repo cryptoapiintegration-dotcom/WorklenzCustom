@@ -2527,14 +2527,13 @@ export default class TasksControllerV2 extends TasksControllerBase {
     if (isArchivedMode && !isSubTasks) {
       const subTasksByParent = new Map<string, any[]>();
       const topLevelTasks: any[] = [];
-      // Track all real task IDs present in the archived payload (top-level + nested).
-      // This prevents creating duplicate synthetic parent containers when a real parent
-      // task exists but is not a top-level row.
-      const existingRealTaskIds = new Set<string>();
+      // Index all real tasks present in the archived payload by ID so nested subtasks
+      // at any depth attach to their real parent instead of being dropped at depth >= 3.
+      const realTasksById = new Map<string, any>();
 
       for (const task of transformedTasks) {
         if (task.id) {
-          existingRealTaskIds.add(String(task.id));
+          realTasksById.set(String(task.id), task);
         }
         if (task.parent_task_id) {
           const parentId = String(task.parent_task_id);
@@ -2549,17 +2548,11 @@ export default class TasksControllerV2 extends TasksControllerBase {
       for (const [parentId, subtasks] of subTasksByParent.entries()) {
         subtasks.sort((a, b) => (a.order || 0) - (b.order || 0));
 
-        const existingParent = topLevelTasks.find((task) => String(task.id) === parentId);
+        const existingParent = realTasksById.get(parentId);
         if (existingParent) {
           existingParent.show_sub_tasks = true;
           existingParent.sub_tasks = subtasks;
           existingParent.sub_tasks_count = subtasks.length;
-          continue;
-        }
-
-        // Parent exists in the archived dataset as a real task (likely nested under another
-        // archived parent). Skip synthetic container to avoid duplicated standalone rows.
-        if (existingRealTaskIds.has(parentId)) {
           continue;
         }
 

@@ -75,6 +75,8 @@ interface ITaskDrawerState {
   targetDrawerTab: TaskDrawerTabKey | null;
   /** Id of the most recent task deleted from the drawer, for views that keep local task state. */
   lastDeletedTaskId: string | null;
+  /** Number of ancestor tasks for the currently selected task (0 = top-level, 8 = level 9, null = loading/unknown). */
+  taskHierarchyDepth: number | null;
   timeLogEditing: {
     isEditing: boolean;
     logBeingEdited: ITaskLogViewModel | null;
@@ -99,6 +101,7 @@ const initialState: ITaskDrawerState = {
   targetCommentId: null,
   targetDrawerTab: null,
   lastDeletedTaskId: null,
+  taskHierarchyDepth: null,
   timeLogEditing: {
 
     isEditing: false,
@@ -204,7 +207,11 @@ const taskDrawerSlice = createSlice({
       state.taskAccessFrom = null;
 
       if (action.payload) {
-        state.taskFormViewModel = state.taskFormViewModel?.task?.id === action.payload
+        const isSameTask = state.taskFormViewModel?.task?.id === action.payload;
+        if (!isSameTask) {
+          state.taskHierarchyDepth = null;
+        }
+        state.taskFormViewModel = isSameTask
           ? state.taskFormViewModel
           : {
               task: {
@@ -214,6 +221,8 @@ const taskDrawerSlice = createSlice({
                 assignee_names: [],
               } as any,
             };
+      } else {
+        state.taskHierarchyDepth = null;
       }
     },
     setShowTaskDrawer: (state, action) => {
@@ -221,6 +230,7 @@ const taskDrawerSlice = createSlice({
       if (!action.payload) {
         state.taskAccessDenied = false;
         state.taskAccessFrom = null;
+        state.taskHierarchyDepth = null;
       }
     },
     setTaskFormViewModel: (state, action) => {
@@ -246,6 +256,15 @@ const taskDrawerSlice = createSlice({
     },
     setLastDeletedTaskId: (state, action: PayloadAction<string | null>) => {
       state.lastDeletedTaskId = action.payload;
+    },
+    setTaskHierarchyDepth: (
+      state,
+      action: PayloadAction<{ taskId: string | null; depth: number | null }>
+    ) => {
+      const { taskId, depth } = action.payload;
+      if (!taskId || taskId === state.selectedTaskId) {
+        state.taskHierarchyDepth = depth === null ? null : Math.max(0, depth);
+      }
     },
 
     setTaskStatus: (state, action: PayloadAction<ITaskListStatusChangeResponse>) => {
@@ -468,6 +487,7 @@ const taskDrawerSlice = createSlice({
         state.selectedTaskId = taskIds[nextIndex];
         state.navigationContext.currentIndex = nextIndex;
         state.timeLogEditing = resetTimeLogEditing; // ← reset when switching tasks
+        state.taskHierarchyDepth = null;
       }
     },
     navigateToPreviousTask: state => {
@@ -478,6 +498,7 @@ const taskDrawerSlice = createSlice({
         state.selectedTaskId = taskIds[prevIndex];
         state.navigationContext.currentIndex = prevIndex;
         state.timeLogEditing = resetTimeLogEditing; // ← reset when switching tasks
+        state.taskHierarchyDepth = null;
       }
     },
     syncNavigationIndex: state => {
@@ -586,6 +607,7 @@ export const {
   setTaskAccessFrom,
   clearTaskAccessDenied,
   setLastDeletedTaskId,
+  setTaskHierarchyDepth,
   setTaskStatus,
   setStartDate,
   setTaskEndDate,

@@ -117,7 +117,10 @@
       "confirmDeleteSubTask": "Tem certeza de que deseja excluir esta subtarefa?",
       "confirmDeleteYes": "Sim",
       "confirmDeleteNo": "Não",
-      "deleteSubTask": "Excluir subtarefa"
+      "deleteSubTask": "Excluir subtarefa",
+      "loadError": "Falha ao carregar subtarefas",
+      "maxDepthReached": "Profundidade máxima de aninhamento ({{count}} níveis) atingida",
+      "loadingSubTasks": "Carregando subtarefas..."
     },
     "dependencies": {
       "title": "Dependências",

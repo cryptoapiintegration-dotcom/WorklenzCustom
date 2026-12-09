@@ -6,6 +6,7 @@ import {
   Progress,
   Tag,
   Tooltip,
+  theme,
 } from '@/shared/antd-imports';
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
@@ -13,6 +14,8 @@ import {
   EditOutlined,
   ExclamationCircleFilled,
   HolderOutlined,
+  LoadingOutlined,
+  RightOutlined,
 } from '@/shared/antd-imports';
 import { nanoid } from '@reduxjs/toolkit';
 import { TFunction } from 'i18next';
@@ -44,6 +47,7 @@ import { colors } from '@/styles/colors';
 import { IProjectTask } from '@/types/project/projectTasksViewModel.types';
 import { ISubTask } from '@/types/tasks/subTask.types';
 import { tasksApiService } from '@/api/tasks/tasks.api.service';
+import { subTasksApiService } from '@/api/tasks/subtasks.api.service';
 import Avatars from '@/components/avatars/avatars';
 import './subtask-table.css';
 import { getUserSession } from '@/utils/session-helper';
@@ -69,6 +73,7 @@ import {
   deleteTask,
   reorderSubtasks,
 } from '@/features/task-management/task-management.slice';
+import { MAX_TASK_LEVELS } from '@/components/task-list-v2/constants/hierarchy';
 
 type SubTaskTableProps = {
   subTasks: ISubTask[];
@@ -99,30 +104,54 @@ interface SortableRowProps {
   onDelete: (id?: string) => void;
   t: TFunction;
   isGuest?: boolean;
+  treeLevel?: number;
+  absoluteDepth?: number;
+  isNested?: boolean;
+  isExpanded?: boolean;
+  isLoadingChildren?: boolean;
+  onToggleExpand?: (subtaskId: string) => void;
 }
 
-const SortableSubtaskRow = ({ subtask, themeMode, onEdit, onDelete, t, isGuest = false }: SortableRowProps) => {
+const SortableSubtaskRow = ({
+  subtask,
+  themeMode,
+  onEdit,
+  onDelete,
+  t,
+  isGuest = false,
+  treeLevel = 0,
+  absoluteDepth = 1,
+  isNested = false,
+  isExpanded = false,
+  isLoadingChildren = false,
+  onToggleExpand,
+}: SortableRowProps) => {
+  const { token } = theme.useToken();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: subtask.id ?? nanoid(),
+    disabled: isNested || isGuest,
   });
+
+  const canExpand =
+    absoluteDepth < MAX_TASK_LEVELS - 1 &&
+    (subtask.sub_tasks_count ?? 0) > 0 &&
+    Boolean(subtask.id);
 
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition,
     opacity: isDragging ? 0.4 : 1,
     display: 'grid',
-    gridTemplateColumns: '32px 1fr 80px 80px 100px 48px 72px',
+    gridTemplateColumns:
+      'var(--subtask-handle-col, 24px) minmax(var(--subtask-name-min, 0px), 1fr) 56px 68px 56px 44px 56px',
+    minWidth: 'var(--subtask-row-min-width, 0px)',
     alignItems: 'center',
-    gap: 8,
-    padding: '4px 8px',
+    gap: 6,
+    padding: '4px 6px',
     borderRadius: 4,
     minHeight: 36,
     cursor: 'pointer',
-    background: isDragging
-      ? themeMode === 'dark'
-        ? '#2a2a2a'
-        : '#f0f0f0'
-      : 'transparent',
+    background: isDragging ? token.colorFillSecondary : 'transparent',
   };
 
   return (
@@ -130,37 +159,107 @@ const SortableSubtaskRow = ({ subtask, themeMode, onEdit, onDelete, t, isGuest =
       ref={setNodeRef}
       style={style}
       className="subtask-row group"
+      data-drawer-subtask-id={subtask.id}
+      data-drawer-subtask-depth={absoluteDepth}
       onClick={() => !isGuest && subtask.id && onEdit(subtask.id)}
     >
-      {/* Drag handle */}
-      <span
-        {...(isGuest ? {} : { ...attributes, ...listeners })}
-        className="subtask-drag-handle text-gray-400 hover:text-gray-600"
-        onClick={e => e.stopPropagation()}
+      {/* Drag handle (direct subtasks only) */}
+      {isNested ? (
+        <span style={{ display: 'inline-block', width: 16 }} aria-hidden="true" />
+      ) : (
+        <span
+          {...(isGuest ? {} : { ...attributes, ...listeners })}
+          className="subtask-drag-handle text-gray-400 hover:text-gray-600"
+          onClick={e => e.stopPropagation()}
+          style={{
+            cursor: isGuest ? 'default' : 'grab',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+            opacity: isGuest ? 0.5 : 1,
+          }}
+        >
+          <HolderOutlined />
+        </span>
+      )}
+
+      {/* Name + lazy expand toggle */}
+      <div
         style={{
-          cursor: isGuest ? 'default' : 'grab',
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'center',
-          flexShrink: 0,
-          opacity: isGuest ? 0.5 : 1,
-        }}
-      >
-        <HolderOutlined />
-      </span>
-
-      {/* Name */}
-      <span
-        style={{
-          fontSize: 13,
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
+          gap: 6,
           minWidth: 0,
+          paddingLeft: `calc(${treeLevel} * var(--subtask-indent-step, 16px))`,
         }}
       >
-        {decodeHtmlEntities(subtask.name)}
-      </span>
+        {canExpand ? (
+          <button
+            type="button"
+            data-drawer-subtask-expand={subtask.id}
+            aria-label={
+              typeof t === 'function'
+                ? t('taskInfoTab.subTasks.title', { defaultValue: 'Sub Tasks' })
+                : 'Sub Tasks'
+            }
+            aria-expanded={isExpanded}
+            onClick={e => {
+              e.stopPropagation();
+              if (subtask.id && onToggleExpand) {
+                onToggleExpand(subtask.id);
+              }
+            }}
+            className="flex h-4 w-4 items-center justify-center rounded-sm text-xs text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-black/5 dark:hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 transition-colors motion-reduce:transition-none flex-shrink-0"
+          >
+            {isLoadingChildren ? (
+              <LoadingOutlined style={{ fontSize: 10 }} />
+            ) : (
+              <span
+                className="inline-flex motion-safe:transition-transform motion-reduce:transition-none duration-200"
+                style={{
+                  transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)',
+                }}
+              >
+                <RightOutlined style={{ fontSize: 10 }} />
+              </span>
+            )}
+          </button>
+        ) : (
+          <span style={{ display: 'inline-block', width: 16, flexShrink: 0 }} aria-hidden="true" />
+        )}
+
+        <Tooltip title={decodeHtmlEntities(subtask.name)} placement="topLeft">
+          <span
+            style={{
+              fontSize: 13,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              minWidth: 0,
+              flex: 1,
+            }}
+          >
+            {decodeHtmlEntities(subtask.name)}
+          </span>
+        </Tooltip>
+
+        {canExpand && (
+          <span
+            style={{
+              fontSize: 11,
+              lineHeight: '16px',
+              padding: '0 5px',
+              borderRadius: 4,
+              color: 'var(--tl-badge-text)',
+              background: 'var(--tl-badge-bg)',
+              flexShrink: 0,
+            }}
+          >
+            {subtask.sub_tasks_count}
+          </span>
+        )}
+      </div>
 
       {/* Priority column — fixed width so all rows align, tag left-aligned */}
       <div style={{ display: 'flex', justifyContent: 'flex-start', minWidth: 0 }}>
@@ -229,26 +328,27 @@ const SortableSubtaskRow = ({ subtask, themeMode, onEdit, onDelete, t, isGuest =
           </Tooltip>
         ) : (
           <Tag
-            style={{ 
+            style={{
               margin: 0,
-              color: themeMode === 'dark' ? '#8c8c8c' : '#bfbfbf',
-              background: themeMode === 'dark' ? '#262626' : '#f5f5f5',
-              border: `1px solid ${themeMode === 'dark' ? '#434343' : '#d9d9d9'}`,
+              color: token.colorTextTertiary,
+              background: token.colorFillAlter,
+              border: `1px solid ${token.colorBorder}`,
             }}
           >
-            —
+            -
           </Tag>
         )}
       </div>
 
       {/* Assignees */}
       <div
+        data-drawer-subtask-assignees="true"
         style={{
           display: 'flex',
           justifyContent: 'center',
           minWidth: 0,
-          width: 48,
-          maxWidth: 48,
+          width: 44,
+          maxWidth: 44,
           overflow: 'hidden',
         }}
         onClick={e => e.stopPropagation()}
@@ -306,11 +406,18 @@ const SubTaskTable = ({
   t,
 }: SubTaskTableProps) => {
   const { socket, connected } = useSocket();
+  const { token } = theme.useToken();
   const [isEdit, setIsEdit] = useState(false);
   const [creatingTask, setCreatingTask] = useState(false);
   const [newTaskName, setNewTaskName] = useState('');
   const [localSubTasks, setLocalSubTasks] = useState<ISubTask[]>(subTasks);
+  const subtaskListRef = useRef<HTMLDivElement | null>(null);
+  const [hasRightScrollOverflow, setHasRightScrollOverflow] = useState(false);
   const [activeSubtask, setActiveSubtask] = useState<ISubTask | null>(null);
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [childrenByParentId, setChildrenByParentId] = useState<Record<string, ISubTask[]>>({});
+  const [loadingByParentId, setLoadingByParentId] = useState<Record<string, boolean>>({});
+  const [errorByParentId, setErrorByParentId] = useState<Record<string, boolean>>({});
 
   // Ref-based flag: true while we are waiting for the ack to our own drag emit.
   // Using a ref avoids stale closures in the socket listener without causing
@@ -321,9 +428,14 @@ const SubTaskTable = ({
 
   const themeMode = useAppSelector(state => state.themeReducer.mode);
   const { projectId } = useAppSelector(state => state.projectReducer);
-  const { taskFormViewModel, selectedTaskId } = useAppSelector(
+  const { taskFormViewModel, selectedTaskId, taskHierarchyDepth } = useAppSelector(
     state => state.taskDrawerReducer
   );
+  const resolvedHierarchyDepth = typeof taskHierarchyDepth === 'number' ? taskHierarchyDepth : null;
+  // Fail closed when hierarchy depth is still loading or unknown so level 9 cannot create level 10.
+  const isAtMaxDepth = resolvedHierarchyDepth === null || resolvedHierarchyDepth >= MAX_TASK_LEVELS - 1;
+  const isConfirmedAtMaxDepth =
+    resolvedHierarchyDepth !== null && resolvedHierarchyDepth >= MAX_TASK_LEVELS - 1;
   const currentSession = getUserSession();
   const { projectView } = useTabSearchParam();
   const dispatch = useAppDispatch();
@@ -332,6 +444,76 @@ const SubTaskTable = ({
   useEffect(() => {
     setLocalSubTasks(subTasks);
   }, [subTasks]);
+
+  const updateScrollOverflow = useCallback(() => {
+    const el = subtaskListRef.current;
+    if (!el) return;
+    setHasRightScrollOverflow(
+      el.scrollWidth > el.clientWidth + 1 && el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+    );
+  }, []);
+
+  useEffect(() => {
+    updateScrollOverflow();
+    const el = subtaskListRef.current;
+    if (!el) return;
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateScrollOverflow) : null;
+    ro?.observe(el);
+    window.addEventListener('resize', updateScrollOverflow);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', updateScrollOverflow);
+    };
+  }, [updateScrollOverflow, localSubTasks, expandedIds, childrenByParentId]);
+
+  useEffect(() => {
+    setExpandedIds({});
+    setChildrenByParentId({});
+    setLoadingByParentId({});
+    setErrorByParentId({});
+  }, [selectedTaskId]);
+
+  const fetchNestedSubtasks = useCallback(async (subtaskId: string) => {
+    setLoadingByParentId(prev => ({ ...prev, [subtaskId]: true }));
+    setErrorByParentId(prev => ({ ...prev, [subtaskId]: false }));
+    try {
+      const res = await subTasksApiService.getSubTasks(subtaskId);
+      if (res?.done && Array.isArray(res.body)) {
+        setChildrenByParentId(prev => ({ ...prev, [subtaskId]: res.body }));
+      } else {
+        setErrorByParentId(prev => ({ ...prev, [subtaskId]: true }));
+      }
+    } catch (error) {
+      logger.error('Error fetching nested subtasks in drawer:', error);
+      setErrorByParentId(prev => ({ ...prev, [subtaskId]: true }));
+    } finally {
+      setLoadingByParentId(prev => ({ ...prev, [subtaskId]: false }));
+    }
+  }, []);
+
+  const handleToggleExpand = useCallback(
+    async (subtaskId: string) => {
+      const currentlyExpanded = !!expandedIds[subtaskId];
+      if (currentlyExpanded) {
+        setExpandedIds(prev => ({ ...prev, [subtaskId]: false }));
+        return;
+      }
+
+      setExpandedIds(prev => ({ ...prev, [subtaskId]: true }));
+      if ((subtaskId in childrenByParentId && !errorByParentId[subtaskId]) || loadingByParentId[subtaskId]) {
+        return;
+      }
+
+      await fetchNestedSubtasks(subtaskId);
+    },
+    [expandedIds, childrenByParentId, errorByParentId, loadingByParentId, fetchNestedSubtasks]
+  );
+
+  useEffect(() => {
+    if (isAtMaxDepth && isEdit) {
+      setIsEdit(false);
+    }
+  }, [isAtMaxDepth, isEdit]);
 
   // Clean up the pending timer on unmount
   useEffect(() => {
@@ -453,7 +635,7 @@ const SubTaskTable = ({
   };
 
   const addInstantTask = async (taskName: string) => {
-    if (!canCreateTask || isGuest || creatingTask || !taskName?.trim() || !connected) return;
+    if (!canCreateTask || isGuest || isAtMaxDepth || creatingTask || !taskName?.trim() || !connected) return;
 
     try {
       setCreatingTask(true);
@@ -476,24 +658,26 @@ const SubTaskTable = ({
     }
   };
 
-  const handleDeleteSubTask = async (taskId?: string) => {
+  const handleDeleteSubTask = async (taskId?: string, parentTaskIdOverride?: string) => {
     if (!taskId) return;
+
+    const effectiveParentId = parentTaskIdOverride || selectedTaskId || undefined;
 
     try {
       await tasksApiService.deleteTask(taskId);
 
-      if (selectedTaskId) {
-        dispatch(removeSubTask({ subtaskId: taskId, parentTaskId: selectedTaskId }));
+      if (effectiveParentId) {
+        dispatch(removeSubTask({ subtaskId: taskId, parentTaskId: effectiveParentId }));
       }
 
-      dispatch(deleteTask({ taskId, parentTaskId: selectedTaskId || undefined }));
+      dispatch(deleteTask({ taskId, parentTaskId: effectiveParentId }));
 
       dispatch(
         updateEnhancedKanbanSubtask({
           sectionId: '',
           subtask: {
             id: taskId,
-            parent_task_id: selectedTaskId || '',
+            parent_task_id: effectiveParentId || '',
             manual_progress: false,
           },
           mode: 'delete',
@@ -505,14 +689,52 @@ const SubTaskTable = ({
           sectionId: '',
           subtask: {
             id: taskId,
-            parent_task_id: selectedTaskId || '',
+            parent_task_id: effectiveParentId || '',
             manual_progress: false,
           },
           mode: 'delete',
         })
       );
 
-      refreshSubTasks();
+      if (parentTaskIdOverride) {
+        let remainingCount = 0;
+        setChildrenByParentId(prev => {
+          const siblings = prev[parentTaskIdOverride];
+          const remaining = siblings ? siblings.filter(item => item.id !== taskId) : [];
+          remainingCount = remaining.length;
+
+          const next: Record<string, ISubTask[]> = {};
+          for (const [key, list] of Object.entries(prev)) {
+            if (key === parentTaskIdOverride) {
+              next[key] = remaining;
+            } else {
+              next[key] = list.map(item =>
+                item.id === parentTaskIdOverride
+                  ? { ...item, sub_tasks_count: Math.max(0, (item.sub_tasks_count ?? 1) - 1) }
+                  : item
+              );
+            }
+          }
+          if (!(parentTaskIdOverride in next)) {
+            next[parentTaskIdOverride] = remaining;
+          }
+          return next;
+        });
+
+        setLocalSubTasks(prev =>
+          prev.map(item =>
+            item.id === parentTaskIdOverride
+              ? { ...item, sub_tasks_count: Math.max(0, (item.sub_tasks_count ?? 1) - 1) }
+              : item
+          )
+        );
+
+        if (remainingCount === 0) {
+          setExpandedIds(prev => ({ ...prev, [parentTaskIdOverride]: false }));
+        }
+      } else {
+        refreshSubTasks();
+      }
     } catch (error) {
       logger.error('Error deleting subtask:', error);
     }
@@ -559,8 +781,95 @@ const SubTaskTable = ({
     return ratio === Infinity ? 0 : ratio;
   };
 
+  const renderSubtaskNode = (
+    subtask: ISubTask,
+    treeLevel: number,
+    parentIdForDelete?: string
+  ): React.ReactNode => {
+    const absoluteDepth =
+      resolvedHierarchyDepth === null ? MAX_TASK_LEVELS - 1 : resolvedHierarchyDepth + 1 + treeLevel;
+    const nodeId = subtask.id ?? '';
+    const isExpanded = Boolean(nodeId && expandedIds[nodeId]);
+    const isLoadingChildren = Boolean(nodeId && loadingByParentId[nodeId]);
+    const hasError = Boolean(nodeId && errorByParentId[nodeId]);
+    const children = nodeId ? childrenByParentId[nodeId] || [] : [];
+
+    return (
+      <div key={subtask.id ?? nanoid()} className="subtask-tree-node">
+        <SortableSubtaskRow
+          subtask={subtask}
+          themeMode={themeMode}
+          onEdit={handleEditSubTask}
+          onDelete={id => handleDeleteSubTask(id, parentIdForDelete)}
+          t={t}
+          isGuest={isGuest}
+          treeLevel={treeLevel}
+          absoluteDepth={absoluteDepth}
+          isNested={treeLevel > 0}
+          isExpanded={isExpanded}
+          isLoadingChildren={isLoadingChildren}
+          onToggleExpand={handleToggleExpand}
+        />
+        {isExpanded && isLoadingChildren && nodeId && (
+          <div
+            data-drawer-subtask-loading={nodeId}
+            role="status"
+            style={{
+              padding: `6px 8px 6px calc(var(--subtask-handle-col, 32px) + 16px + ${treeLevel} * var(--subtask-indent-step, 16px))`,
+              fontSize: 12,
+              color: token.colorTextSecondary,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            <LoadingOutlined style={{ fontSize: 13, color: token.colorPrimary }} />
+            <span>
+              {typeof t === 'function'
+                ? t('taskInfoTab.subTasks.loadingSubTasks', { defaultValue: 'Loading subtasks...' })
+                : 'Loading subtasks...'}
+            </span>
+          </div>
+        )}
+        {isExpanded && hasError && nodeId && (
+          <div
+            data-drawer-subtask-error={nodeId}
+            role="alert"
+            style={{
+              padding: `6px 8px 6px calc(var(--subtask-handle-col, 32px) + 16px + ${treeLevel} * var(--subtask-indent-step, 16px))`,
+              fontSize: 12,
+              color: 'var(--tl-error-text)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            <span>
+              {typeof t === 'function'
+                ? t('taskInfoTab.subTasks.loadError', { defaultValue: 'Failed to load subtasks' })
+                : 'Failed to load subtasks'}
+            </span>
+            <Button
+              type="default"
+              size="small"
+              onClick={() => fetchNestedSubtasks(nodeId)}
+            >
+              {typeof t === 'function'
+                ? t('taskInfoTab.subTasks.refreshSubTasks', { defaultValue: 'Refresh Sub Tasks' })
+                : 'Refresh Sub Tasks'}
+            </Button>
+          </div>
+        )}
+        {isExpanded &&
+          !hasError &&
+          absoluteDepth < MAX_TASK_LEVELS - 1 &&
+          children.map(child => renderSubtaskNode(child, treeLevel + 1, nodeId || undefined))}
+      </div>
+    );
+  };
+
   return (
-    <Flex vertical gap={12}>
+    <Flex vertical gap={12} data-drawer-subtasks-section="true">
       <Flex vertical gap={6}>
         {localSubTasks.length > 0 && (
           <DndContext
@@ -571,18 +880,16 @@ const SubTaskTable = ({
             onDragEnd={handleDragEnd}
           >
             <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
-              <div className="subtask-list">
-                {localSubTasks.map(subtask => (
-                  <SortableSubtaskRow
-                    key={subtask.id}
-                    subtask={subtask}
-                    themeMode={themeMode}
-                    onEdit={handleEditSubTask}
-                    onDelete={handleDeleteSubTask}
-                    t={t}
-                    isGuest={isGuest}
-                  />
-                ))}
+              <div
+                className={`subtask-list-wrapper${hasRightScrollOverflow ? ' has-right-overflow' : ''}`}
+              >
+                <div
+                  ref={subtaskListRef}
+                  className="subtask-list"
+                  onScroll={updateScrollOverflow}
+                >
+                  {localSubTasks.map(subtask => renderSubtaskNode(subtask, 0))}
+                </div>
               </div>
             </SortableContext>
 
@@ -597,13 +904,13 @@ const SubTaskTable = ({
                     padding: '4px 8px',
                     borderRadius: 4,
                     minHeight: 36,
-                    background: themeMode === 'dark' ? '#2a2a2a' : '#f5f5f5',
-                    border: `1px solid ${themeMode === 'dark' ? '#444' : '#d9d9d9'}`,
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+                    background: token.colorBgElevated,
+                    border: `1px solid ${token.colorBorder}`,
+                    boxShadow: token.boxShadowSecondary,
                     opacity: 0.95,
                   }}
                 >
-                  <HolderOutlined style={{ color: themeMode === 'dark' ? '#888' : '#bbb', textAlign: 'center' }} />
+                  <HolderOutlined style={{ color: token.colorTextTertiary, textAlign: 'center' }} />
                   <span style={{ fontSize: 13 }}>{activeSubtask.name}</span>
                 </div>
               )}
@@ -611,7 +918,7 @@ const SubTaskTable = ({
           </DndContext>
         )}
 
-        {isEdit && !isGuest && canCreateTask ? (
+        {!isAtMaxDepth && isEdit && !isGuest && canCreateTask ? (
           <Input
             autoFocus
             value={newTaskName}
@@ -636,9 +943,10 @@ const SubTaskTable = ({
                 : 'Type your task and hit enter'
             }
           />
-        ) : !isGuest ? (
+        ) : !isAtMaxDepth && !isGuest ? (
           <Button
             type="text"
+            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
             style={{
               width: 'fit-content',
               color: canCreateTask ? colors.skyBlue : undefined,
@@ -660,6 +968,22 @@ const SubTaskTable = ({
               defaultValue: '+ Add new sub task',
             })}
           </Button>
+        ) : isConfirmedAtMaxDepth ? (
+          <div
+            data-drawer-max-depth-hint="true"
+            style={{
+              fontSize: 12,
+              color: token.colorTextSecondary,
+              padding: '4px 0',
+            }}
+          >
+            {typeof t === 'function'
+              ? t('taskInfoTab.subTasks.maxDepthReached', {
+                  count: MAX_TASK_LEVELS,
+                  defaultValue: `Maximum nesting depth (${MAX_TASK_LEVELS} levels) reached`,
+                })
+              : `Maximum nesting depth (${MAX_TASK_LEVELS} levels) reached`}
+          </div>
         ) : null}
       </Flex>
     </Flex>

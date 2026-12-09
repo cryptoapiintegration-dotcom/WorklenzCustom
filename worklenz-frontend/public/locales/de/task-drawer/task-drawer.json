@@ -117,7 +117,10 @@
       "confirmDeleteSubTask": "Sind Sie sicher, dass Sie diese Unteraufgabe löschen möchten?",
       "confirmDeleteYes": "Ja",
       "confirmDeleteNo": "Nein",
-      "deleteSubTask": "Unteraufgabe löschen"
+      "deleteSubTask": "Unteraufgabe löschen",
+      "loadError": "Unteraufgaben konnten nicht geladen werden",
+      "maxDepthReached": "Maximale Verschachtelungstiefe ({{count}} Ebenen) erreicht",
+      "loadingSubTasks": "Unteraufgaben werden geladen..."
     },
     "dependencies": {
       "title": "Abhängigkeiten",
