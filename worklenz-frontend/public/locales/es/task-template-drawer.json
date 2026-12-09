@@ -12,5 +12,8 @@
   "includeSubtasks": "Incluir jerarquía de subtareas",
   "subtasksLabel": "subtarea(s)",
   "subtaskCount": "{{count}} subtarea(s)",
-  "subtaskHierarchyInfo": "Cuando está marcada, las subtareas se guardan bajo su tarea principal. Cuando no está marcada, las subtareas se guardan como tareas principales independientes."
+  "subtaskHierarchyInfo": "Cuando está marcada, las subtareas se guardan bajo su tarea principal. Cuando no está marcada, las subtareas se guardan como tareas principales independientes.",
+  "deeperTasksWarningTitle": "{{count}} tarea(s) más allá del nivel 3 no se incluirán en la plantilla",
+  "deeperTasksWarningDescription": "Las plantillas de tareas admiten hasta 3 niveles de anidación. Desmarca \"{{label}}\" para guardar todas las tareas como principales, o confirma abajo para continuar sin las tareas más profundas.",
+  "confirmDropDeeperTasks": "Entiendo que {{count}} tarea(s) más allá del nivel 3 quedarán excluidas"
 }

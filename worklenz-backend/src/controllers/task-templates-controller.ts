@@ -8,6 +8,28 @@ import HandleExceptions from "../decorators/handle-exceptions";
 import {allocateCopyName} from "../shared/template-copy-name";
 import {hasProjectAccess} from "../middlewares/verify-project-access";
 
+export const MAX_TASK_TEMPLATE_DEPTH = 3;
+
+export function countTemplateTasksBeyondDepth(
+  tasks: unknown,
+  maxDepth = MAX_TASK_TEMPLATE_DEPTH,
+  currentDepth = 1
+): number {
+  if (!Array.isArray(tasks)) return 0;
+  let count = 0;
+  for (const task of tasks) {
+    if (!task || typeof task !== "object") continue;
+    if (currentDepth > maxDepth) {
+      count += 1;
+    }
+    const subTasks = (task as { sub_tasks?: unknown }).sub_tasks;
+    if (Array.isArray(subTasks) && subTasks.length > 0) {
+      count += countTemplateTasksBeyondDepth(subTasks, maxDepth, currentDepth + 1);
+    }
+  }
+  return count;
+}
+
 export default class TasktemplatesController extends WorklenzControllerBase {
   protected static async getTaskTemplateAccess(
     templateId: string | null | undefined,
@@ -51,6 +73,16 @@ export default class TasktemplatesController extends WorklenzControllerBase {
 })
   public static async create(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
     const {name, tasks} = req.body;
+    const deeperCount = countTemplateTasksBeyondDepth(tasks);
+    if (deeperCount > 0) {
+      return res.status(400).send(
+        new ServerResponse(
+          false,
+          null,
+          `Task templates support up to ${MAX_TASK_TEMPLATE_DEPTH} levels of nesting. ${deeperCount} task(s) exceed the maximum depth.`
+        )
+      );
+    }
     const q = `SELECT create_task_template($1, $2, $3);`;
     const result = await db.query(q, [name.trim(), req.user?.team_id, JSON.stringify(tasks)]);
     const [data] = result.rows;
@@ -204,6 +236,17 @@ export default class TasktemplatesController extends WorklenzControllerBase {
     );
     if (!access?.canManage) {
       return res.status(404).send(new ServerResponse(false, null, "Template not found"));
+    }
+
+    const deeperCount = countTemplateTasksBeyondDepth(tasks);
+    if (deeperCount > 0) {
+      return res.status(400).send(
+        new ServerResponse(
+          false,
+          null,
+          `Task templates support up to ${MAX_TASK_TEMPLATE_DEPTH} levels of nesting. ${deeperCount} task(s) exceed the maximum depth.`
+        )
+      );
     }
 
     const q = `SELECT update_task_template($1, $2, $3, $4);`;

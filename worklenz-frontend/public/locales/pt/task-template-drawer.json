@@ -12,5 +12,8 @@
   "includeSubtasks": "Incluir hierarquia de subtarefas",
   "subtasksLabel": "subtarefa(s)",
   "subtaskCount": "{{count}} subtarefa(s)",
-  "subtaskHierarchyInfo": "Quando marcada, as subtarefas são salvas na tarefa pai. Quando desmarcada, as subtarefas são salvas como tarefas principais separadas."
+  "subtaskHierarchyInfo": "Quando marcada, as subtarefas são salvas na tarefa pai. Quando desmarcada, as subtarefas são salvas como tarefas principais separadas.",
+  "deeperTasksWarningTitle": "{{count}} tarefa(s) além do nível 3 não serão incluídas no modelo",
+  "deeperTasksWarningDescription": "Os modelos de tarefas suportam até 3 níveis de aninhamento. Desmarque \"{{label}}\" para salvar todas as tarefas como principais, ou confirme abaixo para continuar sem as tarefas mais profundas.",
+  "confirmDropDeeperTasks": "Entendo que {{count}} tarefa(s) além do nível 3 serão excluídas"
 }

@@ -41,6 +41,8 @@ class ImportIngestionService {
       await ImportsService.upsertStageTasks(job.id, result.tasks);
     if (result.users?.length)
       await ImportsService.upsertUserMappings(job.id, result.users);
+    if (result.warnings?.length)
+      await ImportsService.appendProviderWarnings(job.id, result.warnings);
     return result;
   }
 }
