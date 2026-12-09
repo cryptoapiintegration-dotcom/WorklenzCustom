@@ -120,8 +120,10 @@ jobs:
           )
           FRONTEND_CID=$(docker compose -f docker-compose.yml -f docker-compose.local.yml ps -q frontend)
           docker cp "${FRONTEND_CID}:/app/build/env-config.js" /tmp/env-config.js
+          docker exec "${FRONTEND_CID}" sh -c 'rm -rf /app/build/assets'
           docker cp worklenz-frontend/build/. "${FRONTEND_CID}:/app/build/"
           docker cp /tmp/env-config.js "${FRONTEND_CID}:/app/build/env-config.js"
+          curl -skf https://localhost/env-config.js | head -n 5
           EOF
           chmod +x /tmp/setup_stack.sh
 

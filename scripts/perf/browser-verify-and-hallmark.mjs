@@ -53,10 +53,35 @@ const percentile = (values, p) => {
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function login(page) {
-  await page.goto(`${BASE_URL}/auth/login`, { waitUntil: 'networkidle2', timeout: 60000 });
-  await page.waitForSelector('#login_email', { timeout: 20000 });
+  page.on('pageerror', err => console.error('[browser pageerror]', err.message));
+  page.on('console', msg => {
+    if (msg.type() === 'error') {
+      console.error('[browser console.error]', msg.text());
+    }
+  });
+
+  await page.goto(`${BASE_URL}/auth/login`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  try {
+    await page.waitForSelector('#login_email', { timeout: 25000 });
+  } catch (err) {
+    const diag = await page.evaluate(() => ({
+      url: window.location.href,
+      title: document.title,
+      inputs: Array.from(document.querySelectorAll('input')).map(el => ({
+        id: el.id,
+        name: el.name,
+        type: el.type,
+        placeholder: el.placeholder,
+      })),
+      bodySnippet: (document.body?.innerText || '').slice(0, 600),
+      htmlSnippet: (document.body?.innerHTML || '').slice(0, 800),
+    }));
+    throw new Error(`Login email input not found: ${err.message} | diag=${JSON.stringify(diag)}`);
+  }
+
   await page.type('#login_email', EMAIL, { delay: 10 });
-  await page.click('button[type="submit"]');
+  // Step 1 Next button has onClick={goNext} (no htmlType="submit"); Enter triggers goNext()
+  await page.keyboard.press('Enter');
 
   await page.waitForSelector('#login_password', { timeout: 20000 });
   await page.type('#login_password', PASSWORD, { delay: 10 });
