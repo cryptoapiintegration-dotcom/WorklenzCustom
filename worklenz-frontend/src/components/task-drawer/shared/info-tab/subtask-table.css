@@ -16,8 +16,13 @@
   gap: 2px;
   overflow-x: auto;
   padding-bottom: 6px;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(140, 140, 140, 0.45) transparent;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .subtask-list {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(140, 140, 140, 0.5) rgba(140, 140, 140, 0.14);
+  }
 }
 
 .subtask-list::-webkit-scrollbar {
@@ -25,11 +30,12 @@
 }
 
 .subtask-list::-webkit-scrollbar-track {
-  background: transparent;
+  background: rgba(140, 140, 140, 0.14);
+  border-radius: 3px;
 }
 
 .subtask-list::-webkit-scrollbar-thumb {
-  background: rgba(140, 140, 140, 0.45);
+  background: rgba(140, 140, 140, 0.5);
   border-radius: 3px;
 }
 
