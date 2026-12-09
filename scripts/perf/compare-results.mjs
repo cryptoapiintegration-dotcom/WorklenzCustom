@@ -74,8 +74,10 @@ for (let level = 1; level <= 8; level += 1) {
 }
 
 let failedGate = false;
+const apiIterations = branchPerf.iterations || 20;
+const apiModeLabel = branchPerf.interleaved ? `${apiIterations} interleaved requests/endpoint` : `${apiIterations} requests/endpoint`;
 const lines = [
-  '### Performance comparison: `main` vs branch (`300 top-level tasks + 20 x 9-level chains x 3 children/level`, 20 requests/endpoint)',
+  `### Performance comparison: \`main\` vs branch (\`300 top-level tasks + 20 x 9-level chains x 3 children/level\`, ${apiModeLabel})`,
   '',
   '| Metric | `main` p50 (ms) | Branch p50 (ms) | Delta p50 | `main` p95 (ms) | Branch p95 (ms) | Gate (<= +10%) |',
   '| --- | ---: | ---: | ---: | ---: | ---: | :---: |',

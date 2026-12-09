@@ -148,21 +148,25 @@ jobs:
           EOF
           chmod +x /tmp/setup_stack.sh
 
-      - name: Start both stacks (main and branch) and run API benchmarks
+      - name: Start both stacks (main and branch) and run interleaved API benchmarks (50 iterations)
         run: |
           set -euo pipefail
           /tmp/setup_stack.sh "${GITHUB_WORKSPACE}/main-repo" wl-main 18080 8443 15000 13000 15174 18333
-          cd "${GITHUB_WORKSPACE}/main-repo"
-          COMPOSE_PROJECT_NAME=wl-main NODE_TLS_REJECT_UNAUTHORIZED=0 node "${GITHUB_WORKSPACE}/branch-repo/scripts/perf/benchmark-subtask-depth.mjs" \
-            --base-url https://localhost:8443 \
-            --out /tmp/perf-artifacts/perf-main.json
-
           /tmp/setup_stack.sh "${GITHUB_WORKSPACE}/branch-repo" wl-branch 28080 9443 25000 23000 25174 28333
           cd "${GITHUB_WORKSPACE}/branch-repo"
-          COMPOSE_PROJECT_NAME=wl-branch NODE_TLS_REJECT_UNAUTHORIZED=0 node scripts/perf/benchmark-subtask-depth.mjs \
+          NODE_TLS_REJECT_UNAUTHORIZED=0 node scripts/perf/benchmark-subtask-depth.mjs \
+            --main-base-url https://localhost:8443 \
+            --main-repo-dir "${GITHUB_WORKSPACE}/main-repo" \
+            --main-compose-project wl-main \
+            --main-out /tmp/perf-artifacts/perf-main.json \
             --base-url https://localhost:9443 \
-            --verify-archived \
-            --out /tmp/perf-artifacts/perf-branch.json
+            --branch-repo-dir "${GITHUB_WORKSPACE}/branch-repo" \
+            --branch-compose-project wl-branch \
+            --out /tmp/perf-artifacts/perf-branch.json \
+            --iterations 50 \
+            --warmup 5 \
+            --delay-ms 15 \
+            --verify-archived
 
       - name: Run 20 interleaved browser runs, full 9-level UI verification, and Hallmark capture
         run: |
