@@ -12,5 +12,8 @@
   "includeSubtasks": "Përfshi hierarkinë e nëndetyrës",
   "subtasksLabel": "nëndetyrë(t)",
   "subtaskCount": "{{count}} nëndetyrë(t)",
-  "subtaskHierarchyInfo": "Kur zgjidhet, nëndetyrat ruhen nën detyrën e tyre mëmë. Kur nuk është zgjedhur, nën-detyrat ruhen si detyra kryesore të veçanta."
+  "subtaskHierarchyInfo": "Kur zgjidhet, nëndetyrat ruhen nën detyrën e tyre mëmë. Kur nuk është zgjedhur, nën-detyrat ruhen si detyra kryesore të veçanta.",
+  "deeperTasksWarningTitle": "{{count}} detyrë(a) më thellë se niveli 3 nuk do të përfshihen në shabllon",
+  "deeperTasksWarningDescription": "Shabllonet e detyrave mbështesin deri në 3 nivele nëndetyrash. Hiqni zgjedhjen \"Përfshi hierarkinë e nëndetyrave\" për t'i ruajtur të gjitha detyrat si detyra kryesore, ose konfirmoni më poshtë për të vazhduar pa detyrat më të thella.",
+  "confirmDropDeeperTasks": "E kuptoj që {{count}} detyrë(a) më thellë se niveli 3 do të përjashtohen"
 }

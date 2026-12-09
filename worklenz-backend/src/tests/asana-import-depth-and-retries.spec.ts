@@ -150,8 +150,7 @@ describe("AsanaProvider 9-level hierarchy and 429 warnings", () => {
       const match = url.match(/\/tasks\/L(\d+)\/subtasks$/);
       if (match) {
         const level = Number(match[1]);
-        // Provide a child up to L10 so we verify level 10 is not fetched
-        if (level < 10) {
+        if (level < 9) {
           return {
             data: {
               data: [
@@ -159,6 +158,7 @@ describe("AsanaProvider 9-level hierarchy and 429 warnings", () => {
                   gid: `L${level + 1}`,
                   name: `Level ${level + 1} Task`,
                   completed: false,
+                  num_subtasks: level + 1 < 9 ? 1 : 0,
                 },
               ],
             },
@@ -185,6 +185,64 @@ describe("AsanaProvider 9-level hierarchy and 429 warnings", () => {
       );
     }
     expect(byId.has("L10")).toBe(false);
+  });
+
+  it("emits a warning when a level-9 task has deeper subtasks (level 10+)", async () => {
+    mockedAxios.mockImplementation(async (config: any) => {
+      const url: string = config.url || "";
+      if (url.endsWith("/custom_field_settings") || url.endsWith("/sections")) {
+        return { data: { data: [] } } as any;
+      }
+      if (url.endsWith("/projects/proj-1/tasks")) {
+        return {
+          data: {
+            data: [
+              { gid: "L1", name: "Level 1 Task", completed: false, num_subtasks: 1 },
+            ],
+          },
+        } as any;
+      }
+      if (url.endsWith("/stories") || url.endsWith("/attachments")) {
+        return { data: { data: [] } } as any;
+      }
+      const match = url.match(/\/tasks\/L(\d+)\/subtasks$/);
+      if (match) {
+        const level = Number(match[1]);
+        if (level < 9) {
+          return {
+            data: {
+              data: [
+                {
+                  gid: `L${level + 1}`,
+                  name: `Level ${level + 1} Task`,
+                  completed: false,
+                  num_subtasks: level + 1 === 9 ? 2 : 1,
+                },
+              ],
+            },
+          } as any;
+        }
+        return { data: { data: [] } } as any;
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    const provider = new AsanaProvider();
+    const result = await provider.ingest(createAsanaJob());
+
+    expect(result.tasks).toHaveLength(9);
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings?.[0]).toMatchObject({
+      message: "Subtasks deeper than maximum supported depth were skipped",
+      context: {
+        provider: "asana",
+        source_task_id: "L9",
+        task_title: "Level 9 Task",
+        depth: 9,
+        max_depth: 9,
+        skipped_subtasks_count: 2,
+      },
+    });
   });
 
   it("retries 429 subtasks fetch and logs warning in result and import_logs when retries are exhausted", async () => {

@@ -36,6 +36,7 @@ interface AsanaTask {
     } | null;
   }>;
   num_likes?: number | null;
+  num_subtasks?: number | null;
   custom_fields?: Array<AsanaCustomFieldValue>;
   memberships?: Array<{
     section?: { gid?: string; name?: string | null } | null;
@@ -163,6 +164,7 @@ const TASK_OPT_FIELDS = [
   "likes.user.name",
   "likes.user.email",
   "num_likes",
+  "num_subtasks",
   "custom_fields.gid",
   "custom_fields.name",
   "custom_fields.type",
@@ -521,9 +523,25 @@ export default class AsanaProvider implements ImportProvider {
     assigneeDirectory: Map<string, { source_user_id?: string | null; source_email?: string | null }>,
     depth: number,
     warnings: ProviderWarning[] = [],
-    parentTitle?: string
+    parentTitle?: string,
+    parentNumSubtasks?: number | null
   ): Promise<StageTaskRow[]> {
-    if (depth >= MAX_SUBTASK_DEPTH) return [];
+    if (depth >= MAX_SUBTASK_DEPTH) {
+      if (typeof parentNumSubtasks === "number" && parentNumSubtasks > 0) {
+        warnings.push({
+          message: "Subtasks deeper than maximum supported depth were skipped",
+          context: {
+            provider: this.name,
+            source_task_id: parentGid,
+            task_title: parentTitle || null,
+            depth,
+            max_depth: MAX_SUBTASK_DEPTH,
+            skipped_subtasks_count: parentNumSubtasks,
+          },
+        });
+      }
+      return [];
+    }
 
     let subtaskPage: { data: AsanaTask[]; next_page?: { offset?: string | null } };
     try {
@@ -549,7 +567,9 @@ export default class AsanaProvider implements ImportProvider {
     }
 
     const collected: StageTaskRow[] = [];
+    const numSubtasksByGid = new Map<string, number | null | undefined>();
     for (const t of subtaskPage.data || []) {
+      numSubtasksByGid.set(t.gid, t.num_subtasks);
       const raw = this.buildRawTask(t, customFieldSettings, projectName);
       const primarySection = this.pickPrimarySection(t);
       const normalizedEmail = t.assignee?.email?.toLowerCase();
@@ -585,7 +605,8 @@ export default class AsanaProvider implements ImportProvider {
         assigneeDirectory,
         depth + 1,
         warnings,
-        task.title
+        task.title,
+        numSubtasksByGid.get(task.source_task_id!)
       );
       deeperTasks.push(...nested);
     });

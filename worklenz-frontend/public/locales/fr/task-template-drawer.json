@@ -12,5 +12,8 @@
   "includeSubtasks": "Inclure la hiérarchie des sous-tâches",
   "subtasksLabel": "sous-tâches",
   "subtaskCount": "{{count}} sous-tâche(s)",
-  "subtaskHierarchyInfo": "Lorsque cette case est cochée, les sous-tâches sont enregistrées sous leur tâche parent. Lorsque cette case n'est pas cochée, les sous-tâches sont enregistrées en tant que tâches principales distinctes."
+  "subtaskHierarchyInfo": "Lorsque cette case est cochée, les sous-tâches sont enregistrées sous leur tâche parent. Lorsque cette case n'est pas cochée, les sous-tâches sont enregistrées en tant que tâches principales distinctes.",
+  "deeperTasksWarningTitle": "{{count}} tâche(s) au-delà du niveau 3 ne seront pas incluses dans le modèle",
+  "deeperTasksWarningDescription": "Les modèles de tâches prennent en charge jusqu'à 3 niveaux d'imbrication. Décochez « Inclure la hiérarchie des sous-tâches » pour enregistrer toutes les tâches au premier niveau, ou confirmez ci-dessous pour continuer sans les tâches plus profondes.",
+  "confirmDropDeeperTasks": "Je comprends que {{count}} tâche(s) au-delà du niveau 3 seront exclues"
 }

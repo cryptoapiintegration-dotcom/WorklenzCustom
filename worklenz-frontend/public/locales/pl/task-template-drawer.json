@@ -12,5 +12,8 @@
   "includeSubtasks": "Uwzględnij hierarchię podzadań",
   "subtasksLabel": "podzadania",
   "subtaskCount": "{{count}} podzadania",
-  "subtaskHierarchyInfo": "Po zaznaczeniu podzadania są zapisywane w ramach zadania nadrzędnego. Gdy odznaczone, podzadania są zapisywane jako osobne zadania główne."
+  "subtaskHierarchyInfo": "Po zaznaczeniu podzadania są zapisywane w ramach zadania nadrzędnego. Gdy odznaczone, podzadania są zapisywane jako osobne zadania główne.",
+  "deeperTasksWarningTitle": "{{count}} zadań(a) głębiej niż poziom 3 nie zostanie uwzględnionych w szablonie",
+  "deeperTasksWarningDescription": "Szablony zadań obsługują do 3 poziomów zagnieżdżenia. Odznacz „Uwzględnij hierarchię podzadań”, aby zapisać wszystkie zadania jako główne, lub potwierdź poniżej, aby kontynuować bez głębszych zadań.",
+  "confirmDropDeeperTasks": "Rozumiem, że {{count}} zadań(a) głębiej niż poziom 3 zostanie pominiętych"
 }
