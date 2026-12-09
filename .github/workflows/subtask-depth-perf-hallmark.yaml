@@ -107,9 +107,10 @@ jobs:
           # API benchmarks and parallel browser asset loads do not trigger HTTP 503.
           sed -i 's/^\([[:space:]]*\)limit_req /\1# limit_req /g' nginx/conf.d/worklenz.conf
 
-          # Isolate container names, image tags, and host ports so main and branch stacks
+          # Isolate container names, volume names, image tags, and host ports so main and branch stacks
           # can run side by side for paired interleaved browser timing.
           sed -i '/^[[:space:]]*container_name:/d' docker-compose.yml
+          sed -i '/^[[:space:]]*name: worklenz_seaweedfs_data$/d' docker-compose.yml
           sed -i \
             -e "s|\"5000:5000\"|\"${FRONT_PORT}:5000\"|g" \
             -e "s|\"3000:3000\"|\"${BACK_PORT}:3000\"|g" \
