@@ -331,7 +331,7 @@ async function main() {
   for (let i = 0; i < WARMUP + ITERATIONS; i += 1) {
     const start = performance.now();
     const [infoRes, subRes] = await Promise.all([
-      client.request(`/api/v1/tasks/info/${drawerRootId}?project_id=${projectId}`),
+      client.request(`/api/v1/tasks/info?task_id=${drawerRootId}&project_id=${projectId}`),
       client.request(`/api/v1/sub-tasks/${drawerRootId}`),
     ]);
     const elapsed = performance.now() - start;

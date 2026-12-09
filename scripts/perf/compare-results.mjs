@@ -34,7 +34,7 @@ const rows = [
     gated: true,
   },
   {
-    label: 'Task drawer open (`GET tasks/info/:id` + `GET sub-tasks/:id`)',
+    label: 'Task drawer open (`GET tasks/info?task_id=` + `GET sub-tasks/:id`)',
     before: mainPerf.metrics.drawerOpen,
     after: branchPerf.metrics.drawerOpen,
     gated: true,
