@@ -9,8 +9,30 @@
 }
 
 /* Sortable subtask row */
+.subtask-list-wrapper {
+  position: relative;
+}
+
+.subtask-list-wrapper.has-right-overflow::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 6px;
+  width: 28px;
+  pointer-events: none;
+  background: linear-gradient(
+    to right,
+    transparent,
+    var(--tl-scroll-fade-shadow, rgba(0, 0, 0, 0.14)) 70%,
+    var(--tl-scroll-fade-edge, rgba(250, 250, 250, 0.92))
+  );
+  border-radius: 0 4px 4px 0;
+}
+
 .subtask-list {
-  --subtask-indent-step: 10px;
+  --subtask-indent-step: 16px;
+  --subtask-handle-col: 32px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -41,7 +63,8 @@
 
 @media (max-width: 480px) {
   .subtask-list {
-    --subtask-indent-step: 6px;
+    --subtask-indent-step: 8px;
+    --subtask-handle-col: 20px;
   }
 }
 

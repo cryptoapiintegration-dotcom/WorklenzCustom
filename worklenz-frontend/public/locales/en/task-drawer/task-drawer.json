@@ -119,7 +119,8 @@
       "confirmDeleteNo": "No",
       "deleteSubTask": "Delete Sub Task",
       "loadError": "Failed to load subtasks",
-      "maxDepthReached": "Maximum nesting depth ({{count}} levels) reached"
+      "maxDepthReached": "Maximum nesting depth ({{count}} levels) reached",
+      "loadingSubTasks": "Loading subtasks..."
     },
     "dependencies": {
       "title": "Dependencies",

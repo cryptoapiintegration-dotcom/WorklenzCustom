@@ -142,7 +142,7 @@ const SortableSubtaskRow = ({
     transition,
     opacity: isDragging ? 0.4 : 1,
     display: 'grid',
-    gridTemplateColumns: '32px minmax(240px, 1fr) 80px 80px 100px 48px 72px',
+    gridTemplateColumns: 'var(--subtask-handle-col, 32px) minmax(240px, 1fr) 80px 80px 100px 48px 72px',
     minWidth: 716,
     alignItems: 'center',
     gap: 8,
@@ -190,7 +190,7 @@ const SortableSubtaskRow = ({
           alignItems: 'center',
           gap: 6,
           minWidth: 0,
-          paddingLeft: `calc(${treeLevel} * var(--subtask-indent-step, 10px))`,
+          paddingLeft: `calc(${treeLevel} * var(--subtask-indent-step, 16px))`,
         }}
       >
         {canExpand ? (
@@ -250,8 +250,8 @@ const SortableSubtaskRow = ({
               lineHeight: '16px',
               padding: '0 5px',
               borderRadius: 4,
-              color: token.colorPrimary,
-              background: token.colorPrimaryBg,
+              color: 'var(--tl-badge-text)',
+              background: 'var(--tl-badge-bg)',
               flexShrink: 0,
             }}
           >
@@ -409,6 +409,8 @@ const SubTaskTable = ({
   const [creatingTask, setCreatingTask] = useState(false);
   const [newTaskName, setNewTaskName] = useState('');
   const [localSubTasks, setLocalSubTasks] = useState<ISubTask[]>(subTasks);
+  const subtaskListRef = useRef<HTMLDivElement | null>(null);
+  const [hasRightScrollOverflow, setHasRightScrollOverflow] = useState(false);
   const [activeSubtask, setActiveSubtask] = useState<ISubTask | null>(null);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [childrenByParentId, setChildrenByParentId] = useState<Record<string, ISubTask[]>>({});
@@ -440,6 +442,27 @@ const SubTaskTable = ({
   useEffect(() => {
     setLocalSubTasks(subTasks);
   }, [subTasks]);
+
+  const updateScrollOverflow = useCallback(() => {
+    const el = subtaskListRef.current;
+    if (!el) return;
+    setHasRightScrollOverflow(
+      el.scrollWidth > el.clientWidth + 1 && el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+    );
+  }, []);
+
+  useEffect(() => {
+    updateScrollOverflow();
+    const el = subtaskListRef.current;
+    if (!el) return;
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateScrollOverflow) : null;
+    ro?.observe(el);
+    window.addEventListener('resize', updateScrollOverflow);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', updateScrollOverflow);
+    };
+  }, [updateScrollOverflow, localSubTasks, expandedIds, childrenByParentId]);
 
   useEffect(() => {
     setExpandedIds({});
@@ -790,7 +813,7 @@ const SubTaskTable = ({
             data-drawer-subtask-loading={nodeId}
             role="status"
             style={{
-              padding: `6px 8px 6px calc(48px + ${treeLevel} * var(--subtask-indent-step, 10px))`,
+              padding: `6px 8px 6px calc(var(--subtask-handle-col, 32px) + 16px + ${treeLevel} * var(--subtask-indent-step, 16px))`,
               fontSize: 12,
               color: token.colorTextSecondary,
               display: 'flex',
@@ -801,8 +824,8 @@ const SubTaskTable = ({
             <LoadingOutlined style={{ fontSize: 13, color: token.colorPrimary }} />
             <span>
               {typeof t === 'function'
-                ? t('taskHeader.loadingHierarchy', { defaultValue: 'Loading hierarchy...' })
-                : 'Loading hierarchy...'}
+                ? t('taskInfoTab.subTasks.loadingSubTasks', { defaultValue: 'Loading subtasks...' })
+                : 'Loading subtasks...'}
             </span>
           </div>
         )}
@@ -811,7 +834,7 @@ const SubTaskTable = ({
             data-drawer-subtask-error={nodeId}
             role="alert"
             style={{
-              padding: `6px 8px 6px calc(48px + ${treeLevel} * var(--subtask-indent-step, 10px))`,
+              padding: `6px 8px 6px calc(var(--subtask-handle-col, 32px) + 16px + ${treeLevel} * var(--subtask-indent-step, 16px))`,
               fontSize: 12,
               color: 'var(--tl-error-text)',
               display: 'flex',
@@ -855,8 +878,16 @@ const SubTaskTable = ({
             onDragEnd={handleDragEnd}
           >
             <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
-              <div className="subtask-list">
-                {localSubTasks.map(subtask => renderSubtaskNode(subtask, 0))}
+              <div
+                className={`subtask-list-wrapper${hasRightScrollOverflow ? ' has-right-overflow' : ''}`}
+              >
+                <div
+                  ref={subtaskListRef}
+                  className="subtask-list"
+                  onScroll={updateScrollOverflow}
+                >
+                  {localSubTasks.map(subtask => renderSubtaskNode(subtask, 0))}
+                </div>
               </div>
             </SortableContext>
 

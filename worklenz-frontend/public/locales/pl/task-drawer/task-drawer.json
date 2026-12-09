@@ -119,7 +119,8 @@
       "confirmDeleteNo": "Nie",
       "deleteSubTask": "Usuń zadanie podrzędne",
       "loadError": "Nie udało się załadować podzadań",
-      "maxDepthReached": "Osiągnięto maksymalną głębokość zagnieżdżenia ({{count}} poziomów)"
+      "maxDepthReached": "Osiągnięto maksymalną głębokość zagnieżdżenia ({{count}} poziomów)",
+      "loadingSubTasks": "Ładowanie podzadań..."
     },
     "dependencies": {
       "title": "Zależności",

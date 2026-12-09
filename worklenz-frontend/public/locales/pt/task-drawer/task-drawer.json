@@ -119,7 +119,8 @@
       "confirmDeleteNo": "Não",
       "deleteSubTask": "Excluir subtarefa",
       "loadError": "Falha ao carregar subtarefas",
-      "maxDepthReached": "Profundidade máxima de aninhamento ({{count}} níveis) atingida"
+      "maxDepthReached": "Profundidade máxima de aninhamento ({{count}} níveis) atingida",
+      "loadingSubTasks": "Carregando subtarefas..."
     },
     "dependencies": {
       "title": "Dependências",

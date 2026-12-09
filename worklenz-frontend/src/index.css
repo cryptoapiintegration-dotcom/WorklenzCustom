@@ -60,6 +60,10 @@ html[data-theme="light"] {
   --tl-subtask-bg-2: rgb(239 246 255 / 0.4);
   --tl-subtask-bg-3: rgb(250 245 255 / 0.4);
   --tl-error-text: #cf1322;
+  --tl-badge-text: #0958d9;
+  --tl-badge-bg: #e6f4ff;
+  --tl-scroll-fade-edge: rgba(250, 250, 250, 0.92);
+  --tl-scroll-fade-shadow: rgba(0, 0, 0, 0.14);
   --tl-theme-ease: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -76,6 +80,10 @@ html.dark {
   --tl-subtask-bg-2: #1a2030;
   --tl-subtask-bg-3: #1e1a2e;
   --tl-error-text: #ff7875;
+  --tl-badge-text: #91caff;
+  --tl-badge-bg: #111d2c;
+  --tl-scroll-fade-edge: rgba(39, 39, 39, 0.92);
+  --tl-scroll-fade-shadow: rgba(0, 0, 0, 0.45);
   --tl-theme-ease: cubic-bezier(0.4, 0, 0.2, 1);
 }
 

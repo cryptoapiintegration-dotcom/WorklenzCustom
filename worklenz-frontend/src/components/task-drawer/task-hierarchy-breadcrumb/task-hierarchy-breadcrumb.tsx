@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Typography, Tooltip } from '@/shared/antd-imports';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
@@ -40,6 +40,25 @@ const TaskHierarchyBreadcrumb: React.FC<TaskHierarchyBreadcrumbProps> = ({
   const themeMode = useAppSelector(state => state.themeReducer.mode);
   const [hierarchyPath, setHierarchyPath] = useState<TaskHierarchyItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [isCompactWidth, setIsCompactWidth] = useState(false);
+
+  useEffect(() => {
+    const updateCompact = () => {
+      const el = containerRef.current;
+      const width = el ? el.clientWidth : window.innerWidth;
+      setIsCompactWidth(width > 0 && width < 520);
+    };
+    updateCompact();
+    const el = containerRef.current;
+    const ro = typeof ResizeObserver !== 'undefined' && el ? new ResizeObserver(updateCompact) : null;
+    if (ro && el) ro.observe(el);
+    window.addEventListener('resize', updateCompact);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', updateCompact);
+    };
+  }, [hierarchyPath.length, loading]);
 
   const task = taskFormViewModel?.task;
   const isSubTask = task?.is_sub_task || !!task?.parent_task_id;
@@ -189,7 +208,7 @@ const TaskHierarchyBreadcrumb: React.FC<TaskHierarchyBreadcrumbProps> = ({
       );
     };
 
-    if (hierarchyPath.length > 3) {
+    if (hierarchyPath.length > 3 && isCompactWidth) {
       const first = hierarchyPath[0];
       const middle = hierarchyPath.slice(1, -2);
       const tail = hierarchyPath.slice(-2);
@@ -222,7 +241,7 @@ const TaskHierarchyBreadcrumb: React.FC<TaskHierarchyBreadcrumbProps> = ({
 
   // Render parts joined by " / " separator — wraps between whole crumbs without breaking words
   return (
-    <div className="task-hierarchy-breadcrumb">
+    <div ref={containerRef} className="task-hierarchy-breadcrumb">
       {loading ? (
         <Typography.Text style={{ color: mutedColor, fontSize: '12px' }}>
           {t('taskHeader.loadingHierarchy', 'Loading...')}
