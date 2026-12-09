@@ -6,6 +6,7 @@ import {
   Progress,
   Tag,
   Tooltip,
+  theme,
 } from '@/shared/antd-imports';
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
@@ -69,6 +70,7 @@ import {
   deleteTask,
   reorderSubtasks,
 } from '@/features/task-management/task-management.slice';
+import { MAX_TASK_LEVELS } from '@/components/task-list-v2/constants/hierarchy';
 
 type SubTaskTableProps = {
   subTasks: ISubTask[];
@@ -102,6 +104,7 @@ interface SortableRowProps {
 }
 
 const SortableSubtaskRow = ({ subtask, themeMode, onEdit, onDelete, t, isGuest = false }: SortableRowProps) => {
+  const { token } = theme.useToken();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: subtask.id ?? nanoid(),
   });
@@ -118,11 +121,7 @@ const SortableSubtaskRow = ({ subtask, themeMode, onEdit, onDelete, t, isGuest =
     borderRadius: 4,
     minHeight: 36,
     cursor: 'pointer',
-    background: isDragging
-      ? themeMode === 'dark'
-        ? '#2a2a2a'
-        : '#f0f0f0'
-      : 'transparent',
+    background: isDragging ? token.colorFillSecondary : 'transparent',
   };
 
   return (
@@ -229,14 +228,14 @@ const SortableSubtaskRow = ({ subtask, themeMode, onEdit, onDelete, t, isGuest =
           </Tooltip>
         ) : (
           <Tag
-            style={{ 
+            style={{
               margin: 0,
-              color: themeMode === 'dark' ? '#8c8c8c' : '#bfbfbf',
-              background: themeMode === 'dark' ? '#262626' : '#f5f5f5',
-              border: `1px solid ${themeMode === 'dark' ? '#434343' : '#d9d9d9'}`,
+              color: token.colorTextTertiary,
+              background: token.colorFillAlter,
+              border: `1px solid ${token.colorBorder}`,
             }}
           >
-            —
+            -
           </Tag>
         )}
       </div>
@@ -306,6 +305,7 @@ const SubTaskTable = ({
   t,
 }: SubTaskTableProps) => {
   const { socket, connected } = useSocket();
+  const { token } = theme.useToken();
   const [isEdit, setIsEdit] = useState(false);
   const [creatingTask, setCreatingTask] = useState(false);
   const [newTaskName, setNewTaskName] = useState('');
@@ -321,9 +321,10 @@ const SubTaskTable = ({
 
   const themeMode = useAppSelector(state => state.themeReducer.mode);
   const { projectId } = useAppSelector(state => state.projectReducer);
-  const { taskFormViewModel, selectedTaskId } = useAppSelector(
+  const { taskFormViewModel, selectedTaskId, taskHierarchyDepth = 0 } = useAppSelector(
     state => state.taskDrawerReducer
   );
+  const isAtMaxDepth = taskHierarchyDepth >= MAX_TASK_LEVELS - 1;
   const currentSession = getUserSession();
   const { projectView } = useTabSearchParam();
   const dispatch = useAppDispatch();
@@ -332,6 +333,12 @@ const SubTaskTable = ({
   useEffect(() => {
     setLocalSubTasks(subTasks);
   }, [subTasks]);
+
+  useEffect(() => {
+    if (isAtMaxDepth && isEdit) {
+      setIsEdit(false);
+    }
+  }, [isAtMaxDepth, isEdit]);
 
   // Clean up the pending timer on unmount
   useEffect(() => {
@@ -453,7 +460,7 @@ const SubTaskTable = ({
   };
 
   const addInstantTask = async (taskName: string) => {
-    if (!canCreateTask || isGuest || creatingTask || !taskName?.trim() || !connected) return;
+    if (!canCreateTask || isGuest || isAtMaxDepth || creatingTask || !taskName?.trim() || !connected) return;
 
     try {
       setCreatingTask(true);
@@ -597,13 +604,13 @@ const SubTaskTable = ({
                     padding: '4px 8px',
                     borderRadius: 4,
                     minHeight: 36,
-                    background: themeMode === 'dark' ? '#2a2a2a' : '#f5f5f5',
-                    border: `1px solid ${themeMode === 'dark' ? '#444' : '#d9d9d9'}`,
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+                    background: token.colorBgElevated,
+                    border: `1px solid ${token.colorBorder}`,
+                    boxShadow: token.boxShadowSecondary,
                     opacity: 0.95,
                   }}
                 >
-                  <HolderOutlined style={{ color: themeMode === 'dark' ? '#888' : '#bbb', textAlign: 'center' }} />
+                  <HolderOutlined style={{ color: token.colorTextTertiary, textAlign: 'center' }} />
                   <span style={{ fontSize: 13 }}>{activeSubtask.name}</span>
                 </div>
               )}
@@ -611,7 +618,7 @@ const SubTaskTable = ({
           </DndContext>
         )}
 
-        {isEdit && !isGuest && canCreateTask ? (
+        {!isAtMaxDepth && isEdit && !isGuest && canCreateTask ? (
           <Input
             autoFocus
             value={newTaskName}
@@ -636,9 +643,10 @@ const SubTaskTable = ({
                 : 'Type your task and hit enter'
             }
           />
-        ) : !isGuest ? (
+        ) : !isAtMaxDepth && !isGuest ? (
           <Button
             type="text"
+            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
             style={{
               width: 'fit-content',
               color: canCreateTask ? colors.skyBlue : undefined,

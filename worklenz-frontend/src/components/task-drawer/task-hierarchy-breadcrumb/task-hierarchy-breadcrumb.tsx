@@ -2,7 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { Typography, Tooltip } from '@/shared/antd-imports';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
-import { fetchTask, setSelectedTaskId } from '@/features/task-drawer/task-drawer.slice';
+import {
+  fetchTask,
+  setSelectedTaskId,
+  setTaskHierarchyDepth,
+} from '@/features/task-drawer/task-drawer.slice';
 import { tasksApiService } from '@/api/tasks/tasks.api.service';
 import { decodeHtmlEntities } from '@/utils/html-entities';
 import { TFunction } from 'i18next';
@@ -43,8 +47,10 @@ const TaskHierarchyBreadcrumb: React.FC<TaskHierarchyBreadcrumbProps> = ({
   const fetchHierarchyPath = async (currentTaskId: string): Promise<TaskHierarchyItem[]> => {
     if (!projectId) return [];
     const path: TaskHierarchyItem[] = [];
+    const visited = new Set<string>();
     let taskId = currentTaskId;
-    while (taskId) {
+    while (taskId && !visited.has(taskId)) {
+      visited.add(taskId);
       try {
         const response = await tasksApiService.getFormViewModel(taskId, projectId);
         if (response.done && response.body.task) {
@@ -67,24 +73,40 @@ const TaskHierarchyBreadcrumb: React.FC<TaskHierarchyBreadcrumbProps> = ({
   };
 
   useEffect(() => {
+    let isCancelled = false;
+    const currentTaskId = task?.id ?? null;
+
     const loadHierarchy = async () => {
       if (!isSubTask || !task?.parent_task_id || !projectId) {
         setHierarchyPath([]);
+        dispatch(setTaskHierarchyDepth({ taskId: currentTaskId, depth: 0 }));
         return;
       }
       setLoading(true);
       try {
         const path = await fetchHierarchyPath(task.parent_task_id);
-        setHierarchyPath(path);
+        if (!isCancelled) {
+          setHierarchyPath(path);
+          dispatch(setTaskHierarchyDepth({ taskId: currentTaskId, depth: path.length }));
+        }
       } catch (error) {
         console.error('Error loading task hierarchy:', error);
-        setHierarchyPath([]);
+        if (!isCancelled) {
+          setHierarchyPath([]);
+          dispatch(setTaskHierarchyDepth({ taskId: currentTaskId, depth: 0 }));
+        }
       } finally {
-        setLoading(false);
+        if (!isCancelled) {
+          setLoading(false);
+        }
       }
     };
     loadHierarchy();
-  }, [task?.parent_task_id, projectId, isSubTask]);
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [task?.id, task?.parent_task_id, projectId, isSubTask, dispatch]);
 
   const handleNavigateToTask = (taskId: string) => {
     if (projectId) {

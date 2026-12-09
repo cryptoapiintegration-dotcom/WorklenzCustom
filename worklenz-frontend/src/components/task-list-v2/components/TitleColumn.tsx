@@ -9,7 +9,7 @@ import {
   MinusCircleOutlined,
   RetweetOutlined,
 } from '@/shared/antd-imports';
-import { Button, Input, Tooltip, notification } from '@/shared/antd-imports';
+import { Button, Input, Tooltip, notification, theme } from '@/shared/antd-imports';
 import type { InputRef } from '@/shared/antd-imports';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -37,6 +37,7 @@ import logger from '@/utils/errorLogger';
 import { isSoftwareProjectType } from '@/lib/project/software-project';
 import { IssueTypeBadge } from '@/components/projects/software/issue-type-badge';
 import { IssueTypePicker } from './IssueTypePicker';
+import { MAX_TASK_LEVELS } from '../constants/hierarchy';
 
 interface TitleColumnProps {
   width: string;
@@ -76,6 +77,7 @@ export const TitleColumn: React.FC<TitleColumnProps> = memo(
     const navigate = useNavigate();
     const { t } = useTranslation('task-list-table');
     const { t: tDuplicate } = useTranslation('task-duplicate');
+    const { token } = theme.useToken();
     const inputRef = useRef<InputRef>(null);
     const wrapperRef = useRef<HTMLDivElement>(null);
     const [copyToProjectOpen, setCopyToProjectOpen] = useState(false);
@@ -223,14 +225,14 @@ export const TitleColumn: React.FC<TitleColumnProps> = memo(
                 height: '40px',
                 margin: '0',
                 padding: '8px 12px',
-                border: '1px solid #1677ff',
-                backgroundColor: 'rgba(22, 119, 255, 0.02)',
+                border: `1px solid ${token.colorPrimary}`,
+                backgroundColor: token.controlItemBgHover,
                 borderRadius: '3px',
                 fontSize: '14px',
                 lineHeight: '22px',
                 boxSizing: 'border-box',
                 outline: 'none',
-                boxShadow: '0 0 0 2px rgba(22, 119, 255, 0.1)',
+                boxShadow: `0 0 0 2px ${token.colorPrimaryBg}`,
               }}
             />
           </div>
@@ -240,20 +242,27 @@ export const TitleColumn: React.FC<TitleColumnProps> = memo(
               {isSubtask && <div className="w-2 flex-shrink-0" />}
 
               {Array.from({ length: depth }).map((_, i) => (
-                <div key={i} className="w-6 flex-shrink-0" />
+                <div key={i} className="w-4 flex-shrink-0" />
               ))}
 
-              {depth < 2 && (
+              {depth < MAX_TASK_LEVELS - 1 && (
                 <button
+                  type="button"
+                  aria-label={
+                    task.show_sub_tasks
+                      ? t('collapseSubtasks', { defaultValue: 'Collapse subtasks' })
+                      : t('expandSubtasks', { defaultValue: 'Expand subtasks' })
+                  }
+                  aria-expanded={!!task.show_sub_tasks}
                   onClick={handleToggleExpansion}
-                  className={`flex h-4 w-4 items-center justify-center rounded-sm text-xs mr-1 hover:border hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:scale-110 transition-all duration-300 ease-out flex-shrink-0 ${
+                  className={`flex h-4 w-4 items-center justify-center rounded-sm text-xs mr-1 hover:border hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 motion-safe:hover:scale-110 transition-colors motion-reduce:transition-none duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex-shrink-0 ${
                     task.sub_tasks_count != null && task.sub_tasks_count > 0
                       ? 'opacity-100'
-                      : 'opacity-0 group-hover/row:opacity-100'
+                      : 'opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100'
                   }`}
                 >
                   <div
-                    className="transition-transform duration-300 ease-out"
+                    className="motion-safe:transition-transform motion-reduce:transition-none duration-300 ease-out"
                     style={{
                       transform: task.show_sub_tasks ? 'rotate(90deg)' : 'rotate(0deg)',
                       transformOrigin: 'center',
@@ -326,7 +335,7 @@ export const TitleColumn: React.FC<TitleColumnProps> = memo(
                       </Tooltip>
                     )}
 
-                    {depth < 2 && task.sub_tasks_count != null && task.sub_tasks_count > 0 && (
+                    {depth < MAX_TASK_LEVELS - 1 && task.sub_tasks_count != null && task.sub_tasks_count > 0 && (
                       <Tooltip
                         title={t(
                           `indicators.tooltips.subtasks${task.sub_tasks_count === 1 ? '' : '_plural'}`,

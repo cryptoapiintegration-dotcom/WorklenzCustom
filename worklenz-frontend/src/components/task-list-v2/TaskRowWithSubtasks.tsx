@@ -17,6 +17,7 @@ import { useSocket } from '@/socket/socketContext';
 import { SocketEvents } from '@/shared/socket-events';
 import { useTranslation } from 'react-i18next';
 import { useAuthService } from '@/hooks/useAuth';
+import { MAX_TASK_LEVELS } from './constants/hierarchy';
 
 interface TaskRowWithSubtasksProps {
   taskId: string;
@@ -166,20 +167,21 @@ const AddSubtaskRow: React.FC<AddSubtaskRowProps> = memo(
                 <div className="flex items-center w-full h-full">
                   <div className="w-2" />
                   {Array.from({ length: depth }).map((_, i) => (
-                    <div key={i} className="w-6" />
+                    <div key={i} className="w-4 flex-shrink-0" />
                   ))}
                   <div className="w-1" />
 
                   {isActive ? (
                     !isAdding ? (
                       <button
+                        type="button"
                         onClick={() => {
                           if (onActivate) {
                             onActivate();
                           }
                           setIsAdding(true);
                         }}
-                        className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors h-full"
+                        className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-sm transition-colors h-full"
                       >
                         <PlusOutlined className="text-xs" />
                         {t('addSubTaskText')}
@@ -241,8 +243,11 @@ const AddSubtaskRow: React.FC<AddSubtaskRowProps> = memo(
 
 AddSubtaskRow.displayName = 'AddSubtaskRow';
 
+const getSubtaskPaletteIndex = (depth: number) =>
+  depth > 0 ? ((depth - 1) % 3) + 1 : 1;
+
 const getSubtaskBackgroundColor = (depth: number) => {
-  switch (depth) {
+  switch (getSubtaskPaletteIndex(depth)) {
     case 1:
       return 'bg-gray-50 dark:bg-[#1a1a1a]';
     case 2:
@@ -255,7 +260,7 @@ const getSubtaskBackgroundColor = (depth: number) => {
 };
 
 const getBorderColor = (depth: number) => {
-  switch (depth) {
+  switch (getSubtaskPaletteIndex(depth)) {
     case 1:
       return 'border-blue-300 dark:border-blue-600';
     case 2:
@@ -275,7 +280,7 @@ const TaskRowWithSubtasks: React.FC<TaskRowWithSubtasksProps> = memo(
     isFirstInGroup = false,
     updateTaskCustomColumnValue,
     depth = 0,
-    maxDepth = 3,
+    maxDepth = MAX_TASK_LEVELS - 1,
     canCreateTask = true,
     enableSubtaskDnd = false,
     isGuest = false,
@@ -394,14 +399,14 @@ const TaskRowWithSubtasks: React.FC<TaskRowWithSubtasksProps> = memo(
       return null;
     }
 
-    const canHaveSubtasks = depth < maxDepth;
-
     // Effective depth for rendering children: when a subtask surfaces as an
     // orphaned flat row (depth=0 but parent_task_id is set), its children
     // should render as if they're at least depth 1, since the parent row
     // itself is conceptually a subtask.
     const effectiveDepth =
       depth === 0 && task.parent_task_id ? 1 : depth;
+
+    const canHaveSubtasks = effectiveDepth < maxDepth;
 
     return (
       <>

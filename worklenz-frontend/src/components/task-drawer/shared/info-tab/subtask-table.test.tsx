@@ -4,12 +4,20 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockAvatars = vi.fn();
 
+const { mockTaskDrawerState } = vi.hoisted(() => ({
+  mockTaskDrawerState: {
+    taskFormViewModel: { task: { sub_tasks_count: 1 } },
+    selectedTaskId: 'task-1',
+    taskHierarchyDepth: 0,
+  },
+}));
+
 vi.mock('@/hooks/useAppSelector', () => ({
   useAppSelector: (selector: (state: any) => any) =>
     selector({
       themeReducer: { mode: 'light' },
       projectReducer: { projectId: 'project-1' },
-      taskDrawerReducer: { taskFormViewModel: { task: { sub_tasks_count: 1 } }, selectedTaskId: 'task-1' },
+      taskDrawerReducer: mockTaskDrawerState,
     }),
 }));
 
@@ -68,6 +76,7 @@ import SubTaskTable from './subtask-table';
 describe('SubTaskTable', () => {
   beforeEach(() => {
     mockAvatars.mockClear();
+    mockTaskDrawerState.taskHierarchyDepth = 0;
   });
 
   it('caps multiple assignees in the subtask row to keep the action column clear', () => {
@@ -135,5 +144,37 @@ describe('SubTaskTable', () => {
     );
 
     expect(screen.getByRole('button', { name: /add new sub task/i })).toBeEnabled();
+  });
+
+  it('shows the add sub task button for a level 8 task (hierarchy depth 7)', () => {
+    mockTaskDrawerState.taskHierarchyDepth = 7;
+
+    render(
+      <SubTaskTable
+        subTasks={[]}
+        loadingSubTasks={false}
+        refreshSubTasks={vi.fn()}
+        canCreateTask={true}
+        t={(key: string, opts?: any) => opts?.defaultValue ?? key}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: /add new sub task/i })).toBeEnabled();
+  });
+
+  it('hides the add sub task button for a level 9 task (hierarchy depth 8)', () => {
+    mockTaskDrawerState.taskHierarchyDepth = 8;
+
+    render(
+      <SubTaskTable
+        subTasks={[]}
+        loadingSubTasks={false}
+        refreshSubTasks={vi.fn()}
+        canCreateTask={true}
+        t={(key: string, opts?: any) => opts?.defaultValue ?? key}
+      />
+    );
+
+    expect(screen.queryByRole('button', { name: /add new sub task/i })).not.toBeInTheDocument();
   });
 });
