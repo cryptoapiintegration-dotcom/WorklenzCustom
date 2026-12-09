@@ -6,6 +6,11 @@ import {
   ValueMappingRow,
 } from "../imports-service";
 
+export interface ProviderWarning {
+  message: string;
+  context?: Record<string, unknown>;
+}
+
 export interface ProviderResult {
   hierarchy?: Array<{
     source_level: string;
@@ -22,6 +27,7 @@ export interface ProviderResult {
   attachments?: AttachmentPlanRow[];
   tasks?: StageTaskRow[];
   users?: UserMappingRow[];
+  warnings?: ProviderWarning[];
   raw?: unknown;
 }
 

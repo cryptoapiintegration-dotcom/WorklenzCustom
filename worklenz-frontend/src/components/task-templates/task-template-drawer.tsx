@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  Alert,
   Button,
   Checkbox,
   Flex,
@@ -37,7 +38,16 @@ interface TaskTemplateDrawerProps {
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
-/** Count all tasks in the tree: parent + all subtasks + all grandchildren. */
+export const MAX_TEMPLATE_DEPTH = 3;
+
+interface ITemplateSourceTask {
+  id?: string;
+  name: string;
+  total_minutes?: number;
+  sub_tasks?: ITemplateSourceTask[];
+}
+
+/** Count all tasks in a tree up to the included levels. */
 const countAllTasks = (tasks: ITaskTemplateTask[]): number => {
   return tasks.reduce((sum, task) => {
     const subtaskCount = (task.sub_tasks || []).reduce(
@@ -48,43 +58,73 @@ const countAllTasks = (tasks: ITaskTemplateTask[]): number => {
   }, 0);
 };
 
-/**
- * Flatten the task tree to top-level only (strip all sub_tasks).
- * Used when the user unchecks "Include subtasks hierarchy".
- * Every task — including previously nested ones — becomes a top-level entry.
- */
-const flattenToTopLevel = (tasks: ITaskTemplateTask[]): ITaskTemplateTask[] => {
-  const flat: ITaskTemplateTask[] = [];
+/** Count tasks nested strictly deeper than maxDepth (1-based: level 1 = top-level). */
+export const countTasksBeyondDepth = (
+  tasks: ITemplateSourceTask[],
+  maxDepth = MAX_TEMPLATE_DEPTH,
+  currentDepth = 1
+): number => {
+  let count = 0;
   for (const task of tasks) {
-    flat.push({ id: task.id, name: task.name, total_minutes: task.total_minutes });
-    for (const sub of task.sub_tasks || []) {
-      flat.push({ id: sub.id, name: sub.name, total_minutes: sub.total_minutes });
-      for (const grand of sub.sub_tasks || []) {
-        flat.push({ id: grand.id, name: grand.name, total_minutes: grand.total_minutes });
-      }
+    if (currentDepth > maxDepth) {
+      count += 1;
+    }
+    if (task.sub_tasks && task.sub_tasks.length > 0) {
+      count += countTasksBeyondDepth(task.sub_tasks, maxDepth, currentDepth + 1);
     }
   }
+  return count;
+};
+
+/**
+ * Flatten the task tree to top-level only (strip all sub_tasks recursively).
+ * Used when the user unchecks "Include subtasks hierarchy".
+ * Every task — including deeply nested ones — becomes a top-level entry.
+ */
+const flattenToTopLevel = (tasks: ITemplateSourceTask[]): ITaskTemplateTask[] => {
+  const flat: ITaskTemplateTask[] = [];
+  const visit = (nodes: ITemplateSourceTask[]) => {
+    for (const node of nodes) {
+      flat.push({ id: node.id, name: node.name, total_minutes: node.total_minutes });
+      if (node.sub_tasks && node.sub_tasks.length > 0) {
+        visit(node.sub_tasks);
+      }
+    }
+  };
+  visit(tasks);
   return flat;
 };
 
 /**
  * Convert IProjectTask[] (already hierarchy-aware, built by handleOpenTemplateDrawer)
- * into ITaskTemplateTask[] for the API payload and preview.
+ * into a full-depth tree so deeper tasks can be detected before truncating to 3 levels.
  */
-const projectTasksToTemplateTasks = (projectTasks: any[]): ITaskTemplateTask[] => {
+const projectTasksToSourceTasks = (projectTasks: any[]): ITemplateSourceTask[] => {
   return projectTasks.map(task => ({
     id: task.id,
     name: task.name || '',
     total_minutes: task.total_minutes ?? 0,
     ...(task.sub_tasks && task.sub_tasks.length > 0
+      ? { sub_tasks: projectTasksToSourceTasks(task.sub_tasks) }
+      : {}),
+  }));
+};
+
+/** Truncate a source task tree to the 3-level structure supported by task templates. */
+const truncateToTemplateTasks = (sourceTasks: ITemplateSourceTask[]): ITaskTemplateTask[] => {
+  return sourceTasks.map(task => ({
+    id: task.id,
+    name: task.name || '',
+    total_minutes: task.total_minutes ?? 0,
+    ...(task.sub_tasks && task.sub_tasks.length > 0
       ? {
-          sub_tasks: task.sub_tasks.map((sub: any) => ({
+          sub_tasks: task.sub_tasks.map(sub => ({
             id: sub.id,
             name: sub.name || '',
             total_minutes: sub.total_minutes ?? 0,
             ...(sub.sub_tasks && sub.sub_tasks.length > 0
               ? {
-                  sub_tasks: sub.sub_tasks.map((grand: any) => ({
+                  sub_tasks: sub.sub_tasks.map(grand => ({
                     id: grand.id,
                     name: grand.name || '',
                     total_minutes: grand.total_minutes ?? 0,
@@ -163,24 +203,36 @@ const TaskTemplateDrawer = ({
   const [form] = Form.useForm();
 
   const [templateData, setTemplateData] = useState<ITaskTemplateGetResponse>({});
+  const [sourceTasks, setSourceTasks] = useState<ITemplateSourceTask[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [creatingTemplate, setCreatingTemplate] = useState(false);
   const [updatingTemplate, setUpdatingTemplate] = useState(false);
   const [includeSubtasks, setIncludeSubtasks] = useState(true);
+  const [confirmDropDeeperTasks, setConfirmDropDeeperTasks] = useState(false);
 
   const { selectedTasks } = useAppSelector(state => state.bulkActionReducer);
 
   const hasAnySubtasks = useMemo(
-    () => selectedTasks.some(task => task.sub_tasks && task.sub_tasks.length > 0),
-    [selectedTasks]
+    () => sourceTasks.some(task => task.sub_tasks && task.sub_tasks.length > 0),
+    [sourceTasks]
   );
+
+  const deeperTasksCount = useMemo(
+    () => (includeSubtasks ? countTasksBeyondDepth(sourceTasks, MAX_TEMPLATE_DEPTH) : 0),
+    [sourceTasks, includeSubtasks]
+  );
+
+  const requiresDepthConfirmation = deeperTasksCount > 0;
+  const isSaveBlockedByDepth = requiresDepthConfirmation && !confirmDropDeeperTasks;
 
   const isSaving = creatingTemplate || updatingTemplate;
 
   const resetState = () => {
     form.resetFields();
     setTemplateData({});
+    setSourceTasks([]);
     setIncludeSubtasks(true);
+    setConfirmDropDeeperTasks(false);
   };
 
   const handleClose = () => {
@@ -196,6 +248,8 @@ const TaskTemplateDrawer = ({
       const res = await taskTemplatesApiService.getTemplate(selectedTemplateId);
       if (res.done) {
         setTemplateData(res.body);
+        setSourceTasks(res.body.tasks || []);
+        setConfirmDropDeeperTasks(false);
         form.setFieldsValue({ name: res.body.name });
       }
     } catch (error) {
@@ -213,21 +267,36 @@ const TaskTemplateDrawer = ({
       return;
     }
 
-    const tasks = projectTasksToTemplateTasks(selectedTasks);
-    setTemplateData({ tasks });
+    const fullTree = projectTasksToSourceTasks(selectedTasks);
+    setSourceTasks(fullTree);
+    setTemplateData({ tasks: truncateToTemplateTasks(fullTree) });
+    setConfirmDropDeeperTasks(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- load once when opened
   }, [showDrawer, selectedTemplateId]);
 
+  useEffect(() => {
+    if (deeperTasksCount === 0 && confirmDropDeeperTasks) {
+      setConfirmDropDeeperTasks(false);
+    }
+  }, [deeperTasksCount, confirmDropDeeperTasks]);
+
   const handleRemoveTask = (index: number) => {
-    const updated = [...(templateData.tasks || [])];
-    updated.splice(index, 1);
-    setTemplateData({ ...templateData, tasks: updated });
+    if (!includeSubtasks) {
+      const flattened = flattenToTopLevel(sourceTasks);
+      flattened.splice(index, 1);
+      setSourceTasks(flattened);
+      setTemplateData({ ...templateData, tasks: flattened });
+      return;
+    }
+    const updatedSource = [...sourceTasks];
+    updatedSource.splice(index, 1);
+    setSourceTasks(updatedSource);
+    setTemplateData({ ...templateData, tasks: truncateToTemplateTasks(updatedSource) });
   };
 
   const buildPayloadTasks = (): ITaskTemplateTask[] => {
-    const tasks = templateData.tasks || [];
-    if (!includeSubtasks) return flattenToTopLevel(tasks);
-    return tasks;
+    if (!includeSubtasks) return flattenToTopLevel(sourceTasks);
+    return truncateToTemplateTasks(sourceTasks);
   };
 
   const createTemplate = async () => {
@@ -280,6 +349,7 @@ const TaskTemplateDrawer = ({
   };
 
   const handleSaveTemplate = () => {
+    if (isSaveBlockedByDepth) return;
     form.validateFields().then(() => {
       if (!selectedTemplateId) {
         createTemplate();
@@ -290,10 +360,9 @@ const TaskTemplateDrawer = ({
   };
 
   const displayTasks = useMemo((): ITaskTemplateTask[] => {
-    const tasks = templateData.tasks || [];
-    if (!includeSubtasks) return flattenToTopLevel(tasks);
-    return tasks;
-  }, [templateData.tasks, includeSubtasks]);
+    if (!includeSubtasks) return flattenToTopLevel(sourceTasks);
+    return truncateToTemplateTasks(sourceTasks);
+  }, [sourceTasks, includeSubtasks]);
 
   const totalTaskCount = useMemo(
     () => (includeSubtasks ? countAllTasks(displayTasks) : displayTasks.length),
@@ -304,6 +373,7 @@ const TaskTemplateDrawer = ({
 
   return (
     <Modal
+      className="task-template-drawer-modal"
       title={<span id="task-template-modal-title">{title}</span>}
       open={showDrawer}
       onCancel={handleClose}
@@ -316,6 +386,7 @@ const TaskTemplateDrawer = ({
       footer={
         <Flex justify="flex-end" gap={8}>
           <Button
+            className="focus-visible:ring-2 focus-visible:ring-offset-2"
             onClick={handleClose}
             disabled={isSaving}
             aria-label={t('cancelButton')}
@@ -323,10 +394,11 @@ const TaskTemplateDrawer = ({
             {t('cancelButton')}
           </Button>
           <Button
+            className="focus-visible:ring-2 focus-visible:ring-offset-2"
             type="primary"
             onClick={handleSaveTemplate}
             loading={isSaving}
-            disabled={isLoading}
+            disabled={isLoading || isSaveBlockedByDepth}
             aria-label={t('saveButton')}
           >
             {t('saveButton')}
@@ -375,6 +447,44 @@ const TaskTemplateDrawer = ({
           </Form.Item>
         )}
 
+        {requiresDepthConfirmation && (
+          <div
+            className="task-template-drawer-depth-alert focus-within:ring-2 focus-within:ring-offset-1 rounded"
+            style={{ marginBottom: 16 }}
+          >
+            <Alert
+              type="warning"
+              showIcon
+              message={t('deeperTasksWarningTitle', {
+                count: deeperTasksCount,
+                defaultValue:
+                  '{{count}} task(s) deeper than level 3 will not be included in the template',
+              })}
+              description={
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+                    {t('deeperTasksWarningDescription', {
+                      defaultValue:
+                        'Task templates support up to 3 levels of nesting. Uncheck "Include subtask hierarchy" to save all tasks as top-level items, or confirm below to continue without deeper tasks.',
+                    })}
+                  </Typography.Text>
+                  <Checkbox
+                    className="focus-visible:ring-2 focus-visible:ring-offset-2"
+                    checked={confirmDropDeeperTasks}
+                    onChange={e => setConfirmDropDeeperTasks(e.target.checked)}
+                  >
+                    {t('confirmDropDeeperTasks', {
+                      count: deeperTasksCount,
+                      defaultValue:
+                        'I understand that {{count}} task(s) deeper than level 3 will be excluded',
+                    })}
+                  </Checkbox>
+                </div>
+              }
+            />
+          </div>
+        )}
+
         <Typography.Text style={{ fontWeight: 700 }}>
           {t('selectedTasks')} ({totalTaskCount})
         </Typography.Text>
@@ -390,15 +500,19 @@ const TaskTemplateDrawer = ({
             }}
             renderItem={(item, index) => (
               <List.Item>
-                <div style={{ width: '100%' }}>
+                <div style={{ width: '100%', minWidth: 0 }}>
                   <div
                     style={{
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      gap: 8,
                     }}
                   >
-                    <span style={{ fontWeight: 500 }}>{decodeHtmlEntities(item.name)}</span>
+                    <span style={{ fontWeight: 500, wordBreak: 'break-word' }}>
+                      {decodeHtmlEntities(item.name)}
+                    </span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       {item.sub_tasks && item.sub_tasks.length > 0 && (
                         <Tooltip

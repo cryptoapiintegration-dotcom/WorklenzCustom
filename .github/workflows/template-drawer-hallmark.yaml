@@ -1,0 +1,71 @@
+name: Template Drawer Hallmark
+
+on:
+  pull_request:
+    branches:
+      - 'main'
+    paths:
+      - 'worklenz-frontend/src/components/task-templates/task-template-drawer.tsx'
+      - 'worklenz-frontend/public/locales/en/task-template-drawer.json'
+      - 'scripts/hallmark/**'
+      - '.github/workflows/template-drawer-hallmark.yaml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  hallmark:
+    name: Hallmark Floor Lint & 8-Width Screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: ./worklenz-frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: ./worklenz-frontend
+        run: npm ci --no-audit --no-fund
+
+      - name: Install puppeteer-core and Hallmark skill
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/hallmark-tools /tmp/hallmark-artifacts
+          cd /tmp/hallmark-tools
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund puppeteer-core
+          git clone --depth 1 https://github.com/nutlope/hallmark.git /tmp/hallmark
+
+      - name: Capture 8-width screenshots (light & dark) and check layout
+        run: |
+          set -euo pipefail
+          NODE_PATH=/tmp/hallmark-tools/node_modules node scripts/hallmark/capture-template-drawer.mjs \
+            --out-dir /tmp/hallmark-artifacts
+
+      - name: Run Hallmark sloplint Floor check
+        run: |
+          set -euo pipefail
+          {
+            echo "=== Hallmark sloplint Floor (task-template-drawer.tsx) ==="
+            node /tmp/hallmark/skills/hallmark/scripts/sloplint.mjs --tier floor --scope component \
+              worklenz-frontend/src/components/task-templates/task-template-drawer.tsx
+          } | tee /tmp/hallmark-artifacts/hallmark-sloplint.txt
+
+      - name: Upload Hallmark artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: template-drawer-hallmark
+          path: /tmp/hallmark-artifacts
+          retention-days: 14

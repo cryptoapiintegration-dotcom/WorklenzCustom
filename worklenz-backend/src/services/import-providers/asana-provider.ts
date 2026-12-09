@@ -1,4 +1,8 @@
-import { ImportProvider, ProviderResult } from "./provider-types";
+import {
+  ImportProvider,
+  ProviderResult,
+  ProviderWarning,
+} from "./provider-types";
 import { ImportJob, StageTaskRow, UserMappingRow } from "../imports-service";
 import { getWithRetries } from "./http-utils";
 import db from "../../config/db";
@@ -173,7 +177,7 @@ const TASK_OPT_FIELDS = [
 ];
 
 const NESTED_FETCH_CONCURRENCY = 5;
-const MAX_SUBTASK_DEPTH = 3;
+export const MAX_SUBTASK_DEPTH = 9;
 
 export default class AsanaProvider implements ImportProvider {
   name = "asana";
@@ -515,7 +519,9 @@ export default class AsanaProvider implements ImportProvider {
     customFieldSettings: AsanaCustomFieldSetting[],
     projectName: string | null | undefined,
     assigneeDirectory: Map<string, { source_user_id?: string | null; source_email?: string | null }>,
-    depth: number
+    depth: number,
+    warnings: ProviderWarning[] = [],
+    parentTitle?: string
   ): Promise<StageTaskRow[]> {
     if (depth >= MAX_SUBTASK_DEPTH) return [];
 
@@ -527,7 +533,18 @@ export default class AsanaProvider implements ImportProvider {
         params: { opt_fields: TASK_OPT_FIELDS.join(",") },
         headers: { Authorization: `Bearer ${token}` },
       });
-    } catch {
+    } catch (err: any) {
+      warnings.push({
+        message: "Failed to fetch subtasks for task",
+        context: {
+          provider: this.name,
+          source_task_id: parentGid,
+          task_title: parentTitle || null,
+          depth,
+          status: err?.response?.status ?? null,
+          error: err?.message || "Failed to fetch subtasks",
+        },
+      });
       return [];
     }
 
@@ -566,7 +583,9 @@ export default class AsanaProvider implements ImportProvider {
         customFieldSettings,
         projectName,
         assigneeDirectory,
-        depth + 1
+        depth + 1,
+        warnings,
+        task.title
       );
       deeperTasks.push(...nested);
     });
@@ -658,6 +677,7 @@ export default class AsanaProvider implements ImportProvider {
 
     // Fetch nested data (comments, attachments, subtasks) for all top-level tasks
     const subtaskBatch: StageTaskRow[] = [];
+    const warnings: ProviderWarning[] = [];
     await this.runBatched(tasks, NESTED_FETCH_CONCURRENCY, async (task) => {
       const gid = task.source_task_id;
 
@@ -670,7 +690,9 @@ export default class AsanaProvider implements ImportProvider {
           customFieldSettings,
           options.projectName,
           assigneeDirectory,
-          1
+          1,
+          warnings,
+          task.title
         ),
       ]);
 
@@ -691,6 +713,6 @@ export default class AsanaProvider implements ImportProvider {
     );
     const users = await this.buildUserMappings(job, assigneeDirectory);
 
-    return { tasks, fields: fieldMappings, hierarchy, users };
+    return { tasks, fields: fieldMappings, hierarchy, users, warnings };
   }
 }
