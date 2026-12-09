@@ -79,7 +79,6 @@ async function measureProjectViewToRows(browser, projectId) {
   for (let run = 0; run < RUNS; run += 1) {
     const page = await browser.newPage();
     await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
-    await login(page);
 
     await page.goto(projectUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.waitForFunction(
@@ -198,7 +197,7 @@ async function verifyUiAndCapture(browser, projectId, chain1Ids) {
   {
     const page = await browser.newPage();
     await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
-    await login(page);
+    await page.goto(`${BASE_URL}/auth/login`, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.evaluate(() => localStorage.setItem('theme', 'light'));
     await page.goto(projectUrl, { waitUntil: 'networkidle2', timeout: 60000 });
 
@@ -318,7 +317,7 @@ async function verifyUiAndCapture(browser, projectId, chain1Ids) {
   {
     const page = await browser.newPage();
     await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
-    await login(page);
+    await page.goto(`${BASE_URL}/auth/login`, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.evaluate(() => localStorage.setItem('theme', 'dark'));
     await page.goto(projectUrl, { waitUntil: 'networkidle2', timeout: 60000 });
 
@@ -347,6 +346,11 @@ async function main() {
   });
 
   try {
+    // Authenticate once per browser session so nginx login_limit (5r/m) is never triggered.
+    const authPage = await browser.newPage();
+    await login(authPage);
+    await authPage.close();
+
     console.log(`Measuring browser ${MEASURE_NAME} (${RUNS} runs)...`);
     const browserPerf = await measureProjectViewToRows(browser, projectId);
     console.log(`Browser ${MEASURE_NAME}: p50=${browserPerf.p50Ms}ms, p95=${browserPerf.p95Ms}ms`);

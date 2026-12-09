@@ -31,7 +31,9 @@ const EMAIL = getArg('--email', 'perf-bench@example.com');
 const PASSWORD = getArg('--password', 'PerfBenchPass123!');
 const ITERATIONS = Number(getArg('--iterations', '20'));
 const WARMUP = Number(getArg('--warmup', '3'));
+const DELAY_MS = Number(getArg('--delay-ms', '30'));
 const VERIFY_ARCHIVED = hasFlag('--verify-archived');
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const DB_SERVICE = getArg('--db-service', 'db');
 const DB_USER = getArg('--db-user', process.env.DB_USER || 'postgres');
 const DB_NAME = getArg('--db-name', process.env.DB_NAME || 'worklenz_db');
@@ -228,12 +230,14 @@ async function measureEndpoint(client, path, validate) {
   for (let i = 0; i < WARMUP; i += 1) {
     const res = await client.request(path);
     if (validate) validate(res.json);
+    if (DELAY_MS > 0) await sleep(DELAY_MS);
   }
   const durations = [];
   for (let i = 0; i < ITERATIONS; i += 1) {
     const res = await client.request(path);
     if (validate) validate(res.json);
     durations.push(res.durationMs);
+    if (DELAY_MS > 0) await sleep(DELAY_MS);
   }
   return summarize(durations);
 }
@@ -341,6 +345,7 @@ async function main() {
     if (i >= WARMUP) {
       drawerOpenDurations.push(elapsed);
     }
+    if (DELAY_MS > 0) await sleep(DELAY_MS);
   }
   const drawerOpen = summarize(drawerOpenDurations);
 
