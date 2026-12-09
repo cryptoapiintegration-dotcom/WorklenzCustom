@@ -11,10 +11,13 @@
 
 \set ON_ERROR_STOP on
 
+SELECT set_config('app.perf_project_id', :'project_id', false);
+SELECT set_config('app.perf_user_id', :'user_id', false);
+
 DO $$
 DECLARE
-  v_project_id UUID := :'project_id';
-  v_user_id UUID := :'user_id';
+  v_project_id UUID := current_setting('app.perf_project_id')::uuid;
+  v_user_id UUID := current_setting('app.perf_user_id')::uuid;
   v_status_id UUID;
   v_priority_id UUID;
   v_project_member_id UUID;
