@@ -92,6 +92,7 @@ async function login(page) {
     ),
     page.click('button[type="submit"]'),
   ]);
+  await page.waitForNetworkIdle({ idleTime: 500, timeout: 15000 }).catch(() => {});
   console.log(`Browser logged in, landed at ${page.url()}`);
 }
 
@@ -101,6 +102,14 @@ async function measureProjectViewToRows(browser, projectId) {
 
   for (let run = 0; run < RUNS; run += 1) {
     const page = await browser.newPage();
+    const pageErrors = [];
+    const failedRequests = [];
+    page.on('pageerror', err => pageErrors.push(err.message));
+    page.on('response', res => {
+      if (res.status() >= 400) {
+        failedRequests.push(`${res.status()} ${res.url()}`);
+      }
+    });
     await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
 
     await page.goto(projectUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
@@ -120,8 +129,11 @@ async function measureProjectViewToRows(browser, projectId) {
         rows: document.querySelectorAll('[data-task-id]').length,
         marks: performance.getEntriesByType('mark').map(m => m.name),
         measures: performance.getEntriesByType('measure').map(m => m.name),
+        bodySnippet: (document.body?.innerText || '').slice(0, 500),
       }));
-      throw new Error(`${err.message} | diagnostics=${JSON.stringify(diag)}`);
+      throw new Error(
+        `${err.message} | diagnostics=${JSON.stringify({ ...diag, pageErrors, failedRequests: failedRequests.slice(0, 10) })}`
+      );
     }
 
     const duration = await page.evaluate(measureName => {
