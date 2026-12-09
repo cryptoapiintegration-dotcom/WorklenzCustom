@@ -258,6 +258,28 @@ async function expandNineLevelChain(page, chainIds) {
   return level9Checks;
 }
 
+async function scrollTaskListForWidth(page, width, l9Id) {
+  await page.evaluate(
+    ({ w, rowId }) => {
+      if (w <= 414) {
+        const l9Row = document.querySelector(`[data-task-id="${rowId}"]`);
+        if (l9Row) {
+          l9Row.scrollIntoView({ block: 'center', inline: 'nearest' });
+        }
+      } else {
+        window.scrollTo(0, 0);
+        for (const el of Array.from(document.querySelectorAll('*'))) {
+          const style = window.getComputedStyle(el);
+          if ((style.overflowY === 'auto' || style.overflowY === 'scroll') && el.scrollTop > 0) {
+            el.scrollTop = 0;
+          }
+        }
+      }
+    },
+    { w: width, rowId: l9Id }
+  );
+}
+
 async function captureWidths(page, prefix, screenshotsDir, overflowFailures, beforeShot = null) {
   const reports = [];
   for (const width of HALLMARK_WIDTHS) {
@@ -961,33 +983,12 @@ async function verifyUiAndCapture(context, baseUrl, projectId, chain1Ids, archiv
     uiSummary.level9RowCheck = await expandNineLevelChain(page, chain1Ids);
     await sleep(400);
     await saveRenderedHtml(page, join(HTML_DIR, 'task-list-light.html'));
-    const scrollTaskListForWidth = async (p, w) => {
-      await p.evaluate(
-        ({ width, l9Id }) => {
-          if (width <= 414) {
-            const l9Row = document.querySelector(`[data-task-id="${l9Id}"]`);
-            if (l9Row) {
-              l9Row.scrollIntoView({ block: 'center', inline: 'nearest' });
-            }
-          } else {
-            window.scrollTo(0, 0);
-            for (const el of Array.from(document.querySelectorAll('*'))) {
-              const style = window.getComputedStyle(el);
-              if ((style.overflowY === 'auto' || style.overflowY === 'scroll') && el.scrollTop > 0) {
-                el.scrollTop = 0;
-              }
-            }
-          }
-        },
-        { width: w, l9Id: chain1Ids[8] }
-      );
-    };
     uiSummary.captures.taskListLight = await captureWidths(
       page,
       'task-list-light',
       SCREENSHOTS_DIR,
       overflowFailures,
-      scrollTaskListForWidth
+      (p, w) => scrollTaskListForWidth(p, w, chain1Ids[8])
     );
 
     // 2) Open Level 1 task in Drawer, expand 9-level tree inside SubTaskTable, capture 8 widths
@@ -1142,27 +1143,7 @@ async function verifyUiAndCapture(context, baseUrl, projectId, chain1Ids, archiv
       'task-list-dark',
       SCREENSHOTS_DIR,
       overflowFailures,
-      async (p, w) => {
-        await p.evaluate(
-          ({ width, l9Id }) => {
-            if (width <= 414) {
-              const l9Row = document.querySelector(`[data-task-id="${l9Id}"]`);
-              if (l9Row) {
-                l9Row.scrollIntoView({ block: 'center', inline: 'nearest' });
-              }
-            } else {
-              window.scrollTo(0, 0);
-              for (const el of Array.from(document.querySelectorAll('*'))) {
-                const style = window.getComputedStyle(el);
-                if ((style.overflowY === 'auto' || style.overflowY === 'scroll') && el.scrollTop > 0) {
-                  el.scrollTop = 0;
-                }
-              }
-            }
-          },
-          { width: w, l9Id: chain1Ids[8] }
-        );
-      }
+      (p, w) => scrollTaskListForWidth(p, w, chain1Ids[8])
     );
 
     // Also capture Level 9 drawer in dark theme (max-depth hint check in both themes)

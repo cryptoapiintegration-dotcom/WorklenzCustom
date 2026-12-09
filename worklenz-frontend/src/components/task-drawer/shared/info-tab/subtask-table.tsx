@@ -790,7 +790,7 @@ const SubTaskTable = ({
             data-drawer-subtask-loading={nodeId}
             role="status"
             style={{
-              padding: `6px 8px 6px ${48 + treeLevel * 10}px`,
+              padding: `6px 8px 6px calc(48px + ${treeLevel} * var(--subtask-indent-step, 10px))`,
               fontSize: 12,
               color: token.colorTextSecondary,
               display: 'flex',
@@ -811,7 +811,7 @@ const SubTaskTable = ({
             data-drawer-subtask-error={nodeId}
             role="alert"
             style={{
-              padding: `6px 8px 6px ${48 + treeLevel * 10}px`,
+              padding: `6px 8px 6px calc(48px + ${treeLevel} * var(--subtask-indent-step, 10px))`,
               fontSize: 12,
               color: 'var(--tl-error-text)',
               display: 'flex',
