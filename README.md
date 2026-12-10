@@ -40,6 +40,16 @@ Meet [Worklenz](https://worklenz.com), a powerful, open-source project managemen
 > Worklenz is growing every day. Your bug reports, feature ideas, and feedback shape what we build next. Jump into [Discord](https://discord.com/invite/6Qmm839mgr) or open a GitHub issue - we read everything!
 
 
+## What's Different in WorklenzCustom
+
+This fork extends upstream Worklenz (v3.4.5, commit `c5a6371a`) with the following additions:
+
+- **9-level subtask nesting (L1–L9)** in the task list and task drawer (lazy loading, breadcrumbs, localization, and light/dark themes) with performance benchmarks and Hallmark UI checks — see [scripts/perf/README.md](scripts/perf/README.md).
+- **Asana hierarchy import up to 9 levels** and protection against silent depth loss when saving or applying task templates.
+- **Local Docker build from source** (`docker-compose.local.yml`) with automated CI verification of the setup steps — see [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md).
+- **Fork CI pipeline in GitHub Actions** (`.github/workflows/fork-ci.yaml`) running tests and linters for `backend`, `frontend`, and `client-portal`.
+
+
 ## 🚀 Getting Started
 
 Pick the setup that works best for you:
