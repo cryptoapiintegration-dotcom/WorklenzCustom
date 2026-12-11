@@ -1,0 +1,480 @@
+import { IWorkLenzRequest } from "../interfaces/worklenz-request";
+import { IWorkLenzResponse } from "../interfaces/worklenz-response";
+
+import db from "../config/db";
+import { ServerResponse } from "../models/server-response";
+import WorklenzControllerBase from "./worklenz-controller-base";
+import HandleExceptions from "../decorators/handle-exceptions";
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const HEX_COLOR_PATTERN = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+const MAX_STATUS_NAME_LENGTH = 50;
+const MIN_CATEGORY_ERROR = "At least one status should exist under each category.";
+
+export function normalizeStatusColorCode(input: unknown): { valid: boolean; value: string | null } {
+  if (input === null || input === undefined || input === "") {
+    return { valid: true, value: null };
+  }
+  if (typeof input !== "string") {
+    return { valid: false, value: null };
+  }
+  let raw = input.trim();
+  if (!raw) {
+    return { valid: true, value: null };
+  }
+  if (raw.startsWith("#") && raw.length > 7) {
+    raw = raw.substring(0, 7);
+  }
+  if (!HEX_COLOR_PATTERN.test(raw)) {
+    return { valid: false, value: null };
+  }
+  if (raw.length === 4) {
+    const r = raw[1];
+    const g = raw[2];
+    const b = raw[3];
+    raw = `#${r}${r}${g}${g}${b}${b}`;
+  }
+  return { valid: true, value: raw.toLowerCase() };
+}
+
+export function validateStatusName(input: unknown): { valid: boolean; value: string; error?: string } {
+  if (typeof input !== "string") {
+    return { valid: false, value: "", error: "Status name is required." };
+  }
+  const trimmed = input.trim();
+  if (!trimmed) {
+    return { valid: false, value: "", error: "Status name is required." };
+  }
+  if (trimmed.length > MAX_STATUS_NAME_LENGTH) {
+    return {
+      valid: false,
+      value: trimmed,
+      error: `Status name must be ${MAX_STATUS_NAME_LENGTH} characters or less.`,
+    };
+  }
+  return { valid: true, value: trimmed };
+}
+
+export default class TeamDefaultStatusesController extends WorklenzControllerBase {
+  private static async ensureTeamDefaultStatuses(teamId: string): Promise<void> {
+    const client = await db.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('team_default_task_statuses:' || $1))", [
+        teamId,
+      ]);
+
+      const countRes = await client.query(
+        "SELECT COUNT(*)::int AS count FROM team_default_task_statuses WHERE team_id = $1::uuid",
+        [teamId]
+      );
+      if ((countRes.rows[0]?.count ?? 0) === 0) {
+        await client.query(
+          `
+          INSERT INTO team_default_task_statuses (team_id, name, category_id, sort_order)
+          VALUES
+            ($1::uuid, 'To Do', (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE LIMIT 1), 0),
+            ($1::uuid, 'Doing', (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 1),
+            ($1::uuid, 'Done', (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE LIMIT 1), 2)
+          ON CONFLICT DO NOTHING
+          `,
+          [teamId]
+        );
+      }
+
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  private static async fetchTeamDefaultStatuses(teamId: string) {
+    const q = `
+      SELECT tds.id,
+             tds.name,
+             COALESCE(tds.color_code, stsc.color_code) AS color_code,
+             stsc.color_code AS category_color_code,
+             COALESCE(tds.color_code, stsc.color_code_dark, stsc.color_code) AS color_code_dark,
+             tds.color_code AS custom_color_code,
+             stsc.name AS category_name,
+             tds.category_id,
+             stsc.description,
+             stsc.is_done,
+             tds.sort_order
+      FROM team_default_task_statuses tds
+             INNER JOIN sys_task_status_categories stsc ON tds.category_id = stsc.id
+      WHERE tds.team_id = $1::uuid
+      ORDER BY stsc.index, tds.sort_order, tds.created_at, tds.id;
+    `;
+    const result = await db.query(q, [teamId]);
+    return result.rows;
+  }
+
+  @HandleExceptions()
+  public static async get(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const teamId = req.user?.team_id;
+    if (!teamId) {
+      return res.status(400).send(new ServerResponse(false, null, "Workspace not found."));
+    }
+
+    await TeamDefaultStatusesController.ensureTeamDefaultStatuses(teamId);
+    const rows = await TeamDefaultStatusesController.fetchTeamDefaultStatuses(teamId);
+    return res.status(200).send(new ServerResponse(true, rows));
+  }
+
+  @HandleExceptions()
+  public static async create(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const teamId = req.user?.team_id;
+    if (!teamId) {
+      return res.status(400).send(new ServerResponse(false, null, "Workspace not found."));
+    }
+
+    const nameCheck = validateStatusName(req.body?.name);
+    if (!nameCheck.valid) {
+      return res.status(200).send(new ServerResponse(false, null, nameCheck.error));
+    }
+
+    const categoryId = req.body?.category_id;
+    if (typeof categoryId !== "string" || !UUID_PATTERN.test(categoryId)) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid category ID."));
+    }
+
+    const colorCheck = normalizeStatusColorCode(req.body?.color_code);
+    if (!colorCheck.valid) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid hex color code."));
+    }
+
+    const categoryExists = await db.query(
+      "SELECT id FROM sys_task_status_categories WHERE id = $1::uuid LIMIT 1",
+      [categoryId]
+    );
+    if (categoryExists.rows.length === 0) {
+      return res.status(400).send(new ServerResponse(false, null, "Status category not found."));
+    }
+
+    await TeamDefaultStatusesController.ensureTeamDefaultStatuses(teamId);
+
+    const dupCheck = await db.query(
+      "SELECT id FROM team_default_task_statuses WHERE team_id = $1::uuid AND LOWER(TRIM(name)) = LOWER($2) LIMIT 1",
+      [teamId, nameCheck.value]
+    );
+    if (dupCheck.rows.length > 0) {
+      return res
+        .status(200)
+        .send(new ServerResponse(false, null, "A status with this name already exists."));
+    }
+
+    const insertResult = await db.query(
+      `
+      WITH inserted AS (
+        INSERT INTO team_default_task_statuses (team_id, name, category_id, sort_order, color_code)
+        VALUES (
+          $1::uuid,
+          $2,
+          $3::uuid,
+          COALESCE((SELECT MAX(sort_order) + 1 FROM team_default_task_statuses WHERE team_id = $1::uuid), 0),
+          $4
+        )
+        RETURNING *
+      )
+      SELECT i.id,
+             i.name,
+             COALESCE(i.color_code, stsc.color_code) AS color_code,
+             stsc.color_code AS category_color_code,
+             COALESCE(i.color_code, stsc.color_code_dark, stsc.color_code) AS color_code_dark,
+             i.color_code AS custom_color_code,
+             stsc.name AS category_name,
+             i.category_id,
+             stsc.description,
+             stsc.is_done,
+             i.sort_order
+      FROM inserted i
+             INNER JOIN sys_task_status_categories stsc ON i.category_id = stsc.id;
+      `,
+      [teamId, nameCheck.value, categoryId, colorCheck.value]
+    );
+
+    return res.status(200).send(new ServerResponse(true, insertResult.rows[0]));
+  }
+
+  @HandleExceptions()
+  public static async updateName(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const teamId = req.user?.team_id;
+    const statusId = req.params.id;
+    if (!teamId || !UUID_PATTERN.test(statusId)) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid request."));
+    }
+
+    const nameCheck = validateStatusName(req.body?.name);
+    if (!nameCheck.valid) {
+      return res.status(200).send(new ServerResponse(false, null, nameCheck.error));
+    }
+
+    const dupCheck = await db.query(
+      `SELECT id FROM team_default_task_statuses
+       WHERE team_id = $1::uuid AND LOWER(TRIM(name)) = LOWER($2) AND id <> $3::uuid
+       LIMIT 1`,
+      [teamId, nameCheck.value, statusId]
+    );
+    if (dupCheck.rows.length > 0) {
+      return res
+        .status(200)
+        .send(new ServerResponse(false, null, "A status with this name already exists."));
+    }
+
+    const result = await db.query(
+      `
+      UPDATE team_default_task_statuses
+      SET name = $3,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE id = $1::uuid
+        AND team_id = $2::uuid
+      RETURNING id,
+                name,
+                (SELECT COALESCE(s.color_code, c.color_code)
+                 FROM team_default_task_statuses s
+                        INNER JOIN sys_task_status_categories c ON c.id = s.category_id
+                 WHERE s.id = team_default_task_statuses.id) AS color_code,
+                (SELECT COALESCE(s.color_code, c.color_code_dark, c.color_code)
+                 FROM team_default_task_statuses s
+                        INNER JOIN sys_task_status_categories c ON c.id = s.category_id
+                 WHERE s.id = team_default_task_statuses.id) AS color_code_dark;
+      `,
+      [statusId, teamId, nameCheck.value]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).send(new ServerResponse(false, null, "Status not found."));
+    }
+
+    return res.status(200).send(new ServerResponse(true, result.rows[0]));
+  }
+
+  @HandleExceptions()
+  public static async updateColor(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const teamId = req.user?.team_id;
+    const statusId = req.params.id;
+    if (!teamId || !UUID_PATTERN.test(statusId)) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid request."));
+    }
+
+    const colorCheck = normalizeStatusColorCode(req.body?.color_code);
+    if (!colorCheck.valid) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid hex color code."));
+    }
+
+    const result = await db.query(
+      `
+      UPDATE team_default_task_statuses
+      SET color_code = $3,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE id = $1::uuid
+        AND team_id = $2::uuid
+      RETURNING id,
+                name,
+                (SELECT COALESCE(s.color_code, c.color_code)
+                 FROM team_default_task_statuses s
+                        INNER JOIN sys_task_status_categories c ON c.id = s.category_id
+                 WHERE s.id = team_default_task_statuses.id) AS color_code,
+                (SELECT COALESCE(s.color_code, c.color_code_dark, c.color_code)
+                 FROM team_default_task_statuses s
+                        INNER JOIN sys_task_status_categories c ON c.id = s.category_id
+                 WHERE s.id = team_default_task_statuses.id) AS color_code_dark;
+      `,
+      [statusId, teamId, colorCheck.value]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).send(new ServerResponse(false, null, "Status not found."));
+    }
+
+    return res.status(200).send(new ServerResponse(true, result.rows[0]));
+  }
+
+  @HandleExceptions()
+  public static async updateCategory(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const teamId = req.user?.team_id;
+    const statusId = req.params.id;
+    const categoryId = req.body?.category_id;
+
+    if (!teamId || !UUID_PATTERN.test(statusId) || typeof categoryId !== "string" || !UUID_PATTERN.test(categoryId)) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid request."));
+    }
+
+    const categoryExists = await db.query(
+      "SELECT id FROM sys_task_status_categories WHERE id = $1::uuid LIMIT 1",
+      [categoryId]
+    );
+    if (categoryExists.rows.length === 0) {
+      return res.status(400).send(new ServerResponse(false, null, "Status category not found."));
+    }
+
+    const currentRes = await db.query(
+      "SELECT category_id FROM team_default_task_statuses WHERE id = $1::uuid AND team_id = $2::uuid LIMIT 1",
+      [statusId, teamId]
+    );
+    if (currentRes.rows.length === 0) {
+      return res.status(404).send(new ServerResponse(false, null, "Status not found."));
+    }
+
+    const currentCategoryId = currentRes.rows[0].category_id;
+    if (currentCategoryId !== categoryId) {
+      const countRes = await db.query(
+        "SELECT COUNT(*)::int AS count FROM team_default_task_statuses WHERE team_id = $1::uuid AND category_id = $2::uuid",
+        [teamId, currentCategoryId]
+      );
+      if ((countRes.rows[0]?.count ?? 0) < 2) {
+        return res
+          .status(200)
+          .send(new ServerResponse(false, null, MIN_CATEGORY_ERROR).withTitle("Status category update failed!"));
+      }
+    }
+
+    const result = await db.query(
+      `
+      UPDATE team_default_task_statuses
+      SET category_id = $3::uuid,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE id = $1::uuid
+        AND team_id = $2::uuid
+      RETURNING id,
+                name,
+                category_id,
+                (SELECT COALESCE(s.color_code, c.color_code)
+                 FROM team_default_task_statuses s
+                        INNER JOIN sys_task_status_categories c ON c.id = s.category_id
+                 WHERE s.id = team_default_task_statuses.id) AS color_code,
+                (SELECT COALESCE(s.color_code, c.color_code_dark, c.color_code)
+                 FROM team_default_task_statuses s
+                        INNER JOIN sys_task_status_categories c ON c.id = s.category_id
+                 WHERE s.id = team_default_task_statuses.id) AS color_code_dark;
+      `,
+      [statusId, teamId, categoryId]
+    );
+
+    return res.status(200).send(new ServerResponse(true, result.rows[0]));
+  }
+
+  @HandleExceptions()
+  public static async updateOrder(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const teamId = req.user?.team_id;
+    const statusOrder: unknown = req.body?.status_order;
+
+    if (
+      !teamId ||
+      !Array.isArray(statusOrder) ||
+      statusOrder.length === 0 ||
+      statusOrder.some(id => typeof id !== "string" || !UUID_PATTERN.test(id))
+    ) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid status order."));
+    }
+
+    const ids: string[] = statusOrder.map(id => id.toLowerCase());
+    if (new Set(ids).size !== ids.length) {
+      return res.status(400).send(new ServerResponse(false, null, "Duplicate status IDs."));
+    }
+
+    const q = `
+      WITH requested AS (
+        SELECT id, ordinality - 1 AS sort_order FROM unnest($1::uuid[]) WITH ORDINALITY AS r(id, ordinality)
+      ), allowed AS (
+        SELECT r.id, r.sort_order FROM requested r
+        JOIN team_default_task_statuses s ON s.id = r.id AND s.team_id = $2::uuid
+      ), remaining AS (
+        SELECT s.id, (SELECT COUNT(*) FROM requested) + ROW_NUMBER() OVER (ORDER BY s.sort_order, s.id) - 1 AS sort_order
+        FROM team_default_task_statuses s
+        WHERE s.team_id = $2::uuid
+          AND NOT EXISTS (SELECT 1 FROM requested r WHERE r.id = s.id)
+      ), updated AS (
+        UPDATE team_default_task_statuses s
+        SET sort_order = ordering.sort_order,
+            updated_at = CURRENT_TIMESTAMP
+        FROM (SELECT * FROM allowed UNION ALL SELECT * FROM remaining) ordering
+        WHERE s.id = ordering.id
+          AND s.team_id = $2::uuid
+          AND (SELECT COUNT(*) FROM allowed) = (SELECT COUNT(*) FROM requested)
+        RETURNING s.id
+      )
+      SELECT COUNT(*)::int AS updated_count FROM updated;
+    `;
+
+    const result = await db.query(q, [ids, teamId]);
+    if (!result.rows[0]?.updated_count) {
+      return res.status(403).send(new ServerResponse(false, null, "Invalid status order for workspace."));
+    }
+
+    return res.status(200).send(new ServerResponse(true, result.rows[0]));
+  }
+
+  @HandleExceptions()
+  public static async deleteById(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const teamId = req.user?.team_id;
+    const statusId = req.params.id;
+    if (!teamId || !UUID_PATTERN.test(statusId)) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid request."));
+    }
+
+    const currentRes = await db.query(
+      "SELECT category_id FROM team_default_task_statuses WHERE id = $1::uuid AND team_id = $2::uuid LIMIT 1",
+      [statusId, teamId]
+    );
+    if (currentRes.rows.length === 0) {
+      return res.status(404).send(new ServerResponse(false, null, "Status not found."));
+    }
+
+    const categoryId = currentRes.rows[0].category_id;
+    const countRes = await db.query(
+      "SELECT COUNT(*)::int AS count FROM team_default_task_statuses WHERE team_id = $1::uuid AND category_id = $2::uuid",
+      [teamId, categoryId]
+    );
+    if ((countRes.rows[0]?.count ?? 0) < 2) {
+      return res.status(200).send(new ServerResponse(false, null, MIN_CATEGORY_ERROR));
+    }
+
+    await db.query(
+      "DELETE FROM team_default_task_statuses WHERE id = $1::uuid AND team_id = $2::uuid",
+      [statusId, teamId]
+    );
+
+    return res.status(200).send(new ServerResponse(true, { id: statusId }));
+  }
+
+  @HandleExceptions()
+  public static async reset(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const teamId = req.user?.team_id;
+    if (!teamId) {
+      return res.status(400).send(new ServerResponse(false, null, "Workspace not found."));
+    }
+
+    const client = await db.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('team_default_task_statuses:' || $1))", [
+        teamId,
+      ]);
+      await client.query("DELETE FROM team_default_task_statuses WHERE team_id = $1::uuid", [teamId]);
+      await client.query(
+        `
+        INSERT INTO team_default_task_statuses (team_id, name, category_id, sort_order)
+        VALUES
+          ($1::uuid, 'To Do', (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE LIMIT 1), 0),
+          ($1::uuid, 'Doing', (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 1),
+          ($1::uuid, 'Done', (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE LIMIT 1), 2)
+        `,
+        [teamId]
+      );
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    const rows = await TeamDefaultStatusesController.fetchTeamDefaultStatuses(teamId);
+    return res.status(200).send(new ServerResponse(true, rows));
+  }
+}

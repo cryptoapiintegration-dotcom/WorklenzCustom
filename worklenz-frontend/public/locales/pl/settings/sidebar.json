@@ -28,6 +28,8 @@
   "project-templates-search": "wstępne plany projektu szablony konfiguracji wielokrotnego użytku",
   "task-templates": "Szablony zadań",
   "task-templates-search": "lista kontrolna zadań zawiera szablony zadań wielokrotnego użytku",
+  "default-statuses": "Domyślne statusy",
+  "default-statuses-search": "domyślne statusy zadań przepływ pracy przestrzeń robocza",
   "team-members": "Członkowie zespołu",
   "team-members-search": "użytkownicy pracownicy pracownicy członkowie ludzie członkowie zespołu",
   "team-hierarchy": "Hierarchia zespołu",

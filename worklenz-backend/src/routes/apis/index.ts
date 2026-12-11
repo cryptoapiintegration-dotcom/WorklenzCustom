@@ -22,6 +22,7 @@ import mcpOAuthApiRouter from "./mcp-oauth-api-router";
 import mcpConnectionsApiRouter from "./mcp-connections-api-router";
 import { isMcpEnabled } from "../../mcp/config";
 import statusesApiRouter from "./statuses-api-router";
+import teamDefaultStatusesApiRouter from "./team-default-statuses-api-router";
 import subTasksApiRouter from "./sub-tasks-api-router";
 import taskCommentsApiRouter from "./task-comments-api-router";
 import taskDuplicateApiRouter from "./task-duplicate-api-router";
@@ -122,6 +123,7 @@ if (isMcpEnabled()) {
 }
 api.use("/personal-overview", personalOverviewApiRouter);
 api.use("/statuses", statusesApiRouter);
+api.use("/team-default-statuses", teamDefaultStatusesApiRouter);
 api.use("/todo-list", todoListApiRouter);
 api.use("/notifications", notificationsApiRouter);
 api.use("/whats-new", whatsNewApiRouter);

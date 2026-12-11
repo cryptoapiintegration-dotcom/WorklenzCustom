@@ -28,6 +28,8 @@
   "project-templates-search": "progetti modelli predefiniti riutilizzabili configurazione",
   "task-templates": "Modelli di attività",
   "task-templates-search": "attività liste di controllo modelli riutilizzabili",
+  "default-statuses": "Stati predefiniti",
+  "default-statuses-search": "stati attività predefiniti flusso di lavoro spazio di lavoro",
   "team-members": "Membri del team",
   "team-members-search": "utenti personale dipendenti membri persone colleghi",
   "team-hierarchy": "Gerarchia del team",

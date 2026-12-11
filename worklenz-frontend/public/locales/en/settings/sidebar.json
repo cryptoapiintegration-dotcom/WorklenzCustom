@@ -28,6 +28,8 @@
   "project-templates-search": "project blueprint presets reusable setup templates",
   "task-templates": "Task Templates",
   "task-templates-search": "task checklist presets reusable task templates",
+  "default-statuses": "Default Statuses",
+  "default-statuses-search": "default task statuses workflow todo doing done workspace",
   "team-members": "Team Members",
   "team-members-search": "users staff employees members people teammates",
   "team-hierarchy": "Team Hierarchy",
