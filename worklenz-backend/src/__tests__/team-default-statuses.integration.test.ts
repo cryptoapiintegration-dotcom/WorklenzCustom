@@ -164,6 +164,7 @@ integration('team_default_task_statuses PostgreSQL integration', () => {
     const genBeforeRes = await pool.query(`SELECT create_project($1::json) AS project`, [
       JSON.stringify({
         name: 'General Before',
+        key: 'GENB',
         user_id: userId,
         team_id: teamId,
         project_type: 'general',
@@ -185,6 +186,7 @@ integration('team_default_task_statuses PostgreSQL integration', () => {
     const swBeforeRes = await pool.query(`SELECT create_project($1::json) AS project`, [
       JSON.stringify({
         name: 'Software Before',
+        key: 'SWB',
         user_id: userId,
         team_id: teamId,
         project_type: 'software',
@@ -266,6 +268,7 @@ integration('team_default_task_statuses PostgreSQL integration', () => {
     const genCustomRes = await pool.query(`SELECT create_project($1::json) AS project`, [
       JSON.stringify({
         name: 'General Custom',
+        key: 'GENC',
         user_id: userId,
         team_id: teamId,
         project_type: 'general',
@@ -275,6 +278,7 @@ integration('team_default_task_statuses PostgreSQL integration', () => {
     const swCustomRes = await pool.query(`SELECT create_project($1::json) AS project`, [
       JSON.stringify({
         name: 'Software Custom',
+        key: 'SWC',
         user_id: userId,
         team_id: teamId,
         project_type: 'software',
@@ -306,6 +310,7 @@ integration('team_default_task_statuses PostgreSQL integration', () => {
     const swAfterResetRes = await pool.query(`SELECT create_project($1::json) AS project`, [
       JSON.stringify({
         name: 'Software After Reset',
+        key: 'SWAR',
         user_id: userId,
         team_id: teamId,
         project_type: 'software',
