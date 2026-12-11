@@ -1,0 +1,112 @@
+/* Hallmark: design-md (Worklenz DESIGN.md locked Ant Design tokens, light/dark) | scope: app-screen */
+/* critique: workspace default task statuses grouped by 3 system categories with accessible drag/reorder, inline edit, and responsive wrapping */
+
+.default-statuses-page {
+  width: 100%;
+  max-width: 960px;
+  margin-inline: auto;
+  overflow-x: clip;
+}
+
+.default-statuses-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block-end: 20px;
+}
+
+.default-statuses-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.default-statuses-categories {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.default-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--ds-border-color);
+  background-color: var(--ds-row-bg);
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.default-status-row:hover {
+  border-color: var(--ds-border-hover);
+}
+
+.default-status-row--dragging {
+  opacity: 0.65;
+}
+
+.default-status-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.default-status-name {
+  min-width: 0;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.default-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.default-status-drag-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  padding: 4px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: inherit;
+}
+
+.default-status-drag-btn:active {
+  cursor: grabbing;
+}
+
+.default-status-drag-btn:focus-visible,
+.default-statuses-page button:focus-visible,
+.default-statuses-page input:focus-visible {
+  outline: 2px solid var(--ds-focus-ring);
+  outline-offset: 2px;
+}
+
+.default-status-color-swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  border: 1px solid var(--ds-border-color);
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .default-status-row {
+    transition: none;
+  }
+}

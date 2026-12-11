@@ -28,6 +28,8 @@
   "project-templates-search": "préréglages de plans de projet modèles de configuration réutilisables",
   "task-templates": "Modèles de tâches",
   "task-templates-search": "liste de contrôle des tâches prédéfinit des modèles de tâches réutilisables",
+  "default-statuses": "Statuts par défaut",
+  "default-statuses-search": "statuts de tâche par défaut flux de travail espace de travail",
   "team-members": "Membres de l'équipe",
   "team-members-search": "utilisateurs personnel employés membres personnes coéquipiers",
   "team-hierarchy": "Hiérarchie de l'équipe",

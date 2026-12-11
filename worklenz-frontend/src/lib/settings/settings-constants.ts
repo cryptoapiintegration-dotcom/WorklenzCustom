@@ -45,6 +45,9 @@ const ProjectTemplatesSettings = lazy(
 const TaskTemplatesSettings = lazy(
   () => import('@/pages/settings/task-templates/task-templates-settings')
 );
+const DefaultStatusesSettings = lazy(
+  () => import('@/pages/settings/default-statuses/default-statuses-settings')
+);
 const TeamMembersSettings = lazy(
   () => import('@/pages/settings/team-members/team-members-settings')
 );
@@ -257,6 +260,17 @@ export const settingsItems: SettingMenuItem[] = [
     groupDefaultValue: 'Project & Workflow',
     icon: React.createElement(ProfileOutlined),
     element: React.createElement(TaskTemplatesSettings),
+    adminOnly: true,
+  },
+  {
+    key: 'default-statuses',
+    name: 'default-statuses',
+    defaultValue: 'Default Statuses',
+    endpoint: 'default-statuses',
+    groupKey: 'project-workflow',
+    groupDefaultValue: 'Project & Workflow',
+    icon: React.createElement(TagsOutlined),
+    element: React.createElement(DefaultStatusesSettings),
     adminOnly: true,
   },
   {
