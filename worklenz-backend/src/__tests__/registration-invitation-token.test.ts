@@ -22,4 +22,10 @@ describe("registration invitation tokens", () => {
     expect(verifyRegistrationInvitationToken(undefined, "team", "member", "person@example.com", "invite-1")).toBe(false);
     expect(verifyRegistrationInvitationToken(`${token}x`, "team", "member", "person@example.com", "invite-1")).toBe(false);
   });
+  it("preserves '+' email aliases without collapsing", () => {
+    const aliasToken = createRegistrationInvitationToken("team", "member", "User+AI1@Domain.com", "invite-plus");
+    expect(verifyRegistrationInvitationToken(aliasToken, "team", "member", "user+ai1@domain.com", "invite-plus")).toBe(true);
+    expect(verifyRegistrationInvitationToken(aliasToken, "team", "member", "user+ai2@domain.com", "invite-plus")).toBe(false);
+    expect(verifyRegistrationInvitationToken(aliasToken, "team", "member", "user@domain.com", "invite-plus")).toBe(false);
+  });
 });

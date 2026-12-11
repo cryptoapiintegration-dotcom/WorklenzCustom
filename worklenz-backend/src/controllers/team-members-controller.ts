@@ -241,7 +241,7 @@ export default class TeamMembersController extends WorklenzControllerBase {
     const q = `SELECT EXISTS(SELECT tmi.team_member_id
               FROM team_member_info_view AS tmi
                        JOIN teams AS t ON tmi.team_id = t.id
-              WHERE tmi.email = $1::TEXT
+              WHERE LOWER(TRIM(tmi.email)) = LOWER(TRIM($1::TEXT))
                 AND t.user_id = $2::UUID);`;
     const result = await db.query(q, [email, owner_id]);
 
@@ -270,7 +270,7 @@ export default class TeamMembersController extends WorklenzControllerBase {
     const q = `SELECT EXISTS(SELECT 1
                              FROM team_member_info_view
                              WHERE team_id = $1::UUID
-                               AND LOWER(email) = LOWER($2::TEXT));`;
+                               AND LOWER(TRIM(email)) = LOWER(TRIM($2::TEXT)));`;
     const result = await db.query(q, [team_id, email]);
     return result.rows[0]?.exists === true;
   }
@@ -285,7 +285,7 @@ export default class TeamMembersController extends WorklenzControllerBase {
               FROM team_member_info_view AS tmi
                        JOIN teams AS t ON tmi.team_id = t.id
                        JOIN team_members AS tm ON tmi.team_member_id = tm.id
-              WHERE tmi.email = $1::TEXT
+              WHERE LOWER(TRIM(tmi.email)) = LOWER(TRIM($1::TEXT))
               AND t.user_id = $2::UUID AND tm.active = true);`;
     const result = await db.query(q, [email, owner_id]);
 
@@ -3223,7 +3223,7 @@ export default class TeamMembersController extends WorklenzControllerBase {
       const emailExistsQuery = `
         SELECT EXISTS(
           SELECT 1 FROM team_member_info_view
-          WHERE email = $1 AND team_id = $2
+          WHERE LOWER(TRIM(email)) = LOWER(TRIM($1)) AND team_id = $2
         )
       `;
       const emailResult = await db.query(emailExistsQuery, [email, teamId]);

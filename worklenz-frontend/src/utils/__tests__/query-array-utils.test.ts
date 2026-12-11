@@ -54,6 +54,8 @@ describe('query-array-utils', () => {
     it('returns true for valid email formats', () => {
       expect(validateEmail('test@example.com')).toBe(true);
       expect(validateEmail('user.name@sub.domain.org')).toBe(true);
+      expect(validateEmail('user+ai1@domain.com')).toBe(true);
+      expect(validateEmail('user+ai2@domain.com')).toBe(true);
     });
 
     it('returns false for invalid email formats', () => {
