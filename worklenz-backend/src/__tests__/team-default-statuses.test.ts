@@ -140,6 +140,8 @@ describe('TeamDefaultStatusesController & helpers', () => {
         expect.stringContaining('pg_advisory_xact_lock'),
         [TEAM_ID]
       );
+      expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
+      expect(mockClient.query).not.toHaveBeenCalledWith('COMMIT');
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.send).toHaveBeenCalledWith(
         expect.objectContaining({ done: false, message: 'A status with this name already exists.' })
@@ -229,6 +231,8 @@ describe('TeamDefaultStatusesController & helpers', () => {
         res as any
       );
 
+      expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
+      expect(mockClient.query).not.toHaveBeenCalledWith('COMMIT');
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.send).toHaveBeenCalledWith(
         expect.objectContaining({ done: false, message: 'A status with this name already exists.' })
@@ -242,7 +246,7 @@ describe('TeamDefaultStatusesController & helpers', () => {
         .mockResolvedValueOnce({ rows: [{ count: 3 }] }) // ensure count
         .mockResolvedValueOnce({ rows: [] }) // no duplicate
         .mockResolvedValueOnce({ rows: [] }) // update returns 0 rows
-        .mockResolvedValueOnce({ rows: [] }); // COMMIT
+        .mockResolvedValueOnce({ rows: [] }); // ROLLBACK
 
       const res = createRes();
       await TeamDefaultStatusesController.updateName(
@@ -254,6 +258,8 @@ describe('TeamDefaultStatusesController & helpers', () => {
         res as any
       );
 
+      expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
+      expect(mockClient.query).not.toHaveBeenCalledWith('COMMIT');
       expect(res.status).toHaveBeenCalledWith(404);
     });
   });
@@ -326,6 +332,8 @@ describe('TeamDefaultStatusesController & helpers', () => {
         expect.stringContaining('pg_advisory_xact_lock'),
         [TEAM_ID]
       );
+      expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
+      expect(mockClient.query).not.toHaveBeenCalledWith('COMMIT');
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.send).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -387,6 +395,8 @@ describe('TeamDefaultStatusesController & helpers', () => {
         expect.stringContaining('pg_advisory_xact_lock'),
         [TEAM_ID]
       );
+      expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
+      expect(mockClient.query).not.toHaveBeenCalledWith('COMMIT');
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.send).toHaveBeenCalledWith(
         expect.objectContaining({

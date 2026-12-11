@@ -64,11 +64,16 @@ integration('team_default_task_statuses PostgreSQL integration', () => {
     const userId = randomUUID();
     const teamId = randomUUID();
     const email = `tds-test-${userId}@example.com`;
+    const tzRes = await pool.query('SELECT id FROM timezones LIMIT 1');
+    const timezoneId = tzRes.rows[0]?.id;
+    if (!timezoneId) {
+      throw new Error('No timezone row found in test database');
+    }
 
     await pool.query(
-      `INSERT INTO users (id, name, email, password, active_team)
-       VALUES ($1, 'TDS Test User', $2, 'hash', NULL)`,
-      [userId, email]
+      `INSERT INTO users (id, name, email, password, active_team, timezone_id)
+       VALUES ($1, 'TDS Test User', $2, 'hash', NULL, $3)`,
+      [userId, email, timezoneId]
     );
     createdUserIds.push(userId);
 
@@ -83,14 +88,14 @@ integration('team_default_task_statuses PostgreSQL integration', () => {
       [teamId, userId]
     );
 
-    await pool.query(
-      `INSERT INTO team_members (team_id, user_id) VALUES ($1, $2)`,
-      [teamId, userId]
+    const roleRes = await pool.query(
+      `INSERT INTO roles (team_id, name, default_role) VALUES ($1, 'Member', TRUE) RETURNING id`,
+      [teamId]
     );
 
     await pool.query(
-      `INSERT INTO roles (team_id, name, default_role) VALUES ($1, 'Member', TRUE)`,
-      [teamId]
+      `INSERT INTO team_members (team_id, user_id, role_id) VALUES ($1, $2, $3)`,
+      [teamId, userId, roleRes.rows[0].id]
     );
 
     return { userId, teamId };
@@ -127,6 +132,25 @@ integration('team_default_task_statuses PostgreSQL integration', () => {
       [teamId]
     );
     expect(dbCountBefore.rows[0].count).toBe(0);
+
+    // Logical error on first mutation (e.g. duplicate name on create) must ROLLBACK lazy seeding
+    const catsForRollback = await pool.query(
+      'SELECT id, is_todo FROM sys_task_status_categories WHERE is_todo IS TRUE LIMIT 1'
+    );
+    const dupCreateRes = createRes();
+    await TeamDefaultStatusesController.create(
+      {
+        user: { team_id: teamId },
+        body: { name: 'To Do', category_id: catsForRollback.rows[0].id },
+      } as any,
+      dupCreateRes
+    );
+    expect(dupCreateRes.payload.done).toBe(false);
+    const dbCountAfterDup = await pool.query(
+      'SELECT COUNT(*)::int AS count FROM team_default_task_statuses WHERE team_id = $1',
+      [teamId]
+    );
+    expect(dbCountAfterDup.rows[0].count).toBe(0);
 
     // Soft-deleted client should NOT be reused by create_project
     const deletedClientId = randomUUID();

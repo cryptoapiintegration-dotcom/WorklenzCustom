@@ -60,7 +60,8 @@ export function validateStatusName(input: unknown): { valid: boolean; value: str
 export default class TeamDefaultStatusesController extends WorklenzControllerBase {
   private static async withTeamLock<T>(
     teamId: string,
-    fn: (client: PoolClient) => Promise<T>
+    fn: (client: PoolClient) => Promise<T>,
+    shouldCommit: (result: T) => boolean = () => true
   ): Promise<T> {
     const client = await db.connect();
     try {
@@ -70,7 +71,11 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
         [teamId]
       );
       const result = await fn(client);
-      await client.query("COMMIT");
+      if (shouldCommit(result)) {
+        await client.query("COMMIT");
+      } else {
+        await client.query("ROLLBACK");
+      }
       return result;
     } catch (error) {
       try {
@@ -256,7 +261,7 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
       );
 
       return { duplicate: false as const, row: insertResult.rows[0] };
-    });
+    }, outcome => !outcome.duplicate);
 
     if (outcome.duplicate) {
       return res
@@ -319,7 +324,7 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
         return { status: "not_found" as const };
       }
       return { status: "ok" as const, row: result.rows[0] };
-    });
+    }, outcome => outcome.status === "ok");
 
     if (outcome.status === "duplicate") {
       return res
@@ -372,7 +377,7 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
       );
 
       return result.rows[0] ?? null;
-    });
+    }, row => row !== null);
 
     if (!row) {
       return res.status(404).send(new ServerResponse(false, null, "Status not found."));
@@ -444,7 +449,7 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
       );
 
       return { status: "ok" as const, row: result.rows[0] };
-    });
+    }, outcome => outcome.status === "ok");
 
     if (outcome.status === "not_found") {
       return res.status(404).send(new ServerResponse(false, null, "Status not found."));
@@ -506,7 +511,7 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
       const resolvedIds = ids.map(id => idByCategory.get(id) ?? id);
       const result = await client.query(q, [resolvedIds, teamId]);
       return result.rows[0] ?? { updated_count: 0 };
-    });
+    }, row => Boolean(row.updated_count));
 
     if (!row.updated_count) {
       return res.status(403).send(new ServerResponse(false, null, "Invalid status order for workspace."));
@@ -549,7 +554,7 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
         [targetStatusId, teamId]
       );
       return { status: "ok" as const, deletedId: targetStatusId };
-    });
+    }, outcome => outcome.status === "ok");
 
     if (outcome.status === "not_found") {
       return res.status(404).send(new ServerResponse(false, null, "Status not found."));
