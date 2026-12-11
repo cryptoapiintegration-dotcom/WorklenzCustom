@@ -1553,6 +1553,12 @@ BEGIN
 
             _email = LOWER(BTRIM(TRIM('"' FROM _email)::TEXT));
 
+            -- Skip addresses that already belong to (or are invited to) this team
+            CONTINUE WHEN EXISTS(SELECT 1
+                                 FROM team_member_info_view
+                                 WHERE team_id = _team_id
+                                   AND LOWER(TRIM(email)) = _email);
+
             SELECT id FROM users WHERE email = _email INTO _user_id;
 
             INSERT INTO team_members (job_title_id, user_id, team_id, role_id)
@@ -1589,7 +1595,7 @@ BEGIN
     FROM (SELECT * FROM temp_new_team_members) rec
     INTO _output;
 
-    DROP TABLE temp_new_team_members;
+    DROP TABLE IF EXISTS temp_new_team_members;
 
     RETURN _output;
 END;
