@@ -120,16 +120,16 @@ export async function sendRegisterAndJoinTeamInvitation(myName: string, userName
 
   // logoUrl is already validated as a safe http/https URL by safeLogoUrl()
   // Use sanitizePlainText for user/team names to prevent HTML injection
-  // Email addresses are validated elsewhere, no need to sanitize in HTML context
+  // URL-encode query parameters so characters like '+' in email aliases are preserved
   content = content.replaceAll("[VAR_LOGO_URL]", logoUrl);
-  content = content.replaceAll("[VAR_EMAIL]", toEmail);
+  content = content.replaceAll("[VAR_EMAIL]", encodeURIComponent(toEmail));
   content = content.replaceAll("[VAR_INVITATION_TOKEN]", createRegistrationInvitationToken(teamId, userId, toEmail, invitationId));
-  content = content.replaceAll("[VAR_USER_ID]", userId);
-  content = content.replaceAll("[VAR_USER_NAME]", sanitizePlainText(userName));
+  content = content.replaceAll("[VAR_USER_ID]", encodeURIComponent(userId));
+  content = content.replaceAll("[VAR_USER_NAME]", encodeURIComponent(sanitizePlainText(userName)));
   content = content.replaceAll("[VAR_TEAM_NAME]", sanitizePlainText(teamName));
   content = content.replaceAll("[VAR_HOSTNAME]", FRONTEND_URL);
-  content = content.replaceAll("[VAR_TEAM_ID]", teamId);
-  content = content.replaceAll("[PROJECT_ID]", projectId || "");
+  content = content.replaceAll("[VAR_TEAM_ID]", encodeURIComponent(teamId));
+  content = content.replaceAll("[PROJECT_ID]", encodeURIComponent(projectId || ""));
 
   sendEmail({
     to: [toEmail],

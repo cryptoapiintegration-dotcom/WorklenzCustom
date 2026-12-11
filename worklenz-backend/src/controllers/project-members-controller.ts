@@ -90,7 +90,7 @@ export default class ProjectMembersController extends WorklenzControllerBase {
     const q = `SELECT EXISTS(SELECT tmi.team_member_id
               FROM team_member_info_view AS tmi
                        JOIN teams AS t ON tmi.team_id = t.id
-              WHERE tmi.email = $1::TEXT
+              WHERE LOWER(TRIM(tmi.email)) = LOWER(TRIM($1::TEXT))
                 AND t.user_id = $2::UUID);`;
     const result = await db.query(q, [email, owner_id]);
 
@@ -102,7 +102,7 @@ export default class ProjectMembersController extends WorklenzControllerBase {
   public static async checkIfUserAlreadyExistsInTeam(teamId: string, email: string): Promise<boolean> {
     const result = await db.query(
       `SELECT EXISTS(SELECT 1 FROM team_member_info_view
-        WHERE LOWER(email) = LOWER($1::TEXT) AND team_id = $2::UUID) AS exists;`,
+        WHERE LOWER(TRIM(email)) = LOWER(TRIM($1::TEXT)) AND team_id = $2::UUID) AS exists;`,
       [email.trim(), teamId],
     );
     return result.rows[0]?.exists === true;
@@ -232,6 +232,7 @@ export default class ProjectMembersController extends WorklenzControllerBase {
     req.body.user_id = sessionUser.id;
     req.body.team_id = teamId;
     req.body.project_id = projectId;
+    req.body.email = String(req.body.email ?? "").trim().toLowerCase();
     req.body.access_level = normalizeProjectAccessLevel(req.body.access_level);
 
     // PMs (no assignPm) may only invite Member/Guest; cannot set Admin / Team Lead team roles.
@@ -291,9 +292,9 @@ export default class ProjectMembersController extends WorklenzControllerBase {
       const teamMemberQuery = `
         SELECT team_member_id, name, email, user_id
         FROM team_member_info_view
-        WHERE LOWER(email) = LOWER($1::TEXT) AND team_id = $2::UUID
+        WHERE LOWER(TRIM(email)) = LOWER(TRIM($1::TEXT)) AND team_id = $2::UUID
       `;
-      const teamMemberResult = await db.query(teamMemberQuery, [req.body.email.trim(), teamId]);
+      const teamMemberResult = await db.query(teamMemberQuery, [req.body.email, teamId]);
 
       if (teamMemberResult.rows.length > 0) {
         const teamMemberInfo = teamMemberResult.rows[0];
@@ -1029,7 +1030,7 @@ export default class ProjectMembersController extends WorklenzControllerBase {
       if (!teamMemberId) {
         const emailExistsQuery = `
           SELECT team_member_id FROM team_member_info_view 
-          WHERE email = $1 AND team_id = $2
+          WHERE LOWER(TRIM(email)) = LOWER(TRIM($1)) AND team_id = $2
         `;
         const emailResult = await db.query(emailExistsQuery, [email, teamId]);
         if (emailResult.rows.length > 0) {

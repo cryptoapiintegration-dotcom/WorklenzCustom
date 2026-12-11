@@ -219,7 +219,7 @@ describe('ProjectMembersController.createByEmail review regressions', () => {
     jest.mocked(ProjectMembersController.checkIfUserAlreadyExistsInTeam).mockResolvedValue(true);
     jest.spyOn(ProjectMembersController, 'checkIfMemberExists').mockResolvedValue(false);
     query.mockImplementation(async (sql, params) => ({
-      rows: sql.includes('LOWER(email) = LOWER($1::TEXT)') && params?.[0] === 'Invitee@Example.com' && params?.[1] === 'team-123'
+      rows: sql.includes('LOWER(TRIM(email)) = LOWER(TRIM($1::TEXT))') && params?.[0] === 'invitee@example.com' && params?.[1] === 'team-123'
         ? [{ team_member_id: 'existing-member', email: 'invitee@example.com', name: 'Invitee', user_id: 'invitee-user' }] : [],
       rowCount: 1,
     } as Awaited<ReturnType<typeof db.query>>));
@@ -250,5 +250,17 @@ describe('ProjectMembersController.createByEmail review regressions', () => {
       expect(TeamMembersController.createOrInviteMembers).not.toHaveBeenCalled();
       expect(res.send).toHaveBeenCalledWith(expect.objectContaining({ body: expect.objectContaining({ error_code: 'SEAT_LIMIT_EXCEEDED' }) }));
     }
+  });
+
+  it('preserves + alias and normalizes email in createByEmail', async () => {
+    const res = createMockResponse();
+    await ProjectMembersController.createByEmail(request(' User+AI1@Domain.com '), res);
+    expect(ProjectMembersController.checkIfUserAlreadyExistsInTeam).toHaveBeenCalledWith('team-123', 'user+ai1@domain.com');
+    expect(ProjectMembersController.checkIfUserAlreadyExists).toHaveBeenCalledWith('owner-123', 'user+ai1@domain.com');
+    expect(TeamMembersController.createOrInviteMembers).toHaveBeenCalledWith(
+      expect.objectContaining({ emails: ['user+ai1@domain.com'] }),
+      expect.anything(),
+    );
+    expect(res.send).toHaveBeenCalledWith(expect.objectContaining({ done: true }));
   });
 });
