@@ -77,7 +77,7 @@ interface SortableStatusRowProps {
   isLastInCategory: boolean;
   isDark: boolean;
   isSaving: boolean;
-  onRename: (id: string, name: string) => Promise<void>;
+  onRename: (id: string, name: string) => Promise<boolean>;
   onColorChange: (id: string, color: string) => Promise<boolean>;
   onCategoryChange: (id: string, categoryId: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
@@ -95,7 +95,6 @@ const SortableStatusRow: React.FC<SortableStatusRowProps> = ({
   onDelete,
 }) => {
   const { t } = useTranslation('settings/default-statuses');
-  const { token } = theme.useToken();
   const [isEditing, setIsEditing] = useState(false);
   const [draftName, setDraftName] = useState(status.name ?? '');
   const initialColor = isDark
@@ -147,8 +146,10 @@ const SortableStatusRow: React.FC<SortableStatusRowProps> = ({
       setIsEditing(false);
       return;
     }
-    await onRename(status.id, trimmed);
-    setIsEditing(false);
+    const ok = await onRename(status.id, trimmed);
+    if (ok) {
+      setIsEditing(false);
+    }
   };
 
   const minCategoryTooltip = t('minOneStatusInCategory', {
@@ -401,6 +402,15 @@ export const DefaultStatusesSettings: React.FC = () => {
     return map;
   }, [categories, statuses]);
 
+  const refreshIfSeeded = async () => {
+    if (statuses.some(item => item.is_default)) {
+      const refreshed = await teamDefaultStatusApiService.getDefaultStatuses();
+      if (refreshed.done && refreshed.body) {
+        setStatuses(refreshed.body);
+      }
+    }
+  };
+
   const handleCreate = async (categoryId: string) => {
     const trimmed = newStatusName.trim();
     if (!trimmed) {
@@ -426,6 +436,7 @@ export const DefaultStatusesSettings: React.FC = () => {
         setStatuses(prev => [...prev, res.body]);
         setNewStatusName('');
         setAddingCategoryId(null);
+        await refreshIfSeeded();
         message.success(t('statusCreated', { defaultValue: 'Default status added.' }));
       } else {
         message.error(
@@ -439,7 +450,7 @@ export const DefaultStatusesSettings: React.FC = () => {
     }
   };
 
-  const handleRename = async (id: string, name: string) => {
+  const handleRename = async (id: string, name: string): Promise<boolean> => {
     setIsSaving(true);
     try {
       const res = await teamDefaultStatusApiService.updateDefaultStatusName(id, name);
@@ -447,14 +458,18 @@ export const DefaultStatusesSettings: React.FC = () => {
         setStatuses(prev =>
           prev.map(item => (item.id === id ? { ...item, name } : item))
         );
+        await refreshIfSeeded();
         message.success(t('statusUpdated', { defaultValue: 'Default status updated.' }));
+        return true;
       } else {
         message.error(
           res.message || t('updateError', { defaultValue: 'Failed to update default status.' })
         );
+        return false;
       }
     } catch {
       message.error(t('updateError', { defaultValue: 'Failed to update default status.' }));
+      return false;
     } finally {
       setIsSaving(false);
     }
@@ -476,6 +491,7 @@ export const DefaultStatusesSettings: React.FC = () => {
               : item
           )
         );
+        await refreshIfSeeded();
         return true;
       } else {
         message.error(
@@ -508,6 +524,7 @@ export const DefaultStatusesSettings: React.FC = () => {
               : item
           )
         );
+        await refreshIfSeeded();
         message.success(t('statusUpdated', { defaultValue: 'Default status updated.' }));
       } else {
         message.error(
@@ -527,6 +544,7 @@ export const DefaultStatusesSettings: React.FC = () => {
       const res = await teamDefaultStatusApiService.deleteDefaultStatus(id);
       if (res.done) {
         setStatuses(prev => prev.filter(item => item.id !== id));
+        await refreshIfSeeded();
         message.success(t('statusDeleted', { defaultValue: 'Default status deleted.' }));
       } else {
         message.error(
@@ -572,6 +590,8 @@ export const DefaultStatusesSettings: React.FC = () => {
         message.error(
           res.message || t('reorderError', { defaultValue: 'Failed to reorder statuses.' })
         );
+      } else {
+        await refreshIfSeeded();
       }
     } catch {
       setStatuses(previousStatuses);
@@ -644,13 +664,11 @@ export const DefaultStatusesSettings: React.FC = () => {
           >
             {t('resetButton', { defaultValue: 'Reset to defaults' })}
           </Button>
-          <Tooltip title={t('pinTooltip', { defaultValue: 'Pin to navigation bar' })}>
-            <PinRouteToNavbarButton
-              name="default-statuses"
-              path="/worklenz/settings/default-statuses"
-              adminOnly={true}
-            />
-          </Tooltip>
+          <PinRouteToNavbarButton
+            name="default-statuses"
+            path="/worklenz/settings/default-statuses"
+            adminOnly={true}
+          />
         </div>
       </div>
 

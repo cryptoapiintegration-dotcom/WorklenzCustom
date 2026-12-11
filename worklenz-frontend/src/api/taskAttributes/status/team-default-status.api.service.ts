@@ -13,6 +13,7 @@ export interface ITeamDefaultStatus extends ITaskStatus {
   category_color_code?: string;
   custom_color_code?: string | null;
   sort_order?: number;
+  is_default?: boolean;
 }
 
 export interface ITeamDefaultStatusCreateRequest {
