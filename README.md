@@ -47,6 +47,7 @@ This fork extends upstream Worklenz (v3.4.5, commit `c5a6371a`) with the followi
 - **9-level subtask nesting (L1–L9)** in the task list and task drawer (lazy loading, breadcrumbs, localization, and light/dark themes) with performance benchmarks and Hallmark UI checks — see [scripts/perf/README.md](scripts/perf/README.md).
 - **Asana hierarchy import up to 9 levels** and protection against silent depth loss when saving or applying task templates.
 - **Local Docker build from source** (`docker-compose.local.yml`) with automated CI verification of the setup steps — see [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md).
+- **7 default task statuses out of the box** (`Backlog`, `To Do`, `In Progress`, `In Review`, `QA`, `Blocked`, `Done`) with contrasting light/dark colors across onboarding, new `general`/`software` projects, and workspace default status settings (`Reset` restores the 7 defaults without affecting existing projects).
 - **Fork CI pipeline in GitHub Actions** (`.github/workflows/fork-ci.yaml`) running tests and linters for `backend`, `frontend`, and `client-portal`.
 
 

@@ -24,7 +24,7 @@
   "deleteConfirmTitle": "Excluir este status padrão?",
   "deleteConfirmDescription": "Novos projetos criados neste espaço de trabalho não incluirão mais este status.",
   "resetConfirmTitle": "Restaurar para os status padrão?",
-  "resetConfirmDescription": "Isso restaura os status padrão do espaço de trabalho para To Do, Doing e Done. Projetos existentes não são afetados.",
+  "resetConfirmDescription": "Isso restaura os status padrão do espaço de trabalho para os padrões do sistema. Projetos existentes não são afetados.",
   "statusCreated": "Status padrão adicionado.",
   "statusUpdated": "Status padrão atualizado.",
   "statusDeleted": "Status padrão excluído.",

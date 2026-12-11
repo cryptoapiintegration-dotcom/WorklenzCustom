@@ -15,6 +15,7 @@ jest.mock('../config/db', () => ({
 }));
 
 import TeamDefaultStatusesController, {
+  SYSTEM_DEFAULT_STATUSES,
   normalizeStatusColorCode,
   validateStatusName,
 } from '../controllers/team-default-statuses-controller';
@@ -77,6 +78,76 @@ describe('TeamDefaultStatusesController & helpers', () => {
       expect(normalizeStatusColorCode('#123456789')).toEqual({ valid: false, value: null });
       expect(normalizeStatusColorCode('#123456zz')).toEqual({ valid: false, value: null });
       expect(normalizeStatusColorCode('#gggggggg')).toEqual({ valid: false, value: null });
+    });
+  });
+
+  describe('SYSTEM_DEFAULT_STATUSES & lazy seeding', () => {
+    it('defines 7 unique deterministic UUIDs with expected names, colors, and sort_order 0..6', () => {
+      expect(SYSTEM_DEFAULT_STATUSES).toHaveLength(7);
+      const ids = new Set(SYSTEM_DEFAULT_STATUSES.map(s => s.id));
+      expect(ids.size).toBe(7);
+      expect(SYSTEM_DEFAULT_STATUSES.map(s => ({
+        name: s.name,
+        categoryFlag: s.categoryFlag,
+        color_code: s.color_code,
+        sort_order: s.sort_order,
+      }))).toEqual([
+        { name: 'Backlog', categoryFlag: 'todo', color_code: '#64748b', sort_order: 0 },
+        { name: 'To Do', categoryFlag: 'todo', color_code: '#3b82f6', sort_order: 1 },
+        { name: 'In Progress', categoryFlag: 'doing', color_code: '#0ea5e9', sort_order: 2 },
+        { name: 'In Review', categoryFlag: 'doing', color_code: '#8b5cf6', sort_order: 3 },
+        { name: 'QA', categoryFlag: 'doing', color_code: '#f59e0b', sort_order: 4 },
+        { name: 'Blocked', categoryFlag: 'doing', color_code: '#ef4444', sort_order: 5 },
+        { name: 'Done', categoryFlag: 'done', color_code: '#10b981', sort_order: 6 },
+      ]);
+    });
+
+    it('maps synthetic default status UUID to newly seeded DB row ID on first mutation', async () => {
+      const syntheticId = SYSTEM_DEFAULT_STATUSES[3].id; // In Review
+      const realDbId = '99999999-9999-4999-8999-999999999999';
+      const updated = {
+        id: realDbId,
+        name: 'Code Review',
+        category_id: CAT_DOING,
+        color_code: '#8b5cf6',
+        color_code_dark: '#8b5cf6',
+      };
+
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // BEGIN
+        .mockResolvedValueOnce({ rows: [] }) // advisory lock
+        .mockResolvedValueOnce({ rows: [{ count: 0 }] }) // ensure count = 0
+        .mockResolvedValueOnce({
+          rows: [
+            { id: '11111111-1111-4111-8111-111111111111', name: 'Backlog' },
+            { id: '22222222-2222-4222-8222-222222222222', name: 'To Do' },
+            { id: '33333333-3333-4333-8333-333333333333', name: 'In Progress' },
+            { id: realDbId, name: 'In Review' },
+            { id: '55555555-5555-4555-8555-555555555555', name: 'QA' },
+            { id: '66666666-6666-4666-8666-666666666666', name: 'Blocked' },
+            { id: '77777777-7777-4777-8777-777777777777', name: 'Done' },
+          ],
+        }) // lazy seed insert
+        .mockResolvedValueOnce({ rows: [] }) // no duplicate
+        .mockResolvedValueOnce({ rows: [updated] }) // CTE update
+        .mockResolvedValueOnce({ rows: [] }); // COMMIT
+
+      const res = createRes();
+      await TeamDefaultStatusesController.updateName(
+        {
+          user: { team_id: TEAM_ID },
+          params: { id: syntheticId },
+          body: { name: 'Code Review' },
+        } as any,
+        res as any
+      );
+
+      expect(mockClient.query).toHaveBeenCalledWith(
+        expect.stringContaining('WITH updated AS'),
+        [realDbId, TEAM_ID, 'Code Review']
+      );
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.send).toHaveBeenCalledWith(expect.objectContaining({ done: true, body: updated }));
     });
   });
 
@@ -524,6 +595,31 @@ describe('TeamDefaultStatusesController & helpers', () => {
       expect(sql).toContain("VALUES ('To Do'");
       expect(sql).toContain("VALUES ('Doing'");
       expect(sql).toContain("VALUES ('Done'");
+    });
+
+    it('latest 7-status migration updates complete_account_setup and create_project with deleted_at guard', () => {
+      const migrationPath = path.resolve(
+        __dirname,
+        '../../database/pg-migrations/1797000000000_worklenz_custom_default_7_statuses.js'
+      );
+      const sql = fs.readFileSync(migrationPath, 'utf8');
+      expect(sql).toContain('CREATE OR REPLACE FUNCTION complete_account_setup');
+      expect(sql).toContain('CREATE OR REPLACE FUNCTION create_project');
+      expect(sql).toContain('AND deleted_at IS NULL');
+      expect(sql).toContain("'Backlog'");
+      expect(sql).toContain("'#64748b'");
+      expect(sql).toContain("'To Do'");
+      expect(sql).toContain("'#3b82f6'");
+      expect(sql).toContain("'In Progress'");
+      expect(sql).toContain("'#0ea5e9'");
+      expect(sql).toContain("'In Review'");
+      expect(sql).toContain("'#8b5cf6'");
+      expect(sql).toContain("'QA'");
+      expect(sql).toContain("'#f59e0b'");
+      expect(sql).toContain("'Blocked'");
+      expect(sql).toContain("'#ef4444'");
+      expect(sql).toContain("'Done'");
+      expect(sql).toContain("'#10b981'");
     });
   });
 });

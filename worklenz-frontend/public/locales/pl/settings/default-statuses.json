@@ -24,7 +24,7 @@
   "deleteConfirmTitle": "Usunąć ten domyślny status?",
   "deleteConfirmDescription": "Nowe projekty tworzone w tej przestrzeni roboczej nie będą już zawierać tego statusu.",
   "resetConfirmTitle": "Przywrócić domyślne statusy?",
-  "resetConfirmDescription": "Spowoduje to przywrócenie domyślnych statusów do To Do, Doing i Done. Istniejące projekty pozostaną bez zmian.",
+  "resetConfirmDescription": "Spowoduje to przywrócenie domyślnych statusów obszaru roboczego do ustawień systemowych. Istniejące projekty pozostaną bez zmian.",
   "statusCreated": "Dodano domyślny status.",
   "statusUpdated": "Zaktualizowano domyślny status.",
   "statusDeleted": "Usunięto domyślny status.",

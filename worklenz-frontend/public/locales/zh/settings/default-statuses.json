@@ -24,7 +24,7 @@
   "deleteConfirmTitle": "删除此默认状态？",
   "deleteConfirmDescription": "在此工作区中创建的新项目将不再包含此状态。",
   "resetConfirmTitle": "恢复为默认状态？",
-  "resetConfirmDescription": "这会将工作区默认状态恢复为 To Do、Doing 和 Done。现有项目不受影响。",
+  "resetConfirmDescription": "这会将工作区默认状态恢复为系统默认设置。现有项目不受影响。",
   "statusCreated": "已添加默认状态。",
   "statusUpdated": "已更新默认状态。",
   "statusDeleted": "已删除默认状态。",

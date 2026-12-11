@@ -24,7 +24,7 @@
   "deleteConfirmTitle": "Ta fshini këtë status të parazgjedhur?",
   "deleteConfirmDescription": "Projektet e reja të krijuara në këtë hapësirë pune nuk do ta përfshijnë më këtë status.",
   "resetConfirmTitle": "Të rivendosen statuset e parazgjedhura?",
-  "resetConfirmDescription": "Kjo rikthen statuset e parazgjedhura të hapësirës së punës në To Do, Doing dhe Done. Projektet ekzistuese nuk preken.",
+  "resetConfirmDescription": "Kjo rikthen statuset e parazgjedhura të hapësirës së punës në parazgjedhjet e sistemit. Projektet ekzistuese nuk preken.",
   "statusCreated": "Statusi i parazgjedhur u shtua.",
   "statusUpdated": "Statusi i parazgjedhur u përditësua.",
   "statusDeleted": "Statusi i parazgjedhur u fshi.",

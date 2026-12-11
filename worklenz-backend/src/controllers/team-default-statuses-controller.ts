@@ -13,6 +13,62 @@ const HEX_COLOR_8_PATTERN = /^#[0-9a-fA-F]{8}$/;
 const MAX_STATUS_NAME_LENGTH = 50;
 const MIN_CATEGORY_ERROR = "At least one status should exist under each category.";
 
+export const SYSTEM_DEFAULT_STATUSES = [
+  {
+    id: "00000000-0000-4000-8000-000000000001",
+    name: "Backlog",
+    categoryFlag: "todo" as const,
+    color_code: "#64748b",
+    sort_order: 0,
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000002",
+    name: "To Do",
+    categoryFlag: "todo" as const,
+    color_code: "#3b82f6",
+    sort_order: 1,
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000003",
+    name: "In Progress",
+    categoryFlag: "doing" as const,
+    color_code: "#0ea5e9",
+    sort_order: 2,
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000004",
+    name: "In Review",
+    categoryFlag: "doing" as const,
+    color_code: "#8b5cf6",
+    sort_order: 3,
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000005",
+    name: "QA",
+    categoryFlag: "doing" as const,
+    color_code: "#f59e0b",
+    sort_order: 4,
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000006",
+    name: "Blocked",
+    categoryFlag: "doing" as const,
+    color_code: "#ef4444",
+    sort_order: 5,
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000007",
+    name: "Done",
+    categoryFlag: "done" as const,
+    color_code: "#10b981",
+    sort_order: 6,
+  },
+] as const;
+
+const SYSTEM_DEFAULT_ID_BY_NAME = new Map<string, string>(
+  SYSTEM_DEFAULT_STATUSES.map(status => [status.name.toLowerCase(), status.id])
+);
+
 export function normalizeStatusColorCode(input: unknown): { valid: boolean; value: string | null } {
   if (input === null || input === undefined || input === "") {
     return { valid: true, value: null };
@@ -97,27 +153,32 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
       "SELECT COUNT(*)::int AS count FROM team_default_task_statuses WHERE team_id = $1::uuid",
       [teamId]
     );
-    const idByCategory = new Map<string, string>();
+    const idBySyntheticId = new Map<string, string>();
     if ((countRes.rows[0]?.count ?? 0) === 0) {
       const inserted = await client.query(
         `
-        INSERT INTO team_default_task_statuses (team_id, name, category_id, sort_order)
+        INSERT INTO team_default_task_statuses (team_id, name, category_id, sort_order, color_code)
         VALUES
-          ($1::uuid, 'To Do', (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE LIMIT 1), 0),
-          ($1::uuid, 'Doing', (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 1),
-          ($1::uuid, 'Done', (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE LIMIT 1), 2)
+          ($1::uuid, 'Backlog', (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE LIMIT 1), 0, '#64748b'),
+          ($1::uuid, 'To Do', (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE LIMIT 1), 1, '#3b82f6'),
+          ($1::uuid, 'In Progress', (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 2, '#0ea5e9'),
+          ($1::uuid, 'In Review', (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 3, '#8b5cf6'),
+          ($1::uuid, 'QA', (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 4, '#f59e0b'),
+          ($1::uuid, 'Blocked', (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 5, '#ef4444'),
+          ($1::uuid, 'Done', (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE LIMIT 1), 6, '#10b981')
         ON CONFLICT DO NOTHING
-        RETURNING id, category_id
+        RETURNING id, name
         `,
         [teamId]
       );
       for (const row of inserted.rows ?? []) {
-        if (row.category_id && row.id) {
-          idByCategory.set(String(row.category_id).toLowerCase(), row.id);
+        const syntheticId = row.name ? SYSTEM_DEFAULT_ID_BY_NAME.get(String(row.name).toLowerCase()) : undefined;
+        if (syntheticId && row.id) {
+          idBySyntheticId.set(syntheticId, row.id);
         }
       }
     }
-    return idByCategory;
+    return idBySyntheticId;
   }
 
   private static async fetchTeamDefaultStatuses(teamId: string) {
@@ -144,30 +205,34 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
   }
 
   private static async fetchSystemDefaultStatuses() {
+    const valuesSql = SYSTEM_DEFAULT_STATUSES.map(
+      status =>
+        `('${status.id}'::uuid, '${status.name}', '${status.categoryFlag}', '${status.color_code}', ${status.sort_order})`
+    ).join(",\n          ");
+
     const q = `
-      SELECT stsc.id,
-             CASE
-               WHEN stsc.is_todo IS TRUE THEN 'To Do'
-               WHEN stsc.is_doing IS TRUE THEN 'Doing'
-               WHEN stsc.is_done IS TRUE THEN 'Done'
-             END AS name,
-             stsc.color_code,
+      WITH defaults (id, name, category_flag, color_code, sort_order) AS (
+        VALUES
+          ${valuesSql}
+      )
+      SELECT d.id,
+             d.name,
+             d.color_code,
              stsc.color_code AS category_color_code,
-             COALESCE(stsc.color_code_dark, stsc.color_code) AS color_code_dark,
-             NULL::text AS custom_color_code,
+             d.color_code AS color_code_dark,
+             d.color_code AS custom_color_code,
              stsc.name AS category_name,
              stsc.id AS category_id,
              stsc.description,
              stsc.is_done,
-             CASE
-               WHEN stsc.is_todo IS TRUE THEN 0
-               WHEN stsc.is_doing IS TRUE THEN 1
-               WHEN stsc.is_done IS TRUE THEN 2
-             END AS sort_order,
+             d.sort_order,
              TRUE AS is_default
-      FROM sys_task_status_categories stsc
-      WHERE stsc.is_todo IS TRUE OR stsc.is_doing IS TRUE OR stsc.is_done IS TRUE
-      ORDER BY stsc.index;
+      FROM defaults d
+             INNER JOIN sys_task_status_categories stsc
+               ON (d.category_flag = 'todo' AND stsc.is_todo IS TRUE)
+               OR (d.category_flag = 'doing' AND stsc.is_doing IS TRUE)
+               OR (d.category_flag = 'done' AND stsc.is_done IS TRUE)
+      ORDER BY d.sort_order;
     `;
     const result = await db.query(q);
     return result.rows;

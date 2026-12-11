@@ -24,7 +24,7 @@
   "deleteConfirmTitle": "Delete this default status?",
   "deleteConfirmDescription": "New projects created in this workspace will no longer include this status.",
   "resetConfirmTitle": "Reset to default statuses?",
-  "resetConfirmDescription": "This restores the workspace default statuses to To Do, Doing, and Done. Existing projects are not affected.",
+  "resetConfirmDescription": "This restores the workspace default statuses to the system defaults. Existing projects are not affected.",
   "statusCreated": "Default status added.",
   "statusUpdated": "Default status updated.",
   "statusDeleted": "Default status deleted.",
