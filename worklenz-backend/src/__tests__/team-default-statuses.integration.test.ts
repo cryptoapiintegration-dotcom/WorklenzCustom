@@ -119,6 +119,11 @@ integration('team_default_task_statuses PostgreSQL integration', () => {
 
   it('handles general & software projects before customization, after customization, and after reset', async () => {
     const { userId, teamId } = await createTestWorkspace();
+    const projectStatusRes = await pool.query('SELECT id FROM sys_project_statuses LIMIT 1');
+    const projectStatusId = projectStatusRes.rows[0]?.id;
+    if (!projectStatusId) {
+      throw new Error('No sys_project_statuses row found in test database');
+    }
 
     // 1. Before customization: GET is strictly read-only
     const getBeforeRes = createRes();
@@ -165,6 +170,8 @@ integration('team_default_task_statuses PostgreSQL integration', () => {
       JSON.stringify({
         name: 'General Before',
         key: 'GENB',
+        color_code: '#70a6f3',
+        status_id: projectStatusId,
         user_id: userId,
         team_id: teamId,
         project_type: 'general',
@@ -187,6 +194,8 @@ integration('team_default_task_statuses PostgreSQL integration', () => {
       JSON.stringify({
         name: 'Software Before',
         key: 'SWB',
+        color_code: '#70a6f3',
+        status_id: projectStatusId,
         user_id: userId,
         team_id: teamId,
         project_type: 'software',
@@ -269,6 +278,8 @@ integration('team_default_task_statuses PostgreSQL integration', () => {
       JSON.stringify({
         name: 'General Custom',
         key: 'GENC',
+        color_code: '#70a6f3',
+        status_id: projectStatusId,
         user_id: userId,
         team_id: teamId,
         project_type: 'general',
@@ -279,6 +290,8 @@ integration('team_default_task_statuses PostgreSQL integration', () => {
       JSON.stringify({
         name: 'Software Custom',
         key: 'SWC',
+        color_code: '#70a6f3',
+        status_id: projectStatusId,
         user_id: userId,
         team_id: teamId,
         project_type: 'software',
@@ -311,6 +324,8 @@ integration('team_default_task_statuses PostgreSQL integration', () => {
       JSON.stringify({
         name: 'Software After Reset',
         key: 'SWAR',
+        color_code: '#70a6f3',
+        status_id: projectStatusId,
         user_id: userId,
         team_id: teamId,
         project_type: 'software',
