@@ -78,7 +78,7 @@ interface SortableStatusRowProps {
   isDark: boolean;
   isSaving: boolean;
   onRename: (id: string, name: string) => Promise<void>;
-  onColorChange: (id: string, color: string) => Promise<void>;
+  onColorChange: (id: string, color: string) => Promise<boolean>;
   onCategoryChange: (id: string, categoryId: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
 }
@@ -193,7 +193,12 @@ const SortableStatusRow: React.FC<SortableStatusRowProps> = ({
           }}
           onOpenChange={open => {
             if (!open && colorRef.current !== initialColor) {
-              void onColorChange(status.id, colorRef.current);
+              void onColorChange(status.id, colorRef.current).then(ok => {
+                if (!ok) {
+                  setDraftColor(initialColor);
+                  colorRef.current = initialColor;
+                }
+              });
             }
           }}
         >
@@ -355,6 +360,11 @@ export const DefaultStatusesSettings: React.FC = () => {
             (cat): cat is IStatusCategoryItem => Boolean(cat.id)
           )
         );
+      } else {
+        setErrorMsg(
+          categoriesRes.message ||
+            tRef.current('loadError', { defaultValue: 'Failed to load workspace default statuses.' })
+        );
       }
       if (statusesRes.done) {
         setStatuses(statusesRes.body ?? []);
@@ -450,7 +460,7 @@ export const DefaultStatusesSettings: React.FC = () => {
     }
   };
 
-  const handleColorChange = async (id: string, color: string) => {
+  const handleColorChange = async (id: string, color: string): Promise<boolean> => {
     setIsSaving(true);
     try {
       const res = await teamDefaultStatusApiService.updateDefaultStatusColor(id, color);
@@ -466,13 +476,16 @@ export const DefaultStatusesSettings: React.FC = () => {
               : item
           )
         );
+        return true;
       } else {
         message.error(
           res.message || t('updateError', { defaultValue: 'Failed to update default status.' })
         );
+        return false;
       }
     } catch {
       message.error(t('updateError', { defaultValue: 'Failed to update default status.' }));
+      return false;
     } finally {
       setIsSaving(false);
     }

@@ -1,3 +1,4 @@
+import { PoolClient } from "pg";
 import { IWorkLenzRequest } from "../interfaces/worklenz-request";
 import { IWorkLenzResponse } from "../interfaces/worklenz-response";
 
@@ -56,38 +57,48 @@ export function validateStatusName(input: unknown): { valid: boolean; value: str
 }
 
 export default class TeamDefaultStatusesController extends WorklenzControllerBase {
-  private static async ensureTeamDefaultStatuses(teamId: string): Promise<void> {
+  private static async withTeamLock<T>(
+    teamId: string,
+    fn: (client: PoolClient) => Promise<T>
+  ): Promise<T> {
     const client = await db.connect();
     try {
       await client.query("BEGIN");
-      await client.query("SELECT pg_advisory_xact_lock(hashtext('team_default_task_statuses:' || $1))", [
-        teamId,
-      ]);
-
-      const countRes = await client.query(
-        "SELECT COUNT(*)::int AS count FROM team_default_task_statuses WHERE team_id = $1::uuid",
+      await client.query(
+        "SELECT pg_advisory_xact_lock(hashtext('team_default_task_statuses:' || $1))",
         [teamId]
       );
-      if ((countRes.rows[0]?.count ?? 0) === 0) {
-        await client.query(
-          `
-          INSERT INTO team_default_task_statuses (team_id, name, category_id, sort_order)
-          VALUES
-            ($1::uuid, 'To Do', (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE LIMIT 1), 0),
-            ($1::uuid, 'Doing', (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 1),
-            ($1::uuid, 'Done', (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE LIMIT 1), 2)
-          ON CONFLICT DO NOTHING
-          `,
-          [teamId]
-        );
-      }
-
+      const result = await fn(client);
       await client.query("COMMIT");
+      return result;
     } catch (error) {
       await client.query("ROLLBACK");
       throw error;
     } finally {
       client.release();
+    }
+  }
+
+  private static async ensureTeamDefaultStatusesInTx(
+    client: PoolClient,
+    teamId: string
+  ): Promise<void> {
+    const countRes = await client.query(
+      "SELECT COUNT(*)::int AS count FROM team_default_task_statuses WHERE team_id = $1::uuid",
+      [teamId]
+    );
+    if ((countRes.rows[0]?.count ?? 0) === 0) {
+      await client.query(
+        `
+        INSERT INTO team_default_task_statuses (team_id, name, category_id, sort_order)
+        VALUES
+          ($1::uuid, 'To Do', (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE LIMIT 1), 0),
+          ($1::uuid, 'Doing', (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 1),
+          ($1::uuid, 'Done', (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE LIMIT 1), 2)
+        ON CONFLICT DO NOTHING
+        `,
+        [teamId]
+      );
     }
   }
 
@@ -120,7 +131,9 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
       return res.status(400).send(new ServerResponse(false, null, "Workspace not found."));
     }
 
-    await TeamDefaultStatusesController.ensureTeamDefaultStatuses(teamId);
+    await TeamDefaultStatusesController.withTeamLock(teamId, async client => {
+      await TeamDefaultStatusesController.ensureTeamDefaultStatusesInTx(client, teamId);
+    });
     const rows = await TeamDefaultStatusesController.fetchTeamDefaultStatuses(teamId);
     return res.status(200).send(new ServerResponse(true, rows));
   }
@@ -155,49 +168,57 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
       return res.status(400).send(new ServerResponse(false, null, "Status category not found."));
     }
 
-    await TeamDefaultStatusesController.ensureTeamDefaultStatuses(teamId);
+    const outcome = await TeamDefaultStatusesController.withTeamLock(teamId, async client => {
+      await TeamDefaultStatusesController.ensureTeamDefaultStatusesInTx(client, teamId);
 
-    const dupCheck = await db.query(
-      "SELECT id FROM team_default_task_statuses WHERE team_id = $1::uuid AND LOWER(TRIM(name)) = LOWER($2) LIMIT 1",
-      [teamId, nameCheck.value]
-    );
-    if (dupCheck.rows.length > 0) {
+      const dupCheck = await client.query(
+        "SELECT id FROM team_default_task_statuses WHERE team_id = $1::uuid AND LOWER(TRIM(name)) = LOWER($2) LIMIT 1",
+        [teamId, nameCheck.value]
+      );
+      if (dupCheck.rows.length > 0) {
+        return { duplicate: true as const };
+      }
+
+      const insertResult = await client.query(
+        `
+        WITH inserted AS (
+          INSERT INTO team_default_task_statuses (team_id, name, category_id, sort_order, color_code)
+          VALUES (
+            $1::uuid,
+            $2,
+            $3::uuid,
+            COALESCE((SELECT MAX(sort_order) + 1 FROM team_default_task_statuses WHERE team_id = $1::uuid), 0),
+            $4
+          )
+          RETURNING *
+        )
+        SELECT i.id,
+               i.name,
+               COALESCE(i.color_code, stsc.color_code) AS color_code,
+               stsc.color_code AS category_color_code,
+               COALESCE(i.color_code, stsc.color_code_dark, stsc.color_code) AS color_code_dark,
+               i.color_code AS custom_color_code,
+               stsc.name AS category_name,
+               i.category_id,
+               stsc.description,
+               stsc.is_done,
+               i.sort_order
+        FROM inserted i
+               INNER JOIN sys_task_status_categories stsc ON i.category_id = stsc.id;
+        `,
+        [teamId, nameCheck.value, categoryId, colorCheck.value]
+      );
+
+      return { duplicate: false as const, row: insertResult.rows[0] };
+    });
+
+    if (outcome.duplicate) {
       return res
         .status(200)
         .send(new ServerResponse(false, null, "A status with this name already exists."));
     }
 
-    const insertResult = await db.query(
-      `
-      WITH inserted AS (
-        INSERT INTO team_default_task_statuses (team_id, name, category_id, sort_order, color_code)
-        VALUES (
-          $1::uuid,
-          $2,
-          $3::uuid,
-          COALESCE((SELECT MAX(sort_order) + 1 FROM team_default_task_statuses WHERE team_id = $1::uuid), 0),
-          $4
-        )
-        RETURNING *
-      )
-      SELECT i.id,
-             i.name,
-             COALESCE(i.color_code, stsc.color_code) AS color_code,
-             stsc.color_code AS category_color_code,
-             COALESCE(i.color_code, stsc.color_code_dark, stsc.color_code) AS color_code_dark,
-             i.color_code AS custom_color_code,
-             stsc.name AS category_name,
-             i.category_id,
-             stsc.description,
-             stsc.is_done,
-             i.sort_order
-      FROM inserted i
-             INNER JOIN sys_task_status_categories stsc ON i.category_id = stsc.id;
-      `,
-      [teamId, nameCheck.value, categoryId, colorCheck.value]
-    );
-
-    return res.status(200).send(new ServerResponse(true, insertResult.rows[0]));
+    return res.status(200).send(new ServerResponse(true, outcome.row));
   }
 
   @HandleExceptions()
@@ -312,50 +333,61 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
       return res.status(400).send(new ServerResponse(false, null, "Status category not found."));
     }
 
-    const currentRes = await db.query(
-      "SELECT category_id FROM team_default_task_statuses WHERE id = $1::uuid AND team_id = $2::uuid LIMIT 1",
-      [statusId, teamId]
-    );
-    if (currentRes.rows.length === 0) {
+    const outcome = await TeamDefaultStatusesController.withTeamLock(teamId, async client => {
+      const currentRes = await client.query(
+        "SELECT category_id FROM team_default_task_statuses WHERE id = $1::uuid AND team_id = $2::uuid LIMIT 1",
+        [statusId, teamId]
+      );
+      if (currentRes.rows.length === 0) {
+        return { status: "not_found" as const };
+      }
+
+      const currentCategoryId = currentRes.rows[0].category_id;
+      if (currentCategoryId !== categoryId) {
+        const countRes = await client.query(
+          "SELECT COUNT(*)::int AS count FROM team_default_task_statuses WHERE team_id = $1::uuid AND category_id = $2::uuid",
+          [teamId, currentCategoryId]
+        );
+        if ((countRes.rows[0]?.count ?? 0) < 2) {
+          return { status: "min_category" as const };
+        }
+      }
+
+      const result = await client.query(
+        `
+        UPDATE team_default_task_statuses
+        SET category_id = $3::uuid,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = $1::uuid
+          AND team_id = $2::uuid
+        RETURNING id,
+                  name,
+                  category_id,
+                  (SELECT COALESCE(s.color_code, c.color_code)
+                   FROM team_default_task_statuses s
+                          INNER JOIN sys_task_status_categories c ON c.id = s.category_id
+                   WHERE s.id = team_default_task_statuses.id) AS color_code,
+                  (SELECT COALESCE(s.color_code, c.color_code_dark, c.color_code)
+                   FROM team_default_task_statuses s
+                          INNER JOIN sys_task_status_categories c ON c.id = s.category_id
+                   WHERE s.id = team_default_task_statuses.id) AS color_code_dark;
+        `,
+        [statusId, teamId, categoryId]
+      );
+
+      return { status: "ok" as const, row: result.rows[0] };
+    });
+
+    if (outcome.status === "not_found") {
       return res.status(404).send(new ServerResponse(false, null, "Status not found."));
     }
-
-    const currentCategoryId = currentRes.rows[0].category_id;
-    if (currentCategoryId !== categoryId) {
-      const countRes = await db.query(
-        "SELECT COUNT(*)::int AS count FROM team_default_task_statuses WHERE team_id = $1::uuid AND category_id = $2::uuid",
-        [teamId, currentCategoryId]
-      );
-      if ((countRes.rows[0]?.count ?? 0) < 2) {
-        return res
-          .status(200)
-          .send(new ServerResponse(false, null, MIN_CATEGORY_ERROR).withTitle("Status category update failed!"));
-      }
+    if (outcome.status === "min_category") {
+      return res
+        .status(200)
+        .send(new ServerResponse(false, null, MIN_CATEGORY_ERROR).withTitle("Status category update failed!"));
     }
 
-    const result = await db.query(
-      `
-      UPDATE team_default_task_statuses
-      SET category_id = $3::uuid,
-          updated_at = CURRENT_TIMESTAMP
-      WHERE id = $1::uuid
-        AND team_id = $2::uuid
-      RETURNING id,
-                name,
-                category_id,
-                (SELECT COALESCE(s.color_code, c.color_code)
-                 FROM team_default_task_statuses s
-                        INNER JOIN sys_task_status_categories c ON c.id = s.category_id
-                 WHERE s.id = team_default_task_statuses.id) AS color_code,
-                (SELECT COALESCE(s.color_code, c.color_code_dark, c.color_code)
-                 FROM team_default_task_statuses s
-                        INNER JOIN sys_task_status_categories c ON c.id = s.category_id
-                 WHERE s.id = team_default_task_statuses.id) AS color_code_dark;
-      `,
-      [statusId, teamId, categoryId]
-    );
-
-    return res.status(200).send(new ServerResponse(true, result.rows[0]));
+    return res.status(200).send(new ServerResponse(true, outcome.row));
   }
 
   @HandleExceptions()
@@ -417,27 +449,37 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
       return res.status(400).send(new ServerResponse(false, null, "Invalid request."));
     }
 
-    const currentRes = await db.query(
-      "SELECT category_id FROM team_default_task_statuses WHERE id = $1::uuid AND team_id = $2::uuid LIMIT 1",
-      [statusId, teamId]
-    );
-    if (currentRes.rows.length === 0) {
+    const outcome = await TeamDefaultStatusesController.withTeamLock(teamId, async client => {
+      const currentRes = await client.query(
+        "SELECT category_id FROM team_default_task_statuses WHERE id = $1::uuid AND team_id = $2::uuid LIMIT 1",
+        [statusId, teamId]
+      );
+      if (currentRes.rows.length === 0) {
+        return { status: "not_found" as const };
+      }
+
+      const categoryId = currentRes.rows[0].category_id;
+      const countRes = await client.query(
+        "SELECT COUNT(*)::int AS count FROM team_default_task_statuses WHERE team_id = $1::uuid AND category_id = $2::uuid",
+        [teamId, categoryId]
+      );
+      if ((countRes.rows[0]?.count ?? 0) < 2) {
+        return { status: "min_category" as const };
+      }
+
+      await client.query(
+        "DELETE FROM team_default_task_statuses WHERE id = $1::uuid AND team_id = $2::uuid",
+        [statusId, teamId]
+      );
+      return { status: "ok" as const };
+    });
+
+    if (outcome.status === "not_found") {
       return res.status(404).send(new ServerResponse(false, null, "Status not found."));
     }
-
-    const categoryId = currentRes.rows[0].category_id;
-    const countRes = await db.query(
-      "SELECT COUNT(*)::int AS count FROM team_default_task_statuses WHERE team_id = $1::uuid AND category_id = $2::uuid",
-      [teamId, categoryId]
-    );
-    if ((countRes.rows[0]?.count ?? 0) < 2) {
+    if (outcome.status === "min_category") {
       return res.status(200).send(new ServerResponse(false, null, MIN_CATEGORY_ERROR));
     }
-
-    await db.query(
-      "DELETE FROM team_default_task_statuses WHERE id = $1::uuid AND team_id = $2::uuid",
-      [statusId, teamId]
-    );
 
     return res.status(200).send(new ServerResponse(true, { id: statusId }));
   }
@@ -449,12 +491,7 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
       return res.status(400).send(new ServerResponse(false, null, "Workspace not found."));
     }
 
-    const client = await db.connect();
-    try {
-      await client.query("BEGIN");
-      await client.query("SELECT pg_advisory_xact_lock(hashtext('team_default_task_statuses:' || $1))", [
-        teamId,
-      ]);
+    await TeamDefaultStatusesController.withTeamLock(teamId, async client => {
       await client.query("DELETE FROM team_default_task_statuses WHERE team_id = $1::uuid", [teamId]);
       await client.query(
         `
@@ -466,13 +503,7 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
         `,
         [teamId]
       );
-      await client.query("COMMIT");
-    } catch (error) {
-      await client.query("ROLLBACK");
-      throw error;
-    } finally {
-      client.release();
-    }
+    });
 
     const rows = await TeamDefaultStatusesController.fetchTeamDefaultStatuses(teamId);
     return res.status(200).send(new ServerResponse(true, rows));

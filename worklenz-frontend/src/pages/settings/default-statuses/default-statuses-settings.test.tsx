@@ -126,7 +126,7 @@ describe('DefaultStatusesSettings', () => {
     expect(await screen.findByText('In Review')).toBeInTheDocument();
   });
 
-  it('shows error alert with retry when loading fails', async () => {
+  it('shows error alert with retry when loading statuses fails', async () => {
     mocks.getDefaultStatuses.mockResolvedValue({ done: false, message: 'Server error' });
 
     render(<DefaultStatusesSettings />);
@@ -135,5 +135,16 @@ describe('DefaultStatusesSettings', () => {
       expect(screen.getByText('Unable to load default statuses')).toBeInTheDocument();
     });
     expect(screen.getByText('Retry')).toBeInTheDocument();
+  });
+
+  it('shows error alert with retry when loading categories fails', async () => {
+    mocks.getStatusCategories.mockResolvedValue({ done: false, message: 'Category load failed' });
+
+    render(<DefaultStatusesSettings />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Unable to load default statuses')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Category load failed')).toBeInTheDocument();
   });
 });

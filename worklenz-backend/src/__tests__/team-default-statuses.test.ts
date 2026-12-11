@@ -105,14 +105,13 @@ describe('TeamDefaultStatusesController & helpers', () => {
 
   describe('create', () => {
     it('prevents duplicate status names in the same workspace', async () => {
-      db.query
-        .mockResolvedValueOnce({ rows: [{ id: CAT_TODO }] }) // category exists
-        .mockResolvedValueOnce({ rows: [{ id: STATUS_ID }] }); // duplicate check
+      db.query.mockResolvedValueOnce({ rows: [{ id: CAT_TODO }] }); // category exists
       mockClient.query
-        .mockResolvedValueOnce({ rows: [] })
-        .mockResolvedValueOnce({ rows: [] })
-        .mockResolvedValueOnce({ rows: [{ count: 3 }] })
-        .mockResolvedValueOnce({ rows: [] });
+        .mockResolvedValueOnce({ rows: [] }) // BEGIN
+        .mockResolvedValueOnce({ rows: [] }) // advisory lock
+        .mockResolvedValueOnce({ rows: [{ count: 3 }] }) // ensure count
+        .mockResolvedValueOnce({ rows: [{ id: STATUS_ID }] }) // duplicate check
+        .mockResolvedValueOnce({ rows: [] }); // COMMIT
 
       const res = createRes();
       await TeamDefaultStatusesController.create(
@@ -123,6 +122,10 @@ describe('TeamDefaultStatusesController & helpers', () => {
         res as any
       );
 
+      expect(mockClient.query).toHaveBeenCalledWith(
+        expect.stringContaining('pg_advisory_xact_lock'),
+        [TEAM_ID]
+      );
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.send).toHaveBeenCalledWith(
         expect.objectContaining({ done: false, message: 'A status with this name already exists.' })
@@ -136,15 +139,14 @@ describe('TeamDefaultStatusesController & helpers', () => {
         category_id: CAT_DOING,
         color_code: '#3b82f6',
       };
-      db.query
-        .mockResolvedValueOnce({ rows: [{ id: CAT_DOING }] }) // category exists
-        .mockResolvedValueOnce({ rows: [] }) // no duplicate
-        .mockResolvedValueOnce({ rows: [created] }); // insert
+      db.query.mockResolvedValueOnce({ rows: [{ id: CAT_DOING }] }); // category exists
       mockClient.query
-        .mockResolvedValueOnce({ rows: [] })
-        .mockResolvedValueOnce({ rows: [] })
-        .mockResolvedValueOnce({ rows: [{ count: 3 }] })
-        .mockResolvedValueOnce({ rows: [] });
+        .mockResolvedValueOnce({ rows: [] }) // BEGIN
+        .mockResolvedValueOnce({ rows: [] }) // advisory lock
+        .mockResolvedValueOnce({ rows: [{ count: 3 }] }) // ensure count
+        .mockResolvedValueOnce({ rows: [] }) // no duplicate
+        .mockResolvedValueOnce({ rows: [created] }) // insert
+        .mockResolvedValueOnce({ rows: [] }); // COMMIT
 
       const res = createRes();
       await TeamDefaultStatusesController.create(
@@ -164,10 +166,13 @@ describe('TeamDefaultStatusesController & helpers', () => {
 
   describe('updateCategory & deleteById guards', () => {
     it('blocks moving the last status out of a category', async () => {
-      db.query
-        .mockResolvedValueOnce({ rows: [{ id: CAT_DOING }] }) // target category exists
+      db.query.mockResolvedValueOnce({ rows: [{ id: CAT_DOING }] }); // target category exists
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // BEGIN
+        .mockResolvedValueOnce({ rows: [] }) // advisory lock
         .mockResolvedValueOnce({ rows: [{ category_id: CAT_TODO }] }) // current status
-        .mockResolvedValueOnce({ rows: [{ count: 1 }] }); // only 1 in source category
+        .mockResolvedValueOnce({ rows: [{ count: 1 }] }) // only 1 in source category
+        .mockResolvedValueOnce({ rows: [] }); // COMMIT
 
       const res = createRes();
       await TeamDefaultStatusesController.updateCategory(
@@ -179,6 +184,10 @@ describe('TeamDefaultStatusesController & helpers', () => {
         res as any
       );
 
+      expect(mockClient.query).toHaveBeenCalledWith(
+        expect.stringContaining('pg_advisory_xact_lock'),
+        [TEAM_ID]
+      );
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.send).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -189,9 +198,12 @@ describe('TeamDefaultStatusesController & helpers', () => {
     });
 
     it('blocks deleting the last status in a category', async () => {
-      db.query
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // BEGIN
+        .mockResolvedValueOnce({ rows: [] }) // advisory lock
         .mockResolvedValueOnce({ rows: [{ category_id: CAT_TODO }] })
-        .mockResolvedValueOnce({ rows: [{ count: 1 }] });
+        .mockResolvedValueOnce({ rows: [{ count: 1 }] })
+        .mockResolvedValueOnce({ rows: [] }); // COMMIT
 
       const res = createRes();
       await TeamDefaultStatusesController.deleteById(
@@ -202,6 +214,10 @@ describe('TeamDefaultStatusesController & helpers', () => {
         res as any
       );
 
+      expect(mockClient.query).toHaveBeenCalledWith(
+        expect.stringContaining('pg_advisory_xact_lock'),
+        [TEAM_ID]
+      );
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.send).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -212,10 +228,13 @@ describe('TeamDefaultStatusesController & helpers', () => {
     });
 
     it('deletes a status when another status remains in the same category', async () => {
-      db.query
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // BEGIN
+        .mockResolvedValueOnce({ rows: [] }) // advisory lock
         .mockResolvedValueOnce({ rows: [{ category_id: CAT_TODO }] })
         .mockResolvedValueOnce({ rows: [{ count: 2 }] })
-        .mockResolvedValueOnce({ rows: [] });
+        .mockResolvedValueOnce({ rows: [] }) // DELETE
+        .mockResolvedValueOnce({ rows: [] }); // COMMIT
 
       const res = createRes();
       await TeamDefaultStatusesController.deleteById(

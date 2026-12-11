@@ -2,7 +2,7 @@
 
 /**
  * Migration: Add workspace-level default task statuses (`team_default_task_statuses`)
- * and update `create_project` / `complete_account_setup` to copy them when configured,
+ * and update `create_project` to copy them when configured,
  * falling back to system defaults when no workspace statuses are defined.
  */
 
