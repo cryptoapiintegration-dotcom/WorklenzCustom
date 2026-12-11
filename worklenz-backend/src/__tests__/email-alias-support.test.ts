@@ -445,7 +445,7 @@ describe("email alias '+' support", () => {
   });
 
   describe("email validators whitespace trimming and normalization", () => {
-    it("projectMemberInviteValidator trims and lowercases email and rejects non-strings", () => {
+    it("projectMemberInviteValidator trims and lowercases email and rejects non-strings, whitespace-only, and invalid strings", () => {
       const next = jest.fn();
       const req = createMockRequest({
         body: { project_id: "proj-1", email: "  User+AI1@Domain.com  " },
@@ -456,15 +456,17 @@ describe("email alias '+' support", () => {
       expect(next).toHaveBeenCalledTimes(1);
       expect(req.body.email).toBe("user+ai1@domain.com");
 
-      const badReq = createMockRequest({ body: { project_id: "proj-1", email: 123 } });
-      const badRes = createMockResponse();
-      const badNext = jest.fn();
-      projectMemberInviteValidator(badReq, badRes, badNext);
-      expect(badNext).not.toHaveBeenCalled();
-      expect(badRes.status).toHaveBeenCalledWith(400);
+      for (const invalidEmail of [123, "   ", "not-an-email"]) {
+        const badReq = createMockRequest({ body: { project_id: "proj-1", email: invalidEmail } });
+        const badRes = createMockResponse();
+        const badNext = jest.fn();
+        projectMemberInviteValidator(badReq, badRes, badNext);
+        expect(badNext).not.toHaveBeenCalled();
+        expect(badRes.status).toHaveBeenCalledWith(400);
+      }
     });
 
-    it("signUpValidator trims and lowercases email and rejects whitespace-only/non-string emails", () => {
+    it("signUpValidator trims and lowercases email and rejects non-string, whitespace-only, and invalid emails", () => {
       const next = jest.fn();
       const req = createMockRequest({
         body: { name: "Alice", email: "  User+AI1@Domain.com  ", team_name: "Team" },
@@ -475,15 +477,17 @@ describe("email alias '+' support", () => {
       expect(next).toHaveBeenCalledTimes(1);
       expect(req.body.email).toBe("user+ai1@domain.com");
 
-      const badReq = createMockRequest({ body: { name: "Alice", email: "   " } });
-      const badRes = createMockResponse();
-      const badNext = jest.fn();
-      signUpValidator(badReq, badRes, badNext);
-      expect(badNext).not.toHaveBeenCalled();
-      expect(badRes.send).toHaveBeenCalledWith(expect.objectContaining({ done: false }));
+      for (const invalidEmail of [123, "   ", "not-an-email"]) {
+        const badReq = createMockRequest({ body: { name: "Alice", email: invalidEmail } });
+        const badRes = createMockResponse();
+        const badNext = jest.fn();
+        signUpValidator(badReq, badRes, badNext);
+        expect(badNext).not.toHaveBeenCalled();
+        expect(badRes.send).toHaveBeenCalledWith(expect.objectContaining({ done: false }));
+      }
     });
 
-    it("resetEmailValidator trims and lowercases email and rejects whitespace-only/non-string emails", () => {
+    it("resetEmailValidator trims and lowercases email and rejects non-string, whitespace-only, and invalid emails", () => {
       const next = jest.fn();
       const req = createMockRequest({
         body: { email: "  User+AI1@Domain.com  " },
@@ -494,12 +498,14 @@ describe("email alias '+' support", () => {
       expect(next).toHaveBeenCalledTimes(1);
       expect(req.body.email).toBe("user+ai1@domain.com");
 
-      const badReq = createMockRequest({ body: { email: { bad: true } } });
-      const badRes = createMockResponse();
-      const badNext = jest.fn();
-      resetEmailValidator(badReq, badRes, badNext);
-      expect(badNext).not.toHaveBeenCalled();
-      expect(badRes.send).toHaveBeenCalledWith(expect.objectContaining({ done: false }));
+      for (const invalidEmail of [{ bad: true }, "   ", "not-an-email"]) {
+        const badReq = createMockRequest({ body: { email: invalidEmail } });
+        const badRes = createMockResponse();
+        const badNext = jest.fn();
+        resetEmailValidator(badReq, badRes, badNext);
+        expect(badNext).not.toHaveBeenCalled();
+        expect(badRes.send).toHaveBeenCalledWith(expect.objectContaining({ done: false }));
+      }
     });
 
     it("setupValidator trims and lowercases team_members emails and rejects invalid/non-string entries", () => {
@@ -517,18 +523,20 @@ describe("email alias '+' support", () => {
       expect(next).toHaveBeenCalledTimes(1);
       expect(req.body.team_members).toEqual(["user+ai1@domain.com"]);
 
-      const badReq = createMockRequest({
-        body: {
-          team_name: "Team",
-          project_name: "Project",
-          team_members: [123],
-        },
-      });
-      const badRes = createMockResponse();
-      const badNext = jest.fn();
-      setupValidator(badReq, badRes, badNext);
-      expect(badNext).not.toHaveBeenCalled();
-      expect(badRes.send).toHaveBeenCalledWith(expect.objectContaining({ done: false }));
+      for (const invalidMembers of [[123], ["not-an-email"]]) {
+        const badReq = createMockRequest({
+          body: {
+            team_name: "Team",
+            project_name: "Project",
+            team_members: invalidMembers,
+          },
+        });
+        const badRes = createMockResponse();
+        const badNext = jest.fn();
+        setupValidator(badReq, badRes, badNext);
+        expect(badNext).not.toHaveBeenCalled();
+        expect(badRes.send).toHaveBeenCalledWith(expect.objectContaining({ done: false }));
+      }
     });
   });
 });
