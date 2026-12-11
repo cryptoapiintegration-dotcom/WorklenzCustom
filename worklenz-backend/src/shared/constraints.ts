@@ -46,6 +46,8 @@ export const DB_CONSTRAINS: { [x: string]: string | null } = {
     "Option name already exists. Use a different name.",
   project_categories_name_team_id_uindex:
     "Category already exists. Use a different name",
+  team_default_task_statuses_team_name_uindex:
+    "A status with this name already exists.",
   // Status already exists. Please choose a different name.
 
   // Keys

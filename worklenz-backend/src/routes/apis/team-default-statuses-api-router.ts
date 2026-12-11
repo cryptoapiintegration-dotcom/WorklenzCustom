@@ -9,6 +9,7 @@ const teamDefaultStatusesApiRouter = express.Router();
 
 teamDefaultStatusesApiRouter.get(
   "/",
+  teamOwnerOrAdminValidator,
   safeControllerFunction(TeamDefaultStatusesController.get)
 );
 teamDefaultStatusesApiRouter.post(

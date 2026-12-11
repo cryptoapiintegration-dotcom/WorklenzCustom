@@ -18,6 +18,7 @@ import TeamDefaultStatusesController, {
   normalizeStatusColorCode,
   validateStatusName,
 } from '../controllers/team-default-statuses-controller';
+import teamOwnerOrAdminValidator from '../middlewares/validators/team-owner-or-admin-validator';
 import teamDefaultStatusesApiRouter from '../routes/apis/team-default-statuses-api-router';
 
 const db = require('../config/db').default;
@@ -64,41 +65,54 @@ describe('TeamDefaultStatusesController & helpers', () => {
       expect(normalizeStatusColorCode('')).toEqual({ valid: true, value: null });
     });
 
-    it('normalizes 3-digit and 8-digit hex codes to #rrggbb lowercase', () => {
+    it('normalizes 3-digit and strict 8-digit hex codes to #rrggbb lowercase', () => {
       expect(normalizeStatusColorCode('#ABC')).toEqual({ valid: true, value: '#aabbcc' });
       expect(normalizeStatusColorCode('#3B82F680')).toEqual({ valid: true, value: '#3b82f6' });
     });
 
-    it('rejects invalid color strings', () => {
+    it('rejects invalid color strings including non-8-char alpha and malformed hex', () => {
       expect(normalizeStatusColorCode('red')).toEqual({ valid: false, value: null });
       expect(normalizeStatusColorCode('#12345')).toEqual({ valid: false, value: null });
+      expect(normalizeStatusColorCode('#1234567')).toEqual({ valid: false, value: null });
+      expect(normalizeStatusColorCode('#123456789')).toEqual({ valid: false, value: null });
+      expect(normalizeStatusColorCode('#123456zz')).toEqual({ valid: false, value: null });
+      expect(normalizeStatusColorCode('#gggggggg')).toEqual({ valid: false, value: null });
     });
   });
 
-  describe('get', () => {
-    it('seeds default statuses when workspace has none and returns ordered rows', async () => {
-      mockClient.query
-        .mockResolvedValueOnce({ rows: [] }) // BEGIN
-        .mockResolvedValueOnce({ rows: [] }) // advisory lock
-        .mockResolvedValueOnce({ rows: [{ count: 0 }] }) // count
-        .mockResolvedValueOnce({ rows: [] }) // insert defaults
-        .mockResolvedValueOnce({ rows: [] }); // COMMIT
-
-      const expectedRows = [
-        { id: STATUS_ID, name: 'To Do', category_id: CAT_TODO, color_code: '#a9a9a9' },
+  describe('get (strictly read-only)', () => {
+    it('returns computed system defaults without writing to DB when workspace has no custom rows', async () => {
+      const fallbackRows = [
+        { id: CAT_TODO, name: 'To Do', category_id: CAT_TODO, color_code: '#a9a9a9', is_default: true },
       ];
-      db.query.mockResolvedValueOnce({ rows: expectedRows });
+      db.query
+        .mockResolvedValueOnce({ rows: [] }) // fetchTeamDefaultStatuses
+        .mockResolvedValueOnce({ rows: fallbackRows }); // fetchSystemDefaultStatuses
 
       const res = createRes();
       await TeamDefaultStatusesController.get({ user: { team_id: TEAM_ID } } as any, res as any);
 
-      expect(mockClient.query).toHaveBeenCalledWith(
-        expect.stringContaining('INSERT INTO team_default_task_statuses'),
-        [TEAM_ID]
-      );
+      expect(db.connect).not.toHaveBeenCalled();
+      expect(mockClient.query).not.toHaveBeenCalled();
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.send).toHaveBeenCalledWith(
-        expect.objectContaining({ done: true, body: expectedRows })
+        expect.objectContaining({ done: true, body: fallbackRows })
+      );
+    });
+
+    it('returns existing workspace default statuses when present', async () => {
+      const existingRows = [
+        { id: STATUS_ID, name: 'Backlog', category_id: CAT_TODO, color_code: '#a9a9a9', is_default: false },
+      ];
+      db.query.mockResolvedValueOnce({ rows: existingRows });
+
+      const res = createRes();
+      await TeamDefaultStatusesController.get({ user: { team_id: TEAM_ID } } as any, res as any);
+
+      expect(db.connect).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.send).toHaveBeenCalledWith(
+        expect.objectContaining({ done: true, body: existingRows })
       );
     });
   });
@@ -164,12 +178,136 @@ describe('TeamDefaultStatusesController & helpers', () => {
     });
   });
 
+  describe('updateName', () => {
+    it('updates status name inside team lock using CTE RETURNING', async () => {
+      const updated = { id: STATUS_ID, name: 'Ready', category_id: CAT_TODO, color_code: '#a9a9a9', color_code_dark: '#888888' };
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // BEGIN
+        .mockResolvedValueOnce({ rows: [] }) // advisory lock
+        .mockResolvedValueOnce({ rows: [{ count: 3 }] }) // ensure count
+        .mockResolvedValueOnce({ rows: [] }) // no duplicate
+        .mockResolvedValueOnce({ rows: [updated] }) // CTE update
+        .mockResolvedValueOnce({ rows: [] }); // COMMIT
+
+      const res = createRes();
+      await TeamDefaultStatusesController.updateName(
+        {
+          user: { team_id: TEAM_ID },
+          params: { id: STATUS_ID },
+          body: { name: '  Ready  ' },
+        } as any,
+        res as any
+      );
+
+      expect(mockClient.query).toHaveBeenCalledWith(
+        expect.stringContaining('pg_advisory_xact_lock'),
+        [TEAM_ID]
+      );
+      expect(mockClient.query).toHaveBeenCalledWith(
+        expect.stringContaining('WITH updated AS'),
+        [STATUS_ID, TEAM_ID, 'Ready']
+      );
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.send).toHaveBeenCalledWith(expect.objectContaining({ done: true, body: updated }));
+    });
+
+    it('rejects duplicate names on rename', async () => {
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // BEGIN
+        .mockResolvedValueOnce({ rows: [] }) // advisory lock
+        .mockResolvedValueOnce({ rows: [{ count: 3 }] }) // ensure count
+        .mockResolvedValueOnce({ rows: [{ id: STATUS_ID_2 }] }) // duplicate found
+        .mockResolvedValueOnce({ rows: [] }); // COMMIT
+
+      const res = createRes();
+      await TeamDefaultStatusesController.updateName(
+        {
+          user: { team_id: TEAM_ID },
+          params: { id: STATUS_ID },
+          body: { name: 'Doing' },
+        } as any,
+        res as any
+      );
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.send).toHaveBeenCalledWith(
+        expect.objectContaining({ done: false, message: 'A status with this name already exists.' })
+      );
+    });
+
+    it('returns 404 when status does not exist', async () => {
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // BEGIN
+        .mockResolvedValueOnce({ rows: [] }) // advisory lock
+        .mockResolvedValueOnce({ rows: [{ count: 3 }] }) // ensure count
+        .mockResolvedValueOnce({ rows: [] }) // no duplicate
+        .mockResolvedValueOnce({ rows: [] }) // update returns 0 rows
+        .mockResolvedValueOnce({ rows: [] }); // COMMIT
+
+      const res = createRes();
+      await TeamDefaultStatusesController.updateName(
+        {
+          user: { team_id: TEAM_ID },
+          params: { id: STATUS_ID },
+          body: { name: 'Ready' },
+        } as any,
+        res as any
+      );
+
+      expect(res.status).toHaveBeenCalledWith(404);
+    });
+  });
+
+  describe('updateColor', () => {
+    it('rejects invalid hex color codes with 400', async () => {
+      const res = createRes();
+      await TeamDefaultStatusesController.updateColor(
+        {
+          user: { team_id: TEAM_ID },
+          params: { id: STATUS_ID },
+          body: { color_code: '#123456zz' },
+        } as any,
+        res as any
+      );
+
+      expect(res.status).toHaveBeenCalledWith(400);
+    });
+
+    it('updates color inside team lock using CTE RETURNING', async () => {
+      const updated = { id: STATUS_ID, name: 'To Do', category_id: CAT_TODO, color_code: '#ef4444', color_code_dark: '#ef4444' };
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // BEGIN
+        .mockResolvedValueOnce({ rows: [] }) // advisory lock
+        .mockResolvedValueOnce({ rows: [{ count: 3 }] }) // ensure count
+        .mockResolvedValueOnce({ rows: [updated] }) // CTE update
+        .mockResolvedValueOnce({ rows: [] }); // COMMIT
+
+      const res = createRes();
+      await TeamDefaultStatusesController.updateColor(
+        {
+          user: { team_id: TEAM_ID },
+          params: { id: STATUS_ID },
+          body: { color_code: '#EF444480' },
+        } as any,
+        res as any
+      );
+
+      expect(mockClient.query).toHaveBeenCalledWith(
+        expect.stringContaining('WITH updated AS'),
+        [STATUS_ID, TEAM_ID, '#ef4444']
+      );
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.send).toHaveBeenCalledWith(expect.objectContaining({ done: true, body: updated }));
+    });
+  });
+
   describe('updateCategory & deleteById guards', () => {
     it('blocks moving the last status out of a category', async () => {
       db.query.mockResolvedValueOnce({ rows: [{ id: CAT_DOING }] }); // target category exists
       mockClient.query
         .mockResolvedValueOnce({ rows: [] }) // BEGIN
         .mockResolvedValueOnce({ rows: [] }) // advisory lock
+        .mockResolvedValueOnce({ rows: [{ count: 3 }] }) // ensure count
         .mockResolvedValueOnce({ rows: [{ category_id: CAT_TODO }] }) // current status
         .mockResolvedValueOnce({ rows: [{ count: 1 }] }) // only 1 in source category
         .mockResolvedValueOnce({ rows: [] }); // COMMIT
@@ -197,10 +335,41 @@ describe('TeamDefaultStatusesController & helpers', () => {
       );
     });
 
+    it('updates category using CTE RETURNING when source category has >= 2 statuses', async () => {
+      const updated = { id: STATUS_ID, name: 'Ready', category_id: CAT_DOING, color_code: '#3b82f6', color_code_dark: '#60a5fa' };
+      db.query.mockResolvedValueOnce({ rows: [{ id: CAT_DOING }] }); // target category exists
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // BEGIN
+        .mockResolvedValueOnce({ rows: [] }) // advisory lock
+        .mockResolvedValueOnce({ rows: [{ count: 4 }] }) // ensure count
+        .mockResolvedValueOnce({ rows: [{ category_id: CAT_TODO }] }) // current status
+        .mockResolvedValueOnce({ rows: [{ count: 2 }] }) // 2 in source category
+        .mockResolvedValueOnce({ rows: [updated] }) // CTE update
+        .mockResolvedValueOnce({ rows: [] }); // COMMIT
+
+      const res = createRes();
+      await TeamDefaultStatusesController.updateCategory(
+        {
+          user: { team_id: TEAM_ID },
+          params: { id: STATUS_ID },
+          body: { category_id: CAT_DOING },
+        } as any,
+        res as any
+      );
+
+      expect(mockClient.query).toHaveBeenCalledWith(
+        expect.stringContaining('WITH updated AS'),
+        [STATUS_ID, TEAM_ID, CAT_DOING]
+      );
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.send).toHaveBeenCalledWith(expect.objectContaining({ done: true, body: updated }));
+    });
+
     it('blocks deleting the last status in a category', async () => {
       mockClient.query
         .mockResolvedValueOnce({ rows: [] }) // BEGIN
         .mockResolvedValueOnce({ rows: [] }) // advisory lock
+        .mockResolvedValueOnce({ rows: [{ count: 3 }] }) // ensure count
         .mockResolvedValueOnce({ rows: [{ category_id: CAT_TODO }] })
         .mockResolvedValueOnce({ rows: [{ count: 1 }] })
         .mockResolvedValueOnce({ rows: [] }); // COMMIT
@@ -231,6 +400,7 @@ describe('TeamDefaultStatusesController & helpers', () => {
       mockClient.query
         .mockResolvedValueOnce({ rows: [] }) // BEGIN
         .mockResolvedValueOnce({ rows: [] }) // advisory lock
+        .mockResolvedValueOnce({ rows: [{ count: 4 }] }) // ensure count
         .mockResolvedValueOnce({ rows: [{ category_id: CAT_TODO }] })
         .mockResolvedValueOnce({ rows: [{ count: 2 }] })
         .mockResolvedValueOnce({ rows: [] }) // DELETE
@@ -266,8 +436,14 @@ describe('TeamDefaultStatusesController & helpers', () => {
       expect(res.status).toHaveBeenCalledWith(400);
     });
 
-    it('updates sort_order atomically for valid status order', async () => {
-      db.query.mockResolvedValueOnce({ rows: [{ updated_count: 2 }] });
+    it('updates sort_order atomically inside team lock for valid status order', async () => {
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // BEGIN
+        .mockResolvedValueOnce({ rows: [] }) // advisory lock
+        .mockResolvedValueOnce({ rows: [{ count: 3 }] }) // ensure count
+        .mockResolvedValueOnce({ rows: [{ updated_count: 2 }] }) // updateOrder query
+        .mockResolvedValueOnce({ rows: [] }); // COMMIT
+
       const res = createRes();
       await TeamDefaultStatusesController.updateOrder(
         {
@@ -277,6 +453,10 @@ describe('TeamDefaultStatusesController & helpers', () => {
         res as any
       );
 
+      expect(mockClient.query).toHaveBeenCalledWith(
+        expect.stringContaining('pg_advisory_xact_lock'),
+        [TEAM_ID]
+      );
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.send).toHaveBeenCalledWith(
         expect.objectContaining({ done: true, body: { updated_count: 2 } })
@@ -285,11 +465,11 @@ describe('TeamDefaultStatusesController & helpers', () => {
   });
 
   describe('reset', () => {
-    it('restores default To Do, Doing, Done statuses', async () => {
+    it('deletes custom workspace statuses and returns computed system defaults without re-inserting', async () => {
       mockClient.query.mockResolvedValue({ rows: [] });
       const defaults = [
-        { id: STATUS_ID, name: 'To Do' },
-        { id: STATUS_ID_2, name: 'Doing' },
+        { id: CAT_TODO, name: 'To Do', is_default: true },
+        { id: CAT_DOING, name: 'Doing', is_default: true },
       ];
       db.query.mockResolvedValueOnce({ rows: defaults });
 
@@ -300,6 +480,10 @@ describe('TeamDefaultStatusesController & helpers', () => {
         'DELETE FROM team_default_task_statuses WHERE team_id = $1::uuid',
         [TEAM_ID]
       );
+      expect(mockClient.query).not.toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO team_default_task_statuses'),
+        expect.anything()
+      );
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.send).toHaveBeenCalledWith(
         expect.objectContaining({ done: true, body: defaults })
@@ -308,26 +492,14 @@ describe('TeamDefaultStatusesController & helpers', () => {
   });
 
   describe('router & migration safeguards', () => {
-    it('registers all expected routes on teamDefaultStatusesApiRouter', () => {
-      const routes = (teamDefaultStatusesApiRouter as any).stack
-        .filter((layer: any) => layer.route)
-        .map((layer: any) => ({
-          path: layer.route.path,
-          methods: Object.keys(layer.route.methods),
-        }));
+    it('protects every route including GET / with teamOwnerOrAdminValidator', () => {
+      const routeLayers = (teamDefaultStatusesApiRouter as any).stack.filter((layer: any) => layer.route);
+      expect(routeLayers.length).toBe(8);
 
-      expect(routes).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ path: '/', methods: expect.arrayContaining(['get']) }),
-          expect.objectContaining({ path: '/', methods: expect.arrayContaining(['post']) }),
-          expect.objectContaining({ path: '/reset', methods: expect.arrayContaining(['post']) }),
-          expect.objectContaining({ path: '/order', methods: expect.arrayContaining(['put']) }),
-          expect.objectContaining({ path: '/name/:id', methods: expect.arrayContaining(['put']) }),
-          expect.objectContaining({ path: '/color/:id', methods: expect.arrayContaining(['put']) }),
-          expect.objectContaining({ path: '/category/:id', methods: expect.arrayContaining(['put']) }),
-          expect.objectContaining({ path: '/:id', methods: expect.arrayContaining(['delete']) }),
-        ])
-      );
+      for (const layer of routeLayers) {
+        const handles = layer.route.stack.map((s: any) => s.handle);
+        expect(handles).toContain(teamOwnerOrAdminValidator);
+      }
     });
 
     it('migration updates create_project to copy team_default_task_statuses with fallback', () => {
