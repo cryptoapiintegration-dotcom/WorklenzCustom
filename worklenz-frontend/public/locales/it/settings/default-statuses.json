@@ -24,7 +24,7 @@
   "deleteConfirmTitle": "Eliminare questo stato predefinito?",
   "deleteConfirmDescription": "I nuovi progetti creati in questo spazio di lavoro non includeranno più questo stato.",
   "resetConfirmTitle": "Ripristinare gli stati predefiniti?",
-  "resetConfirmDescription": "Questo ripristina gli stati predefiniti su To Do, Doing e Done. I progetti esistenti non sono interessati.",
+  "resetConfirmDescription": "Questo ripristina gli stati predefiniti dell'area di lavoro ai valori predefiniti di sistema. I progetti esistenti non sono interessati.",
   "statusCreated": "Stato predefinito aggiunto.",
   "statusUpdated": "Stato predefinito aggiornato.",
   "statusDeleted": "Stato predefinito eliminato.",

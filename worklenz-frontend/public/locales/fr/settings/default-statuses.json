@@ -24,7 +24,7 @@
   "deleteConfirmTitle": "Supprimer ce statut par défaut ?",
   "deleteConfirmDescription": "Les nouveaux projets créés dans cet espace de travail n'incluront plus ce statut.",
   "resetConfirmTitle": "Réinitialiser aux statuts par défaut ?",
-  "resetConfirmDescription": "Cela restaure les statuts par défaut sur To Do, Doing et Done. Les projets existants ne sont pas affectés.",
+  "resetConfirmDescription": "Cela restaure les statuts par défaut de l'espace de travail aux valeurs par défaut du système. Les projets existants ne sont pas affectés.",
   "statusCreated": "Statut par défaut ajouté.",
   "statusUpdated": "Statut par défaut mis à jour.",
   "statusDeleted": "Statut par défaut supprimé.",

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { Modal } from '@/shared/antd-imports';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DefaultStatusesSettings } from './default-statuses-settings';
 
@@ -116,6 +117,7 @@ const DEFAULT_STATUSES = [
 
 describe('DefaultStatusesSettings', () => {
   beforeEach(() => {
+    Modal.destroyAll();
     vi.clearAllMocks();
     mocks.pinButtonProps.length = 0;
     mocks.dragEndHandlers.length = 0;
@@ -345,6 +347,43 @@ describe('DefaultStatusesSettings', () => {
     await waitFor(() => {
       expect(mocks.resetDefaultStatuses).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('renders all 7 WorklenzCustom default statuses and shows updated reset confirmation text', async () => {
+    const sevenStatuses = [
+      { id: '00000000-0000-4000-8000-000000000001', name: 'Backlog', category_id: 'cat-todo', color_code: '#64748b', sort_order: 0, is_default: true },
+      { id: '00000000-0000-4000-8000-000000000002', name: 'To Do', category_id: 'cat-todo', color_code: '#3b82f6', sort_order: 1, is_default: true },
+      { id: '00000000-0000-4000-8000-000000000003', name: 'In Progress', category_id: 'cat-doing', color_code: '#0ea5e9', sort_order: 2, is_default: true },
+      { id: '00000000-0000-4000-8000-000000000004', name: 'In Review', category_id: 'cat-doing', color_code: '#8b5cf6', sort_order: 3, is_default: true },
+      { id: '00000000-0000-4000-8000-000000000005', name: 'QA', category_id: 'cat-doing', color_code: '#f59e0b', sort_order: 4, is_default: true },
+      { id: '00000000-0000-4000-8000-000000000006', name: 'Blocked', category_id: 'cat-doing', color_code: '#ef4444', sort_order: 5, is_default: true },
+      { id: '00000000-0000-4000-8000-000000000007', name: 'Done', category_id: 'cat-done', color_code: '#10b981', sort_order: 6, is_default: true },
+    ];
+    mocks.getDefaultStatuses.mockResolvedValue({ done: true, body: sevenStatuses });
+
+    render(<DefaultStatusesSettings />);
+    await waitFor(() => {
+      expect(screen.getByText('Backlog')).toBeInTheDocument();
+    });
+
+    for (const status of sevenStatuses) {
+      expect(screen.getAllByText(status.name).length).toBeGreaterThan(0);
+    }
+
+    const confirmSpy = vi
+      .spyOn(Modal, 'confirm')
+      .mockImplementation((() => ({ destroy: vi.fn(), update: vi.fn() })) as any);
+    try {
+      fireEvent.click(screen.getByRole('button', { name: /Reset to defaults/i }));
+      expect(confirmSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          content:
+            'This restores the workspace default statuses to the system defaults. Existing projects are not affected.',
+        })
+      );
+    } finally {
+      confirmSpy.mockRestore();
+    }
   });
 
   it('shows error alert with retry when loading statuses fails', async () => {

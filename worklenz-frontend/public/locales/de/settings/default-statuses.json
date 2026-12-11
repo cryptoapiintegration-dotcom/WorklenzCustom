@@ -24,7 +24,7 @@
   "deleteConfirmTitle": "Diesen Standardstatus löschen?",
   "deleteConfirmDescription": "Neue Projekte in diesem Arbeitsbereich enthalten diesen Status nicht mehr.",
   "resetConfirmTitle": "Auf Standardstatus zurücksetzen?",
-  "resetConfirmDescription": "Dadurch werden die Standardstatus auf To Do, Doing und Done zurückgesetzt. Bestehende Projekte sind nicht betroffen.",
+  "resetConfirmDescription": "Dadurch werden die Standardstatus des Arbeitsbereichs auf die Systemstandards zurückgesetzt. Bestehende Projekte sind nicht betroffen.",
   "statusCreated": "Standardstatus hinzugefügt.",
   "statusUpdated": "Standardstatus aktualisiert.",
   "statusDeleted": "Standardstatus gelöscht.",

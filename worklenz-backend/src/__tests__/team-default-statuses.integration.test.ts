@@ -6,6 +6,16 @@ const hasDatabase = Boolean(
 );
 const integration = hasDatabase ? describe : describe.skip;
 
+const EXPECTED_7_STATUSES = [
+  { name: 'Backlog', color_code: '#64748b', sort_order: 0 },
+  { name: 'To Do', color_code: '#3b82f6', sort_order: 1 },
+  { name: 'In Progress', color_code: '#0ea5e9', sort_order: 2 },
+  { name: 'In Review', color_code: '#8b5cf6', sort_order: 3 },
+  { name: 'QA', color_code: '#f59e0b', sort_order: 4 },
+  { name: 'Blocked', color_code: '#ef4444', sort_order: 5 },
+  { name: 'Done', color_code: '#10b981', sort_order: 6 },
+];
+
 integration('team_default_task_statuses PostgreSQL integration', () => {
   let pool: Pool;
   let TeamDefaultStatusesController: typeof import('../controllers/team-default-statuses-controller').default;
@@ -125,12 +135,20 @@ integration('team_default_task_statuses PostgreSQL integration', () => {
       throw new Error('No sys_project_statuses row found in test database');
     }
 
-    // 1. Before customization: GET is strictly read-only
+    // 1. Before customization: GET is strictly read-only and returns 7 WorklenzCustom defaults
     const getBeforeRes = createRes();
     await TeamDefaultStatusesController.get({ user: { team_id: teamId } } as any, getBeforeRes);
     expect(getBeforeRes.statusCode).toBe(200);
-    expect(getBeforeRes.payload.body).toHaveLength(3);
+    expect(getBeforeRes.payload.body).toHaveLength(7);
     expect(getBeforeRes.payload.body.every((r: any) => r.is_default === true)).toBe(true);
+    expect(new Set(getBeforeRes.payload.body.map((r: any) => r.id)).size).toBe(7);
+    expect(
+      getBeforeRes.payload.body.map((r: any) => ({
+        name: r.name,
+        color_code: r.color_code,
+        sort_order: r.sort_order,
+      }))
+    ).toEqual(EXPECTED_7_STATUSES);
 
     const dbCountBefore = await pool.query(
       'SELECT COUNT(*)::int AS count FROM team_default_task_statuses WHERE team_id = $1',
@@ -165,7 +183,7 @@ integration('team_default_task_statuses PostgreSQL integration', () => {
       [deletedClientId, teamId]
     );
 
-    // General project before customization -> To Do, Doing, Done
+    // General project before customization -> 7 WorklenzCustom defaults
     const genBeforeRes = await pool.query(`SELECT create_project($1::json) AS project`, [
       JSON.stringify({
         name: 'General Before',
@@ -184,12 +202,12 @@ integration('team_default_task_statuses PostgreSQL integration', () => {
     expect(genBeforeClient.rows[0].client_id).not.toBe(deletedClientId);
 
     const genBeforeStatuses = await pool.query(
-      'SELECT name FROM task_statuses WHERE project_id = $1 ORDER BY sort_order',
+      'SELECT name, color_code, sort_order FROM task_statuses WHERE project_id = $1 ORDER BY sort_order',
       [genBeforeId]
     );
-    expect(genBeforeStatuses.rows.map(r => r.name)).toEqual(['To Do', 'Doing', 'Done']);
+    expect(genBeforeStatuses.rows).toEqual(EXPECTED_7_STATUSES);
 
-    // Software project before customization -> Backlog, Todo, In Progress, In Review, Done, Blocked
+    // Software project before customization -> 7 WorklenzCustom defaults
     const swBeforeRes = await pool.query(`SELECT create_project($1::json) AS project`, [
       JSON.stringify({
         name: 'Software Before',
@@ -203,17 +221,10 @@ integration('team_default_task_statuses PostgreSQL integration', () => {
       }),
     ]);
     const swBeforeStatuses = await pool.query(
-      'SELECT name FROM task_statuses WHERE project_id = $1 ORDER BY sort_order',
+      'SELECT name, color_code, sort_order FROM task_statuses WHERE project_id = $1 ORDER BY sort_order',
       [swBeforeRes.rows[0].project.id]
     );
-    expect(swBeforeStatuses.rows.map(r => r.name)).toEqual([
-      'Backlog',
-      'Todo',
-      'In Progress',
-      'In Review',
-      'Done',
-      'Blocked',
-    ]);
+    expect(swBeforeStatuses.rows).toEqual(EXPECTED_7_STATUSES);
 
     // 2. Customize via controller: create a 4th status (triggers lazy seed)
     const cats = await pool.query(
@@ -333,16 +344,32 @@ integration('team_default_task_statuses PostgreSQL integration', () => {
       }),
     ]);
     const swAfterResetStatuses = await pool.query(
-      'SELECT name FROM task_statuses WHERE project_id = $1 ORDER BY sort_order',
+      'SELECT name, color_code, sort_order FROM task_statuses WHERE project_id = $1 ORDER BY sort_order',
       [swAfterResetRes.rows[0].project.id]
     );
-    expect(swAfterResetStatuses.rows.map(r => r.name)).toEqual([
-      'Backlog',
-      'Todo',
-      'In Progress',
-      'In Review',
-      'Done',
-      'Blocked',
+    expect(swAfterResetStatuses.rows).toEqual(EXPECTED_7_STATUSES);
+
+    // 4. Onboarding complete_account_setup creates 7 WorklenzCustom default statuses
+    const onboarding = await createTestWorkspace();
+    await pool.query(
+      `INSERT INTO organizations (user_id, organization_name) VALUES ($1, 'Onboarding Org')`,
+      [onboarding.userId]
+    );
+    const setupRes = await pool.query(`SELECT complete_account_setup($1::uuid, $2::uuid, $3::json) AS result`, [
+      onboarding.userId,
+      onboarding.teamId,
+      JSON.stringify({
+        team_name: 'Onboarding Team',
+        project_name: 'Onboarding Project',
+        key: 'ONB',
+        tasks: ['First Task'],
+      }),
     ]);
+    const onboardingProjectId = setupRes.rows[0].result.id;
+    const onboardingStatuses = await pool.query(
+      'SELECT name, color_code, sort_order FROM task_statuses WHERE project_id = $1 ORDER BY sort_order',
+      [onboardingProjectId]
+    );
+    expect(onboardingStatuses.rows).toEqual(EXPECTED_7_STATUSES);
   });
 });

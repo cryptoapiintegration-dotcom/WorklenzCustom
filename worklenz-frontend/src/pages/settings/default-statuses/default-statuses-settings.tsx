@@ -606,7 +606,7 @@ export const DefaultStatusesSettings: React.FC = () => {
       title: t('resetConfirmTitle', { defaultValue: 'Reset to default statuses?' }),
       content: t('resetConfirmDescription', {
         defaultValue:
-          'This restores the workspace default statuses to To Do, Doing, and Done. Existing projects are not affected.',
+          'This restores the workspace default statuses to the system defaults. Existing projects are not affected.',
       }),
       okText: t('resetButton', { defaultValue: 'Reset to defaults' }),
       cancelText: t('cancel', { defaultValue: 'Cancel' }),
