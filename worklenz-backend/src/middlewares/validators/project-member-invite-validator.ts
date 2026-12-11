@@ -7,7 +7,8 @@ import {isValidateEmail} from "../../shared/utils";
 
 export default function (req: IWorkLenzRequest, res: IWorkLenzResponse, next: NextFunction): IWorkLenzResponse | void {
   const {project_id, email} = req.body;
-  if (!project_id || !isValidateEmail(email))
+  if (!project_id || typeof email !== "string" || !isValidateEmail(email.trim()))
     return res.status(400).send(new ServerResponse(false, null));
+  req.body.email = email.trim().toLowerCase();
   return next();
 }

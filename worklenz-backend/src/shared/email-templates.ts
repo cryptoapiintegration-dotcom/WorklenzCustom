@@ -2,7 +2,7 @@ import { createRegistrationInvitationToken } from "./registration-invitation-tok
 import {IEmailTemplateType} from "../interfaces/email-template-type";
 import {IPassportSession} from "../interfaces/passport-session";
 import {sendEmail} from "./email";
-import {sanitize, sanitizePlainText} from "./utils";
+import {htmlToPlainText, sanitize, sanitizePlainText} from "./utils";
 import FileConstants from "./file-constants";
 import db from "../config/db";
 import { reserveInvitationEmail } from "../services/security-policy.service";
@@ -125,7 +125,7 @@ export async function sendRegisterAndJoinTeamInvitation(myName: string, userName
   content = content.replaceAll("[VAR_EMAIL]", encodeURIComponent(toEmail));
   content = content.replaceAll("[VAR_INVITATION_TOKEN]", createRegistrationInvitationToken(teamId, userId, toEmail, invitationId));
   content = content.replaceAll("[VAR_USER_ID]", encodeURIComponent(userId));
-  content = content.replaceAll("[VAR_USER_NAME]", encodeURIComponent(sanitizePlainText(userName)));
+  content = content.replaceAll("[VAR_USER_NAME]", encodeURIComponent(htmlToPlainText(userName)));
   content = content.replaceAll("[VAR_TEAM_NAME]", sanitizePlainText(teamName));
   content = content.replaceAll("[VAR_HOSTNAME]", FRONTEND_URL);
   content = content.replaceAll("[VAR_TEAM_ID]", encodeURIComponent(teamId));

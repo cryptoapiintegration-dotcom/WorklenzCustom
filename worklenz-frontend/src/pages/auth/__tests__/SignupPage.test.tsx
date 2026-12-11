@@ -312,6 +312,21 @@ describe('SignupPage', () => {
     expect(emailInput.value).toBe('test@example.com');
   });
 
+  it('preserves "+" email aliases when pre-filled from URL parameters', () => {
+    Object.defineProperty(window, 'location', {
+      value: { search: '?email=user%2Bai1%40domain.com&name=Alice%20%26%20Bob' },
+      writable: true,
+    });
+
+    renderWithProviders(<SignupPage />);
+
+    const nameInput = screen.getByPlaceholderText('Jordan Lee') as HTMLInputElement;
+    const emailInput = screen.getByPlaceholderText('jordan@acme.com') as HTMLInputElement;
+
+    expect(emailInput.value).toBe('user+ai1@domain.com');
+    expect(nameInput.value).toBe('Alice & Bob');
+  });
+
   it('shows terms of use and privacy policy links', () => {
     renderWithProviders(<SignupPage />);
 
