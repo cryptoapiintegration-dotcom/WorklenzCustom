@@ -48,7 +48,7 @@ export default class AdminCenterTeamsController extends WorklenzControllerBase {
               FROM team_member_info_view AS tmi
                        JOIN teams AS t ON tmi.team_id = t.id
                        JOIN team_members AS tm ON tmi.team_member_id = tm.id
-              WHERE tmi.email = $1::TEXT
+              WHERE LOWER(TRIM(tmi.email)) = LOWER(TRIM($1::TEXT))
               AND t.user_id = $2::UUID AND tm.active = true);`;
     const result = await db.query(q, [email, owner_id]);
 

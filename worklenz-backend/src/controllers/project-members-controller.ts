@@ -8,7 +8,7 @@ import db from "../config/db";
 import { ServerResponse } from "../models/server-response";
 import WorklenzControllerBase from "./worklenz-controller-base";
 import HandleExceptions from "../decorators/handle-exceptions";
-import { getColor, log_error } from "../shared/utils";
+import { getColor, isValidateEmail, log_error } from "../shared/utils";
 import TeamMembersController from "./team-members-controller";
 import { checkTeamSubscriptionStatus } from "../shared/paddle-utils";
 import { updateUsers } from "../shared/paddle-requests";
@@ -982,9 +982,14 @@ export default class ProjectMembersController extends WorklenzControllerBase {
     const { token } = req.params;
     const { name, email } = req.body;
     const userId = req.user?.id;
+    const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
 
-    if (!token || !name || !email) {
+    if (!token || !name || !normalizedEmail) {
       return res.status(200).send(new ServerResponse(false, null, "Required fields are missing."));
+    }
+
+    if (!isValidateEmail(normalizedEmail)) {
+      return res.status(200).send(new ServerResponse(false, null, "Invalid email address."));
     }
 
     try {
@@ -1032,7 +1037,7 @@ export default class ProjectMembersController extends WorklenzControllerBase {
           SELECT team_member_id FROM team_member_info_view 
           WHERE LOWER(TRIM(email)) = LOWER(TRIM($1)) AND team_id = $2
         `;
-        const emailResult = await db.query(emailExistsQuery, [email, teamId]);
+        const emailResult = await db.query(emailExistsQuery, [normalizedEmail, teamId]);
         if (emailResult.rows.length > 0) {
           teamMemberId = emailResult.rows[0].team_member_id;
           userExistsInTeam = true;
@@ -1040,7 +1045,7 @@ export default class ProjectMembersController extends WorklenzControllerBase {
       }
 
       // Check if user already exists in any team owned by this owner
-      const userExists = await ProjectMembersController.checkIfUserAlreadyExists(owner.owner_id, email);
+      const userExists = await ProjectMembersController.checkIfUserAlreadyExists(owner.owner_id, normalizedEmail);
 
       // Determine if this will increment the user count (only if creating new team member)
       let incrementBy = 0;
@@ -1120,7 +1125,7 @@ export default class ProjectMembersController extends WorklenzControllerBase {
       if (!teamMemberId) {
         const memberData = {
           team_id: teamId,
-          emails: [email],
+          emails: [normalizedEmail],
           names: [name],
           job_title_id: validation.job_title_id,
           role_name: validation.role_name,
@@ -1187,7 +1192,7 @@ export default class ProjectMembersController extends WorklenzControllerBase {
 
         await db.query(usageQuery, [
           validation.link_id, userId, teamMemberId, projectMemberResult.member?.id,
-          email, name, ipAddress, userAgent
+          normalizedEmail, name, ipAddress, userAgent
         ]);
 
         // Set the joined team as active for the user
@@ -1203,9 +1208,9 @@ export default class ProjectMembersController extends WorklenzControllerBase {
           logAuditEvent({
             organizationId: workspace.organizationId,
             teamId,
-            actor: { userId: userId || null, name: name || email },
+            actor: { userId: userId || null, name: name || normalizedEmail },
             eventType: AUDIT_EVENT_TYPE.MEMBER_JOINED.id,
-            description: `${name || email} joined project "${projectNameResult.rows[0]?.name ?? projectId}" using an invitation link`,
+            description: `${name || normalizedEmail} joined project "${projectNameResult.rows[0]?.name ?? projectId}" using an invitation link`,
           });
         }
       }

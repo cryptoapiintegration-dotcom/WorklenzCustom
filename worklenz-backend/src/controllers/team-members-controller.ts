@@ -16,7 +16,7 @@ import { IO } from "../shared/io";
 import { SocketEvents } from "../socket.io/events";
 import WorklenzControllerBase from "./worklenz-controller-base";
 import HandleExceptions from "../decorators/handle-exceptions";
-import { formatDuration, getColor, log_error, sanitizePlainText } from "../shared/utils";
+import { formatDuration, getColor, isValidateEmail, log_error, sanitizePlainText } from "../shared/utils";
 import {
   statusExclude,
   TEAM_MEMBER_TREE_MAP_COLOR_ALPHA,
@@ -2563,6 +2563,34 @@ export default class TeamMembersController extends WorklenzControllerBase {
         .status(200)
         .send(new ServerResponse(false, "Required fields are missing."));
 
+    const rawEmails: unknown[] = Array.isArray(req.body.emails)
+      ? req.body.emails
+      : [];
+    if (rawEmails.length === 0) {
+      return res
+        .status(200)
+        .send(new ServerResponse(false, null, "Email addresses cannot be empty"));
+    }
+
+    const normalizedEmails: string[] = [];
+    for (const rawEmail of rawEmails) {
+      if (typeof rawEmail !== "string") {
+        return res
+          .status(200)
+          .send(new ServerResponse(false, null, "Invalid email address"));
+      }
+      const normalized = rawEmail.trim().toLowerCase();
+      if (!isValidateEmail(normalized)) {
+        return res
+          .status(200)
+          .send(new ServerResponse(false, null, "Invalid email address"));
+      }
+      if (!normalizedEmails.includes(normalized)) {
+        normalizedEmails.push(normalized);
+      }
+    }
+    req.body.emails = normalizedEmails;
+
     // check the subscription status
     const subscriptionData = await checkTeamSubscriptionStatus(
       req.body.team_id,
@@ -3032,11 +3060,19 @@ export default class TeamMembersController extends WorklenzControllerBase {
     const { token } = req.params;
     const { name, email } = req.body;
     const userId = req.user?.id;
+    const normalizedEmail =
+      typeof email === "string" ? email.trim().toLowerCase() : "";
 
-    if (!token || !name || !email) {
+    if (!token || !name || !normalizedEmail) {
       return res
         .status(200)
         .send(new ServerResponse(false, null, "Required fields are missing."));
+    }
+
+    if (!isValidateEmail(normalizedEmail)) {
+      return res
+        .status(200)
+        .send(new ServerResponse(false, null, "Invalid email address."));
     }
 
     try {
@@ -3069,11 +3105,11 @@ export default class TeamMembersController extends WorklenzControllerBase {
       // Check if user already exists in any team owned by this owner
       const userExists = await this.checkIfUserAlreadyExists(
         owner.owner_id,
-        email,
+        normalizedEmail,
       );
       const isUserActive = await this.checkIfUserActiveInOtherTeams(
         owner.owner_id,
-        email,
+        normalizedEmail,
       );
 
       // Determine if this will increment the user count
@@ -3226,7 +3262,7 @@ export default class TeamMembersController extends WorklenzControllerBase {
           WHERE LOWER(TRIM(email)) = LOWER(TRIM($1)) AND team_id = $2
         )
       `;
-      const emailResult = await db.query(emailExistsQuery, [email, teamId]);
+      const emailResult = await db.query(emailExistsQuery, [normalizedEmail, teamId]);
       const [emailExists] = emailResult.rows;
 
       if (emailExists.exists) {
@@ -3249,7 +3285,7 @@ export default class TeamMembersController extends WorklenzControllerBase {
       // Create team member using the existing function
       const memberData = {
         team_id: teamId,
-        emails: [email],
+        emails: [normalizedEmail],
         names: [name],
         job_title_id: validation.job_title_id,
         role_name: validation.role_name,
@@ -3284,7 +3320,7 @@ export default class TeamMembersController extends WorklenzControllerBase {
           validation.link_id,
           userId,
           member.team_member_id,
-          email,
+          normalizedEmail,
           name,
           ipAddress,
           userAgent,
@@ -3303,9 +3339,9 @@ export default class TeamMembersController extends WorklenzControllerBase {
           logAuditEvent({
             organizationId: workspace.organizationId,
             teamId,
-            actor: { userId: userId || null, name: name || email },
+            actor: { userId: userId || null, name: name || normalizedEmail },
             eventType: AUDIT_EVENT_TYPE.MEMBER_JOINED.id,
-            description: `${name || email} joined ${owner.team_name || "the team"} using an invitation link`,
+            description: `${name || normalizedEmail} joined ${owner.team_name || "the team"} using an invitation link`,
           });
         }
       }

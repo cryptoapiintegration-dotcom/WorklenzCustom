@@ -1551,7 +1551,7 @@ BEGIN
     FOR _email IN SELECT * FROM JSON_ARRAY_ELEMENTS((_body ->> 'emails')::JSON)
         LOOP
 
-            _email = LOWER(TRIM('"' FROM _email)::TEXT);
+            _email = LOWER(BTRIM(TRIM('"' FROM _email)::TEXT));
 
             SELECT id FROM users WHERE email = _email INTO _user_id;
 

@@ -15,7 +15,7 @@ async function setLastActive(id: string) {
   }
 }
 
-async function clearEmailInvitations(email: string, teamId: string) {
+export async function clearEmailInvitations(email: string, teamId: string) {
   try {
     await db.query("DELETE FROM email_invitations WHERE LOWER(TRIM(email)) = LOWER(TRIM($1)) AND team_id = $2;", [email, teamId]);
   } catch (error) {
