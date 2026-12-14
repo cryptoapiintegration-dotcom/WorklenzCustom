@@ -32,6 +32,7 @@ const STATUS_MAPS = {
     not_started: { label: 'Not started', color: 'default' },
     in_progress: { label: 'In progress', color: 'processing' },
     done: { label: 'Done', color: 'green' },
+    cancelled: { label: 'Cancelled', color: 'default' },
   },
   project: {
     on_track: { label: 'On track', color: 'green' },

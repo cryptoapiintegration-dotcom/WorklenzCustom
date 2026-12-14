@@ -138,6 +138,7 @@ export const TASKS: MockTask[] = [
   tk({ id: 't106', projectId: 'p1', key: 'WL-227', title: 'Homepage quality review', desc: 'We test the homepage across browsers and devices before it goes to UAT.', status: 'not_started', due: '2026-06-18', fileIds: [] }),
   tk({ id: 't107', projectId: 'p1', key: 'WL-228', title: 'Content migration plan', desc: 'Plan for moving your existing pages and posts into the new CMS.', status: 'not_started', due: '2026-06-12', fileIds: [] }),
   tk({ id: 't108', projectId: 'p1', key: 'WL-229', title: 'Kickoff workshop', desc: 'Half-day workshop to align on goals, audience and success measures.', status: 'done', due: '2026-05-06', fileIds: [] }),
+  tk({ id: 't110', projectId: 'p1', key: 'WL-230', title: 'Legacy redirect audit', desc: 'Cancelled after keeping the existing URL structure.', status: 'cancelled', due: null, fileIds: [] }),
   tk({ id: 't109', projectId: 'p7', key: 'WL-310', title: 'Q3 editorial calendar', desc: 'Calendar of articles and publishing dates for the quarter.', status: 'in_progress', due: '2026-06-05', fileIds: ['f7'] }),
 ];
 

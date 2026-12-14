@@ -341,7 +341,9 @@
     "loadingTaskDetails": "Chargement des détails de la tâche...",
     "taskNotAvailable": "Détails de la tâche non disponibles",
     "failedToLoad": "Échec du chargement des détails de la tâche",
-    "download": "Télécharger"
+    "download": "Télécharger",
+    "showCancelled": "Afficher les annulées",
+    "noneMatching": "Aucune tâche ne correspond à vos filtres."
   },
   "discussions": {
     "title": "Discussions",
@@ -430,5 +432,10 @@
     "reply": "Les Lecteurs client peuvent lire les discussions mais pas y répondre.",
     "upload": "Les Lecteurs client ne peuvent pas téléverser de fichiers.",
     "uploadsOff": "Les téléversements sont désactivés pour ce projet."
+  },
+  "status": {
+    "task": {
+      "cancelled": "Annulé"
+    }
   }
 }

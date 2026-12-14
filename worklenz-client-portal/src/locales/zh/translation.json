@@ -289,5 +289,14 @@
     "reply": "客户查看者可以阅读讨论，但不能回复。",
     "upload": "客户查看者不能上传文件。",
     "uploadsOff": "此项目已关闭上传。"
+  },
+  "status": {
+    "task": {
+      "cancelled": "已取消"
+    }
+  },
+  "tasks": {
+    "showCancelled": "显示已取消",
+    "noneMatching": "没有符合筛选条件的任务。"
   }
 }

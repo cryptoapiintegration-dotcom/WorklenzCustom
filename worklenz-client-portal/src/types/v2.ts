@@ -5,7 +5,7 @@ export type ClientRole = 'admin' | 'member' | 'viewer';
 
 export type ProjectStatus = 'on_track' | 'at_risk' | 'on_hold' | 'completed';
 export type MilestoneStatus = 'upcoming' | 'in_progress' | 'completed' | 'delayed';
-export type TaskStatus = 'not_started' | 'in_progress' | 'done';
+export type TaskStatus = 'not_started' | 'in_progress' | 'done' | 'cancelled';
 export type ApprovalStatus = 'awaiting' | 'approved' | 'changes_requested' | 'cancelled';
 export type ChangeRequestStatus =
   | 'submitted'

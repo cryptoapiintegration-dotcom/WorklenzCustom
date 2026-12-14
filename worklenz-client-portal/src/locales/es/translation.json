@@ -403,5 +403,14 @@
     "reply": "Los Visores del cliente pueden leer los debates, pero no responder.",
     "upload": "Los Visores del cliente no pueden subir archivos.",
     "uploadsOff": "Las subidas están desactivadas para este proyecto."
+  },
+  "status": {
+    "task": {
+      "cancelled": "Cancelado"
+    }
+  },
+  "tasks": {
+    "showCancelled": "Mostrar canceladas",
+    "noneMatching": "Ninguna tarea coincide con tus filtros."
   }
 }

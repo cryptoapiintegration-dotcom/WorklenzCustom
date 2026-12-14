@@ -656,7 +656,9 @@
     "none": "No tasks are shared with you yet.",
     "noneHelp": "Your team shares the ones that matter to you.",
     "readOnly": "You see the tasks your team chose to share. You cannot edit them.",
-    "task": "Task"
+    "task": "Task",
+    "showCancelled": "Show cancelled",
+    "noneMatching": "No tasks match your filters."
   },
   "accessRemoved": {
     "back": "Back to sign in",
@@ -1101,7 +1103,8 @@
     "task": {
       "done": "Done",
       "in_progress": "In progress",
-      "not_started": "Not started"
+      "not_started": "Not started",
+      "cancelled": "Cancelled"
     },
     "user": {
       "Active": "Active",

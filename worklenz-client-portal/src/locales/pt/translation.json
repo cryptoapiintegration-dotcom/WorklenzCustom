@@ -403,5 +403,14 @@
     "reply": "Os Leitores do cliente podem ler as discussões, mas não responder.",
     "upload": "Os Leitores do cliente não podem carregar ficheiros.",
     "uploadsOff": "Os carregamentos estão desativados para este projeto."
+  },
+  "status": {
+    "task": {
+      "cancelled": "Cancelado"
+    }
+  },
+  "tasks": {
+    "showCancelled": "Mostrar canceladas",
+    "noneMatching": "Nenhuma tarefa corresponde aos seus filtros."
   }
 }

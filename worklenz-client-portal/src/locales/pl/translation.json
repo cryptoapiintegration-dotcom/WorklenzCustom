@@ -341,7 +341,9 @@
     "loadingTaskDetails": "Ładowanie szczegółów zadania...",
     "taskNotAvailable": "Szczegóły zadania są niedostępne",
     "failedToLoad": "Nie udało się załadować szczegółów zadania",
-    "download": "Pobierz"
+    "download": "Pobierz",
+    "showCancelled": "Pokaż anulowane",
+    "noneMatching": "Brak zadań spełniających wybrane filtry."
   },
   "discussions": {
     "title": "Dyskusje",
@@ -430,5 +432,10 @@
     "reply": "Obserwatorzy klienta mogą czytać dyskusje, ale nie mogą odpowiadać.",
     "upload": "Obserwatorzy klienta nie mogą przesyłać plików.",
     "uploadsOff": "Przesyłanie plików jest wyłączone dla tego projektu."
+  },
+  "status": {
+    "task": {
+      "cancelled": "Anulowano"
+    }
   }
 }

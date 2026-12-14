@@ -289,5 +289,14 @@
     "reply": "Shikuesit e klientit mund t'i lexojnë diskutimet, por nuk mund të përgjigjen.",
     "upload": "Shikuesit e klientit nuk mund të ngarkojnë skedarë.",
     "uploadsOff": "Ngarkimet janë çaktivizuar për këtë projekt."
+  },
+  "status": {
+    "task": {
+      "cancelled": "Anuluar"
+    }
+  },
+  "tasks": {
+    "showCancelled": "Shfaq të anuluarat",
+    "noneMatching": "Asnjë detyrë nuk përputhet me filtrat tuaja."
   }
 }

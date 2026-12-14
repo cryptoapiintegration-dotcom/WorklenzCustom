@@ -656,7 +656,9 @@
     "none": "Nessuna attività è ancora condivisa con te.",
     "noneHelp": "Il tuo team condivide quelli che contano per te.",
     "readOnly": "Vedi le attività che il tuo team ha scelto di condividere. Non puoi modificarli.",
-    "task": "Compito"
+    "task": "Compito",
+    "showCancelled": "Mostra annullate",
+    "noneMatching": "Nessuna attività corrisponde ai filtri."
   },
   "accessRemoved": {
     "back": "Torna per accedere",
@@ -1101,7 +1103,8 @@
     "task": {
       "done": "Fatto",
       "in_progress": "In corso",
-      "not_started": "Non iniziato"
+      "not_started": "Non iniziato",
+      "cancelled": "Annullato"
     },
     "user": {
       "Active": "Attivo",

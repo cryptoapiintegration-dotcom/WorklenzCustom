@@ -403,5 +403,14 @@
     "reply": "Kunden-Betrachter können Diskussionen lesen, aber nicht antworten.",
     "upload": "Kunden-Betrachter können keine Dateien hochladen.",
     "uploadsOff": "Uploads sind für dieses Projekt deaktiviert."
+  },
+  "status": {
+    "task": {
+      "cancelled": "Abgebrochen"
+    }
+  },
+  "tasks": {
+    "showCancelled": "Abgebrochene anzeigen",
+    "noneMatching": "Keine Aufgaben entsprechen Ihren Filtern."
   }
 }
