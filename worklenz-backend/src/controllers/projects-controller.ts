@@ -28,6 +28,8 @@ import { AUDIT_EVENT_TYPE } from "../shared/audit-log-constants";
 import {
   emitProjectPermissionChanged,
 } from "../shared/pm-lifecycle";
+import { DomainEventEmitter } from "../services/webhooks/domain-event-emitter";
+import { WEBHOOK_EVENTS } from "../services/webhooks/webhook-events";
 
 
 export default class ProjectsController extends WorklenzControllerBase {
@@ -164,6 +166,17 @@ export default class ProjectsController extends WorklenzControllerBase {
           actor: actorFromSessionUser(req.user),
           eventType: AUDIT_EVENT_TYPE.PROJECT_CREATED.id,
           description: `Created project "${req.body.name}"`,
+        });
+      }
+
+      if (req.user?.team_id) {
+        await DomainEventEmitter.emit({
+          teamId: req.user.team_id,
+          projectId: data.project.id,
+          eventType: WEBHOOK_EVENTS.PROJECT_CREATED,
+          actor: DomainEventEmitter.buildActorFromRequest(req),
+          data: { project: data.project },
+          dedupeKey: `project.created:${data.project.id}`,
         });
       }
     }
@@ -1343,6 +1356,17 @@ export default class ProjectsController extends WorklenzControllerBase {
 
     this.notifyProjecManagertUpdates(req.params.id, req.user as IPassportSession, req.body.project_manager ? req.body.project_manager.id : null);
 
+    if (req.user?.team_id && data?.project) {
+      await DomainEventEmitter.emit({
+        teamId: req.user.team_id,
+        projectId: req.params.id,
+        eventType: WEBHOOK_EVENTS.PROJECT_UPDATED,
+        actor: DomainEventEmitter.buildActorFromRequest(req),
+        data: { project: data.project },
+        dedupeKey: `project.updated:${req.params.id}`,
+      });
+    }
+
     return res.status(200).send(new ServerResponse(true, data.project));
   }
 
@@ -1382,6 +1406,21 @@ export default class ProjectsController extends WorklenzControllerBase {
     // databases where ON DELETE CASCADE may not have been applied yet.
     // Child records (subtasks, assignees, comments, etc.) cascade off tasks.
     await db.query(`DELETE FROM tasks WHERE project_id = $1`, [req.params.id]);
+
+    if (req.user?.team_id) {
+      await DomainEventEmitter.emit({
+        teamId: req.user.team_id,
+        projectId: req.params.id,
+        eventType: WEBHOOK_EVENTS.PROJECT_DELETED,
+        actor: DomainEventEmitter.buildActorFromRequest(req),
+        data: {
+          project_id: req.params.id,
+          name: project.name,
+          color_code: project.color_code,
+        },
+        dedupeKey: `project.deleted:${req.params.id}`,
+      });
+    }
 
     // Delete the project — remaining related data (members, statuses, phases,
     // labels, files, etc.) is handled by DB-level cascade constraints.
@@ -1699,6 +1738,18 @@ export default class ProjectsController extends WorklenzControllerBase {
         description: wasArchived
           ? `Restored project "${project.name}" from archive`
           : `Archived project "${project.name}"`,
+      });
+    }
+
+    if (req.user?.team_id) {
+      await DomainEventEmitter.emit({
+        teamId: req.user.team_id,
+        projectId: req.params.id,
+        eventType: WEBHOOK_EVENTS.PROJECT_UPDATED,
+        actor: DomainEventEmitter.buildActorFromRequest(req),
+        data: { project_id: req.params.id, name: project.name, is_archived: !wasArchived },
+        changes: { is_archived: { from: wasArchived, to: !wasArchived } },
+        dedupeKey: `project.updated:${req.params.id}:archive`,
       });
     }
 

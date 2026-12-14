@@ -19,6 +19,8 @@ import { SocketEvents } from "../socket.io/events";
 import { IO } from "../shared/io";
 import { logCommentActivity } from "../services/activity-logs/activity-logs.service";
 import { IActivityLogChangeType } from "../services/activity-logs/interfaces";
+import { DomainEventEmitter } from "../services/webhooks/domain-event-emitter";
+import { WEBHOOK_EVENTS } from "../services/webhooks/webhook-events";
 
 interface ITaskAssignee {
   team_member_id: string;
@@ -428,6 +430,18 @@ export default class TaskCommentsController extends WorklenzControllerBase {
 
     this.emitTaskCommentsUpdated(response.project_id, task_id);
 
+    const teamId = (req.user?.team_id as string | undefined) || await DomainEventEmitter.resolveTeamIdByProject(response.project_id);
+    if (teamId) {
+      await DomainEventEmitter.emit({
+        teamId,
+        projectId: response.project_id ?? null,
+        eventType: WEBHOOK_EVENTS.TASK_COMMENT_CREATED,
+        actor: DomainEventEmitter.buildActorFromRequest(req),
+        data: { comment: commentdata },
+        dedupeKey: `task.comment_created:${commentId}`,
+      });
+    }
+
     return res.status(200).send(new ServerResponse(true, commentdata));
   } // ← end of create()
 
@@ -614,6 +628,28 @@ export default class TaskCommentsController extends WorklenzControllerBase {
 
     this.emitTaskCommentsUpdated(projectRow.rows[0]?.project_id, updatedComment.task_id);
 
+    const projectId = projectRow.rows[0]?.project_id ?? null;
+    const teamId = (req.user?.team_id as string | undefined)
+      || (projectId ? await DomainEventEmitter.resolveTeamIdByProject(projectId) : null);
+    if (teamId) {
+      await DomainEventEmitter.emit({
+        teamId,
+        projectId,
+        eventType: WEBHOOK_EVENTS.TASK_COMMENT_UPDATED,
+        actor: DomainEventEmitter.buildActorFromRequest(req),
+        data: {
+          id: updatedComment.id,
+          task_id: updatedComment.task_id,
+          content: commentContent,
+          updated_at: updatedComment.updated_at,
+        },
+        changes: {
+          content: { from: previousCommentContent ?? null, to: commentContent },
+        },
+        dedupeKey: `task.comment_updated:${updatedComment.id}`,
+      });
+    }
+
     return res.status(200).send(new ServerResponse(true, {
       id: updatedComment.id,
       task_id: updatedComment.task_id,
@@ -749,6 +785,22 @@ export default class TaskCommentsController extends WorklenzControllerBase {
         new_value: null,
       });
       this.emitTaskCommentsUpdated(result.rows[0]?.project_id, req.params.taskId);
+      const projectId = result.rows[0]?.project_id ?? null;
+      const teamId = (req.user?.team_id as string | undefined)
+        || (projectId ? await DomainEventEmitter.resolveTeamIdByProject(projectId) : null);
+      if (teamId) {
+        await DomainEventEmitter.emit({
+          teamId,
+          projectId,
+          eventType: WEBHOOK_EVENTS.TASK_COMMENT_DELETED,
+          actor: DomainEventEmitter.buildActorFromRequest(req),
+          data: {
+            id: req.params.id,
+            task_id: req.params.taskId,
+          },
+          dedupeKey: `task.comment_deleted:${req.params.id}`,
+        });
+      }
     }
     const rows = result.rows.map((row: { id: string }) => ({ id: row.id }));
     return res.status(200).send(new ServerResponse(true, rows));

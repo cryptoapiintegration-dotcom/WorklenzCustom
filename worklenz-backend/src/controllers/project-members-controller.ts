@@ -23,6 +23,8 @@ import { IO } from "../shared/io";
 import { SocketEvents } from "../socket.io/events";
 import { emitProjectPermissionChanged } from "../shared/pm-lifecycle";
 import { AUDIT_EVENT_TYPE } from "../shared/audit-log-constants";
+import { DomainEventEmitter } from "../services/webhooks/domain-event-emitter";
+import { WEBHOOK_EVENTS } from "../services/webhooks/webhook-events";
 import { logAuditEvent, resolveOrganizationIdForUserId } from "../services/audit-log.service";
 import {
   captureTeamMember,
@@ -137,6 +139,27 @@ export default class ProjectMembersController extends WorklenzControllerBase {
         team_id: body.team_id
       });
     }
+
+    const teamId = auditUser?.team_id || body.team_id;
+    const projectId = response?.project_id || body.project_id;
+    if (teamId && projectId) {
+      await DomainEventEmitter.emit({
+        teamId,
+        projectId,
+        eventType: WEBHOOK_EVENTS.PROJECT_MEMBER_ADDED,
+        actor: auditUser
+          ? { user_id: auditUser.id ?? null, team_member_id: auditUser.team_member_id ?? null, name: auditUser.name ?? null }
+          : null,
+        data: {
+          project_id: projectId,
+          team_member_id: body.team_member_id ?? null,
+          user_id: response?.member_user_id ?? null,
+          access_level: body.access_level ?? null,
+        },
+        dedupeKey: `project.member_added:${projectId}:${body.team_member_id}`,
+      });
+    }
+
     return data;
   }
 
@@ -659,6 +682,22 @@ export default class ProjectMembersController extends WorklenzControllerBase {
       }
       IO.emitToProjectRoom(response.project_id, event, undefined, {
         excludeSocketId: senderSocketId,
+      });
+    }
+
+    const teamId = req.user?.team_id;
+    if (teamId) {
+      await DomainEventEmitter.emit({
+        teamId,
+        projectId: response?.project_id ?? null,
+        eventType: WEBHOOK_EVENTS.PROJECT_MEMBER_REMOVED,
+        actor: DomainEventEmitter.buildActorFromRequest(req),
+        data: {
+          project_member_id: projectMemberId,
+          project_id: response?.project_id ?? null,
+          user_id: response?.member_user_id ?? null,
+        },
+        dedupeKey: `project.member_removed:${projectMemberId}`,
       });
     }
 
@@ -1215,6 +1254,25 @@ export default class ProjectMembersController extends WorklenzControllerBase {
         }
       }
 
+      if (teamId && projectId) {
+        await DomainEventEmitter.emit({
+          teamId,
+          projectId,
+          eventType: WEBHOOK_EVENTS.PROJECT_MEMBER_ADDED,
+          actor: {
+            user_id: userId || null,
+            team_member_id: null,
+            name: name || normalizedEmail || null,
+          },
+          data: {
+            project_id: projectId,
+            member: projectMemberResult,
+            user_id: userId || null,
+          },
+          dedupeKey: `project.member_added:${projectId}:${userId || normalizedEmail}`,
+        });
+      }
+
       return res.status(200).send(new ServerResponse(true, { team_id: teamId, project_id: projectId, member: projectMemberResult }, "Successfully joined the project!"));
 
     } catch (error) {
@@ -1467,6 +1525,20 @@ export default class ProjectMembersController extends WorklenzControllerBase {
         AUDIT_EVENT_TYPE.MEMBER_REMOVED.id,
         `Removed guest ${guestBefore?.label || "a guest"} from all projects`
       );
+
+      if (req.user?.team_id) {
+        await DomainEventEmitter.emit({
+          teamId: req.user.team_id,
+          projectId: null,
+          eventType: WEBHOOK_EVENTS.PROJECT_MEMBER_REMOVED,
+          actor: DomainEventEmitter.buildActorFromRequest(req),
+          data: {
+            team_member_id: resolvedTeamMemberId,
+            is_guest: true,
+          },
+          dedupeKey: `project.member_removed:guest:${resolvedTeamMemberId}`,
+        });
+      }
 
       return res.status(200).send(
         new ServerResponse(true, null, "Guest member deleted successfully")

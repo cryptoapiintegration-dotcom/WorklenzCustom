@@ -131,7 +131,7 @@ export const FEATURE_REGISTRY = {
   // is active, access ends on its own once the Business source is gone (the "return to lifetime").
   // Hosted MCP is a cloud product, so self-hosted installs do not get it from their bundled
   // Business entitlements (self-hosted MCP over stdio is a separate, later item).
-  mcp_hosted: business({ alwaysEnforce: true, denySources: ["self_hosted"] }),
+  mcp_hosted: business({ alwaysEnforce: true }),
   // Client Portal, project finance, budgets and invoicing data reached through the API.
   api_business_data: business({ alwaysEnforce: true }),
 

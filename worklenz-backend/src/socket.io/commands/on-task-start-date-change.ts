@@ -7,6 +7,8 @@ import {getTaskDetails, logStartDateChange} from "../../services/activity-logs/a
 import momentTime from "moment-timezone";
 import {verifyNonGuestTaskAccessSocket, logUnauthorizedSocketAccess} from "../authorization";
 import {isTaskCreationRestrictedForTask} from "../../shared/task-creation-restriction";
+import { DomainEventEmitter } from "../../services/webhooks/domain-event-emitter";
+import { WEBHOOK_EVENTS } from "../../services/webhooks/webhook-events";
 
 export async function on_task_start_date_change(_io: Server, socket: Socket, data?: string) {
   try {
@@ -47,6 +49,22 @@ export async function on_task_start_date_change(_io: Server, socket: Socket, dat
       new_value: d.start_date ? momentTime.utc(d.start_date).format('YYYY-MM-DD') : null,
       old_value: task_data.start_date ? momentTime.utc(task_data.start_date).format('YYYY-MM-DD') : null
     });
+
+    const ctx = await DomainEventEmitter.resolveTaskContext(body.task_id);
+    if (ctx?.team_id) {
+      const actor = await DomainEventEmitter.resolveActorFromUserId(getLoggedInUserIdFromSocket(socket), ctx.team_id);
+      const newVal = d.start_date ? momentTime.utc(d.start_date).format('YYYY-MM-DD') : null;
+      const oldVal = task_data?.start_date ? momentTime.utc(task_data.start_date).format('YYYY-MM-DD') : null;
+      await DomainEventEmitter.emit({
+        teamId: ctx.team_id,
+        projectId: ctx.project_id,
+        eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+        actor,
+        data: { task_id: body.task_id, project_id: ctx.project_id, start_date: newVal },
+        changes: { start_date: { from: oldVal, to: newVal } },
+        dedupeKey: `task.updated:${body.task_id}:start_date`,
+      });
+    }
 
     return;
   } catch (error) {

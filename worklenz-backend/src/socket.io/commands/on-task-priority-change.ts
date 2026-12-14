@@ -8,6 +8,8 @@ import {getTaskDetails, logPriorityChange} from "../../services/activity-logs/ac
 import { ExternalNotificationsService } from "../../services/external-notifications.service";
 import { log_error } from "../../shared/utils";
 import {verifyNonGuestTaskAccessSocket, logUnauthorizedSocketAccess} from "../authorization";
+import { DomainEventEmitter } from "../../services/webhooks/domain-event-emitter";
+import { WEBHOOK_EVENTS } from "../../services/webhooks/webhook-events";
 
 export async function on_task_priority_change(_io: Server, socket: Socket, data?: string) {
   try {
@@ -70,6 +72,20 @@ export async function on_task_priority_change(_io: Server, socket: Socket, data?
           undefined,
           userId
         );
+
+        const teamId = await DomainEventEmitter.resolveTeamIdByProject(projectId);
+        if (teamId) {
+          const actor = await DomainEventEmitter.resolveActorFromUserId(userId, teamId);
+          await DomainEventEmitter.emit({
+            teamId,
+            projectId,
+            eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+            actor,
+            data: { task_id: body.task_id, project_id: projectId, priority_id: body.priority_id },
+            changes: { priority_id: { from: task_data?.priority_id ?? null, to: body.priority_id ?? null } },
+            dedupeKey: `task.updated:${body.task_id}:priority`,
+          });
+        }
       }
     } catch (notifError) {
       log_error("Error sending external notifications:", notifError);

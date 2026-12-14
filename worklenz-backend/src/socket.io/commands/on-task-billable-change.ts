@@ -7,6 +7,8 @@ import { body } from "express-validator";
 import { isRestrictedFromProPlanFeatures } from "../../middlewares/subscription-middleware";
 import { isTaskCreationRestrictedForTask } from "../../shared/task-creation-restriction";
 import { isAssigneeScopeEditRestrictedForTask } from "../../shared/assignee-task-scope";
+import { DomainEventEmitter } from "../../services/webhooks/domain-event-emitter";
+import { WEBHOOK_EVENTS } from "../../services/webhooks/webhook-events";
 
 export async function on_task_billable_change(_io: Server, socket: Socket, data?: {task_id?: string, billable?: boolean}) {
     if (typeof data == "string") {
@@ -76,6 +78,17 @@ export async function on_task_billable_change(_io: Server, socket: Socket, data?
                 }
             );
         }
+
+        const actor = await DomainEventEmitter.resolveActorFromUserId(userId, teamId);
+        await DomainEventEmitter.emit({
+            teamId,
+            projectId: taskData?.project_id ?? null,
+            eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+            actor,
+            data: { task_id: data.task_id, project_id: taskData?.project_id ?? null, billable: data.billable },
+            changes: { billable: { from: !data.billable, to: data.billable } },
+            dedupeKey: `task.updated:${data.task_id}:billable`,
+        });
 
     } catch (e) {
         log_error(e);

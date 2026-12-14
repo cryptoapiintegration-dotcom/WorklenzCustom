@@ -9,6 +9,8 @@ import { ExternalNotificationsService } from "../../services/external-notificati
 import { log_error } from "../../shared/utils";
 import {verifyNonGuestTaskAccessSocket, logUnauthorizedSocketAccess} from "../authorization";
 import {isTaskCreationRestrictedForTask} from "../../shared/task-creation-restriction";
+import { DomainEventEmitter } from "../../services/webhooks/domain-event-emitter";
+import { WEBHOOK_EVENTS } from "../../services/webhooks/webhook-events";
 
 export async function on_task_end_date_change(_io: Server, socket: Socket, data?: string) {
   try {
@@ -79,6 +81,22 @@ export async function on_task_end_date_change(_io: Server, socket: Socket, data?
           undefined,
           userId
         );
+
+        const teamId = await DomainEventEmitter.resolveTeamIdByProject(projectId);
+        if (teamId) {
+          const actor = await DomainEventEmitter.resolveActorFromUserId(userId, teamId);
+          const newVal = d.end_date ? momentTime.utc(d.end_date).format('YYYY-MM-DD') : null;
+          const oldVal = task_data?.end_date ? momentTime.utc(task_data.end_date).format('YYYY-MM-DD') : null;
+          await DomainEventEmitter.emit({
+            teamId,
+            projectId,
+            eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+            actor,
+            data: { task_id: body.task_id, project_id: projectId, end_date: newVal },
+            changes: { end_date: { from: oldVal, to: newVal } },
+            dedupeKey: `task.updated:${body.task_id}:end_date`,
+          });
+        }
       }
     } catch (notifError) {
       log_error("Error sending external notifications:", notifError);

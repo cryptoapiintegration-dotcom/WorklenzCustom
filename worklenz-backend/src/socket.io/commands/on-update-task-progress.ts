@@ -1,6 +1,8 @@
 import { Socket } from "socket.io";
 import db from "../../config/db";
 import { SocketEvents } from "../events";
+import { DomainEventEmitter } from "../../services/webhooks/domain-event-emitter";
+import { WEBHOOK_EVENTS } from "../../services/webhooks/webhook-events";
 import { getLoggedInUserIdFromSocket, log, log_error, notifyProjectUpdates, emitToTaskVisibleProjectMembers } from "../util";
 import { logProgressChange } from "../../services/activity-logs/activity-logs.service";
 import TasksControllerV2 from "../../controllers/tasks-controller-v2";
@@ -182,6 +184,20 @@ export async function on_update_task_progress(io: any, socket: Socket, data: str
       
       // Notify that project updates are available
       notifyProjectUpdates(socket, task_id);
+
+      const teamId = await DomainEventEmitter.resolveTeamIdByProject(projectId);
+      if (teamId) {
+        const actor = await DomainEventEmitter.resolveActorFromUserId(getLoggedInUserIdFromSocket(socket), teamId);
+        await DomainEventEmitter.emit({
+          teamId,
+          projectId,
+          eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+          actor,
+          data: { task_id, project_id: projectId, progress_value },
+          changes: { progress_value: { from: currentProgress ?? null, to: progress_value } },
+          dedupeKey: `task.updated:${task_id}:progress`,
+        });
+      }
     }
   } catch (error) {
     log_error(error);

@@ -30,6 +30,8 @@ import { updateUsers } from "../shared/paddle-requests";
 import { getTeamMemberSeatLimit } from "../shared/subscription-limits";
 import { withTeamSeatLock } from "../shared/team-seat-lock";
 import { isSelfHostedDeployment } from "../shared/deployment-mode";
+import { DomainEventEmitter } from "../services/webhooks/domain-event-emitter";
+import { WEBHOOK_EVENTS } from "../services/webhooks/webhook-events";
 import {
   canAssignRole,
   canManageTargetRole,
@@ -366,6 +368,29 @@ export default class TeamMembersController extends WorklenzControllerBase {
           actor: actorFromSessionUser(user),
           eventType: AUDIT_EVENT_TYPE.MEMBER_INVITED.id,
           description: `Invited ${member.name || member.email || "a new member"} to ${user.team_name || "the team"}`,
+        });
+      }
+    }
+
+    const teamId = (body as any)?.team_id || user.team_id;
+    if (teamId && Array.isArray(newMembers)) {
+      for (const member of newMembers) {
+        await DomainEventEmitter.emit({
+          teamId,
+          projectId: null,
+          eventType: WEBHOOK_EVENTS.TEAM_MEMBER_ADDED,
+          actor: {
+            user_id: user.id ?? null,
+            team_member_id: user.team_member_id ?? null,
+            name: user.name ?? null,
+          },
+          data: {
+            team_member_id: member.team_member_id ?? null,
+            user_id: member.team_member_user_id ?? null,
+            name: member.name ?? null,
+            email: member.email ?? null,
+          },
+          dedupeKey: `team.member_added:${teamId}:${member.team_member_id ?? member.email}`,
         });
       }
     }
@@ -1432,6 +1457,21 @@ export default class TeamMembersController extends WorklenzControllerBase {
         removedUserId: data.member.id,
       },
     );
+
+    if (req.user?.team_id) {
+      await DomainEventEmitter.emit({
+        teamId: req.user.team_id,
+        projectId: null,
+        eventType: WEBHOOK_EVENTS.TEAM_MEMBER_REMOVED,
+        actor: DomainEventEmitter.buildActorFromRequest(req),
+        data: {
+          team_member_id: req.params.id,
+          user_id: data.member?.id ?? null,
+        },
+        dedupeKey: `team.member_removed:${req.params.id}`,
+      });
+    }
+
     return res
       .status(200)
       .send(new ServerResponse(true, result.rows, "Team member deleted successfully."));

@@ -9,6 +9,8 @@ import { ExternalNotificationsService } from "../../services/external-notificati
 import { log_error, sanitizePlainText } from "../../shared/utils";
 import {verifyNonGuestTaskAccessSocket, logUnauthorizedSocketAccess} from "../authorization";
 import {isTaskCreationRestrictedForTask} from "../../shared/task-creation-restriction";
+import { DomainEventEmitter } from "../../services/webhooks/domain-event-emitter";
+import { WEBHOOK_EVENTS } from "../../services/webhooks/webhook-events";
 
 export async function on_task_name_change(_io: Server, socket: Socket, data?: string) {
   try {
@@ -73,6 +75,20 @@ export async function on_task_name_change(_io: Server, socket: Socket, data?: st
           undefined,
           userId
         );
+
+        const teamId = await DomainEventEmitter.resolveTeamIdByProject(response.project_id);
+        if (teamId) {
+          const actor = await DomainEventEmitter.resolveActorFromUserId(userId, teamId);
+          await DomainEventEmitter.emit({
+            teamId,
+            projectId: response.project_id,
+            eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+            actor,
+            data: { task_id: body.task_id, project_id: response.project_id, name: response.name },
+            changes: { name: { from: task_data?.name ?? null, to: response?.name ?? null } },
+            dedupeKey: `task.updated:${body.task_id}:name`,
+          });
+        }
       }
     } catch (notifError) {
       log_error("Error sending external notifications:", notifError);

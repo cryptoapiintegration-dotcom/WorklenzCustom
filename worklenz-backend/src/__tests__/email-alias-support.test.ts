@@ -423,7 +423,7 @@ describe("email alias '+' support", () => {
         expect.anything(),
       );
       expect(createProjectMemberSpy).toHaveBeenCalled();
-      expect(query).toHaveBeenLastCalledWith(
+      expect(query).toHaveBeenCalledWith(
         expect.stringContaining("INSERT INTO invitation_link_usage"),
         ["plink-1", undefined, "tm-1", "pm-1", "user+ai2@domain.com", "Bob", undefined, "jest-agent"],
       );

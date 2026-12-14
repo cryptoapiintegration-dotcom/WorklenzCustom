@@ -6,6 +6,9 @@ import {SocketEvents} from "../events";
 import {log_error, notifyProjectUpdates} from "../util";
 import {logLabelsUpdate} from "../../services/activity-logs/activity-logs.service";
 import {verifyNonGuestTaskAccessSocket, logUnauthorizedSocketAccess} from "../authorization";
+import {getLoggedInUserIdFromSocket} from "../util";
+import { DomainEventEmitter } from "../../services/webhooks/domain-event-emitter";
+import { WEBHOOK_EVENTS } from "../../services/webhooks/webhook-events";
 
 export async function on_task_label_change(_io: Server, socket: Socket, data?: string) {
   try {
@@ -33,6 +36,19 @@ export async function on_task_label_change(_io: Server, socket: Socket, data?: s
       old_value: null
     });
     notifyProjectUpdates(socket, body.task_id);
+
+    const ctx = await DomainEventEmitter.resolveTaskContext(body.task_id);
+    if (ctx?.team_id) {
+      const actor = await DomainEventEmitter.resolveActorFromUserId(getLoggedInUserIdFromSocket(socket), ctx.team_id);
+      await DomainEventEmitter.emit({
+        teamId: ctx.team_id,
+        projectId: ctx.project_id,
+        eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+        actor,
+        data: { task_id: body.task_id, project_id: ctx.project_id, labels: d.labels || [] },
+        dedupeKey: `task.updated:${body.task_id}:labels`,
+      });
+    }
   } catch (error) {
     log_error(error);
   }

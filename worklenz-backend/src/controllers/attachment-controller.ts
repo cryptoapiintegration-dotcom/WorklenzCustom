@@ -23,6 +23,8 @@ import WorklenzControllerBase from "./worklenz-controller-base";
 import HandleExceptions from "../decorators/handle-exceptions";
 import path from "path";
 import { randomUUID } from "crypto";
+import { DomainEventEmitter } from "../services/webhooks/domain-event-emitter";
+import { WEBHOOK_EVENTS } from "../services/webhooks/webhook-events";
 
 // Blocked extensions — kept in sync with frontend and validator middleware
 const BLOCKED_EXTENSIONS = new Set([
@@ -109,6 +111,21 @@ export default class AttachmentController extends WorklenzControllerBase {
 
     // Emit event after DB updates and S3 upload are both fully completed
     AttachmentController.emitTaskAttachmentsUpdated(project_id, task_id);
+
+    if (req.user?.team_id) {
+      await DomainEventEmitter.emit({
+        teamId: req.user.team_id,
+        projectId: project_id ?? null,
+        eventType: WEBHOOK_EVENTS.TASK_ATTACHMENT_CREATED,
+        actor: DomainEventEmitter.buildActorFromRequest(req),
+        data: {
+          attachment: data,
+          task_id,
+          project_id,
+        },
+        dedupeKey: `task.attachment_created:${data.id}`,
+      });
+    }
 
     return res.status(200).send(new ServerResponse(true, data));
   }
@@ -395,14 +412,34 @@ export default class AttachmentController extends WorklenzControllerBase {
     // Return attachment details
     const url = `${getStorageUrl()}/${getRootDir()}/${attachment.team_id}/${attachment.project_id}/${attachment.id}.${attachment.type}`;
 
+    const attachmentPayload = {
+      id: attachment.id,
+      name: attachment.name,
+      size: humanFileSize(actualSize),
+      type: attachment.type,
+      url,
+      created_at: new Date().toISOString(),
+    };
+
+    const emitterTeamId = (req.user?.team_id as string | undefined) || attachment.team_id;
+    if (emitterTeamId) {
+      await DomainEventEmitter.emit({
+        teamId: emitterTeamId,
+        projectId: attachment.project_id ?? null,
+        eventType: WEBHOOK_EVENTS.TASK_ATTACHMENT_CREATED,
+        actor: DomainEventEmitter.buildActorFromRequest(req),
+        data: {
+          attachment: attachmentPayload,
+          task_id,
+          project_id: attachment.project_id,
+        },
+        dedupeKey: `task.attachment_created:${attachment.id}`,
+      });
+    }
+
     return res.status(200).send(
       new ServerResponse(true, {
-        id: attachment.id,
-        name: attachment.name,
-        size: humanFileSize(actualSize),
-        type: attachment.type,
-        url,
-        created_at: new Date().toISOString(),
+        ...attachmentPayload,
       }),
     );
   }
@@ -598,6 +635,22 @@ export default class AttachmentController extends WorklenzControllerBase {
         await db.query(`UPDATE tasks SET updated_at = NOW() WHERE id = $1;`, [
           data.task_id,
         ]);
+
+      const teamId = (req.user?.team_id as string | undefined) || data.team_id;
+      if (teamId) {
+        await DomainEventEmitter.emit({
+          teamId,
+          projectId: data.project_id ?? null,
+          eventType: WEBHOOK_EVENTS.TASK_ATTACHMENT_DELETED,
+          actor: DomainEventEmitter.buildActorFromRequest(req),
+          data: {
+            id: data.id,
+            task_id: data.task_id,
+            project_id: data.project_id,
+          },
+          dedupeKey: `task.attachment_deleted:${data.id}`,
+        });
+      }
     }
 
     return res.status(200).send(new ServerResponse(true, result.rows));

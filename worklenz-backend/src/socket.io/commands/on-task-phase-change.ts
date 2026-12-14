@@ -12,6 +12,8 @@ import WorklenzControllerBase from "../../controllers/worklenz-controller-base";
 import { isAssigneeScopeEditRestrictedForTask } from "../../shared/assignee-task-scope";
 import { advanceBacklogIssuesToTodo } from "../../shared/software-sprint-utils";
 import { teamCanUseFeature } from "../../shared/entitlements/gates";
+import { DomainEventEmitter } from "../../services/webhooks/domain-event-emitter";
+import { WEBHOOK_EVENTS } from "../../services/webhooks/webhook-events";
 
 async function autoAssignPhaseAssignee(
   io: Server,
@@ -248,6 +250,20 @@ export async function on_task_phase_change(_io: Server, socket: Socket, body?: a
     });
 
     void notifyProjectUpdates(socket, body.task_id);
+
+    const ctx = await DomainEventEmitter.resolveTaskContext(body.task_id);
+    if (ctx?.team_id) {
+      const actor = await DomainEventEmitter.resolveActorFromUserId(getLoggedInUserIdFromSocket(socket), ctx.team_id);
+      await DomainEventEmitter.emit({
+        teamId: ctx.team_id,
+        projectId: ctx.project_id,
+        eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+        actor,
+        data: { task_id: body.task_id, project_id: ctx.project_id, phase_id: phaseId ?? null },
+        changes: { phase_id: { from: previousPhaseId ?? null, to: phaseId ?? null } },
+        dedupeKey: `task.updated:${body.task_id}:phase`,
+      });
+    }
   } catch (error) {
     log_error(error);
   }

@@ -1,6 +1,8 @@
 import { Socket } from "socket.io";
 import db from "../../config/db";
 import { SocketEvents } from "../events";
+import { DomainEventEmitter } from "../../services/webhooks/domain-event-emitter";
+import { WEBHOOK_EVENTS } from "../../services/webhooks/webhook-events";
 import { log, log_error, notifyProjectUpdates, emitToTaskVisibleProjectMembers, getLoggedInUserIdFromSocket } from "../util";
 import { logWeightChange } from "../../services/activity-logs/activity-logs.service";
 import { logUnauthorizedSocketAccess } from "../authorization";
@@ -127,6 +129,19 @@ export async function on_update_task_weight(io: any, socket: Socket, data: strin
       
       // Notify that project updates are available
       notifyProjectUpdates(socket, task_id);
+
+      const teamId = await DomainEventEmitter.resolveTeamIdByProject(projectId);
+      if (teamId) {
+        const actor = await DomainEventEmitter.resolveActorFromUserId(getLoggedInUserIdFromSocket(socket), teamId);
+        await DomainEventEmitter.emit({
+          teamId,
+          projectId,
+          eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+          actor,
+          data: { task_id, project_id: projectId },
+          dedupeKey: `task.updated:${task_id}:weight`,
+        });
+      }
     }
   } catch (error) {
     log_error(error);

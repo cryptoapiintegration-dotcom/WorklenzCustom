@@ -8,6 +8,8 @@ import { getLoggedInUserIdFromSocket, log_error, notifyProjectUpdates } from "..
 import { getTaskDetails, logTotalMinutes } from "../../services/activity-logs/activity-logs.service";
 import { isTaskCreationRestrictedForTask } from "../../shared/task-creation-restriction";
 import { isAssigneeScopeEditRestrictedForTask } from "../../shared/assignee-task-scope";
+import { DomainEventEmitter } from "../../services/webhooks/domain-event-emitter";
+import { WEBHOOK_EVENTS } from "../../services/webhooks/webhook-events";
 
 /**
  * Recursively updates all ancestor tasks' progress when a subtask changes
@@ -137,6 +139,20 @@ export async function on_time_estimation_change(io: Server, socket: Socket, data
       new_value: totalMinutes,
       old_value: task_data.total_minutes
     });
+
+    const teamId = projectId ? await DomainEventEmitter.resolveTeamIdByProject(projectId) : null;
+    if (teamId) {
+      const actor = await DomainEventEmitter.resolveActorFromUserId(userId, teamId);
+      await DomainEventEmitter.emit({
+        teamId,
+        projectId: projectId ?? null,
+        eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+        actor,
+        data: { task_id: body.task_id, project_id: projectId ?? null, total_minutes: totalMinutes },
+        changes: { total_minutes: { from: task_data?.total_minutes ?? null, to: totalMinutes } },
+        dedupeKey: `task.updated:${body.task_id}:time_estimation`,
+      });
+    }
   } catch (error) {
     log_error(error);
   }
