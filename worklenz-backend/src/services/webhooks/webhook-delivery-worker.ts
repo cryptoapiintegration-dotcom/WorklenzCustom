@@ -9,6 +9,7 @@ import { IWebhookPayload, WEBHOOK_EVENTS } from "./webhook-events";
 export const WEBHOOK_MAX_ATTEMPTS = 5;
 export const WEBHOOK_STALE_PROCESSING_MINUTES = 10;
 export const WEBHOOK_HTTP_TIMEOUT_MS = 10_000;
+export const WEBHOOK_MAX_RESPONSE_BYTES = 64 * 1024;
 const MAX_EXCERPT_LENGTH = 1000;
 
 export interface IWebhookDeliveryAttemptResult {
@@ -30,11 +31,18 @@ export interface IClaimedWebhookDelivery {
   is_active: boolean;
 }
 
+export function sanitizePgText(value: string | null): string | null {
+  if (value === null) {
+    return null;
+  }
+  return value.replace(/\0/g, "");
+}
+
 function truncateExcerpt(raw: unknown): string | null {
   if (raw === null || raw === undefined) {
     return null;
   }
-  const text = typeof raw === "string" ? raw : JSON.stringify(raw);
+  const text = (typeof raw === "string" ? raw : JSON.stringify(raw)).replace(/\0/g, "");
   if (!text) {
     return null;
   }
@@ -59,7 +67,13 @@ export async function deliverWebhookRequest(params: {
 
     const response = await axios.post(target.normalizedUrl, rawBody, {
       timeout: WEBHOOK_HTTP_TIMEOUT_MS,
+      signal: AbortSignal.timeout(WEBHOOK_HTTP_TIMEOUT_MS),
       maxRedirects: 0,
+      proxy: false,
+      responseType: "text",
+      transformResponse: [(d: unknown) => d],
+      maxContentLength: WEBHOOK_MAX_RESPONSE_BYTES,
+      maxBodyLength: WEBHOOK_MAX_RESPONSE_BYTES,
       httpAgent: target.httpAgent,
       httpsAgent: target.httpsAgent,
       validateStatus: () => true,
@@ -90,31 +104,46 @@ export async function deliverWebhookRequest(params: {
       errorMessage: `Webhook endpoint responded with HTTP ${response.status}`,
     };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const rawMessage = error instanceof Error ? error.message : String(error);
+    const cleanMessage = sanitizePgText(rawMessage) ?? "";
     return {
       success: false,
       responseStatus: null,
       responseBodyExcerpt: null,
-      errorMessage: message.slice(0, MAX_EXCERPT_LENGTH),
+      errorMessage: cleanMessage.slice(0, MAX_EXCERPT_LENGTH),
     };
   }
 }
 
 export class WebhookDeliveryWorker {
   private timer: ReturnType<typeof setInterval> | null = null;
+  private staleRecoveryTimer: ReturnType<typeof setInterval> | null = null;
   private running = false;
+  private stopping = false;
   private readonly intervalMs = 2000;
+  private readonly staleRecoveryIntervalMs = 60_000;
 
   public start(): void {
     if (this.timer) return;
+    this.stopping = false;
     void this.recoverStale();
     this.timer = setInterval(() => void this.tick(), this.intervalMs);
+    this.staleRecoveryTimer = setInterval(() => {
+      if (!this.stopping) {
+        void this.recoverStale();
+      }
+    }, this.staleRecoveryIntervalMs);
   }
 
   public stop(): void {
+    this.stopping = true;
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = null;
+    }
+    if (this.staleRecoveryTimer) {
+      clearInterval(this.staleRecoveryTimer);
+      this.staleRecoveryTimer = null;
     }
   }
 
@@ -122,10 +151,19 @@ export class WebhookDeliveryWorker {
     try {
       await db.query(
         `UPDATE webhook_deliveries
-         SET status = 'pending', updated_at = NOW()
+         SET status = CASE
+               WHEN attempts >= $2 OR event_type = $3 THEN 'failed'
+               ELSE 'pending'
+             END,
+             error_message = CASE
+               WHEN (attempts >= $2 OR event_type = $3) AND error_message IS NULL
+                 THEN 'Delivery timed out while processing'
+               ELSE error_message
+             END,
+             updated_at = NOW()
          WHERE status = 'processing'
            AND updated_at < NOW() - ($1 || ' minutes')::INTERVAL`,
-        [WEBHOOK_STALE_PROCESSING_MINUTES],
+        [WEBHOOK_STALE_PROCESSING_MINUTES, WEBHOOK_MAX_ATTEMPTS, WEBHOOK_EVENTS.WEBHOOK_PING],
       );
     } catch (error) {
       log_error(error);
@@ -184,6 +222,9 @@ export class WebhookDeliveryWorker {
       secretEncrypted: delivery.secret_encrypted,
     });
 
+    const cleanExcerpt = sanitizePgText(attempt.responseBodyExcerpt);
+    const cleanError = sanitizePgText(attempt.errorMessage);
+
     if (attempt.success) {
       await db.query(
         `UPDATE webhook_deliveries
@@ -194,7 +235,7 @@ export class WebhookDeliveryWorker {
              delivered_at = NOW(),
              updated_at = NOW()
          WHERE id = $1`,
-        [delivery.id, attempt.responseStatus, attempt.responseBodyExcerpt],
+        [delivery.id, attempt.responseStatus, cleanExcerpt],
       );
       return;
     }
@@ -214,21 +255,44 @@ export class WebhookDeliveryWorker {
         delivery.id,
         isFinal ? "failed" : "pending",
         attempt.responseStatus,
-        attempt.responseBodyExcerpt,
-        attempt.errorMessage,
+        cleanExcerpt,
+        cleanError,
         backoffSeconds,
       ],
     );
   }
 
   public async tick(): Promise<void> {
-    if (this.running) return;
+    if (this.running || this.stopping) return;
     this.running = true;
     try {
       for (let i = 0; i < 20; i++) {
+        if (this.stopping) break;
         const delivery = await this.claim();
         if (!delivery) break;
-        await this.processDelivery(delivery);
+        try {
+          await this.processDelivery(delivery);
+        } catch (itemError) {
+          log_error(itemError);
+          try {
+            const isFinal = delivery.attempts >= WEBHOOK_MAX_ATTEMPTS
+              || delivery.event_type === WEBHOOK_EVENTS.WEBHOOK_PING;
+            const backoffSeconds = String(30 * 2 ** Math.max(0, delivery.attempts - 1));
+            const rawErr = itemError instanceof Error ? itemError.message : String(itemError);
+            const safeErr = (sanitizePgText(rawErr) ?? "Delivery processing failed").slice(0, MAX_EXCERPT_LENGTH);
+            await db.query(
+              `UPDATE webhook_deliveries
+               SET status = $2,
+                   error_message = $3,
+                   next_attempt_at = NOW() + ($4 || ' seconds')::INTERVAL,
+                   updated_at = NOW()
+               WHERE id = $1`,
+              [delivery.id, isFinal ? "failed" : "pending", safeErr, backoffSeconds],
+            );
+          } catch (fallbackError) {
+            log_error(fallbackError);
+          }
+        }
       }
     } catch (error) {
       log_error(error);

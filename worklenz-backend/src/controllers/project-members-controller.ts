@@ -114,7 +114,11 @@ export default class ProjectMembersController extends WorklenzControllerBase {
    * @param auditUser Session of the person adding the member; when given, the addition is
    * written to the workspace Audit Log. Omitted for self-service joins, which log their own entry.
    */
-  public static async createOrInviteMembers(body: any, auditUser?: IPassportSession) {
+  public static async createOrInviteMembers(
+    body: any,
+    auditUser?: IPassportSession,
+    options?: { skipWebhookEmit?: boolean },
+  ) {
     if (!body) return;
 
     const q = `SELECT create_project_member($1) AS res;`;
@@ -142,7 +146,7 @@ export default class ProjectMembersController extends WorklenzControllerBase {
 
     const teamId = auditUser?.team_id || body.team_id;
     const projectId = response?.project_id || body.project_id;
-    if (teamId && projectId) {
+    if (!options?.skipWebhookEmit && teamId && projectId) {
       await DomainEventEmitter.emit({
         teamId,
         projectId,
@@ -156,7 +160,6 @@ export default class ProjectMembersController extends WorklenzControllerBase {
           user_id: response?.member_user_id ?? null,
           access_level: body.access_level ?? null,
         },
-        dedupeKey: `project.member_added:${projectId}:${body.team_member_id}`,
       });
     }
 
@@ -697,7 +700,6 @@ export default class ProjectMembersController extends WorklenzControllerBase {
           project_id: response?.project_id ?? null,
           user_id: response?.member_user_id ?? null,
         },
-        dedupeKey: `project.member_removed:${projectMemberId}`,
       });
     }
 
@@ -1215,7 +1217,11 @@ export default class ProjectMembersController extends WorklenzControllerBase {
         access_level: validation.access_level
       };
 
-      const projectMemberResult = await ProjectMembersController.createOrInviteMembers(projectMemberData);
+      const projectMemberResult = await ProjectMembersController.createOrInviteMembers(
+        projectMemberData,
+        undefined,
+        { skipWebhookEmit: true },
+      );
 
       // Record the invitation link usage
       if (projectMemberResult) {
@@ -1269,7 +1275,6 @@ export default class ProjectMembersController extends WorklenzControllerBase {
             member: projectMemberResult,
             user_id: userId || null,
           },
-          dedupeKey: `project.member_added:${projectId}:${userId || normalizedEmail}`,
         });
       }
 
@@ -1536,7 +1541,6 @@ export default class ProjectMembersController extends WorklenzControllerBase {
             team_member_id: resolvedTeamMemberId,
             is_guest: true,
           },
-          dedupeKey: `project.member_removed:guest:${resolvedTeamMemberId}`,
         });
       }
 

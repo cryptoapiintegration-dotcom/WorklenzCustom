@@ -9,8 +9,8 @@ import {
   isValidWebhookEvent,
   WEBHOOK_EVENTS,
 } from "./webhook-events";
-import { validateWebhookUrl } from "./webhook-url-validator";
-import { deliverWebhookRequest } from "./webhook-delivery-worker";
+import { validateWebhookUrlAsync } from "./webhook-url-validator";
+import { deliverWebhookRequest, sanitizePgText } from "./webhook-delivery-worker";
 
 export interface IWebhookDto {
   id: string;
@@ -75,10 +75,13 @@ export function normalizeWebhookEvents(events: unknown): string[] {
     throw createHttpError(400, "At least one webhook event is required");
   }
 
+  if (events.some(e => typeof e !== "string")) {
+    throw createHttpError(400, "All webhook events must be strings");
+  }
+
   const unique = Array.from(
     new Set(
-      events
-        .filter((e): e is string => typeof e === "string")
+      (events as string[])
         .map(e => e.trim())
         .filter(Boolean),
     ),
@@ -224,7 +227,7 @@ export class WebhookService {
       throw createHttpError(400, "Webhook name is required and must be at most 255 characters");
     }
 
-    const target = validateWebhookUrl(input.url);
+    const target = await validateWebhookUrlAsync(input.url);
     const events = normalizeWebhookEvents(input.events);
 
     if (input.isActive !== undefined && typeof input.isActive !== "boolean") {
@@ -235,12 +238,17 @@ export class WebhookService {
       throw createHttpError(400, "Webhook secret must be a string");
     }
 
+    const trimmedSecret = typeof input.secret === "string" ? input.secret.trim() : "";
+    if (trimmedSecret.length > 0 && (trimmedSecret.length < 16 || trimmedSecret.length > 256)) {
+      throw createHttpError(400, "Webhook secret must be between 16 and 256 characters");
+    }
+
     if (input.projectId) {
       await assertProjectBelongsToTeam(input.projectId, input.teamId);
     }
 
-    const plainSecret = typeof input.secret === "string" && input.secret.trim().length > 0
-      ? input.secret.trim()
+    const plainSecret = trimmedSecret.length > 0
+      ? trimmedSecret
       : EncryptionService.generateToken(32);
     const secretEncrypted = EncryptionService.encrypt(plainSecret);
 
@@ -296,7 +304,7 @@ export class WebhookService {
     }
 
     const validatedUrl = input.url !== undefined
-      ? validateWebhookUrl(input.url).normalizedUrl
+      ? (await validateWebhookUrlAsync(input.url)).normalizedUrl
       : undefined;
     const validatedEvents = input.events !== undefined
       ? normalizeWebhookEvents(input.events)
@@ -515,8 +523,8 @@ export class WebhookService {
         deliveryId,
         attempt.success ? "delivered" : "failed",
         attempt.responseStatus,
-        attempt.responseBodyExcerpt,
-        attempt.errorMessage,
+        sanitizePgText(attempt.responseBodyExcerpt),
+        sanitizePgText(attempt.errorMessage),
       ],
     );
 

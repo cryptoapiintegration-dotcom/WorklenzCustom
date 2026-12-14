@@ -67,6 +67,18 @@ export const revokeConnectionsForTeamMember = async (
         AND c.revoked_at IS NULL`,
     [teamMemberId, actorUserId ?? null]
   );
+  await queryable.query(
+    `UPDATE mcp_service_tokens st
+        SET revoked_at = NOW(),
+            revoked_by = $2,
+            updated_at = NOW()
+       FROM team_members tm
+      WHERE tm.id = $1
+        AND st.user_id = tm.user_id
+        AND st.team_id = tm.team_id
+        AND st.revoked_at IS NULL`,
+    [teamMemberId, actorUserId ?? null]
+  );
 };
 
 export const revokeConnectionsForUserInTeam = async (
@@ -77,6 +89,16 @@ export const revokeConnectionsForUserInTeam = async (
 ): Promise<void> => {
   await queryable.query(
     `UPDATE mcp_connections
+        SET revoked_at = NOW(),
+            revoked_by = $3,
+            updated_at = NOW()
+      WHERE user_id = $1
+        AND team_id = $2
+        AND revoked_at IS NULL`,
+    [userId, teamId, actorUserId ?? null]
+  );
+  await queryable.query(
+    `UPDATE mcp_service_tokens
         SET revoked_at = NOW(),
             revoked_by = $3,
             updated_at = NOW()

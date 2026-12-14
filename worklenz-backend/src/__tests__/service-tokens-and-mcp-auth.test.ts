@@ -22,6 +22,9 @@ import db from "../config/db";
 import { deserialize } from "../passport/deserialize";
 import { mcpBearerAuth } from "../middlewares/mcp-bearer-auth";
 import { checkRateLimit } from "../mcp/rate-limit";
+import { recordToolCall } from "../mcp/audit";
+import { isMcpEnabled } from "../mcp/config";
+import { revokeConnectionsForTeamMember, revokeConnectionsForUserInTeam } from "../mcp/connections";
 import { findMcpRoute } from "../mcp/route-allowlist";
 import { SERVICE_TOKEN_PREFIX, hashToken } from "../mcp/tokens";
 import { ServiceTokenService } from "../services/webhooks/service-token.service";
@@ -31,6 +34,7 @@ import { canUseFeature } from "../shared/entitlements/gates";
 const mockedDb = db as unknown as { query: jest.Mock };
 const mockedDeserialize = deserialize as jest.Mock;
 const mockedRateLimit = checkRateLimit as jest.Mock;
+const mockedRecordToolCall = recordToolCall as jest.Mock;
 
 function makeRes() {
   const res: any = {
@@ -208,5 +212,68 @@ describe("Service tokens, self-hosted mcp_hosted & mcpBearerAuth", () => {
     expect(findMcpRoute("DELETE", `/api/v1/task-dependencies/${uuid}`)?.scope).toBe("write");
     expect(findMcpRoute("GET", "/api/v1/webhooks/tokens")).toBeNull();
     expect(findMcpRoute("POST", "/api/v1/webhooks/tokens")).toBeNull();
+  });
+
+  it("audits direct API calls with wlz_st_ via recordToolCall and skips rate-limit", async () => {
+    const plainToken = `${SERVICE_TOKEN_PREFIX}audit1234567890`;
+    mockedDb.query
+      .mockResolvedValueOnce({
+        rows: [{
+          id: "st-20",
+          user_id: "u-1",
+          team_id: "t-1",
+          organization_id: "org-1",
+          scopes: ["read", "write"],
+          client_name: "Emplair",
+        }],
+      })
+      .mockResolvedValueOnce({ rows: [] });
+    mockedDeserialize.mockImplementation((_user: unknown, cb: (err: unknown, user: unknown) => void) => {
+      cb(null, { id: "u-1", team_id: "t-1", is_guest: false, subscription_type: "SELF_HOSTED" });
+    });
+
+    const listeners: Record<string, () => void> = {};
+    const res: any = {
+      ...makeRes(),
+      writableFinished: true,
+      statusCode: 200,
+      on: jest.fn((event: string, fn: () => void) => { listeners[event] = fn; }),
+    };
+    const req: any = {
+      method: "GET",
+      path: "/api/v1/projects",
+      originalUrl: "/api/v1/projects",
+      headers: { authorization: `Bearer ${plainToken}` },
+    };
+    const next = jest.fn();
+
+    await mcpBearerAuth(req, res, next);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(mockedRateLimit).not.toHaveBeenCalled();
+    listeners.finish?.();
+    expect(mockedRecordToolCall).toHaveBeenCalledWith(expect.objectContaining({
+      tool: "api:GET /api/v1/projects",
+      scope: "read",
+      result: "success",
+    }));
+  });
+
+  it("allows wlz_st_ even when ENABLE_MCP=false and revokes service tokens with member removal", async () => {
+    process.env.ENABLE_MCP = "false";
+    expect(isMcpEnabled()).toBe(false);
+
+    mockedDb.query.mockResolvedValue({ rows: [] });
+    await revokeConnectionsForTeamMember("tm-1", "actor-1");
+    await revokeConnectionsForUserInTeam("u-1", "t-1", "actor-1");
+
+    const queries = mockedDb.query.mock.calls.map(c => String(c[0]));
+    expect(queries.some(q => q.includes("UPDATE mcp_service_tokens st"))).toBe(true);
+    expect(queries.some(q => q.includes("UPDATE mcp_service_tokens\n"))).toBe(true);
+
+    // rotateToken SQL includes expiry check
+    mockedDb.query.mockResolvedValueOnce({ rows: [] });
+    const expiredRotate = await ServiceTokenService.rotateToken("t-1", "st-expired");
+    expect(expiredRotate).toBeNull();
+    expect(String(mockedDb.query.mock.calls.at(-1)?.[0])).toContain("expires_at > NOW()");
   });
 });

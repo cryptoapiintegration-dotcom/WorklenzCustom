@@ -390,7 +390,6 @@ export default class TeamMembersController extends WorklenzControllerBase {
             name: member.name ?? null,
             email: member.email ?? null,
           },
-          dedupeKey: `team.member_added:${teamId}:${member.team_member_id ?? member.email}`,
         });
       }
     }
@@ -1468,7 +1467,6 @@ export default class TeamMembersController extends WorklenzControllerBase {
           team_member_id: req.params.id,
           user_id: data.member?.id ?? null,
         },
-        dedupeKey: `team.member_removed:${req.params.id}`,
       });
     }
 

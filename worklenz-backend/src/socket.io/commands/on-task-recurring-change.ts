@@ -48,7 +48,6 @@ export async function on_task_recurring_change(_io: Server, socket: Socket, data
                 eventType: WEBHOOK_EVENTS.TASK_UPDATED,
                 actor,
                 data: { task_id: data.task_id, project_id: ctx.project_id, recurring: !data.schedule_id },
-                dedupeKey: `task.updated:${data.task_id}:recurring`,
             });
         }
 

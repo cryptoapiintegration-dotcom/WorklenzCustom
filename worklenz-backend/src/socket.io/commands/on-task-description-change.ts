@@ -94,8 +94,7 @@ export async function on_task_description_change(
         eventType: WEBHOOK_EVENTS.TASK_UPDATED,
         actor,
         data: { task_id: body.task_id, project_id: ctx.project_id, description },
-        changes: { description: { from: task_data?.description ?? null, to: description } },
-        dedupeKey: `task.updated:${body.task_id}:description`,
+        changes: { description: { old: task_data?.description ?? null, new: description } },
       });
     }
 

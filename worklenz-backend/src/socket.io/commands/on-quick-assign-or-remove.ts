@@ -168,7 +168,6 @@ export async function on_quick_assign_or_remove(_io: Server, socket: Socket, dat
         action: isAssign ? "assign" : "unassign",
         assignees,
       },
-      dedupeKey: `task.assigned:${body.task_id}:${body.team_member_id}:${isAssign ? "add" : "remove"}`,
     });
 
     // Send external notifications (Slack, Teams) only for assignments

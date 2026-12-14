@@ -166,7 +166,7 @@ describe("DomainEventEmitter & mutation coverage", () => {
         eventType: WEBHOOK_EVENTS.TASK_UPDATED,
         actor: { user_id: "u-1", team_member_id: "tm-1", name: "AI Bot" },
         data: { task_id: "task-1" },
-        changes: { name: { from: "A", to: "B" } },
+        changes: { name: { old: "A", new: "B" } },
       });
 
       expect(ids).toEqual(["del-1"]);
@@ -177,7 +177,7 @@ describe("DomainEventEmitter & mutation coverage", () => {
         eventType: "task.updated",
         actor: { user_id: "u-1", team_member_id: "tm-1", name: "AI Bot" },
         data: { task_id: "task-1" },
-        changes: { name: { from: "A", to: "B" } },
+        changes: { name: { old: "A", new: "B" } },
       });
     });
 
@@ -187,16 +187,14 @@ describe("DomainEventEmitter & mutation coverage", () => {
         projectId: "proj-1",
         eventType: WEBHOOK_EVENTS.TASK_UPDATED,
         data: { id: "t-seq" },
-        changes: { name: { from: "A", to: "B" } },
-        dedupeKey: "task.updated:t-seq",
+        changes: { name: { old: "A", new: "B" } },
       });
       const second = await DomainEventEmitter.emit({
         teamId: "team-1",
         projectId: "proj-1",
         eventType: WEBHOOK_EVENTS.TASK_UPDATED,
         data: { id: "t-seq" },
-        changes: { name: { from: "B", to: "A" } },
-        dedupeKey: "task.updated:t-seq",
+        changes: { name: { old: "B", new: "A" } },
       });
 
       expect(second).toEqual(["del-1"]);
@@ -292,11 +290,11 @@ describe("DomainEventEmitter & mutation coverage", () => {
       expect(mockedEnqueue).toHaveBeenCalledTimes(2);
       expect(mockedEnqueue).toHaveBeenNthCalledWith(1, expect.objectContaining({
         eventType: WEBHOOK_EVENTS.TASK_STATUS_CHANGED,
-        changes: { status_id: { from: "st-1", to: "st-2" } },
+        changes: { status_id: { old: "st-1", new: "st-2" } },
       }));
       expect(mockedEnqueue).toHaveBeenNthCalledWith(2, expect.objectContaining({
         eventType: WEBHOOK_EVENTS.TASK_UPDATED,
-        changes: { name: { from: "Old Title", to: "New Title" } },
+        changes: { name: { old: "Old Title", new: "New Title" } },
       }));
     });
 
@@ -336,8 +334,8 @@ describe("DomainEventEmitter & mutation coverage", () => {
         body: {
           name: "Same Title",
           status_id: "st-1",
-          start_date: "2026-12-20T00:00:00.000Z",
-          end_date: "2026-12-20T00:00:00Z",
+          start: "2026-12-20T00:00:00.000Z",
+          end: "2026-12-20T00:00:00Z",
           project_id: "proj-200",
         },
       };
@@ -494,7 +492,7 @@ describe("DomainEventEmitter & mutation coverage", () => {
         teamId: "team-1",
         projectId: "proj-1",
         eventType: WEBHOOK_EVENTS.TASK_STATUS_CHANGED,
-        changes: { status_id: { from: "st-old", to: "st-done" } },
+        changes: { status_id: { old: "st-old", new: "st-done" } },
       }));
     });
 
@@ -506,7 +504,7 @@ describe("DomainEventEmitter & mutation coverage", () => {
         teamId: "team-1",
         projectId: "proj-1",
         eventType: WEBHOOK_EVENTS.TASK_UPDATED,
-        changes: { name: { from: "Old Name", to: "Renamed" } },
+        changes: { name: { old: "Old Name", new: "Renamed" } },
       }));
     });
 
@@ -523,6 +521,149 @@ describe("DomainEventEmitter & mutation coverage", () => {
           team_member_id: "tm-2",
           action: "assign",
         }),
+      }));
+    });
+
+    it("still emits DomainEventEmitter when ExternalNotificationsService fails", async () => {
+      const errSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+      const extMod = require("../services/external-notifications.service");
+      extMod.ExternalNotificationsService.sendExternalNotifications.mockRejectedValueOnce(new Error("Slack down"));
+      jest.spyOn(TasksControllerV2, "checkForCompletedDependencies").mockResolvedValueOnce(true as any);
+      jest.spyOn(TasksControllerV2, "getTaskCompleteRatio").mockResolvedValueOnce({ ratio: 0, total_completed: 0, total_tasks: 0 } as any);
+
+      const socket = makeSocket("user-socket-1");
+      await on_task_status_change({} as any, socket, JSON.stringify({ task_id: "task-s1", status_id: "st-done" }));
+
+      expect(mockedEnqueue).toHaveBeenCalledWith(expect.objectContaining({
+        eventType: WEBHOOK_EVENTS.TASK_STATUS_CHANGED,
+      }));
+      errSpy.mockRestore();
+    });
+  });
+
+  describe("P1-9, P1-10 & P2 controller regressions", () => {
+    it("TasksController.update does not emit duplicate task.updated on status-only change", async () => {
+      mockedDb.query
+        .mockResolvedValueOnce({
+          rows: [{
+            id: "task-300",
+            name: "Title",
+            description: null,
+            status_id: "st-1",
+            priority_id: "pr-1",
+            phase_id: null,
+            start_date: null,
+            end_date: null,
+            project_id: "proj-300",
+            team_id: "team-300",
+          }],
+        })
+        .mockResolvedValueOnce({ rows: [{ res: { members: [] } }] })
+        .mockResolvedValueOnce({
+          rows: [{
+            task: {
+              id: "task-300",
+              name: "Title",
+              project_id: "proj-300",
+              old_assignees: [],
+              new_assignees: [],
+            },
+          }],
+        });
+
+      const req: any = {
+        params: { id: "task-300" },
+        user: { id: "u-1", team_member_id: "tm-1", name: "Alice", team_id: "team-300" },
+        body: { name: "Title", status_id: "st-2", project_id: "proj-300" },
+      };
+      const res = makeRes();
+
+      await TasksController.update(req, res);
+
+      expect(mockedEnqueue).toHaveBeenCalledTimes(1);
+      expect(mockedEnqueue).toHaveBeenCalledWith(expect.objectContaining({
+        eventType: WEBHOOK_EVENTS.TASK_STATUS_CHANGED,
+      }));
+    });
+
+    it("TaskCommentsController.create includes task_id in data and data.comment", async () => {
+      const mockClient = {
+        query: jest.fn()
+          .mockResolvedValueOnce({ rows: [] }) // BEGIN
+          .mockResolvedValueOnce({ rows: [{ comment: { id: "c-1", project_id: "proj-1", task_name: "T", team_name: "Team", project_name: "P" } }] }) // create_task_comment
+          .mockResolvedValueOnce({ rows: [] }), // COMMIT
+        release: jest.fn(),
+      };
+      (mockedDb as any).connect.mockResolvedValueOnce(mockClient);
+      mockedDb.query.mockImplementation(async (sql: string) => {
+        if (sql.includes("get_task_assignees")) return { rows: [{ assignees: [] }] };
+        if (sql.includes("avatar_url")) return { rows: [{ avatar_url: "" }] };
+        if (sql.includes("task_comments")) return { rows: [{ created_at: "2026-12-14T10:00:00.000Z" }] };
+        return { rows: [] };
+      });
+
+      const req: any = {
+        user: { id: "u-1", team_member_id: "tm-1", name: "Alice", team_id: "team-1" },
+        body: { task_id: "task-99", content: "Hello", mentions: [], attachments: [] },
+      };
+      const res = makeRes();
+      await TaskCommentsController.create(req, res);
+
+      expect(res.statusCode).toBe(200);
+      expect(mockedEnqueue).toHaveBeenCalledWith(expect.objectContaining({
+        eventType: WEBHOOK_EVENTS.TASK_COMMENT_CREATED,
+        data: expect.objectContaining({
+          task_id: "task-99",
+          comment: expect.objectContaining({ id: "c-1", task_id: "task-99" }),
+        }),
+      }));
+    });
+
+    it("ProjectMembersController.acceptProjectInvitationByLink emits project.member_added exactly once", async () => {
+      const ProjectMembersController = require("../controllers/project-members-controller").default;
+      mockedDb.query.mockImplementation(async (sql: string) => {
+        if (sql.includes("validate_invitation_link")) {
+          return { rows: [{ is_valid: true, link_id: "link-1", project_id: "proj-1", team_id: "team-1", access_level: "MEMBER" }] };
+        }
+        if (sql.includes("SELECT EXISTS")) {
+          return { rows: [{ exists: true }] };
+        }
+        if (sql.includes("FROM teams t")) {
+          return { rows: [{ id: "u-owner", name: "Owner", team_name: "T", owner_id: "u-owner" }] };
+        }
+        if (sql.includes("FROM team_members")) {
+          return { rows: [{ id: "tm-new" }] };
+        }
+        if (sql.includes("trial_expire_date") || sql.includes("subscription_type")) {
+          return { rows: [{ subscription_type: "SELF_HOSTED", subscription_status: "active" }] };
+        }
+        if (sql.includes("FROM project_members")) {
+          return { rows: [] };
+        }
+        if (sql.includes("create_project_member")) {
+          return { rows: [{ res: { project_id: "proj-1", member: { id: "pm-1" } } }] };
+        }
+        if (sql.includes("FROM projects")) {
+          return { rows: [{ name: "Proj" }] };
+        }
+        return { rows: [] };
+      });
+
+      const req: any = {
+        params: { token: "tok-1" },
+        user: { id: "u-new" },
+        body: { email: "bob@example.com", name: "Bob" },
+        ip: "127.0.0.1",
+        get: jest.fn(() => "jest"),
+      };
+      const res = makeRes();
+      await ProjectMembersController.acceptProjectInvitationByLink(req, res);
+
+      expect(res.statusCode).toBe(200);
+      expect(mockedEnqueue).toHaveBeenCalledTimes(1);
+      expect(mockedEnqueue).toHaveBeenCalledWith(expect.objectContaining({
+        eventType: WEBHOOK_EVENTS.PROJECT_MEMBER_ADDED,
+        actor: expect.objectContaining({ user_id: "u-new", name: "Bob" }),
       }));
     });
   });

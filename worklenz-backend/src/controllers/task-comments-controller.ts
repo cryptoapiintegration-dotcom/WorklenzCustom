@@ -400,6 +400,7 @@ export default class TaskCommentsController extends WorklenzControllerBase {
       mentions: mentions || [],
       rawContent: req.body.content,
       reactions: {},
+      task_id,
       team_member_id: req.user?.team_member_id || "",
       user_id: req.user?.id || ""
     };
@@ -437,8 +438,7 @@ export default class TaskCommentsController extends WorklenzControllerBase {
         projectId: response.project_id ?? null,
         eventType: WEBHOOK_EVENTS.TASK_COMMENT_CREATED,
         actor: DomainEventEmitter.buildActorFromRequest(req),
-        data: { comment: commentdata },
-        dedupeKey: `task.comment_created:${commentId}`,
+        data: { task_id, comment: commentdata },
       });
     }
 
@@ -644,9 +644,8 @@ export default class TaskCommentsController extends WorklenzControllerBase {
           updated_at: updatedComment.updated_at,
         },
         changes: {
-          content: { from: previousCommentContent ?? null, to: commentContent },
+          content: { old: previousCommentContent ?? null, new: commentContent },
         },
-        dedupeKey: `task.comment_updated:${updatedComment.id}`,
       });
     }
 
@@ -798,7 +797,6 @@ export default class TaskCommentsController extends WorklenzControllerBase {
             id: req.params.id,
             task_id: req.params.taskId,
           },
-          dedupeKey: `task.comment_deleted:${req.params.id}`,
         });
       }
     }
@@ -919,6 +917,35 @@ export default class TaskCommentsController extends WorklenzControllerBase {
 
     if ((result.rowCount ?? 0) > 0) {
       this.emitTaskCommentsUpdated(projectId, taskId);
+
+      const teamId = (req.user?.team_id as string | undefined)
+        || (projectId ? await DomainEventEmitter.resolveTeamIdByProject(projectId) : null);
+      if (teamId && taskId) {
+        const actor = DomainEventEmitter.buildActorFromRequest(req);
+        await DomainEventEmitter.emit({
+          teamId,
+          projectId: projectId ?? null,
+          eventType: WEBHOOK_EVENTS.TASK_ATTACHMENT_DELETED,
+          actor,
+          data: {
+            id: req.params.id,
+            task_id: taskId,
+            comment_id: commentId ?? null,
+          },
+        });
+        if (commentWasSoftDeleted && commentId) {
+          await DomainEventEmitter.emit({
+            teamId,
+            projectId: projectId ?? null,
+            eventType: WEBHOOK_EVENTS.TASK_COMMENT_DELETED,
+            actor,
+            data: {
+              id: commentId,
+              task_id: taskId,
+            },
+          });
+        }
+      }
     }
 
     return res.status(200).send(new ServerResponse(true, result.rows));
@@ -1189,6 +1216,27 @@ export default class TaskCommentsController extends WorklenzControllerBase {
     });
 
     this.emitTaskCommentsUpdated(attachmentProjectId, task_id);
+
+    const teamId = (req.user?.team_id as string | undefined)
+      || (attachmentProjectId ? await DomainEventEmitter.resolveTeamIdByProject(attachmentProjectId) : null);
+    if (teamId && task_id) {
+      await DomainEventEmitter.emit({
+        teamId,
+        projectId: attachmentProjectId ?? null,
+        eventType: WEBHOOK_EVENTS.TASK_ATTACHMENT_CREATED,
+        actor: DomainEventEmitter.buildActorFromRequest(req),
+        data: {
+          task_id,
+          comment_id: commentId,
+          attachments: attachmentRows.map((row, idx) => ({
+            id: row.id,
+            type: row.type,
+            name: attachments?.[idx]?.file_name ?? null,
+            size: attachments?.[idx]?.size ?? null,
+          })),
+        },
+      });
+    }
 
     return res.status(200).send(new ServerResponse(true, []));
   }
