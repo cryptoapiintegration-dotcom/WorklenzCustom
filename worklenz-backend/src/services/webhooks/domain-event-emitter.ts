@@ -139,7 +139,8 @@ export class DomainEventEmitter {
         is_cancelled: Boolean(row.is_cancelled),
         is_closed: Boolean(row.is_closed),
       };
-    } catch {
+    } catch (error) {
+      log_error(error);
       return null;
     }
   }

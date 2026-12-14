@@ -161,7 +161,7 @@ describe("buildTaskFilterClauses", () => {
     const values: unknown[] = [];
     const clause = buildTaskFilterClauses({ overdue_only: "true" }, values, 3, 3);
     expect(clause).toBe(
-      "AND t.end_date IS NOT NULL AND (t.end_date AT TIME ZONE $3)::DATE < (NOW() AT TIME ZONE $3)::DATE AND NOT is_completed(t.status_id, t.project_id)"
+      "AND t.end_date IS NOT NULL AND (t.end_date AT TIME ZONE $3)::DATE < (NOW() AT TIME ZONE $3)::DATE AND NOT is_completed(t.status_id, t.project_id) AND NOT is_cancelled(t.status_id, t.project_id)"
     );
     expect(values).toEqual([]);
   });
@@ -183,7 +183,7 @@ describe("buildTaskFilterClauses", () => {
     expect(clause).toBe(
       "AND t.priority_id = ANY($4)"
       + " AND (t.name ILIKE $5 ESCAPE '\\' OR (p.key || '-' || t.task_no::TEXT) ILIKE $5 ESCAPE '\\')"
-      + " AND t.end_date IS NOT NULL AND (t.end_date AT TIME ZONE $3)::DATE < (NOW() AT TIME ZONE $3)::DATE AND NOT is_completed(t.status_id, t.project_id)"
+      + " AND t.end_date IS NOT NULL AND (t.end_date AT TIME ZONE $3)::DATE < (NOW() AT TIME ZONE $3)::DATE AND NOT is_completed(t.status_id, t.project_id) AND NOT is_cancelled(t.status_id, t.project_id)"
     );
     expect(values).toEqual([[VALID_UUID_1], "%bug%"]);
   });

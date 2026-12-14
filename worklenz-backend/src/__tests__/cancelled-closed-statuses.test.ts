@@ -132,10 +132,10 @@ describe("Cancelled & Closed statuses (PR 1)", () => {
   });
 
   describe("Migration & SQL schema definitions", () => {
-    it("migration 1797300000000 defines Cancelled category, is_closed columns, 9-status defaults, and updated functions", () => {
+    it("migration 1797400000000 defines Cancelled category, is_closed columns, 9-status defaults, and updated functions", () => {
       const migrationPath = path.resolve(
         __dirname,
-        "../../database/pg-migrations/1797300000000_add_cancelled_closed_statuses.js"
+        "../../database/pg-migrations/1797400000000_add_cancelled_closed_statuses.js"
       );
       const sql = fs.readFileSync(migrationPath, "utf8");
       expect(sql).toContain("is_cancelled");
@@ -363,6 +363,16 @@ describe("Cancelled & Closed statuses (PR 1)", () => {
           },
         }),
       }));
+    });
+
+    it("resolveStatusMetadata logs error and returns null on DB failure", async () => {
+      const errSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+      mockedDb.query.mockRejectedValueOnce(new Error("db error"));
+
+      const meta = await DomainEventEmitter.resolveStatusMetadata("st-err");
+      expect(meta).toBeNull();
+      expect(errSpy).toHaveBeenCalled();
+      errSpy.mockRestore();
     });
   });
 
