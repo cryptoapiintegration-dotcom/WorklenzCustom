@@ -306,9 +306,12 @@ async function run() {
           waitUntil: 'domcontentloaded',
           timeout: 60000,
         });
-        await page.waitForSelector('.webhooks-settings-page .ant-table, .webhooks-settings-page .ant-empty', {
-          timeout: 45000,
-        });
+        await page.waitForSelector(
+          '.webhooks-settings-page .ant-table, .webhooks-settings-page .webhooks-mobile-list, .webhooks-settings-page .ant-empty',
+          {
+            timeout: 45000,
+          }
+        );
         await new Promise(r => setTimeout(r, 400));
 
         const overflow = await page.evaluate(() => {

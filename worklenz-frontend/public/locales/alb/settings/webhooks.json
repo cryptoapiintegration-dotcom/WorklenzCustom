@@ -120,5 +120,7 @@
   "tokenCreateError": "[SQ] Failed to create token",
   "tokenRotateError": "[SQ] Failed to rotate token",
   "tokenRevoked": "[SQ] Service token revoked",
-  "tokenRevokeError": "[SQ] Failed to revoke token"
+  "tokenRevokeError": "[SQ] Failed to revoke token",
+  "deliveriesLoadErrorTitle": "[SQ] Failed to load delivery history",
+  "deliveriesLoadErrorDesc": "[SQ] Could not fetch webhook deliveries. Please try again."
 }

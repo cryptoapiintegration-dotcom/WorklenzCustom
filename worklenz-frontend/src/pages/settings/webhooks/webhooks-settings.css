@@ -60,6 +60,29 @@
   word-break: break-all;
 }
 
+.webhooks-settings-page .webhooks-url-ellipsis {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--wh-font-mono);
+  font-size: 12px;
+}
+
+.webhooks-settings-page .webhooks-mobile-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.webhooks-settings-page .webhooks-mobile-item {
+  border-radius: var(--wh-radius-surface);
+  padding: 12px;
+  border-width: 1px;
+  border-style: solid;
+}
+
 .webhooks-settings-page .webhooks-event-group {
   margin-bottom: 12px;
 }

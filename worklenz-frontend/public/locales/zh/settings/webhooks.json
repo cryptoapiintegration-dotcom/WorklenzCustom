@@ -120,5 +120,7 @@
   "tokenCreateError": "[ZH] Failed to create token",
   "tokenRotateError": "[ZH] Failed to rotate token",
   "tokenRevoked": "[ZH] Service token revoked",
-  "tokenRevokeError": "[ZH] Failed to revoke token"
+  "tokenRevokeError": "[ZH] Failed to revoke token",
+  "deliveriesLoadErrorTitle": "[ZH] Failed to load delivery history",
+  "deliveriesLoadErrorDesc": "[ZH] Could not fetch webhook deliveries. Please try again."
 }

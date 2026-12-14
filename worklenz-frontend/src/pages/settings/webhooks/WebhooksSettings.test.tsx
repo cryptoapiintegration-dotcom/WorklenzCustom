@@ -275,4 +275,47 @@ describe('WebhooksSettings', () => {
 
     expect(await screen.findByDisplayValue('wlz_srv_plain_secret_token')).toBeInTheDocument();
   });
+
+  it('clears previous deliveries when switching webhooks and shows error alert on load failure', async () => {
+    vi.mocked(webhooksApiService.listDeliveries)
+      .mockResolvedValueOnce({
+        done: true,
+        body: {
+          total: 1,
+          data: [
+            {
+              id: 'del-old',
+              webhook_id: 'wh-1',
+              event_id: 'ev-old',
+              event_type: 'task.attachment_created',
+              payload: {},
+              status: 'delivered',
+              attempts: 1,
+              next_attempt_at: '2026-12-14T10:00:00.000Z',
+              response_status: 200,
+              response_body_excerpt: 'ok',
+              error_message: null,
+              delivered_at: '2026-12-14T10:00:01.000Z',
+              created_at: '2026-12-14T10:00:00.000Z',
+              updated_at: '2026-12-14T10:00:01.000Z',
+            },
+          ],
+        },
+      })
+      .mockResolvedValueOnce({
+        done: false,
+        message: 'Server error',
+      } as never);
+
+    render(<WebhooksSettings />);
+    await screen.findByText('Emplair Global');
+
+    fireEvent.click(screen.getByRole('button', { name: 'View deliveries for Emplair Global' }));
+    expect(await screen.findByText('Deliveries: Emplair Global')).toBeInTheDocument();
+    expect(await screen.findByText('task.attachment_created')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'View deliveries for Alpha Sync' }));
+    expect(await screen.findByText('Deliveries: Alpha Sync')).toBeInTheDocument();
+    expect(await screen.findByText('Failed to load delivery history')).toBeInTheDocument();
+  });
 });

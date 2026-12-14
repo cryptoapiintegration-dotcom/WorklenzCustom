@@ -120,5 +120,7 @@
   "tokenCreateError": "[IT] Failed to create token",
   "tokenRotateError": "[IT] Failed to rotate token",
   "tokenRevoked": "[IT] Service token revoked",
-  "tokenRevokeError": "[IT] Failed to revoke token"
+  "tokenRevokeError": "[IT] Failed to revoke token",
+  "deliveriesLoadErrorTitle": "[IT] Failed to load delivery history",
+  "deliveriesLoadErrorDesc": "[IT] Could not fetch webhook deliveries. Please try again."
 }

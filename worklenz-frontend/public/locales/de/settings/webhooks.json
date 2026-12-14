@@ -120,5 +120,7 @@
   "tokenCreateError": "Token konnte nicht erstellt werden",
   "tokenRotateError": "Token konnte nicht rotiert werden",
   "tokenRevoked": "Service-Token widerrufen",
-  "tokenRevokeError": "Token konnte nicht widerrufen werden"
+  "tokenRevokeError": "Token konnte nicht widerrufen werden",
+  "deliveriesLoadErrorTitle": "Zustellungsverlauf konnte nicht geladen werden",
+  "deliveriesLoadErrorDesc": "Webhook-Zustellungen konnten nicht abgerufen werden. Bitte versuchen Sie es erneut."
 }

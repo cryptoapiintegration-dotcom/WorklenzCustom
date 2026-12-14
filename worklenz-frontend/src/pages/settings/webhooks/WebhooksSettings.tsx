@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Grid } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   Alert,
@@ -104,6 +105,8 @@ const validateEndpointUrl = (value: string): boolean => {
 export const WebhooksSettings: React.FC = () => {
   const { t } = useTranslation('settings/webhooks');
   const { token } = theme.useToken();
+  const screens = Grid.useBreakpoint();
+  const isCompact = screens.lg === false;
   const authService = useAuthService();
   const isOwnerOrAdmin = authService.isOwnerOrAdmin();
   const [messageApi, contextHolder] = message.useMessage();
@@ -142,6 +145,7 @@ export const WebhooksSettings: React.FC = () => {
   const [deliveriesTotal, setDeliveriesTotal] = useState(0);
   const [deliveriesPage, setDeliveriesPage] = useState(1);
   const [isLoadingDeliveries, setIsLoadingDeliveries] = useState(false);
+  const [hasDeliveriesError, setHasDeliveriesError] = useState(false);
 
   const [isTokenModalOpen, setIsTokenModalOpen] = useState(false);
   const [isSavingToken, setIsSavingToken] = useState(false);
@@ -421,14 +425,18 @@ export const WebhooksSettings: React.FC = () => {
 
   const loadDeliveriesPage = useCallback(async (webhook: IWebhook, page: number) => {
     setIsLoadingDeliveries(true);
+    setHasDeliveriesError(false);
     try {
       const response = await webhooksApiService.listDeliveries(webhook.id, page - 1, 10);
       if (response.done && response.body) {
         setDeliveries(response.body.data);
         setDeliveriesTotal(response.body.total);
+      } else {
+        setHasDeliveriesError(true);
       }
     } catch (error) {
       logger.error('Failed to load webhook deliveries', error);
+      setHasDeliveriesError(true);
     } finally {
       setIsLoadingDeliveries(false);
     }
@@ -436,7 +444,10 @@ export const WebhooksSettings: React.FC = () => {
 
   const openDeliveriesDrawer = (record: IWebhook) => {
     setDeliveriesWebhook(record);
+    setDeliveries([]);
+    setDeliveriesTotal(0);
     setDeliveriesPage(1);
+    setHasDeliveriesError(false);
     void loadDeliveriesPage(record, 1);
   };
 
@@ -567,12 +578,93 @@ export const WebhooksSettings: React.FC = () => {
     );
   }
 
+  const renderWebhookActions = (record: IWebhook) => (
+    <Space size={4} wrap>
+      <Tooltip title={t('testPingTooltip', { defaultValue: 'Send test ping' })}>
+        <Button
+          size="small"
+          icon={<SendOutlined />}
+          loading={pingingId === record.id}
+          onClick={() => void handleTestPing(record)}
+          aria-label={t('testPingAria', {
+            defaultValue: 'Test ping {{name}}',
+            name: record.name,
+          })}
+        >
+          {t('pingBtn', { defaultValue: 'Ping' })}
+        </Button>
+      </Tooltip>
+      <Tooltip title={t('deliveriesTooltip', { defaultValue: 'Delivery history' })}>
+        <Button
+          size="small"
+          icon={<HistoryOutlined />}
+          onClick={() => openDeliveriesDrawer(record)}
+          aria-label={t('deliveriesAria', {
+            defaultValue: 'View deliveries for {{name}}',
+            name: record.name,
+          })}
+        />
+      </Tooltip>
+      <Popconfirm
+        title={t('rotateSecretConfirmTitle', { defaultValue: 'Rotate signing secret?' })}
+        description={t('rotateSecretConfirmDesc', {
+          defaultValue: 'The previous secret will stop working immediately.',
+        })}
+        okText={t('rotateBtn', { defaultValue: 'Rotate' })}
+        onConfirm={() => void handleRotateSecret(record.id)}
+      >
+        <Tooltip title={t('rotateSecretTooltip', { defaultValue: 'Rotate signing secret' })}>
+          <Button
+            size="small"
+            icon={<SyncOutlined />}
+            aria-label={t('rotateSecretAria', {
+              defaultValue: 'Rotate secret for {{name}}',
+              name: record.name,
+            })}
+          />
+        </Tooltip>
+      </Popconfirm>
+      <Tooltip title={t('editTooltip', { defaultValue: 'Edit subscription' })}>
+        <Button
+          size="small"
+          icon={<EditOutlined />}
+          onClick={() => openEditDrawer(record)}
+          aria-label={t('editAria', {
+            defaultValue: 'Edit {{name}}',
+            name: record.name,
+          })}
+        />
+      </Tooltip>
+      <Popconfirm
+        title={t('deleteConfirmTitle', { defaultValue: 'Delete webhook?' })}
+        description={t('deleteConfirmDesc', {
+          defaultValue: 'Pending deliveries for this subscription will be removed.',
+        })}
+        okText={t('deleteBtn', { defaultValue: 'Delete' })}
+        okButtonProps={{ danger: true }}
+        onConfirm={() => void handleDeleteWebhook(record.id)}
+      >
+        <Tooltip title={t('deleteTooltip', { defaultValue: 'Delete subscription' })}>
+          <Button
+            size="small"
+            danger
+            icon={<DeleteOutlined />}
+            aria-label={t('deleteAria', {
+              defaultValue: 'Delete {{name}}',
+              name: record.name,
+            })}
+          />
+        </Tooltip>
+      </Popconfirm>
+    </Space>
+  );
+
   const webhookColumns: ColumnsType<IWebhook> = [
     {
       title: t('colEndpoint', { defaultValue: 'Subscription' }),
       key: 'name',
       render: (_, record) => (
-        <Space direction="vertical" size={4} style={{ maxWidth: '100%' }}>
+        <Space direction="vertical" size={4} style={{ maxWidth: 340, width: '100%' }}>
           <Flex align="center" gap={8} wrap="wrap">
             <Typography.Text strong>{record.name}</Typography.Text>
             <Tag color={record.project_id ? 'blue' : 'default'}>
@@ -581,7 +673,11 @@ export const WebhooksSettings: React.FC = () => {
                 : t('allProjects', { defaultValue: 'All projects' })}
             </Tag>
           </Flex>
-          <Typography.Text type="secondary" className="webhooks-mono">
+          <Typography.Text
+            type="secondary"
+            className="webhooks-url-ellipsis"
+            ellipsis={{ tooltip: record.url }}
+          >
             {record.url}
           </Typography.Text>
         </Space>
@@ -623,86 +719,7 @@ export const WebhooksSettings: React.FC = () => {
       title: t('colActions', { defaultValue: 'Actions' }),
       key: 'actions',
       width: 240,
-      render: (_, record) => (
-        <Space size={4} wrap>
-          <Tooltip title={t('testPingTooltip', { defaultValue: 'Send test ping' })}>
-            <Button
-              size="small"
-              icon={<SendOutlined />}
-              loading={pingingId === record.id}
-              onClick={() => void handleTestPing(record)}
-              aria-label={t('testPingAria', {
-                defaultValue: 'Test ping {{name}}',
-                name: record.name,
-              })}
-            >
-              {t('pingBtn', { defaultValue: 'Ping' })}
-            </Button>
-          </Tooltip>
-          <Tooltip title={t('deliveriesTooltip', { defaultValue: 'Delivery history' })}>
-            <Button
-              size="small"
-              icon={<HistoryOutlined />}
-              onClick={() => openDeliveriesDrawer(record)}
-              aria-label={t('deliveriesAria', {
-                defaultValue: 'View deliveries for {{name}}',
-                name: record.name,
-              })}
-            />
-          </Tooltip>
-          <Popconfirm
-            title={t('rotateSecretConfirmTitle', { defaultValue: 'Rotate signing secret?' })}
-            description={t('rotateSecretConfirmDesc', {
-              defaultValue: 'The previous secret will stop working immediately.',
-            })}
-            okText={t('rotateBtn', { defaultValue: 'Rotate' })}
-            onConfirm={() => void handleRotateSecret(record.id)}
-          >
-            <Tooltip title={t('rotateSecretTooltip', { defaultValue: 'Rotate signing secret' })}>
-              <Button
-                size="small"
-                icon={<SyncOutlined />}
-                aria-label={t('rotateSecretAria', {
-                  defaultValue: 'Rotate secret for {{name}}',
-                  name: record.name,
-                })}
-              />
-            </Tooltip>
-          </Popconfirm>
-          <Tooltip title={t('editTooltip', { defaultValue: 'Edit subscription' })}>
-            <Button
-              size="small"
-              icon={<EditOutlined />}
-              onClick={() => openEditDrawer(record)}
-              aria-label={t('editAria', {
-                defaultValue: 'Edit {{name}}',
-                name: record.name,
-              })}
-            />
-          </Tooltip>
-          <Popconfirm
-            title={t('deleteConfirmTitle', { defaultValue: 'Delete webhook?' })}
-            description={t('deleteConfirmDesc', {
-              defaultValue: 'Pending deliveries for this subscription will be removed.',
-            })}
-            okText={t('deleteBtn', { defaultValue: 'Delete' })}
-            okButtonProps={{ danger: true }}
-            onConfirm={() => void handleDeleteWebhook(record.id)}
-          >
-            <Tooltip title={t('deleteTooltip', { defaultValue: 'Delete subscription' })}>
-              <Button
-                size="small"
-                danger
-                icon={<DeleteOutlined />}
-                aria-label={t('deleteAria', {
-                  defaultValue: 'Delete {{name}}',
-                  name: record.name,
-                })}
-              />
-            </Tooltip>
-          </Popconfirm>
-        </Space>
-      ),
+      render: (_, record) => renderWebhookActions(record),
     },
   ];
 
@@ -930,6 +947,57 @@ export const WebhooksSettings: React.FC = () => {
                       {t('addWebhookBtn', { defaultValue: 'Add webhook' })}
                     </Button>
                   </Empty>
+                ) : isCompact ? (
+                  <div className="webhooks-mobile-list">
+                    {webhooks.map(record => (
+                      <div
+                        key={record.id}
+                        className="webhooks-mobile-item"
+                        style={{
+                          background: token.colorBgContainer,
+                          borderColor: token.colorBorderSecondary,
+                        }}
+                      >
+                        <Flex align="center" justify="space-between" gap={8} wrap="wrap">
+                          <Flex align="center" gap={8} wrap="wrap" style={{ minWidth: 0, flex: 1 }}>
+                            <Typography.Text strong>{record.name}</Typography.Text>
+                            <Tag color={record.project_id ? 'blue' : 'default'}>
+                              {record.project_id
+                                ? record.project_name ||
+                                  t('scopedProject', { defaultValue: 'Project' })
+                                : t('allProjects', { defaultValue: 'All projects' })}
+                            </Tag>
+                          </Flex>
+                          <Switch
+                            checked={record.is_active}
+                            loading={togglingId === record.id}
+                            aria-label={t('toggleWebhookAria', {
+                              defaultValue: 'Toggle {{name}} active state',
+                              name: record.name,
+                            })}
+                            onChange={checked => void handleToggleActive(record, checked)}
+                          />
+                        </Flex>
+                        <Typography.Text
+                          type="secondary"
+                          className="webhooks-url-ellipsis"
+                          style={{ marginTop: 4 }}
+                          ellipsis={{ tooltip: record.url }}
+                        >
+                          {record.url}
+                        </Typography.Text>
+                        <Flex gap={4} wrap="wrap" style={{ marginTop: 8, marginBottom: 8 }}>
+                          {record.events.slice(0, 3).map(ev => (
+                            <Tag key={ev}>{ev}</Tag>
+                          ))}
+                          {record.events.length > 3 && (
+                            <Tag>+{record.events.length - 3}</Tag>
+                          )}
+                        </Flex>
+                        {renderWebhookActions(record)}
+                      </div>
+                    ))}
+                  </div>
                 ) : (
                   <div className="webhooks-table-wrap">
                     <Table<IWebhook>
@@ -1214,52 +1282,75 @@ export const WebhooksSettings: React.FC = () => {
           ) : null
         }
       >
-        <Table<IWebhookDelivery>
-          rowKey="id"
-          loading={isLoadingDeliveries}
-          dataSource={deliveries}
-          columns={deliveryColumns}
-          scroll={{ x: 'max-content' }}
-          size="small"
-          pagination={{
-            current: deliveriesPage,
-            pageSize: 10,
-            total: deliveriesTotal,
-            onChange: page => {
-              setDeliveriesPage(page);
-              if (deliveriesWebhook) {
-                void loadDeliveriesPage(deliveriesWebhook, page);
-              }
-            },
-          }}
-          expandable={{
-            expandedRowRender: record => (
-              <Space direction="vertical" size={8} style={{ width: '100%' }}>
-                {record.error_message && (
-                  <Alert type="error" showIcon message={record.error_message} />
-                )}
-                {record.response_body_excerpt && (
+        {hasDeliveriesError ? (
+          <Alert
+            type="error"
+            showIcon
+            message={t('deliveriesLoadErrorTitle', {
+              defaultValue: 'Failed to load delivery history',
+            })}
+            description={t('deliveriesLoadErrorDesc', {
+              defaultValue: 'Could not fetch webhook deliveries. Please try again.',
+            })}
+            action={
+              deliveriesWebhook ? (
+                <Button
+                  size="small"
+                  onClick={() => void loadDeliveriesPage(deliveriesWebhook, deliveriesPage)}
+                >
+                  {t('retryBtn', { defaultValue: 'Retry' })}
+                </Button>
+              ) : null
+            }
+          />
+        ) : (
+          <Table<IWebhookDelivery>
+            rowKey="id"
+            loading={isLoadingDeliveries}
+            dataSource={deliveries}
+            columns={deliveryColumns}
+            scroll={{ x: 'max-content' }}
+            size="small"
+            pagination={{
+              current: deliveriesPage,
+              pageSize: 10,
+              total: deliveriesTotal,
+              onChange: page => {
+                setDeliveriesPage(page);
+                if (deliveriesWebhook) {
+                  void loadDeliveriesPage(deliveriesWebhook, page);
+                }
+              },
+            }}
+            expandable={{
+              expandedRowRender: record => (
+                <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                  {record.error_message && (
+                    <Alert type="error" showIcon message={record.error_message} />
+                  )}
+                  {record.response_body_excerpt && (
+                    <div>
+                      <Typography.Text strong style={{ fontSize: 12 }}>
+                        {t('responseExcerptLabel', { defaultValue: 'Response excerpt:' })}
+                      </Typography.Text>
+                      <pre className="webhooks-mono" style={{ margin: '4px 0 0', whiteSpace: 'pre-wrap' }}>
+                        {record.response_body_excerpt}
+                      </pre>
+                    </div>
+                  )}
                   <div>
                     <Typography.Text strong style={{ fontSize: 12 }}>
-                      {t('responseExcerptLabel', { defaultValue: 'Response excerpt:' })}
+                      {t('payloadLabel', { defaultValue: 'Payload:' })}
                     </Typography.Text>
                     <pre className="webhooks-mono" style={{ margin: '4px 0 0', whiteSpace: 'pre-wrap' }}>
-                      {record.response_body_excerpt}
+                      {JSON.stringify(record.payload, null, 2)}
                     </pre>
                   </div>
-                )}
-                <div>
-                  <Typography.Text strong style={{ fontSize: 12 }}>
-                    {t('payloadLabel', { defaultValue: 'Payload:' })}
-                  </Typography.Text>
-                  <pre className="webhooks-mono" style={{ margin: '4px 0 0', whiteSpace: 'pre-wrap' }}>
-                    {JSON.stringify(record.payload, null, 2)}
-                  </pre>
-                </div>
-              </Space>
-            ),
-          }}
-        />
+                </Space>
+              ),
+            }}
+          />
+        )}
       </Drawer>
 
       {/* Generate Service Token Modal */}
