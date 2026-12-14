@@ -1,6 +1,5 @@
 import React from 'react';
-import { CheckSquareOutlined, Tooltip } from '@/shared/antd-imports';
-import './task-checklists.css';
+import { CheckSquareOutlined, Tooltip, theme } from '@/shared/antd-imports';
 
 interface ChecklistProgressBadgeProps {
   resolvedCount?: number;
@@ -13,6 +12,8 @@ export const ChecklistProgressBadge: React.FC<ChecklistProgressBadgeProps> = ({
   totalCount = 0,
   tooltip,
 }) => {
+  const { token } = theme.useToken();
+
   if (totalCount <= 0) {
     return null;
   }
@@ -23,7 +24,20 @@ export const ChecklistProgressBadge: React.FC<ChecklistProgressBadgeProps> = ({
     <Tooltip title={tooltip}>
       <span
         data-testid="checklist-progress-badge"
-        className={isAllDone ? 'wl-checklist-badge wl-checklist-badge-done' : 'wl-checklist-badge'}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 4,
+          padding: '0 8px',
+          borderRadius: token.borderRadiusSM,
+          fontSize: 11,
+          lineHeight: '18px',
+          fontWeight: 500,
+          whiteSpace: 'nowrap',
+          color: isAllDone ? token.colorSuccessText : token.colorTextSecondary,
+          backgroundColor: isAllDone ? token.colorSuccessBg : token.colorFillTertiary,
+          border: `1px solid ${isAllDone ? token.colorSuccessBorder : token.colorBorderSecondary}`,
+        }}
       >
         <CheckSquareOutlined style={{ fontSize: 11 }} />
         <span>

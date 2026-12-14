@@ -206,6 +206,8 @@ void i18n.use(initReactI18next).init({
 
 const bgLayout = themeMode === 'dark' ? '#141414' : '#f5f5f5';
 document.body.style.backgroundColor = bgLayout;
+document.documentElement.setAttribute('data-theme', themeMode);
+document.documentElement.classList.toggle('dark', themeMode === 'dark');
 
 const tFn = ((key: string, opts?: Record<string, unknown>) =>
   i18n.t(\`task-drawer/task-drawer:\${key}\`, opts)) as never;
