@@ -138,7 +138,8 @@ export default class ReportingOverviewBase extends ReportingControllerBase {
                'incompleted', (SELECT COUNT(*)
                                FROM tasks
                                WHERE project_id = $1
-                                 AND is_completed(tasks.status_id, tasks.project_id) IS FALSE),
+                                 AND is_completed(tasks.status_id, tasks.project_id) IS FALSE
+                                 AND is_cancelled(tasks.status_id, tasks.project_id) IS NOT TRUE),
                'overdue', (SELECT COUNT(*)
                            FROM tasks
                            WHERE project_id = $1
@@ -253,12 +254,14 @@ export default class ReportingOverviewBase extends ReportingControllerBase {
                           FROM tasks
                           WHERE project_id = $1
                             AND end_date IS NULL
-                            AND is_completed(tasks.status_id, tasks.project_id) IS FALSE),
+                            AND is_completed(tasks.status_id, tasks.project_id) IS FALSE
+                            AND is_cancelled(tasks.status_id, tasks.project_id) IS NOT TRUE),
                'upcoming', (SELECT COUNT(*)
                             FROM tasks
                             WHERE project_id = $1
                               AND end_date > CURRENT_TIMESTAMP
-                              AND is_completed(tasks.status_id, tasks.project_id) IS FALSE)
+                              AND is_completed(tasks.status_id, tasks.project_id) IS FALSE
+                              AND is_cancelled(tasks.status_id, tasks.project_id) IS NOT TRUE)
                ) AS counts;
     `;
 
@@ -400,7 +403,7 @@ export default class ReportingOverviewBase extends ReportingControllerBase {
                     'total_tasks', (SELECT COUNT(ta.task_id)
                                     FROM tasks t
                                             LEFT JOIN tasks_assignees ta ON t.id = ta.task_id
-                                    WHERE ta.team_member_id = $1 ${archivedClause}),
+                                    WHERE ta.team_member_id = $1 AND is_cancelled(t.status_id, t.project_id) IS NOT TRUE ${archivedClause}),
 
                     'completed', (SELECT COUNT(CASE WHEN is_completed(t.status_id, t.project_id) IS TRUE THEN 1 END)
                                   FROM tasks t
@@ -458,7 +461,7 @@ export default class ReportingOverviewBase extends ReportingControllerBase {
                     'total_tasks', (SELECT COUNT(ta.task_id)
                                     FROM tasks t
                                             LEFT JOIN tasks_assignees ta ON t.id = ta.task_id
-                                    WHERE ta.team_member_id = $1 ${durationFilter} ${archivedClause}),
+                                    WHERE ta.team_member_id = $1 AND is_cancelled(t.status_id, t.project_id) IS NOT TRUE ${durationFilter} ${archivedClause}),
 
                     'assigned', (SELECT COUNT(ta.task_id)
                                   FROM tasks t

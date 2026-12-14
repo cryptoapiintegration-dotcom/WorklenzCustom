@@ -207,7 +207,9 @@ export async function getPlannedVsActualTasksSeries(
       COALESCE((
         SELECT COUNT(*)::INT
         FROM tasks ta
-        WHERE ta.project_id = p.id AND ta.archived IS FALSE
+        WHERE ta.project_id = p.id
+          AND ta.archived IS FALSE
+          AND is_cancelled(ta.status_id, ta.project_id) IS NOT TRUE
       ), 0) AS planned,
       COALESCE((
         SELECT COUNT(*)::INT
@@ -233,6 +235,7 @@ export async function getPlannedVsActualTasksSeries(
                 AND ta.completed_at IS NOT NULL
                 THEN (ta.completed_at::DATE - ta.end_date::DATE)
               WHEN is_completed(ta.status_id, ta.project_id) IS FALSE
+                AND is_cancelled(ta.status_id, ta.project_id) IS NOT TRUE
                 AND ta.end_date::DATE < CURRENT_DATE
                 THEN (CURRENT_DATE - ta.end_date::DATE)
               ELSE NULL

@@ -36,7 +36,7 @@ WITH visible_projects AS (
 ),
 task_stats AS (
   SELECT t.project_id,
-         COUNT(*) FILTER (WHERE t.archived IS FALSE)::int AS total_tasks,
+         COUNT(*) FILTER (WHERE t.archived IS FALSE AND stsc.is_cancelled IS NOT TRUE)::int AS total_tasks,
          COUNT(*) FILTER (WHERE t.archived IS FALSE AND stsc.is_done IS TRUE)::int AS done_tasks
   FROM tasks t
          INNER JOIN task_statuses ts ON ts.id = t.status_id
@@ -49,13 +49,13 @@ blocked_stats AS (
   FROM tasks t
          INNER JOIN task_statuses ts ON ts.id = t.status_id
          INNER JOIN sys_task_status_categories stsc
-                    ON stsc.id = ts.category_id AND stsc.is_done IS NOT TRUE
+                    ON stsc.id = ts.category_id AND stsc.is_done IS NOT TRUE AND stsc.is_cancelled IS NOT TRUE
          INNER JOIN task_dependencies td
                     ON td.task_id = t.id AND td.dependency_type = 'blocked_by'::dependency_type
          INNER JOIN tasks blocker ON blocker.id = td.related_task_id AND blocker.archived IS FALSE
          INNER JOIN task_statuses bts ON bts.id = blocker.status_id
          INNER JOIN sys_task_status_categories bstsc
-                    ON bstsc.id = bts.category_id AND bstsc.is_done IS NOT TRUE
+                    ON bstsc.id = bts.category_id AND bstsc.is_done IS NOT TRUE AND bstsc.is_cancelled IS NOT TRUE
   WHERE t.archived IS FALSE
     AND t.project_id IN (SELECT id FROM visible_projects)
   GROUP BY t.project_id

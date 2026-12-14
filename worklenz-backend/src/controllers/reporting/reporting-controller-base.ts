@@ -112,7 +112,8 @@ export default abstract class ReportingControllerBase extends ReportingControlle
     const q = `
       SELECT COUNT(*) AS count
       FROM tasks
-      WHERE project_id = $1;
+      WHERE project_id = $1
+        AND is_cancelled(status_id, project_id) IS NOT TRUE;
     `;
     const result = await db.query(q, [projectId]);
     const [data] = result.rows;
@@ -340,11 +341,11 @@ export default abstract class ReportingControllerBase extends ReportingControlle
   protected static async getTasksStats(projectId: string | null) {
     const q = `
       SELECT 
-        COUNT(*) AS total,
+        COUNT(*) FILTER (WHERE is_cancelled(status_id, project_id) IS NOT TRUE) AS total,
         COUNT(*) FILTER (WHERE status_id IN (SELECT id FROM task_statuses WHERE category_id = (SELECT id FROM sys_task_status_categories WHERE is_done = true))) AS completed,
         COUNT(*) FILTER (WHERE status_id IN (SELECT id FROM task_statuses WHERE category_id = (SELECT id FROM sys_task_status_categories WHERE is_doing = true))) AS in_progress,
         COUNT(*) FILTER (WHERE end_date IS NOT NULL AND end_date < CURRENT_DATE 
-          AND status_id NOT IN (SELECT id FROM task_statuses WHERE category_id = (SELECT id FROM sys_task_status_categories WHERE is_done = true))) AS overdue
+          AND status_id NOT IN (SELECT id FROM task_statuses WHERE category_id IN (SELECT id FROM sys_task_status_categories WHERE is_done = true OR is_cancelled = true))) AS overdue
       FROM tasks
       WHERE project_id = $1;
     `;

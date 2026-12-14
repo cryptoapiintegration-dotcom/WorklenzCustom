@@ -482,7 +482,7 @@ export default class ReportingAllTasksController extends ReportingControllerBase
     // Stats query
     const statsQuery = `
       SELECT 
-        COUNT(*) AS total_tasks,
+        COUNT(*) FILTER (WHERE is_cancelled(t.status_id, t.project_id) IS NOT TRUE) AS total_tasks,
         COUNT(*) FILTER (WHERE is_completed(t.status_id, t.project_id)) AS completed_tasks,
         COUNT(*) FILTER (WHERE is_doing(t.status_id, t.project_id)) AS in_progress_tasks,
         COUNT(*) FILTER (WHERE t.end_date::DATE < CURRENT_DATE AND NOT is_completed(t.status_id, t.project_id) AND is_cancelled(t.status_id, t.project_id) IS NOT TRUE) AS overdue_tasks,

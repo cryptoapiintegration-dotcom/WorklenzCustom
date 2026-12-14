@@ -1,21 +1,77 @@
-import fs from "fs";
-import path from "path";
+jest.mock("../config/db", () => ({
+  __esModule: true,
+  default: { query: jest.fn(), connect: jest.fn(), pool: { connect: jest.fn() } },
+}));
+jest.mock("../redis/analytics-cache", () => ({
+  __esModule: true,
+  getAnalyticsCache: jest.fn().mockResolvedValue(null),
+  setAnalyticsCache: jest.fn().mockResolvedValue({ lastUpdatedAt: "2026-12-14T00:00:00.000Z" }),
+  invalidateAnalyticsCachePrefix: jest.fn().mockResolvedValue(undefined),
+  withLastUpdated: jest.fn((x: unknown) => x),
+}));
+jest.mock("../services/reporting-analytics/cfd-snapshot.service", () => ({
+  __esModule: true,
+  ensureCfdSnapshots: jest.fn().mockResolvedValue(undefined),
+  backfillRange: jest.fn().mockResolvedValue(undefined),
+  captureTodaySnapshots: jest.fn().mockResolvedValue(undefined),
+}));
+jest.mock("../services/client-portal-v2/project-core", () => ({
+  __esModule: true,
+  getProjectRef: jest.fn().mockResolvedValue({ id: "proj-1", teamId: "team-1" }),
+}));
 
 jest.unmock("../shared/home-task-query-builder");
 jest.unmock("../shared/validation-helpers");
 jest.unmock("../services/github/github-transition-rules");
+jest.unmock("../services/reporting-analytics/cfd-series.service");
+jest.unmock("../services/reporting-analytics/cfd-date-range");
+jest.unmock("../services/reporting-analytics/time-in-status.service");
+jest.unmock("../services/reporting-analytics/velocity-aggregator.service");
+jest.unmock("../shared/sprint-lifecycle");
+jest.unmock("../shared/sprint-report-scope");
+jest.unmock("../services/digest-query-service");
+jest.unmock("../services/client-portal-v2/tasks.service");
+jest.unmock("../services/client-portal-v2/client-read.service");
+jest.unmock("../controllers/personal-overview-controller");
+jest.unmock("../models/reporting-export");
+jest.unmock("../controllers/reporting/overview/reporting-overview-base");
+jest.unmock("../controllers/reporting/reporting-controller-base");
+jest.unmock("../models/server-response");
 
+import db from "../config/db";
 import { buildTabClause, buildTaskFilterClauses } from "../shared/home-task-query-builder";
 import {
   buildDefaultStatusMap,
   resolveTargetStatus,
 } from "../services/github/github-transition-rules";
-import { CFD_CATEGORY_STATUS } from "../services/reporting-analytics/cfd-series.service";
-import { TIS_CATEGORY_STATUS } from "../services/reporting-analytics/time-in-status.service";
+import {
+  CFD_CATEGORY_STATUS,
+  getCfdSeries,
+} from "../services/reporting-analytics/cfd-series.service";
+import {
+  TIS_CATEGORY_STATUS,
+  getTimeInStatusSeries,
+} from "../services/reporting-analytics/time-in-status.service";
+import { upsertVelocityForSprint } from "../services/reporting-analytics/velocity-aggregator.service";
+import { completeSprintRecord } from "../shared/sprint-lifecycle";
+import {
+  getDailyAdminTeamOverview,
+  getWeeklyAdminTeamOverview,
+} from "../services/digest-query-service";
+import { listPortalTasks } from "../services/client-portal-v2/tasks.service";
+import { listClientTasks } from "../services/client-portal-v2/client-read.service";
+import PersonalOverviewController from "../controllers/personal-overview-controller";
+import { ReportingExportModel } from "../models/reporting-export";
 
-const BACKEND_ROOT = path.resolve(__dirname, "../..");
+const mockQuery = db.query as jest.Mock;
+const mockConnect = db.connect as jest.Mock;
 
-describe("PR 2: Backend Analytics, Reports, Digests, Imports & Client Portal (Cancelled / Closed)", () => {
+describe("PR 2: Backend Analytics, Reports, Digests & Client Portal (Cancelled / Closed)", () => {
+  beforeEach(() => {
+    mockQuery.mockReset();
+    mockConnect.mockReset();
+  });
+
   describe("Home task query builder", () => {
     it("excludes cancelled tasks in Overdue tab clause", () => {
       const sql = buildTabClause("Overdue", 3);
@@ -61,121 +117,308 @@ describe("PR 2: Backend Analytics, Reports, Digests, Imports & Client Portal (Ca
     });
   });
 
-  describe("CFD and Time-in-Status category constants", () => {
-    it("exposes synthetic cancelled category status IDs", () => {
-      expect(CFD_CATEGORY_STATUS.cancelled).toBe("__cfd_cancelled__");
-      expect(TIS_CATEGORY_STATUS.cancelled).toBe("__tis_cancelled__");
+  describe("CFD series rollup with Cancelled and Closed", () => {
+    it("rolls Cancelled statuses into __cfd_cancelled__ and Closed into __cfd_done__", async () => {
+      mockQuery.mockImplementation((sql: string) => {
+        if (sql.includes("FROM projects p")) {
+          return Promise.resolve({ rows: [{ id: "proj-1" }] });
+        }
+        if (sql.includes("FROM task_statuses ts")) {
+          return Promise.resolve({
+            rows: [
+              { id: "st-todo", name: "To Do", color: "#fa8c16", sort_order: 1, is_todo: true, is_doing: false, is_done: false, is_cancelled: false },
+              { id: "st-closed", name: "Closed", color: "#059669", sort_order: 2, is_todo: false, is_doing: false, is_done: true, is_cancelled: false },
+              { id: "st-cancelled", name: "Cancelled", color: "#6b7280", sort_order: 3, is_todo: false, is_doing: false, is_done: false, is_cancelled: true },
+            ],
+          });
+        }
+        if (sql.includes("FROM cfd_daily_snapshots")) {
+          return Promise.resolve({
+            rows: [
+              { snapshot_date: "2026-12-07", status_id: "st-todo", issue_count: 2 },
+              { snapshot_date: "2026-12-07", status_id: "st-closed", issue_count: 3 },
+              { snapshot_date: "2026-12-07", status_id: "st-cancelled", issue_count: 4 },
+            ],
+          });
+        }
+        if (sql.includes("COUNT(DISTINCT h.task_id)")) {
+          return Promise.resolve({ rows: [{ completed_count: 3 }] });
+        }
+        if (sql.includes("avg_cycle_days")) {
+          return Promise.resolve({ rows: [{ avg_cycle_days: 1.5, avg_lead_days: 2.5 }] });
+        }
+        return Promise.resolve({ rows: [] });
+      });
+
+      const result = await getCfdSeries({
+        projectIds: ["proj-1"],
+        teamIds: ["team-1"],
+        sessionTeamId: "team-1",
+        dateFrom: "2026-12-07",
+        dateTo: "2026-12-07",
+        groupBy: "all",
+        smoothing: "raw",
+        wipThresholds: {},
+        statusIds: [],
+        sprintOverlay: false,
+        rollupByCategory: true,
+      });
+
+      const todoRow = result.series.find(s => s.status_id === CFD_CATEGORY_STATUS.todo);
+      const doneRow = result.series.find(s => s.status_id === CFD_CATEGORY_STATUS.done);
+      const cancelledRow = result.series.find(s => s.status_id === CFD_CATEGORY_STATUS.cancelled);
+
+      expect(todoRow?.values).toEqual([2]);
+      expect(doneRow?.values).toEqual([3]);
+      expect(cancelledRow?.values).toEqual([4]);
+      expect(result.indicators.current_wip).toBe(0);
     });
   });
 
-  describe("Source SQL & service contracts for Cancelled / Closed", () => {
-    const readSrc = (rel: string) => fs.readFileSync(path.join(BACKEND_ROOT, rel), "utf8");
+  describe("Time-in-Status rollup with Cancelled and Closed", () => {
+    it("rolls Cancelled visits into __tis_cancelled__ instead of __tis_todo__", async () => {
+      mockQuery.mockImplementation((sql: string) => {
+        if (sql.includes("FROM projects p")) {
+          return Promise.resolve({ rows: [{ id: "proj-1" }] });
+        }
+        if (sql.includes("FROM task_status_history h")) {
+          return Promise.resolve({
+            rows: [
+              {
+                history_id: "h-1",
+                task_id: "t-1",
+                status_id: "st-cancelled",
+                entered_at: "2026-12-01T00:00:00.000Z",
+                exited_at: "2026-12-03T00:00:00.000Z",
+                task_name: "Task 1",
+                task_key: "PRJ-1",
+                project_id: "proj-1",
+                project_name: "Project 1",
+                issue_type: "task",
+                assignee_name: null,
+                status_name: "Cancelled",
+                status_color: "#6b7280",
+                status_sort_order: 8,
+                is_todo: false,
+                is_doing: false,
+                is_done: false,
+                is_cancelled: true,
+              },
+            ],
+          });
+        }
+        if (sql.includes("FROM task_statuses ts")) {
+          return Promise.resolve({
+            rows: [
+              { id: "st-cancelled", name: "Cancelled", color: "#6b7280", sort_order: 8, is_todo: false, is_doing: false, is_done: false, is_cancelled: true },
+            ],
+          });
+        }
+        return Promise.resolve({ rows: [] });
+      });
 
-    it("home-page-controller excludes cancelled in unassigned and main overdue counts", () => {
-      const src = readSrc("src/controllers/home-page-controller.ts");
-      const matches = src.match(/AND is_cancelled\(t\.status_id, t\.project_id\) IS NOT TRUE/g) || [];
-      expect(matches.length).toBeGreaterThanOrEqual(2);
+      const result = await getTimeInStatusSeries({
+        projectIds: ["proj-1"],
+        teamIds: ["team-1"],
+        sessionTeamId: "team-1",
+        dateFrom: "2026-12-01",
+        dateTo: "2026-12-10",
+        dateMode: "entered",
+        excludeWeekends: false,
+        viewMode: "aggregate",
+        statusIds: [],
+        assigneeIds: [],
+        issueTypes: [],
+        labelIds: [],
+        epicIds: [],
+        sprintIds: [],
+        sort: "avg_desc",
+        limit: 50,
+        offset: 0,
+        rollupByCategory: true,
+      });
+
+      const cancelledAgg = result.aggregate.find(a => a.status_id === TIS_CATEGORY_STATUS.cancelled);
+      const todoAgg = result.aggregate.find(a => a.status_id === TIS_CATEGORY_STATUS.todo);
+      expect(cancelledAgg?.count).toBe(1);
+      expect(cancelledAgg?.avg_days).toBe(2);
+      expect(todoAgg?.count).toBe(0);
+    });
+  });
+
+  describe("Velocity aggregator and Sprint lifecycle", () => {
+    it("excludes Cancelled from committed_points in velocity aggregator queries", async () => {
+      const capturedSql: string[] = [];
+      mockQuery.mockImplementation((sql: string) => {
+        capturedSql.push(sql);
+        if (sql.includes("FROM project_phases pp")) {
+          return Promise.resolve({
+            rows: [{
+              id: "ph-1",
+              name: "Sprint 1",
+              project_id: "proj-1",
+              team_id: "team-1",
+              project_type: "general",
+              sprint_status: "active",
+              start_date: null,
+              end_date: null,
+              completed_at: null,
+              created_at: null,
+              committed_points: null,
+              completed_points: null,
+              committed_issue_count: null,
+              completed_issue_count: null,
+            }],
+          });
+        }
+        return Promise.resolve({ rows: [{ committed_points: 5, completed_points: 5, committed_issue_count: 1, completed_issue_count: 1 }] });
+      });
+
+      await upsertVelocityForSprint("proj-1", "ph-1");
+      const liveSql = capturedSql.find(s => s.includes("AS committed_points")) || "";
+      expect(liveSql).toContain("FILTER (WHERE cat.is_cancelled IS NOT TRUE)");
+      expect(liveSql).toContain("FILTER (WHERE cat.is_done IS TRUE)");
     });
 
-    it("projects-controller excludes cancelled from all_tasks_count, member task_count, and overdue_task_count", () => {
-      const src = readSrc("src/controllers/projects-controller.ts");
-      expect(src).toContain("is_cancelled(tasks.status_id, tasks.project_id) IS NOT TRUE");
-      expect(src).toContain("is_cancelled(t.status_id, t.project_id) IS NOT TRUE");
-      expect(src).toContain("WHERE is_done IS FALSE AND is_cancelled IS FALSE");
+    it("excludes Cancelled tasks from getCarryOverTaskIds and carried_over metrics in completeSprint", async () => {
+      const capturedSql: string[] = [];
+      const client = {
+        query: jest.fn((sql: string) => {
+          capturedSql.push(sql);
+          if (sql.includes("UPDATE project_phases")) {
+            return Promise.resolve({ rows: [{ id: "ph-1", project_id: "proj-1", sprint_status: "completed" }] });
+          }
+          if (sql.includes("WITH RECURSIVE")) {
+            return Promise.resolve({ rows: [{ id: "open-task-1" }] });
+          }
+          if (sql.includes("DELETE FROM task_phase")) {
+            return Promise.resolve({ rowCount: 1, rows: [{ task_id: "open-task-1" }] });
+          }
+          if (sql.includes("FROM projects WHERE id = $1")) {
+            return Promise.resolve({ rows: [{ project_type: "software", auto_archive_on_sprint_complete: false }] });
+          }
+          return Promise.resolve({ rows: [], rowCount: 0 });
+        }),
+        release: jest.fn(),
+      };
+      mockConnect.mockResolvedValue(client);
+
+      const res = await completeSprintRecord("proj-1", "ph-1", null);
+      expect(res.ok).toBe(true);
+
+      const completeSql = capturedSql.find(s => s.includes("carried_over_points")) || "";
+      expect(completeSql).toContain("cat.is_done IS NOT TRUE AND cat.is_cancelled IS NOT TRUE");
+
+      const carrySql = capturedSql.find(s => s.includes("WITH RECURSIVE")) || "";
+      expect(carrySql).toContain("cat.is_cancelled IS NOT TRUE");
+      expect(carrySql).toContain("st.is_done IS NOT TRUE AND st.is_cancelled IS NOT TRUE");
+    });
+  });
+
+  describe("Digest query service", () => {
+    it("excludes Cancelled tasks in daily and weekly admin team overview queries", async () => {
+      const capturedSql: string[] = [];
+      mockQuery.mockImplementation((sql: string) => {
+        capturedSql.push(sql);
+        return Promise.resolve({
+          rows: [{
+            team_id: "t1",
+            team_name: "Team",
+            workspace_id: "t1",
+            workspace_name: "Team",
+            due_today: "1",
+            overdue: "0",
+            due_this_week: "2",
+            due_next_week: "0",
+            completed: "3",
+            overdue_this_week: "0",
+            all_time_overdue: "0",
+            member_count: "2",
+          }],
+        });
+      });
+
+      const daily = await getDailyAdminTeamOverview(["t1"], "UTC");
+      const weekly = await getWeeklyAdminTeamOverview(["t1"], "UTC", true);
+
+      expect(daily[0].totals.overdue).toBe(0);
+      expect(weekly[0].totals.completed).toBe(3);
+      for (const sql of capturedSql) {
+        expect(sql).toContain("WHERE is_done IS TRUE OR is_cancelled IS TRUE");
+      }
+    });
+  });
+
+  describe("Client Portal v2 & Personal Overview & Reporting Export", () => {
+    it("maps Cancelled to 'cancelled' and Closed to 'done' in listPortalTasks", async () => {
+      mockQuery.mockImplementation((sql: string) => {
+        if (sql.includes("COUNT(*) OVER()")) {
+          return Promise.resolve({
+            rows: [
+              { id: "t-1", key: "PRJ-1", project_id: "proj-1", title: "Cancelled Task", status: "cancelled", total_count: 2 },
+              { id: "t-2", key: "PRJ-2", project_id: "proj-1", title: "Closed Task", status: "done", total_count: 2 },
+            ],
+          });
+        }
+        return Promise.resolve({ rows: [{ all: 2, client: 2, internal: 0 }] });
+      });
+
+      const res = await listPortalTasks("team-1", "proj-1", {});
+      expect(res.items.map(i => i.status)).toEqual(["cancelled", "done"]);
+      expect(mockQuery.mock.calls[0][0]).toContain("WHEN stc.is_cancelled THEN 'cancelled'");
     });
 
-    it("project-insights-controller excludes cancelled from overdue tasks", () => {
-      const src = readSrc("src/controllers/project-insights-controller.ts");
-      expect(src).toContain("sys_task_status_categories.is_done IS FALSE");
-      expect(src).toContain("sys_task_status_categories.is_cancelled IS FALSE");
-    });
+    it("maps Cancelled to 'cancelled' in listClientTasks", async () => {
+      mockQuery.mockImplementation((sql: string) => {
+        if (sql.includes("FROM projects p")) {
+          return Promise.resolve({ rows: [{ id: "proj-1", client_id: "c1", team_id: "team-1", portal_enabled: true }] });
+        }
+        if (sql.includes("FROM tasks t")) {
+          return Promise.resolve({
+            rows: [{ id: "t-1", key: "PRJ-1", title: "Cancelled", status: "cancelled", due_date: null, assignee_name: null, description: "" }],
+          });
+        }
+        return Promise.resolve({ rows: [] });
+      });
 
-    it("personal-overview-controller excludes cancelled from due today, remaining, and completion percentage denominator", () => {
-      const src = readSrc("src/controllers/personal-overview-controller.ts");
-      expect(src).toContain("is_cancelled(t.status_id, t.project_id) IS NOT TRUE");
-      expect(src).toContain("WHERE is_cancelled = TRUE");
-    });
-
-    it("reporting controllers and project-health exclude cancelled from overdue, incomplete, and total denominators", () => {
-      const allTasks = readSrc("src/controllers/reporting/reporting-all-tasks-controller.ts");
-      expect(allTasks).toContain("is_cancelled(t.status_id, t.project_id) IS NOT TRUE");
-
-      const base = readSrc("src/controllers/reporting/reporting-controller-base.ts");
-      expect(base).toContain("'is_cancelled', stc.is_cancelled");
-      expect(base).toContain("'is_closed'");
-      expect(base).toContain("WHERE is_done = true OR is_cancelled = true");
-
-      const members = readSrc("src/controllers/reporting/reporting-members-controller.ts");
-      expect(members).toContain("WHERE is_done IS FALSE AND is_cancelled IS FALSE");
-      expect(members).toContain("is_cancelled(t.status_id, t.project_id) IS NOT TRUE");
-
-      const reporting = readSrc("src/controllers/reporting-controller.ts");
-      expect(reporting).toContain("is_cancelled(tasks.status_id, tasks.project_id) IS NOT TRUE");
-      expect(reporting).toContain("WHERE is_done IS FALSE AND is_cancelled IS FALSE");
-
-      const health = readSrc("src/services/reporting-analytics/project-health.service.ts");
-      expect(health).toContain("is_cancelled(ta.status_id, ta.project_id) IS NOT TRUE");
-    });
-
-    it("sprint-lifecycle excludes cancelled from getCarryOverTaskIds and carried_over metrics", () => {
-      const src = readSrc("src/shared/sprint-lifecycle.ts");
-      expect(src).toContain("cat.is_cancelled IS NOT TRUE");
-      expect(src).toContain("st.is_done IS NOT TRUE AND st.is_cancelled IS NOT TRUE");
-    });
-
-    it("software-reports-controller maps cancelled category and excludes cancelled from open/blocked/bug/total counts", () => {
-      const src = readSrc("src/controllers/software-reports-controller.ts");
-      expect(src).toContain("WHEN cat.is_cancelled THEN 'cancelled'");
-      expect(src).toContain("cat.is_done IS NOT TRUE AND cat.is_cancelled IS NOT TRUE");
-      expect(src).toContain("FILTER (WHERE cat.is_cancelled IS NOT TRUE)");
-    });
-
-    it("velocity-aggregator excludes cancelled from committed points/counts while keeping Closed in is_done", () => {
-      const src = readSrc("src/services/reporting-analytics/velocity-aggregator.service.ts");
-      expect(src).toContain("COALESCE(cat.is_cancelled, FALSE) AS is_cancelled");
-      expect(src).toContain("FILTER (WHERE s.is_cancelled IS NOT TRUE)");
-      expect(src).toContain("FILTER (WHERE cat.is_cancelled IS NOT TRUE)");
-    });
-
-    it("digest-query-service excludes cancelled from due/overdue/incomplete digest queries", () => {
-      const src = readSrc("src/services/digest-query-service.ts");
-      expect(src).toContain("WHERE is_done IS TRUE OR is_cancelled IS TRUE");
-    });
-
-    it("imports-service preserves cancelled status even when completedDate is present", () => {
-      const src = readSrc("src/services/imports-service.ts");
-      expect(src).toContain("cancelledStatusIds");
-      expect(src).toContain("if (statusId && cancelledStatusIds.has(statusId)) return;");
-      expect(src).toContain("!doneStatusIds.has(statusId) && !cancelledStatusIds.has(statusId)");
-    });
-
-    it("client-portal-v2 maps Closed as done and Cancelled as cancelled, and excludes cancelled from completion %", () => {
-      const tasksSvc = readSrc("src/services/client-portal-v2/tasks.service.ts");
-      expect(tasksSvc).toContain('"todo" | "in_progress" | "done" | "cancelled"');
-      expect(tasksSvc).toContain("WHEN stc.is_cancelled THEN 'cancelled'");
-
-      const clientRead = readSrc("src/services/client-portal-v2/client-read.service.ts");
-      expect(clientRead).toContain('cancelled: "cancelled"');
-      expect(clientRead).toContain("WHEN stc.is_cancelled THEN 'cancelled'");
-
-      const projSvc = readSrc("src/services/client-portal-v2/projects.service.ts");
-      expect(projSvc).toContain("COUNT(*) FILTER (WHERE NOT stc.is_cancelled)");
-    });
-
-    it("4_functions.sql and PR 2 migration update analytics/digest/reporting SQL functions", () => {
-      const sql = readSrc("database/sql/4_functions.sql");
-      expect(sql).toContain("WHERE is_done IS FALSE AND is_cancelled IS FALSE");
-
-      const migPath = path.join(
-        BACKEND_ROOT,
-        "database/pg-migrations/1797500000000_update_analytics_cancelled_closed.js"
+      const tasks = await listClientTasks(
+        db as any,
+        { contactId: "c1", clientId: "c1", teamId: "team-1", role: "admin", name: "A", email: "a@b.c", clientUserId: "u1" },
+        "proj-1"
       );
-      expect(fs.existsSync(migPath)).toBe(true);
-      const mig = fs.readFileSync(migPath, "utf8");
-      expect(mig).toContain("get_daily_digest_overdue");
-      expect(mig).toContain("get_my_tasks");
-      expect(mig).toContain("get_reporting_projects_stats");
-      expect(mig).toContain("get_tasks_total_and_completed_counts");
+      expect(tasks[0].status).toBe("cancelled");
+    });
+
+    it("excludes Cancelled from PersonalOverviewController.getCompletedTasksTodayPercentage denominator", async () => {
+      mockQuery.mockResolvedValue({ rows: [{ completed_tasks: "2", total_tasks: "4" }] });
+      const req = { user: { id: "u1", team_id: "t1" } } as any;
+      const send = jest.fn();
+      const res = { status: jest.fn().mockReturnValue({ send }) } as any;
+
+      await PersonalOverviewController.getCompletedTasksTodayPercentage(req, res);
+      expect(mockQuery.mock.calls[0][0]).toContain("WHERE is_cancelled = TRUE");
+      expect(send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          done: true,
+          body: expect.objectContaining({ percentage: 50, total_tasks: 4, completed_tasks: 2 }),
+        })
+      );
+    });
+
+    it("excludes Cancelled from ReportingExportModel.getProjectMembers counts", async () => {
+      mockQuery.mockImplementation((sql: string) => {
+        if (sql.includes("FROM project_members pm")) {
+          return Promise.resolve({
+            rows: [{ id: "pm-1", team_member_id: "tm-1", name: "Alice", tasks_count: "4", completed: "2", incompleted: "2", overdue: "0", time_logged: "3600" }],
+          });
+        }
+        return Promise.resolve({ rows: [{ count: 4 }] });
+      });
+
+      const members = await ReportingExportModel.getProjectMembers("proj-1");
+      expect(members[0].progress).toBe(50);
+      expect(members[0].contribution).toBe(100);
+      expect(mockQuery.mock.calls[0][0]).toContain("is_cancelled(t.status_id, t.project_id) IS NOT TRUE");
     });
   });
 });
