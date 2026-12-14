@@ -177,7 +177,44 @@
       "pressCmdEnterToSubmit": "Appuyez sur Ctrl+Entrée (ou Cmd+Entrée) pour envoyer"
     },
     "searchInputPlaceholder": "Rechercher par nom",
-    "pendingInvitation": "Invitation en attente"
+    "pendingInvitation": "Invitation en attente",
+    "checklists": {
+      "title": "Listes de contrôle",
+      "empty": "Aucune liste de contrôle pour le moment. Divisez cette tâche en petites étapes.",
+      "confirmDeleteChecklist": "Supprimer cette liste de contrôle et tous ses éléments ?",
+      "actions": {
+        "addChecklist": "Ajouter une liste de contrôle",
+        "create": "Ajouter",
+        "cancel": "Annuler",
+        "expand": "Développer la liste",
+        "collapse": "Réduire la liste",
+        "renameChecklist": "Renommer la liste",
+        "deleteChecklist": "Supprimer la liste",
+        "delete": "Supprimer",
+        "retry": "Réessayer",
+        "dragItem": "Réorganiser l'élément",
+        "assignMember": "Attribuer l'élément",
+        "addSubItem": "Ajouter un sous-élément",
+        "editItem": "Modifier l'élément",
+        "deleteItem": "Supprimer l'élément"
+      },
+      "placeholders": {
+        "checklistName": "Nom de la liste...",
+        "addItem": "Ajoutez un élément et appuyez sur Entrée...",
+        "addSubItem": "Ajoutez un sous-élément et appuyez sur Entrée...",
+        "assignee": "Attribuer"
+      },
+      "errors": {
+        "loadFailed": "Impossible de charger les listes de contrôle",
+        "createChecklist": "Échec de la création de la liste",
+        "updateChecklist": "Échec de la mise à jour de la liste",
+        "deleteChecklist": "Échec de la suppression de la liste",
+        "createItem": "Échec de l'ajout de l'élément",
+        "updateItem": "Échec de la mise à jour de l'élément",
+        "deleteItem": "Échec de la suppression de l'élément",
+        "reorderItems": "Échec de la réorganisation des éléments"
+      }
+    }
   },
   "taskTimeLogTab": {
     "title": "Journal de temps",

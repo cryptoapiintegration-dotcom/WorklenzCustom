@@ -75,5 +75,6 @@
   "high": "High",
   "critical": "Critical",
   "unarchive": "Unarchive",
-  "addSubtask": "Add Subtask"
+  "addSubtask": "Add Subtask",
+  "checklistProgressTooltip": "Checklist: {{resolved}}/{{total}}"
 }

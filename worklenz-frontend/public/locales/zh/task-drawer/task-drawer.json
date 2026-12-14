@@ -177,7 +177,44 @@
       "pressCmdEnterToSubmit": "按 Ctrl+Enter（或 Cmd+Enter）提交"
     },
     "searchInputPlaceholder": "按名称搜索",
-    "pendingInvitation": "待处理邀请"
+    "pendingInvitation": "待处理邀请",
+    "checklists": {
+      "title": "检查清单",
+      "empty": "暂无检查清单。将此任务拆分为更小的步骤。",
+      "confirmDeleteChecklist": "确定删除此检查清单及其所有条目吗？",
+      "actions": {
+        "addChecklist": "添加检查清单",
+        "create": "添加",
+        "cancel": "取消",
+        "expand": "展开检查清单",
+        "collapse": "折叠检查清单",
+        "renameChecklist": "重命名检查清单",
+        "deleteChecklist": "删除检查清单",
+        "delete": "删除",
+        "retry": "重试",
+        "dragItem": "重新排序条目",
+        "assignMember": "分配检查项",
+        "addSubItem": "添加子条目",
+        "editItem": "编辑条目",
+        "deleteItem": "删除条目"
+      },
+      "placeholders": {
+        "checklistName": "检查清单名称...",
+        "addItem": "添加条目并按 Enter...",
+        "addSubItem": "添加子条目并按 Enter...",
+        "assignee": "分配"
+      },
+      "errors": {
+        "loadFailed": "无法加载检查清单",
+        "createChecklist": "创建检查清单失败",
+        "updateChecklist": "更新检查清单失败",
+        "deleteChecklist": "删除检查清单失败",
+        "createItem": "添加检查项失败",
+        "updateItem": "更新检查项失败",
+        "deleteItem": "删除检查项失败",
+        "reorderItems": "重新排序检查项失败"
+      }
+    }
   },
   "taskTimeLogTab": {
     "title": "时间日志",

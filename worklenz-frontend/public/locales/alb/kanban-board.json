@@ -75,5 +75,6 @@
   "cannotDeleteStatusMessage": "Ky status nuk mund të fshihet sepse do të linte kategorinë '{{categoryName}}' bosh. Çdo kategori duhet të ketë të paktën një status.",
   "cannotMoveStatus": "Nuk mund të lëvizet statusi",
   "cannotMoveStatusMessage": "Nuk mund të lëvizet ky status sepse do të linte kategorinë '{{categoryName}}' bosh. Çdo kategori duhet të ketë të paktën një status.",
-  "ok": "OK"
+  "ok": "OK",
+  "checklistProgressTooltip": "Lista e kontrollit: {{resolved}}/{{total}}"
 }

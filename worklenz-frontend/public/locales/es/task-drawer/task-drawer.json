@@ -177,7 +177,44 @@
       "pressCmdEnterToSubmit": "Presione Ctrl+Enter (o Cmd+Enter) para enviar"
     },
     "searchInputPlaceholder": "Buscar por nombre",
-    "pendingInvitation": "Invitación pendiente"
+    "pendingInvitation": "Invitación pendiente",
+    "checklists": {
+      "title": "Listas de verificación",
+      "empty": "Aún no hay listas de verificación. Divide esta tarea en pasos más pequeños.",
+      "confirmDeleteChecklist": "¿Eliminar esta lista de verificación y todos sus elementos?",
+      "actions": {
+        "addChecklist": "Agregar lista de verificación",
+        "create": "Agregar",
+        "cancel": "Cancelar",
+        "expand": "Expandir lista de verificación",
+        "collapse": "Contraer lista de verificación",
+        "renameChecklist": "Renombrar lista de verificación",
+        "deleteChecklist": "Eliminar lista de verificación",
+        "delete": "Eliminar",
+        "retry": "Reintentar",
+        "dragItem": "Reordenar elemento",
+        "assignMember": "Asignar elemento de la lista",
+        "addSubItem": "Agregar subelemento",
+        "editItem": "Editar elemento",
+        "deleteItem": "Eliminar elemento"
+      },
+      "placeholders": {
+        "checklistName": "Nombre de la lista...",
+        "addItem": "Agrega un elemento y pulsa Enter...",
+        "addSubItem": "Agrega un subelemento y pulsa Enter...",
+        "assignee": "Asignar"
+      },
+      "errors": {
+        "loadFailed": "No se pudieron cargar las listas de verificación",
+        "createChecklist": "No se pudo crear la lista de verificación",
+        "updateChecklist": "No se pudo actualizar la lista de verificación",
+        "deleteChecklist": "No se pudo eliminar la lista de verificación",
+        "createItem": "No se pudo agregar el elemento",
+        "updateItem": "No se pudo actualizar el elemento",
+        "deleteItem": "No se pudo eliminar el elemento",
+        "reorderItems": "No se pudieron reordenar los elementos"
+      }
+    }
   },
   "taskTimeLogTab": {
     "title": "Registro de tiempo",

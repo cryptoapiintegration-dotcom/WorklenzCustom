@@ -335,7 +335,8 @@
       "attachments_plural": "{{count}} 个附件",
       "subscribers": "任务有订阅者",
       "dependencies": "任务有依赖项",
-      "recurring": "重复任务"
+      "recurring": "重复任务",
+      "checklist": "检查清单：{{resolved}}/{{total}}"
     }
   },
   "timer": {

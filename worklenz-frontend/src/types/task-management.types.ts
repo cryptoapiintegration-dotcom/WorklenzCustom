@@ -53,6 +53,8 @@ export interface Task {
   all_labels?: { id: string; name: string; color_code: string }[]; // Complete list of labels for selection logic
   comments_count?: number;
   attachments_count?: number;
+  checklist_items_count?: number;
+  checklist_resolved_count?: number;
   attachments?: ITaskAttachmentViewModel[];
   latest_comment_id?: string | null;
   latest_comment?: string | null;

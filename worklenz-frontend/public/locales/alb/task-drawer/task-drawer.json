@@ -177,7 +177,44 @@
       "pressCmdEnterToSubmit": "Shtypni Ctrl+Enter (ose Cmd+Enter) për të dërguar"
     },
     "searchInputPlaceholder": "Kërko sipas emrit",
-    "pendingInvitation": "Ftesë në pritje"
+    "pendingInvitation": "Ftesë në pritje",
+    "checklists": {
+      "title": "Listat e kontrollit",
+      "empty": "Ende nuk ka lista kontrolli. Ndajeni këtë detyrë në hapa më të vegjël.",
+      "confirmDeleteChecklist": "Ta fshini këtë listë kontrolli dhe të gjithë artikujt e saj?",
+      "actions": {
+        "addChecklist": "Shto listë kontrolli",
+        "create": "Shto",
+        "cancel": "Anulo",
+        "expand": "Zgjero listën e kontrollit",
+        "collapse": "Mbyll listën e kontrollit",
+        "renameChecklist": "Riemërto listën e kontrollit",
+        "deleteChecklist": "Fshi listën e kontrollit",
+        "delete": "Fshi",
+        "retry": "Provo përsëri",
+        "dragItem": "Rirendit artikullin",
+        "assignMember": "Cakto artikullin e listës",
+        "addSubItem": "Shto nën-artikull",
+        "editItem": "Ndrysho artikullin",
+        "deleteItem": "Fshi artikullin"
+      },
+      "placeholders": {
+        "checklistName": "Emri i listës së kontrollit...",
+        "addItem": "Shtoni një artikull dhe shtypni Enter...",
+        "addSubItem": "Shtoni nën-artikull dhe shtypni Enter...",
+        "assignee": "Cakto"
+      },
+      "errors": {
+        "loadFailed": "Nuk u arrit të ngarkohen listat e kontrollit",
+        "createChecklist": "Krijimi i listës së kontrollit dështoi",
+        "updateChecklist": "Përditësimi i listës së kontrollit dështoi",
+        "deleteChecklist": "Fshirja e listës së kontrollit dështoi",
+        "createItem": "Shtimi i artikullit të listës dështoi",
+        "updateItem": "Përditësimi i artikullit të listës dështoi",
+        "deleteItem": "Fshirja e artikullit të listës dështoi",
+        "reorderItems": "Rirenditja e artikujve të listës dështoi"
+      }
+    }
   },
   "taskTimeLogTab": {
     "title": "Regjistri i kohës",

@@ -177,7 +177,44 @@
       "pressCmdEnterToSubmit": "Naciśnij Ctrl+Enter (lub Cmd+Enter), aby przesłać"
     },
     "searchInputPlaceholder": "Szukaj według nazwy",
-    "pendingInvitation": "Oczekujące zaproszenie"
+    "pendingInvitation": "Oczekujące zaproszenie",
+    "checklists": {
+      "title": "Listy kontrolne",
+      "empty": "Brak list kontrolnych. Podziel to zadanie na mniejsze kroki.",
+      "confirmDeleteChecklist": "Usunąć tę listę kontrolną i wszystkie jej pozycje?",
+      "actions": {
+        "addChecklist": "Dodaj listę kontrolną",
+        "create": "Dodaj",
+        "cancel": "Anuluj",
+        "expand": "Rozwiń listę kontrolną",
+        "collapse": "Zwiń listę kontrolną",
+        "renameChecklist": "Zmień nazwę listy",
+        "deleteChecklist": "Usuń listę kontrolną",
+        "delete": "Usuń",
+        "retry": "Ponów",
+        "dragItem": "Zmień kolejność elementu",
+        "assignMember": "Przypisz element listy",
+        "addSubItem": "Dodaj podelement",
+        "editItem": "Edytuj element",
+        "deleteItem": "Usuń element"
+      },
+      "placeholders": {
+        "checklistName": "Nazwa listy kontrolnej...",
+        "addItem": "Dodaj element i naciśnij Enter...",
+        "addSubItem": "Dodaj podelement i naciśnij Enter...",
+        "assignee": "Przypisz"
+      },
+      "errors": {
+        "loadFailed": "Nie udało się załadować list kontrolnych",
+        "createChecklist": "Nie udało się utworzyć listy kontrolnej",
+        "updateChecklist": "Nie udało się zaktualizować listy kontrolnej",
+        "deleteChecklist": "Nie udało się usunąć listy kontrolnej",
+        "createItem": "Nie udało się dodać elementu listy",
+        "updateItem": "Nie udało się zaktualizować elementu listy",
+        "deleteItem": "Nie udało się usunąć elementu listy",
+        "reorderItems": "Nie udało się zmienić kolejności elementów"
+      }
+    }
   },
   "taskTimeLogTab": {
     "title": "Dziennik czasu",

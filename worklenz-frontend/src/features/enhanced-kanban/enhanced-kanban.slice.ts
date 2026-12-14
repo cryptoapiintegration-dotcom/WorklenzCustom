@@ -219,6 +219,8 @@ interface V3ApiTask extends Partial<Task> {
   comments_count?: number;
   has_subscribers?: boolean;
   attachments_count?: number;
+  checklist_items_count?: number;
+  checklist_resolved_count?: number;
   has_dependencies?: boolean;
   schedule_id?: string;
   reporter?: string;
@@ -296,6 +298,8 @@ const transformV3TaskToProjectTask = (task: V3ApiTask, projectId: string): IProj
   comments_count: task.comments_count || 0,
   has_subscribers: task.has_subscribers || false,
   attachments_count: task.attachments_count || 0,
+  checklist_items_count: Number(task.checklist_items_count || 0),
+  checklist_resolved_count: Number(task.checklist_resolved_count || 0),
   has_dependencies: task.has_dependencies || false,
   schedule_id: task.schedule_id || undefined,
   reporter: task.reporter || undefined,
@@ -698,6 +702,41 @@ const enhancedKanbanSlice = createSlice({
       if (group) {
         group.color_code = colorCode;
         group.color_code_dark = colorCode;
+      }
+    },
+
+    updateKanbanTaskCounts: (
+      state,
+      action: PayloadAction<{
+        taskId: string;
+        counts: {
+          checklist_items_count?: number;
+          checklist_resolved_count?: number;
+        };
+      }>
+    ) => {
+      const { taskId, counts } = action.payload;
+      const applyCounts = (t: IProjectTask): boolean => {
+        if (t.id === taskId) {
+          if (counts.checklist_items_count !== undefined) {
+            t.checklist_items_count = counts.checklist_items_count;
+          }
+          if (counts.checklist_resolved_count !== undefined) {
+            t.checklist_resolved_count = counts.checklist_resolved_count;
+          }
+          return true;
+        }
+        if (t.sub_tasks?.length) {
+          for (const sub of t.sub_tasks) {
+            if (applyCounts(sub)) return true;
+          }
+        }
+        return false;
+      };
+      for (const group of state.taskGroups) {
+        for (const task of group.tasks) {
+          if (applyCounts(task)) return;
+        }
       }
     },
 
@@ -1553,6 +1592,7 @@ const enhancedKanbanSlice = createSlice({
 export const {
   setGroupBy,
   initKanbanGroupingFromServer,
+  updateKanbanTaskCounts,
   setSearch,
   setArchived,
   setVirtualizedRendering,

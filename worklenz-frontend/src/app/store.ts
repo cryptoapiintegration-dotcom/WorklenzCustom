@@ -56,6 +56,7 @@ import taskStatusReducer, { deleteStatus } from '@features/taskAttributes/taskSt
 import importWizardReducer from '@features/imports/importWizardSlice';
 import taskDrawerReducer from '@features/task-drawer/task-drawer.slice';
 import enhancedKanbanReducer from '@features/enhanced-kanban/enhanced-kanban.slice';
+import { taskChecklistsApi } from '@/api/tasks/task-checklists.api.service';
 
 // Settings & Management
 import memberReducer from '@features/settings/member/memberSlice';
@@ -198,6 +199,7 @@ const coreReducers = {
   importWizardReducer: importWizardReducer,
   taskDrawerReducer: taskDrawerReducer,
   enhancedKanbanReducer: enhancedKanbanReducer,
+  [taskChecklistsApi.reducerPath]: taskChecklistsApi.reducer,
 
   // Settings & Management
   memberReducer: memberReducer,
@@ -294,6 +296,7 @@ export const store = configureStore({
       scheduleApi.middleware,
       auditLogApi.middleware,
       permissionSchemesApi.middleware,
+      taskChecklistsApi.middleware,
       ...addonMiddlewares
     ),
   reducer: {

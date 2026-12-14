@@ -75,5 +75,6 @@
   "cannotDeleteStatusMessage": "Nie można usunąć tego statusu, ponieważ pozostawiłoby to pustą kategorię '{{categoryName}}'. Każda kategoria musi mieć co najmniej jeden status.",
   "cannotMoveStatus": "Nie można przenieść stanu",
   "cannotMoveStatusMessage": "Nie można przenieść tego stanu, ponieważ pozostawiłoby to pustą kategorię '{{categoryName}}'. Każda kategoria musi mieć co najmniej jeden status.",
-  "ok": "OK"
+  "ok": "OK",
+  "checklistProgressTooltip": "Lista kontrolna: {{resolved}}/{{total}}"
 }

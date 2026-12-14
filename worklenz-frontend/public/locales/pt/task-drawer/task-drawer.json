@@ -177,7 +177,44 @@
       "pressCmdEnterToSubmit": "Pressione Ctrl+Enter (ou Cmd+Enter) para enviar"
     },
     "searchInputPlaceholder": "Pesquisar por nome",
-    "pendingInvitation": "Convite pendente"
+    "pendingInvitation": "Convite pendente",
+    "checklists": {
+      "title": "Listas de verificação",
+      "empty": "Nenhuma lista de verificação ainda. Divida esta tarefa em etapas menores.",
+      "confirmDeleteChecklist": "Excluir esta lista de verificação e todos os seus itens?",
+      "actions": {
+        "addChecklist": "Adicionar lista de verificação",
+        "create": "Adicionar",
+        "cancel": "Cancelar",
+        "expand": "Expandir lista de verificação",
+        "collapse": "Recolher lista de verificação",
+        "renameChecklist": "Renomear lista de verificação",
+        "deleteChecklist": "Excluir lista de verificação",
+        "delete": "Excluir",
+        "retry": "Tentar novamente",
+        "dragItem": "Reordenar item",
+        "assignMember": "Atribuir item da lista",
+        "addSubItem": "Adicionar subitem",
+        "editItem": "Editar item",
+        "deleteItem": "Excluir item"
+      },
+      "placeholders": {
+        "checklistName": "Nome da lista...",
+        "addItem": "Adicione um item e pressione Enter...",
+        "addSubItem": "Adicione um subitem e pressione Enter...",
+        "assignee": "Atribuir"
+      },
+      "errors": {
+        "loadFailed": "Não foi possível carregar as listas de verificação",
+        "createChecklist": "Falha ao criar lista de verificação",
+        "updateChecklist": "Falha ao atualizar lista de verificação",
+        "deleteChecklist": "Falha ao excluir lista de verificação",
+        "createItem": "Falha ao adicionar item da lista",
+        "updateItem": "Falha ao atualizar item da lista",
+        "deleteItem": "Falha ao excluir item da lista",
+        "reorderItems": "Falha ao reordenar itens da lista"
+      }
+    }
   },
   "taskTimeLogTab": {
     "title": "Registro de tempo",

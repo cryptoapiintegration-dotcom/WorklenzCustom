@@ -29,12 +29,16 @@ vi.mock('./details/task-drawer-custom-fields/task-drawer-custom-fields', () => (
   default: () => <div data-testid="task-custom-fields" />,
 }));
 vi.mock('./mentioned-in-docs', () => ({ default: () => <div data-testid="mentioned-in-docs" /> }));
+vi.mock('./checklists/TaskChecklistsSection', () => ({
+  TaskChecklistsSection: () => <div data-testid="task-checklists-section" />,
+}));
 
 vi.mock('@/hooks/useAppSelector', () => ({
   useAppSelector: (selector: (state: unknown) => unknown) =>
     selector({
       themeReducer: { mode: 'light' },
       projectReducer: { projectId: mockDrawerState.projectId },
+      projectMemberReducer: { membersList: [] },
       taskDrawerReducer: {
         loadingTask: mockDrawerState.loadingTask,
         selectedTaskId: mockDrawerState.selectedTaskId,

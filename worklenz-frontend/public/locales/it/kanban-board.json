@@ -75,5 +75,6 @@
   "cannotDeleteStatusMessage": "Impossibile eliminare questo stato perché lascerebbe vuota la categoria '{{categoryName}}'. Ogni categoria deve avere almeno uno stato.",
   "cannotMoveStatus": "Impossibile spostare lo stato",
   "cannotMoveStatusMessage": "Impossibile spostare questo stato perché lascerebbe vuota la categoria '{{categoryName}}'. Ogni categoria deve avere almeno uno stato.",
-  "ok": "OK"
+  "ok": "OK",
+  "checklistProgressTooltip": "Lista di controllo: {{resolved}}/{{total}}"
 }

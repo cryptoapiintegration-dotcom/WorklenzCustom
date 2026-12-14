@@ -60,6 +60,7 @@ import { formatStoryPoints } from '@/lib/project/story-points';
 import { IssueTypeBadge } from '@/components/projects/software/issue-type-badge';
 import { tasksApiService } from '@/api/tasks/tasks.api.service';
 import { taskListBulkActionsApiService } from '@/api/tasks/task-list-bulk-actions.api.service';
+import { ChecklistProgressBadge } from '@/components/task-drawer/shared/info-tab/checklists/ChecklistProgressBadge';
 
 // Simple Portal component
 const Portal: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -889,6 +890,19 @@ const TaskCard: React.FC<TaskCardProps> = memo(
                     kanbanMode={true}
                     disabled={!canCreateTask}
                   />}
+                  {(task.checklist_items_count ?? 0) > 0 && (
+                    <span className="ml-2">
+                      <ChecklistProgressBadge
+                        resolvedCount={task.checklist_resolved_count ?? 0}
+                        totalCount={task.checklist_items_count ?? 0}
+                        tooltip={t('checklistProgressTooltip', {
+                          defaultValue: 'Checklist: {{resolved}}/{{total}}',
+                          resolved: task.checklist_resolved_count ?? 0,
+                          total: task.checklist_items_count ?? 0,
+                        })}
+                      />
+                    </span>
+                  )}
                   {(task.sub_tasks_count ?? 0) > 0 && (
                     <button
                       type="button"
