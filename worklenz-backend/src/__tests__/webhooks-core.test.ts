@@ -1,3 +1,4 @@
+import dns from "dns";
 import axios from "axios";
 import db from "../config/db";
 import { EncryptionService } from "../services/encryption.service";
@@ -5,10 +6,14 @@ import {
   signWebhookPayload,
   verifyWebhookSignature,
 } from "../services/webhooks/webhook-signature";
-import { validateWebhookUrl } from "../services/webhooks/webhook-url-validator";
+import {
+  validateWebhookUrl,
+  validateWebhookUrlAsync,
+} from "../services/webhooks/webhook-url-validator";
 import {
   deliverWebhookRequest,
   WEBHOOK_MAX_ATTEMPTS,
+  WEBHOOK_MAX_RESPONSE_BYTES,
   WebhookDeliveryWorker,
 } from "../services/webhooks/webhook-delivery-worker";
 import {
@@ -63,6 +68,7 @@ describe("Webhook URL SSRF validation", () => {
     "file:///etc/passwd",
     "https://user:pass@example.com/hook",
     "http://localhost:3000/hook",
+    "http://localhost./hook",
     "http://sub.localhost/hook",
     "http://service.local/hook",
     "http://metadata.internal/hook",
@@ -73,6 +79,8 @@ describe("Webhook URL SSRF validation", () => {
     "http://192.168.1.10/hook",
     "http://[::1]/hook",
     "http://[::ffff:7f00:1]/hook",
+    "http://[::ffff:8.8.8.8]/hook",
+    "http://[64:ff9b:1::1]/hook",
     "http://[fe80::1]/hook",
   ])("blocks unsafe or invalid URL: %s", (url) => {
     expect(() => validateWebhookUrl(url, false)).toThrow();
@@ -95,6 +103,20 @@ describe("Webhook URL SSRF validation", () => {
   it.each([123, {}, [], true])("rejects non-string URL input with 400: %p", (badUrl) => {
     expect(() => validateWebhookUrl(badUrl)).toThrow(/must be a string/i);
   });
+
+  it("blocks hostnames that resolve via DNS to private IPs in validateWebhookUrlAsync", async () => {
+    const lookupSpy = jest.spyOn(dns.promises, "lookup").mockResolvedValue([
+      { address: "127.0.0.1", family: 4 },
+    ] as never);
+    await expect(validateWebhookUrlAsync("https://rebind.example.com/hook", false)).rejects.toThrow(/disallowed/i);
+    lookupSpy.mockRestore();
+  });
+
+  it("rejects unresolvable hostnames in validateWebhookUrlAsync", async () => {
+    const lookupSpy = jest.spyOn(dns.promises, "lookup").mockRejectedValue(new Error("ENOTFOUND"));
+    await expect(validateWebhookUrlAsync("https://nonexistent.invalid/hook", false)).rejects.toThrow(/resolve/i);
+    lookupSpy.mockRestore();
+  });
 });
 
 describe("Webhook events normalization & enqueueEvent", () => {
@@ -105,9 +127,10 @@ describe("Webhook events normalization & enqueueEvent", () => {
     ]);
   });
 
-  it("rejects empty or unknown events", () => {
+  it("rejects empty, non-string, or unknown events", () => {
     expect(() => normalizeWebhookEvents([])).toThrow();
     expect(() => normalizeWebhookEvents(["task.nonexistent"])).toThrow();
+    expect(() => normalizeWebhookEvents([123, "task.created"])).toThrow(/must be strings/i);
   });
 
   it("builds standardized RFC 3339 UTC payload and enqueues deliveries", async () => {
@@ -125,7 +148,7 @@ describe("Webhook events normalization & enqueueEvent", () => {
         name: "Alice",
       },
       data: { id: "task-1", name: "Test task" },
-      changes: { status: { from: "To Do", to: "In Progress" } },
+      changes: { status: { old: "To Do", new: "In Progress" } },
     });
 
     expect(ids).toEqual(["11111111-1111-4111-8111-111111111111"]);
@@ -143,10 +166,42 @@ describe("Webhook events normalization & enqueueEvent", () => {
         name: "Alice",
       },
       data: { id: "task-1", name: "Test task" },
-      changes: { status: { from: "To Do", to: "In Progress" } },
+      changes: { status: { old: "To Do", new: "In Progress" } },
     });
     expect(payload.event_id).toMatch(/^[0-9a-f-]{36}$/i);
     expect(payload.timestamp).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+  });
+
+  it("strips NUL bytes from payload strings before JSON.stringify in enqueueEvent", async () => {
+    const querySpy = jest.spyOn(db, "query").mockResolvedValue({
+      rows: [{ id: "11111111-1111-4111-8111-111111111111" }],
+    } as never);
+
+    const createdAt = new Date("2026-12-14T10:15:30.000Z");
+    await WebhookService.enqueueEvent({
+      teamId: "22222222-2222-4222-8222-222222222222",
+      eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+      actor: { user_id: "u1", team_member_id: "tm1", name: "Al\0ice" },
+      data: { name: "Task\0Name", nested: ["a\0b"], created_at: createdAt },
+      changes: {
+        name: { old: "Old\0", new: "New\0" },
+        end_date: { old: null, new: createdAt },
+      },
+    });
+
+    const serialized = String(querySpy.mock.calls[0]?.[1]?.[2]);
+    expect(serialized).not.toContain("\\u0000");
+    const parsed = JSON.parse(serialized);
+    expect(parsed.actor.name).toBe("Alice");
+    expect(parsed.data).toEqual({
+      name: "TaskName",
+      nested: ["ab"],
+      created_at: "2026-12-14T10:15:30.000Z",
+    });
+    expect(parsed.changes).toEqual({
+      name: { old: "Old", new: "New" },
+      end_date: { old: null, new: "2026-12-14T10:15:30.000Z" },
+    });
   });
 });
 
@@ -292,5 +347,110 @@ describe("WebhookDeliveryWorker & deliverWebhookRequest", () => {
     expect(postSpy).not.toHaveBeenCalled();
     expect(res.success).toBe(false);
     expect(res.errorMessage).toMatch(/not allowed/i);
+  });
+
+  it("configures proxy=false, responseType=text, maxContentLength and strips NUL bytes", async () => {
+    const encrypted = EncryptionService.encrypt("secret");
+    const postSpy = jest.spyOn(axios, "post").mockResolvedValue({
+      status: 200,
+      data: "ok\0with\0nul",
+    } as never);
+
+    const res = await deliverWebhookRequest({
+      deliveryId: "deliv-nul",
+      eventType: WEBHOOK_EVENTS.TASK_CREATED,
+      payload: {
+        event_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        event_type: WEBHOOK_EVENTS.TASK_CREATED,
+        timestamp: "2026-12-14T10:00:00.000Z",
+        team_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        project_id: null,
+        actor: null,
+        data: {},
+        changes: null,
+      },
+      url: "https://hooks.example.com/endpoint",
+      secretEncrypted: encrypted,
+    });
+
+    const config = postSpy.mock.calls[0]?.[2];
+    expect(config?.proxy).toBe(false);
+    expect(config?.responseType).toBe("text");
+    expect(config?.maxContentLength).toBe(WEBHOOK_MAX_RESPONSE_BYTES);
+    expect(config?.signal).toBeDefined();
+    expect(res.responseBodyExcerpt).toBe("okwithnul");
+  });
+
+  it("isolates per-item errors in tick() and marks max-attempts/ping stale deliveries failed", async () => {
+    const worker = new WebhookDeliveryWorker();
+    const querySpy = jest.spyOn(db, "query").mockResolvedValue({ rows: [] } as never);
+    await worker.recoverStale();
+    expect(querySpy).toHaveBeenCalledWith(
+      expect.stringContaining("WHEN attempts >= $2 OR event_type = $3 THEN 'failed'"),
+      [10, WEBHOOK_MAX_ATTEMPTS, WEBHOOK_EVENTS.WEBHOOK_PING],
+    );
+
+    const claimSpy = jest.spyOn(worker, "claim")
+      .mockResolvedValueOnce({
+        id: "d1",
+        webhook_id: "w1",
+        event_id: "e1",
+        event_type: WEBHOOK_EVENTS.TASK_CREATED,
+        payload: {} as never,
+        attempts: 1,
+        url: "https://hooks.example.com/1",
+        secret_encrypted: "enc",
+        is_active: true,
+      })
+      .mockResolvedValueOnce({
+        id: "d2",
+        webhook_id: "w1",
+        event_id: "e2",
+        event_type: WEBHOOK_EVENTS.TASK_CREATED,
+        payload: {} as never,
+        attempts: 1,
+        url: "https://hooks.example.com/2",
+        secret_encrypted: "enc",
+        is_active: true,
+      })
+      .mockResolvedValueOnce(null);
+
+    const processSpy = jest.spyOn(worker, "processDelivery")
+      .mockRejectedValueOnce(new Error("boom\0"))
+      .mockResolvedValueOnce(undefined);
+
+    await worker.tick();
+    expect(claimSpy).toHaveBeenCalledTimes(3);
+    expect(processSpy).toHaveBeenCalledTimes(2);
+    expect(querySpy).toHaveBeenCalledWith(
+      expect.stringContaining("SET status = $2"),
+      ["d1", "pending", "boom", "30"],
+    );
+  });
+
+  it("validates EncryptionService placeholder/hex and webhook secret length", async () => {
+    process.env.ENCRYPTION_KEY = "CHANGE_THIS_TO_64_CHAR_HEX_STRING";
+    expect(() => EncryptionService.encrypt("hello")).toThrow(/Encryption failed/);
+
+    process.env.ENCRYPTION_KEY = "z".repeat(64);
+    expect(() => EncryptionService.encrypt("hello")).toThrow(/Encryption failed/);
+
+    process.env.ENCRYPTION_KEY = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    const lookupSpy = jest.spyOn(dns.promises, "lookup").mockResolvedValue([
+      { address: "93.184.216.34", family: 4 },
+    ] as never);
+
+    await expect(
+      WebhookService.createWebhook({
+        teamId: "22222222-2222-4222-8222-222222222222",
+        organizationId: "33333333-3333-4333-8333-333333333333",
+        createdBy: "44444444-4444-4444-8444-444444444444",
+        name: "Hook",
+        url: "https://hooks.example.com/ok",
+        events: [WEBHOOK_EVENTS.TASK_CREATED],
+        secret: "short",
+      }),
+    ).rejects.toThrow(/between 16 and 256/i);
+    lookupSpy.mockRestore();
   });
 });

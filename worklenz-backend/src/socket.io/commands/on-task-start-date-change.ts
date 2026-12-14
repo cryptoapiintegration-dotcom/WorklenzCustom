@@ -61,8 +61,7 @@ export async function on_task_start_date_change(_io: Server, socket: Socket, dat
         eventType: WEBHOOK_EVENTS.TASK_UPDATED,
         actor,
         data: { task_id: body.task_id, project_id: ctx.project_id, start_date: newVal },
-        changes: { start_date: { from: oldVal, to: newVal } },
-        dedupeKey: `task.updated:${body.task_id}:start_date`,
+        changes: { start_date: { old: oldVal, new: newVal } },
       });
     }
 

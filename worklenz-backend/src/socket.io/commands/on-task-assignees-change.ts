@@ -188,11 +188,10 @@ export async function on_task_assignees_change(
         },
         changes: {
           assignees: {
-            from: prevAssignees.map(a => a.team_member_id).filter(Boolean),
-            to: newAssignees,
+            old: prevAssignees.map(a => a.team_member_id).filter(Boolean),
+            new: newAssignees,
           },
         },
-        dedupeKey: `task.assigned:${body.task_id}:${newAssignees.slice().sort().join(",")}`,
       });
     }
   } catch (error) {

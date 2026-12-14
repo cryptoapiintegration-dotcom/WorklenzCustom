@@ -71,7 +71,7 @@ export interface IWebhookPayload {
   project_id: string | null;
   actor: IWebhookActor | null;
   data: Record<string, unknown>;
-  changes?: Record<string, { from: unknown; to: unknown }> | null;
+  changes?: Record<string, { old: unknown; new: unknown }> | null;
 }
 
 export interface IEnqueueWebhookEventInput {
@@ -80,5 +80,5 @@ export interface IEnqueueWebhookEventInput {
   eventType: WebhookEventType | string;
   actor?: IWebhookActor | null;
   data: Record<string, unknown>;
-  changes?: Record<string, { from: unknown; to: unknown }> | null;
+  changes?: Record<string, { old: unknown; new: unknown }> | null;
 }

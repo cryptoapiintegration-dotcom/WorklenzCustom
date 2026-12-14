@@ -260,8 +260,7 @@ export async function on_task_phase_change(_io: Server, socket: Socket, body?: a
         eventType: WEBHOOK_EVENTS.TASK_UPDATED,
         actor,
         data: { task_id: body.task_id, project_id: ctx.project_id, phase_id: phaseId ?? null },
-        changes: { phase_id: { from: previousPhaseId ?? null, to: phaseId ?? null } },
-        dedupeKey: `task.updated:${body.task_id}:phase`,
+        changes: { phase_id: { old: previousPhaseId ?? null, new: phaseId ?? null } },
       });
     }
   } catch (error) {

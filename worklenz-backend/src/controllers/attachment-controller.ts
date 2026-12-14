@@ -123,7 +123,6 @@ export default class AttachmentController extends WorklenzControllerBase {
           task_id,
           project_id,
         },
-        dedupeKey: `task.attachment_created:${data.id}`,
       });
     }
 
@@ -433,7 +432,6 @@ export default class AttachmentController extends WorklenzControllerBase {
           task_id,
           project_id: attachment.project_id,
         },
-        dedupeKey: `task.attachment_created:${attachment.id}`,
       });
     }
 
@@ -648,7 +646,6 @@ export default class AttachmentController extends WorklenzControllerBase {
             task_id: data.task_id,
             project_id: data.project_id,
           },
-          dedupeKey: `task.attachment_deleted:${data.id}`,
         });
       }
     }

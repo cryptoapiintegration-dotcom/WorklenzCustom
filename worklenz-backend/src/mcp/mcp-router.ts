@@ -71,7 +71,7 @@ mcpRouter.post("/", async (req: Request, res: Response) => {
   try {
     let onAudit: ((saved: boolean) => void) | undefined;
     const calls = requestedTools(req.body);
-    if (calls.length) {
+    if (calls.length && !mcpAuth.isServiceToken) {
       const strictest: McpScope = calls.some((call) => call.scope === "write") ? "write" : "read";
       const limit = await checkRateLimit(mcpAuth, strictest, calls.length);
       if (!limit.allowed) {

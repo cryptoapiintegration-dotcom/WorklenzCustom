@@ -49,7 +49,6 @@ export async function on_task_due_time_change(_io: Server, socket: Socket, data?
         eventType: WEBHOOK_EVENTS.TASK_UPDATED,
         actor,
         data: { task_id: body.task_id, project_id: ctx.project_id, due_time: storedTime },
-        dedupeKey: `task.updated:${body.task_id}:due_time`,
       });
     }
     return;

@@ -61,16 +61,16 @@ export async function on_task_end_date_change(_io: Server, socket: Socket, data?
       old_value: task_data.end_date ? momentTime.utc(task_data.end_date).format('YYYY-MM-DD') : null
     });
 
+    const userId = getLoggedInUserIdFromSocket(socket);
+    const projectQuery = `SELECT project_id FROM tasks WHERE id = $1`;
+    const projectResult = await db.query(projectQuery, [body.task_id]);
+    const projectId = projectResult.rows[0]?.project_id;
+
     // Send external notifications (Slack, Teams)
     try {
-      const userId = getLoggedInUserIdFromSocket(socket);
       const userQuery = `SELECT name FROM users WHERE id = $1`;
       const userResult = await db.query(userQuery, [userId]);
       const userName = userResult.rows[0]?.name || "Unknown User";
-
-      const projectQuery = `SELECT project_id FROM tasks WHERE id = $1`;
-      const projectResult = await db.query(projectQuery, [body.task_id]);
-      const projectId = projectResult.rows[0]?.project_id;
 
       if (projectId) {
         await ExternalNotificationsService.sendExternalNotifications(
@@ -81,26 +81,27 @@ export async function on_task_end_date_change(_io: Server, socket: Socket, data?
           undefined,
           userId
         );
-
-        const teamId = await DomainEventEmitter.resolveTeamIdByProject(projectId);
-        if (teamId) {
-          const actor = await DomainEventEmitter.resolveActorFromUserId(userId, teamId);
-          const newVal = d.end_date ? momentTime.utc(d.end_date).format('YYYY-MM-DD') : null;
-          const oldVal = task_data?.end_date ? momentTime.utc(task_data.end_date).format('YYYY-MM-DD') : null;
-          await DomainEventEmitter.emit({
-            teamId,
-            projectId,
-            eventType: WEBHOOK_EVENTS.TASK_UPDATED,
-            actor,
-            data: { task_id: body.task_id, project_id: projectId, end_date: newVal },
-            changes: { end_date: { from: oldVal, to: newVal } },
-            dedupeKey: `task.updated:${body.task_id}:end_date`,
-          });
-        }
       }
     } catch (notifError) {
       log_error("Error sending external notifications:", notifError);
       // Don't throw - continue even if notifications fail
+    }
+
+    if (projectId) {
+      const teamId = await DomainEventEmitter.resolveTeamIdByProject(projectId);
+      if (teamId) {
+        const actor = await DomainEventEmitter.resolveActorFromUserId(userId, teamId);
+        const newVal = d.end_date ? momentTime.utc(d.end_date).format('YYYY-MM-DD') : null;
+        const oldVal = task_data?.end_date ? momentTime.utc(task_data.end_date).format('YYYY-MM-DD') : null;
+        await DomainEventEmitter.emit({
+          teamId,
+          projectId,
+          eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+          actor,
+          data: { task_id: body.task_id, project_id: projectId, end_date: newVal },
+          changes: { end_date: { old: oldVal, new: newVal } },
+        });
+      }
     }
 
     return;

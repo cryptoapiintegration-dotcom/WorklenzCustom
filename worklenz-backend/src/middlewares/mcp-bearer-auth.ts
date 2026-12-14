@@ -116,16 +116,19 @@ export const mcpBearerAuth = async (req: Request, res: Response, next: NextFunct
     const isDirectApiCall = !req.originalUrl.split("?")[0].replace(/\/+$/, "").endsWith("/mcp")
       && !isMcpLoopbackRequest(req.headers);
 
-    if (isDirectApiCall && !isServiceToken) {
+    if (isDirectApiCall) {
       const toolName = `api:${req.method.toUpperCase()} ${req.path}`;
-      const limit = await checkRateLimit(mcpAuth, route.scope);
-      if (!limit.allowed) {
-        res.setHeader("Retry-After", String(limit.retryAfterSeconds));
-        void recordToolCall({ auth: mcpAuth, tool: toolName, scope: route.scope, result: "rate_limited" });
-        return deny(res, 429, limit.message, "rate_limited");
+      let release: (() => void) | undefined;
+      if (!isServiceToken) {
+        const limit = await checkRateLimit(mcpAuth, route.scope);
+        if (!limit.allowed) {
+          res.setHeader("Retry-After", String(limit.retryAfterSeconds));
+          void recordToolCall({ auth: mcpAuth, tool: toolName, scope: route.scope, result: "rate_limited" });
+          return deny(res, 429, limit.message, "rate_limited");
+        }
+        release = () => limit.allowed && limit.release?.();
       }
 
-      const release = () => limit.allowed && limit.release?.();
       const startedAt = Date.now();
       if (typeof res.on === "function") {
         let logged = false;
@@ -144,14 +147,14 @@ export const mcpBearerAuth = async (req: Request, res: Response, next: NextFunct
             durationMs: Date.now() - startedAt,
           }).then((saved) => {
             // An unlogged call stays counted by its reservation.
-            if (saved) release();
+            if (saved && release) release();
           });
         };
         res.on("finish", logCall);
         res.on("close", logCall);
         // Already disconnected while the token was being checked, so neither event will fire.
         if (res.destroyed) logCall();
-      } else {
+      } else if (release) {
         release();
       }
     }

@@ -11,6 +11,9 @@ export class EncryptionService {
   private static readonly AUTH_TAG_LENGTH = 16;
   private static readonly SALT_LENGTH = 64;
 
+  private static cachedKeyInput: string | null = null;
+  private static cachedKey: Buffer | null = null;
+
   /**
    * Get encryption key from environment
    * In production, this should come from a secure key management service (AWS KMS, HashiCorp Vault, etc.)
@@ -22,15 +25,30 @@ export class EncryptionService {
       throw new Error("ENCRYPTION_KEY environment variable is not set. This is required for secure token storage.");
     }
 
-    // Key should be 32 bytes (256 bits) for AES-256
-    // If key is a hex string, convert it
-    if (key.length === 64) {
-      return Buffer.from(key, "hex");
+    if (key.startsWith("CHANGE_THIS_")) {
+      throw new Error("ENCRYPTION_KEY must not be set to the default placeholder value.");
     }
 
-    // Otherwise, derive a key using PBKDF2
     const salt = process.env.ENCRYPTION_SALT || "worklenz-default-salt-change-in-production";
-    return crypto.pbkdf2Sync(key, salt, 100000, 32, "sha256");
+    const cacheKey = `${key}\0${salt}`;
+    if (this.cachedKey && this.cachedKeyInput === cacheKey) {
+      return this.cachedKey;
+    }
+
+    let derived: Buffer;
+    if (key.length === 64) {
+      if (!/^[0-9a-f]{64}$/i.test(key)) {
+        throw new Error("ENCRYPTION_KEY of length 64 must be a valid hexadecimal string.");
+      }
+      derived = Buffer.from(key, "hex");
+    } else {
+      // Otherwise, derive a key using PBKDF2
+      derived = crypto.pbkdf2Sync(key, salt, 100000, 32, "sha256");
+    }
+
+    this.cachedKeyInput = cacheKey;
+    this.cachedKey = derived;
+    return derived;
   }
 
   /**

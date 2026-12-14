@@ -176,7 +176,6 @@ export default class ProjectsController extends WorklenzControllerBase {
           eventType: WEBHOOK_EVENTS.PROJECT_CREATED,
           actor: DomainEventEmitter.buildActorFromRequest(req),
           data: { project: data.project },
-          dedupeKey: `project.created:${data.project.id}`,
         });
       }
     }
@@ -1363,7 +1362,6 @@ export default class ProjectsController extends WorklenzControllerBase {
         eventType: WEBHOOK_EVENTS.PROJECT_UPDATED,
         actor: DomainEventEmitter.buildActorFromRequest(req),
         data: { project: data.project },
-        dedupeKey: `project.updated:${req.params.id}`,
       });
     }
 
@@ -1407,6 +1405,10 @@ export default class ProjectsController extends WorklenzControllerBase {
     // Child records (subtasks, assignees, comments, etc.) cascade off tasks.
     await db.query(`DELETE FROM tasks WHERE project_id = $1`, [req.params.id]);
 
+    // Delete the project — remaining related data (members, statuses, phases,
+    // labels, files, etc.) is handled by DB-level cascade constraints.
+    await db.query(`DELETE FROM projects WHERE id = $1 AND team_id = $2`, [req.params.id, req.user?.team_id || null]);
+
     if (req.user?.team_id) {
       await DomainEventEmitter.emit({
         teamId: req.user.team_id,
@@ -1418,13 +1420,8 @@ export default class ProjectsController extends WorklenzControllerBase {
           name: project.name,
           color_code: project.color_code,
         },
-        dedupeKey: `project.deleted:${req.params.id}`,
       });
     }
-
-    // Delete the project — remaining related data (members, statuses, phases,
-    // labels, files, etc.) is handled by DB-level cascade constraints.
-    await db.query(`DELETE FROM projects WHERE id = $1 AND team_id = $2`, [req.params.id, req.user?.team_id || null]);
     
     return res.status(200).send(new ServerResponse(true, { 
       message: `Project "${project.name}" has been successfully deleted`,
@@ -1748,8 +1745,7 @@ export default class ProjectsController extends WorklenzControllerBase {
         eventType: WEBHOOK_EVENTS.PROJECT_UPDATED,
         actor: DomainEventEmitter.buildActorFromRequest(req),
         data: { project_id: req.params.id, name: project.name, is_archived: !wasArchived },
-        changes: { is_archived: { from: wasArchived, to: !wasArchived } },
-        dedupeKey: `project.updated:${req.params.id}:archive`,
+        changes: { is_archived: { old: wasArchived, new: !wasArchived } },
       });
     }
 
@@ -1817,6 +1813,17 @@ export default class ProjectsController extends WorklenzControllerBase {
             });
           }
 
+          if (req.user?.team_id) {
+            await DomainEventEmitter.emit({
+              teamId: req.user.team_id,
+              projectId: req.params.id,
+              eventType: WEBHOOK_EVENTS.PROJECT_UPDATED,
+              actor: DomainEventEmitter.buildActorFromRequest(req),
+              data: { project_id: req.params.id, name: project.name, archived_for_team: false },
+              changes: { archived_for_team: { old: Boolean(project.archived_for_team), new: false } },
+            });
+          }
+
           return res.status(200).send(new ServerResponse(true, result.rows[0]?.toggle_archive_all_projects || []));
         } catch (error) {
           await client.query("ROLLBACK");
@@ -1842,6 +1849,17 @@ export default class ProjectsController extends WorklenzControllerBase {
         description: isRestoring
           ? `Restored project "${project.name}" for all members`
           : `Archived project "${project.name}" for all members`,
+      });
+    }
+
+    if (req.user?.team_id) {
+      await DomainEventEmitter.emit({
+        teamId: req.user.team_id,
+        projectId: req.params.id,
+        eventType: WEBHOOK_EVENTS.PROJECT_UPDATED,
+        actor: DomainEventEmitter.buildActorFromRequest(req),
+        data: { project_id: req.params.id, name: project.name, archived_for_team: !isRestoring },
+        changes: { archived_for_team: { old: Boolean(project.archived_for_team), new: !isRestoring } },
       });
     }
 

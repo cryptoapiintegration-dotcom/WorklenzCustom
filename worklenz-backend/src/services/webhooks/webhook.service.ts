@@ -9,8 +9,8 @@ import {
   isValidWebhookEvent,
   WEBHOOK_EVENTS,
 } from "./webhook-events";
-import { validateWebhookUrl } from "./webhook-url-validator";
-import { deliverWebhookRequest } from "./webhook-delivery-worker";
+import { validateWebhookUrlAsync } from "./webhook-url-validator";
+import { deliverWebhookRequest, sanitizePgText } from "./webhook-delivery-worker";
 
 export interface IWebhookDto {
   id: string;
@@ -70,15 +70,38 @@ export interface IUpdateWebhookInput {
   isActive?: boolean;
 }
 
+function stripNulFromJson<T>(value: T): T {
+  if (typeof value === "string") {
+    return value.replace(/\0/g, "") as unknown as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map(item => stripNulFromJson(item)) as unknown as T;
+  }
+  if (value instanceof Date) {
+    return value;
+  }
+  if (value !== null && typeof value === "object") {
+    const cleaned: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      cleaned[k.replace(/\0/g, "")] = stripNulFromJson(v);
+    }
+    return cleaned as T;
+  }
+  return value;
+}
+
 export function normalizeWebhookEvents(events: unknown): string[] {
   if (!Array.isArray(events) || events.length === 0) {
     throw createHttpError(400, "At least one webhook event is required");
   }
 
+  if (events.some(e => typeof e !== "string")) {
+    throw createHttpError(400, "All webhook events must be strings");
+  }
+
   const unique = Array.from(
     new Set(
-      events
-        .filter((e): e is string => typeof e === "string")
+      (events as string[])
         .map(e => e.trim())
         .filter(Boolean),
     ),
@@ -111,7 +134,7 @@ export class WebhookService {
    * Ставит событие в outbox-очередь для всех активных подписок команды (и проекта, если задан).
    */
   public static async enqueueEvent(input: IEnqueueWebhookEventInput): Promise<string[]> {
-    const payload: IWebhookPayload = {
+    const payload: IWebhookPayload = stripNulFromJson({
       event_id: crypto.randomUUID(),
       event_type: input.eventType,
       timestamp: new Date().toISOString(),
@@ -120,7 +143,7 @@ export class WebhookService {
       actor: input.actor ?? null,
       data: input.data,
       changes: input.changes ?? null,
-    };
+    });
 
     const result = await db.query(
       `INSERT INTO webhook_deliveries (
@@ -224,7 +247,7 @@ export class WebhookService {
       throw createHttpError(400, "Webhook name is required and must be at most 255 characters");
     }
 
-    const target = validateWebhookUrl(input.url);
+    const target = await validateWebhookUrlAsync(input.url);
     const events = normalizeWebhookEvents(input.events);
 
     if (input.isActive !== undefined && typeof input.isActive !== "boolean") {
@@ -235,12 +258,17 @@ export class WebhookService {
       throw createHttpError(400, "Webhook secret must be a string");
     }
 
+    const trimmedSecret = typeof input.secret === "string" ? input.secret.trim() : "";
+    if (trimmedSecret.length > 0 && (trimmedSecret.length < 16 || trimmedSecret.length > 256)) {
+      throw createHttpError(400, "Webhook secret must be between 16 and 256 characters");
+    }
+
     if (input.projectId) {
       await assertProjectBelongsToTeam(input.projectId, input.teamId);
     }
 
-    const plainSecret = typeof input.secret === "string" && input.secret.trim().length > 0
-      ? input.secret.trim()
+    const plainSecret = trimmedSecret.length > 0
+      ? trimmedSecret
       : EncryptionService.generateToken(32);
     const secretEncrypted = EncryptionService.encrypt(plainSecret);
 
@@ -296,7 +324,7 @@ export class WebhookService {
     }
 
     const validatedUrl = input.url !== undefined
-      ? validateWebhookUrl(input.url).normalizedUrl
+      ? (await validateWebhookUrlAsync(input.url)).normalizedUrl
       : undefined;
     const validatedEvents = input.events !== undefined
       ? normalizeWebhookEvents(input.events)
@@ -450,7 +478,7 @@ export class WebhookService {
     }
 
     const eventId = crypto.randomUUID();
-    const payload: IWebhookPayload = {
+    const payload: IWebhookPayload = stripNulFromJson({
       event_id: eventId,
       event_type: WEBHOOK_EVENTS.WEBHOOK_PING,
       timestamp: new Date().toISOString(),
@@ -462,7 +490,7 @@ export class WebhookService {
         zen: "Worklenz webhook ping",
       },
       changes: null,
-    };
+    });
 
     const insertRes = await db.query(
       `INSERT INTO webhook_deliveries (
@@ -515,8 +543,8 @@ export class WebhookService {
         deliveryId,
         attempt.success ? "delivered" : "failed",
         attempt.responseStatus,
-        attempt.responseBodyExcerpt,
-        attempt.errorMessage,
+        sanitizePgText(attempt.responseBodyExcerpt),
+        sanitizePgText(attempt.errorMessage),
       ],
     );
 

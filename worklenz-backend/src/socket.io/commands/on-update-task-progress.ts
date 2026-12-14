@@ -194,8 +194,7 @@ export async function on_update_task_progress(io: any, socket: Socket, data: str
           eventType: WEBHOOK_EVENTS.TASK_UPDATED,
           actor,
           data: { task_id, project_id: projectId, progress_value },
-          changes: { progress_value: { from: currentProgress ?? null, to: progress_value } },
-          dedupeKey: `task.updated:${task_id}:progress`,
+          changes: { progress_value: { old: currentProgress ?? null, new: progress_value } },
         });
       }
     }

@@ -1,8 +1,12 @@
+import dns from "dns";
 import http from "http";
 import https from "https";
+import { isIP } from "net";
 import createHttpError from "http-errors";
 import {
   assertSafeExternalHost,
+  isPrivateIPv4,
+  isPrivateIPv6,
   publicHttpAgent,
   publicHttpsAgent,
 } from "../../shared/ssrf-guard";
@@ -67,4 +71,37 @@ export function validateWebhookUrl(
   return {
     normalizedUrl: parsed.toString(),
   };
+}
+
+/**
+ * Асинхронная проверка URL вебхука с DNS-резолвом (для сохранения подписки).
+ */
+export async function validateWebhookUrlAsync(
+  rawUrl: unknown,
+  allowLocalUrls = isWebhookLocalUrlsAllowed(),
+): Promise<IValidatedWebhookTarget> {
+  const target = validateWebhookUrl(rawUrl, allowLocalUrls);
+  if (allowLocalUrls) {
+    return target;
+  }
+
+  const parsed = new URL(target.normalizedUrl);
+  const bareHost = parsed.hostname.replace(/\.+$/, "").replace(/^\[|\]$/g, "");
+  if (isIP(bareHost) !== 0) {
+    return target;
+  }
+
+  let addresses: dns.LookupAddress[];
+  try {
+    addresses = await dns.promises.lookup(bareHost, { all: true, verbatim: true });
+  } catch {
+    throw createHttpError(400, "Could not resolve webhook hostname");
+  }
+
+  if (!addresses.length || addresses.some(({ address }) =>
+    isIP(address) === 6 ? isPrivateIPv6(address) : isPrivateIPv4(address))) {
+    throw createHttpError(400, "Webhook URL resolves to a disallowed address");
+  }
+
+  return target;
 }

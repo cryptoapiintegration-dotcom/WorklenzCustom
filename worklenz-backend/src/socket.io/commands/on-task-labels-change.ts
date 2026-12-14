@@ -46,7 +46,6 @@ export async function on_task_label_change(_io: Server, socket: Socket, data?: s
         eventType: WEBHOOK_EVENTS.TASK_UPDATED,
         actor,
         data: { task_id: body.task_id, project_id: ctx.project_id, labels: d.labels || [] },
-        dedupeKey: `task.updated:${body.task_id}:labels`,
       });
     }
   } catch (error) {

@@ -42,6 +42,9 @@ const releaseOnce = (reservationId: string) => {
  * been logged; a reservation that is never released counts like a logged call, up to a day.
  */
 export const checkRateLimit = async (auth: IMcpAuth, scope: McpScope, requested = 1): Promise<RateLimitResult> => {
+  if (auth.isServiceToken) {
+    return { allowed: true, release: () => undefined };
+  }
   const client = await db.pool.connect();
   try {
     await client.query("BEGIN");

@@ -45,7 +45,7 @@ function parseIPv6(ip: string): number[] | null {
   if (dotted) {
     const octets = dotted.slice(1).map(Number);
     if (octets.some(o => o > 255)) return null;
-    text = text.slice(0, dotted.index) + ((octets[0] << 8) | octets[1]).toString(16) + ":" + ((octets[2] << 8) | octets[3]).toString(16);
+    text = `${text.slice(0, dotted.index)}${((octets[0] << 8) | octets[1]).toString(16)}:${((octets[2] << 8) | octets[3]).toString(16)}`;
   }
   const halves = text.split("::");
   if (halves.length > 2) return null;
@@ -70,9 +70,12 @@ export function isPrivateIPv6(ip: string): boolean {
   // IPv4-mapped (::ffff:0:0/96), IPv4-compatible (::/96) and NAT64 (64:ff9b::/96) carry an IPv4 address in the last 32 bits,
   // whether the literal was written dotted (::ffff:127.0.0.1) or as hex (::ffff:7f00:1, which is how URL parsing serialises it).
   const zeroPrefix = g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0;
-  if ((zeroPrefix && (g5 === 0xffff || g5 === 0)) || (g0 === 0x64 && g1 === 0xff9b && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0)) {
+  if (zeroPrefix && g5 === 0xffff) return true; // ::ffff:0:0/96 IPv4-mapped IPv6
+  if (zeroPrefix && g5 === 0) return isPrivateIPv4(embeddedIPv4(g6, g7)); // ::/96 IPv4-compatible
+  if (g0 === 0x64 && g1 === 0xff9b && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0) {
     return isPrivateIPv4(embeddedIPv4(g6, g7));
   }
+  if (g0 === 0x64 && g1 === 0xff9b && g2 === 1) return true; // 64:ff9b:1::/48 NAT64 local-use
   if (g0 === 0x2002) return isPrivateIPv4(embeddedIPv4(g1, g2)); // 6to4 embeds the IPv4 address after the prefix
   if ((g0 & 0xfe00) === 0xfc00) return true; // fc00::/7 unique local
   if ((g0 & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
@@ -105,7 +108,8 @@ export function assertSafeExternalHost(rawInput: string | undefined | null): str
   if (url.username || url.password) {
     throw createHttpError(400, "Domain must not contain credentials");
   }
-  const host = url.hostname;
+  const host = url.hostname.replace(/\.+$/, "");
+  if (!host) throw createHttpError(400, "Invalid domain");
 
   const lowerHost = host.toLowerCase();
 

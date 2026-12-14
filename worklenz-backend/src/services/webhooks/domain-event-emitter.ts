@@ -10,8 +10,7 @@ export interface IDomainEventInput {
   eventType: WebhookEventType | string;
   actor?: IWebhookActor | null;
   data: Record<string, unknown>;
-  changes?: Record<string, { from: unknown; to: unknown }> | null;
-  dedupeKey?: string;
+  changes?: Record<string, { old: unknown; new: unknown }> | null;
 }
 
 export interface ITaskContext {

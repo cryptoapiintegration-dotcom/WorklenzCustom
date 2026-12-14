@@ -86,8 +86,7 @@ export async function on_task_billable_change(_io: Server, socket: Socket, data?
             eventType: WEBHOOK_EVENTS.TASK_UPDATED,
             actor,
             data: { task_id: data.task_id, project_id: taskData?.project_id ?? null, billable: data.billable },
-            changes: { billable: { from: !data.billable, to: data.billable } },
-            dedupeKey: `task.updated:${data.task_id}:billable`,
+            changes: { billable: { old: !data.billable, new: data.billable } },
         });
 
     } catch (e) {

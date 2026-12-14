@@ -303,7 +303,6 @@ export default class TasksController extends TasksControllerBase {
           task: data.task.task,
           assignees: data.task.assignees || [],
         },
-        dedupeKey: `task.created:${data.task.task.id}`,
       });
     }
 
@@ -483,22 +482,33 @@ export default class TasksController extends TasksControllerBase {
           return Number.isNaN(ms) ? String(val) : new Date(ms).toISOString();
         };
 
-        const changes: Record<string, { from: unknown; to: unknown }> = {};
-        const trackedFields = ["name", "description", "priority_id", "phase_id", "start_date", "end_date"] as const;
+        const changes: Record<string, { old: unknown; new: unknown }> = {};
+        const trackedFields = ["name", "description", "priority_id", "phase_id"] as const;
         for (const field of trackedFields) {
           if (!(field in body) || !prevTask) continue;
-          if (field === "start_date" || field === "end_date") {
-            const oldNorm = normalizeDateValue(prevTask[field]);
-            const newNorm = normalizeDateValue(body[field]);
-            if (oldNorm !== newNorm) {
-              changes[field] = { from: oldNorm, to: newNorm };
-            }
-          } else if (prevTask[field] !== body[field]) {
-            changes[field] = { from: prevTask[field] ?? null, to: body[field] ?? null };
+          if (prevTask[field] !== body[field]) {
+            changes[field] = { old: prevTask[field] ?? null, new: body[field] ?? null };
+          }
+        }
+        if (prevTask && "start" in body) {
+          const oldNorm = normalizeDateValue(prevTask.start_date);
+          const newNorm = normalizeDateValue(body.start);
+          if (oldNorm !== newNorm) {
+            changes.start_date = { old: oldNorm, new: newNorm };
+          }
+        }
+        if (prevTask && "end" in body) {
+          const oldNorm = normalizeDateValue(prevTask.end_date);
+          const newNorm = normalizeDateValue(body.end);
+          if (oldNorm !== newNorm) {
+            changes.end_date = { old: oldNorm, new: newNorm };
           }
         }
 
-        if (prevTask && "status_id" in body && body.status_id && prevTask.status_id !== body.status_id) {
+        const statusChanged = Boolean(
+          prevTask && "status_id" in body && body.status_id && prevTask.status_id !== body.status_id,
+        );
+        if (statusChanged) {
           await DomainEventEmitter.emit({
             teamId,
             projectId: resolvedProjectId,
@@ -510,16 +520,17 @@ export default class TasksController extends TasksControllerBase {
               status_id: body.status_id,
             },
             changes: {
-              status_id: { from: prevTask.status_id ?? null, to: body.status_id },
+              status_id: { old: prevTask.status_id ?? null, new: body.status_id },
             },
-            dedupeKey: `task.status_changed:${task.id}:${body.status_id}`,
           });
         }
 
+        let assigneesChanged = false;
         if (Array.isArray(task.new_assignees) && Array.isArray(task.old_assignees)) {
           const oldIds = task.old_assignees.map((m: any) => m.team_member_id).sort();
           const newIds = task.new_assignees.map((m: any) => m.team_member_id).sort();
           if (oldIds.join(",") !== newIds.join(",")) {
+            assigneesChanged = true;
             await DomainEventEmitter.emit({
               teamId,
               projectId: resolvedProjectId,
@@ -531,22 +542,22 @@ export default class TasksController extends TasksControllerBase {
                 assignees: task.new_assignees,
               },
               changes: {
-                assignees: { from: oldIds, to: newIds },
+                assignees: { old: oldIds, new: newIds },
               },
-              dedupeKey: `task.assigned:${task.id}:${newIds.join(",")}`,
             });
           }
         }
 
-        await DomainEventEmitter.emit({
-          teamId,
-          projectId: resolvedProjectId,
-          eventType: WEBHOOK_EVENTS.TASK_UPDATED,
-          actor,
-          data: { task },
-          changes: Object.keys(changes).length > 0 ? changes : null,
-          dedupeKey: `task.updated:${task.id}`,
-        });
+        if (Object.keys(changes).length > 0 || (!statusChanged && !assigneesChanged)) {
+          await DomainEventEmitter.emit({
+            teamId,
+            projectId: resolvedProjectId,
+            eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+            actor,
+            data: { task },
+            changes: Object.keys(changes).length > 0 ? changes : null,
+          });
+        }
       }
     }
 
@@ -595,10 +606,9 @@ export default class TasksController extends TasksControllerBase {
           actor: DomainEventEmitter.buildActorFromRequest(req),
           data: { task_id: id, start_date: start ?? null, end_date: end ?? null },
           changes: {
-            start_date: { from: prevRow?.start_date ?? null, to: start ?? null },
-            end_date: { from: prevRow?.end_date ?? null, to: end ?? null },
+            start_date: { old: prevRow?.start_date ?? null, new: start ?? null },
+            end_date: { old: prevRow?.end_date ?? null, new: end ?? null },
           },
-          dedupeKey: `task.updated:${id}:duration`,
         });
       }
       return res.status(200).send(new ServerResponse(true, {}));
@@ -675,9 +685,8 @@ export default class TasksController extends TasksControllerBase {
             status_id,
           },
           changes: {
-            status_id: { from: persisted.oldStatusId, to: status_id },
+            status_id: { old: persisted.oldStatusId, new: status_id },
           },
-          dedupeKey: `task.status_changed:${task_id}:${status_id}`,
         });
       }
 
@@ -793,8 +802,7 @@ export default class TasksController extends TasksControllerBase {
             eventType: WEBHOOK_EVENTS.TASK_UPDATED,
             actor: DomainEventEmitter.buildActorFromRequest(req),
             data: { task_id: taskId, project_id, phase_id: newPhaseId },
-            changes: { phase_id: { from: null, to: newPhaseId } },
-            dedupeKey: `task.updated:${taskId}:phase:${newPhaseId}`,
+            changes: { phase_id: { old: null, new: newPhaseId } },
           });
         }
 
@@ -829,8 +837,7 @@ export default class TasksController extends TasksControllerBase {
             eventType: WEBHOOK_EVENTS.TASK_STATUS_CHANGED,
             actor: DomainEventEmitter.buildActorFromRequest(req),
             data: { task_id: taskId, project_id, status_id: group_value },
-            changes: { status_id: { from: null, to: group_value } },
-            dedupeKey: `task.status_changed:${taskId}:${group_value}`,
+            changes: { status_id: { old: null, new: group_value } },
           });
         }
       } else if (group_type === 'priority') {
@@ -843,8 +850,7 @@ export default class TasksController extends TasksControllerBase {
             eventType: WEBHOOK_EVENTS.TASK_UPDATED,
             actor: DomainEventEmitter.buildActorFromRequest(req),
             data: { task_id: taskId, project_id, priority_id: group_value },
-            changes: { priority_id: { from: null, to: group_value } },
-            dedupeKey: `task.updated:${taskId}:priority:${group_value}`,
+            changes: { priority_id: { old: null, new: group_value } },
           });
         }
       }
@@ -1195,7 +1201,6 @@ export default class TasksController extends TasksControllerBase {
         project_id: taskDetails.project_id,
         name: taskDetails.name,
       },
-      dedupeKey: `task.deleted:${taskId}`,
     });
 
     return res.status(200).send(new ServerResponse(true, result.rows));
@@ -1343,7 +1348,6 @@ export default class TasksController extends TasksControllerBase {
           project_id: req.body.project_id ?? null,
           parent_task_id: req.body.parent_task_id ?? null,
         },
-        dedupeKey: `task.created:${createdTaskId}`,
       });
     }
 
@@ -1389,7 +1393,6 @@ export default class TasksController extends TasksControllerBase {
         eventType: WEBHOOK_EVENTS.TASK_CREATED,
         actor: DomainEventEmitter.buildActorFromRequest(req),
         data: { task: homeTask },
-        dedupeKey: `task.created:${homeTask.id}`,
       });
     }
     return res
@@ -1424,8 +1427,7 @@ export default class TasksController extends TasksControllerBase {
           eventType: WEBHOOK_EVENTS.TASK_STATUS_CHANGED,
           actor,
           data: { task_id: task.id, project_id: projectId, status_id: req.body.status_id },
-          changes: { status_id: { from: null, to: req.body.status_id } },
-          dedupeKey: `task.status_changed:${task.id}:${req.body.status_id}`,
+          changes: { status_id: { old: null, new: req.body.status_id } },
         });
       }
     }
@@ -1460,8 +1462,7 @@ export default class TasksController extends TasksControllerBase {
           eventType: WEBHOOK_EVENTS.TASK_UPDATED,
           actor,
           data: { task_id: task.id, project_id: projectId, priority_id: req.body.priority_id },
-          changes: { priority_id: { from: null, to: req.body.priority_id } },
-          dedupeKey: `task.updated:${task.id}:priority`,
+          changes: { priority_id: { old: null, new: req.body.priority_id } },
         });
       }
     }
@@ -1499,8 +1500,7 @@ export default class TasksController extends TasksControllerBase {
           eventType: WEBHOOK_EVENTS.TASK_UPDATED,
           actor,
           data: { task_id: task.id, project_id: projectId, phase_id: req.body.phase_id },
-          changes: { phase_id: { from: null, to: req.body.phase_id } },
-          dedupeKey: `task.updated:${task.id}:phase`,
+          changes: { phase_id: { old: null, new: req.body.phase_id } },
         });
       }
     }
@@ -1533,8 +1533,7 @@ export default class TasksController extends TasksControllerBase {
           eventType: WEBHOOK_EVENTS.TASK_UPDATED,
           actor,
           data: { task_id: task.id, project_id: projectId, start_date: req.body.start_date ?? null },
-          changes: { start_date: { from: null, to: req.body.start_date ?? null } },
-          dedupeKey: `task.updated:${task.id}:start_date`,
+          changes: { start_date: { old: null, new: req.body.start_date ?? null } },
         });
       }
     }
@@ -1589,7 +1588,6 @@ export default class TasksController extends TasksControllerBase {
         eventType: WEBHOOK_EVENTS.TASK_DELETED,
         actor: DomainEventEmitter.buildActorFromRequest(req),
         data: { task_id: task.id, project_id: task.project_id, name: task.name },
-        dedupeKey: `task.deleted:${task.id}`,
       });
     }
 
@@ -1624,7 +1622,6 @@ export default class TasksController extends TasksControllerBase {
           eventType: WEBHOOK_EVENTS.TASK_UPDATED,
           actor,
           data: { task_id: taskId, project_id: projectId, archived: req.body.type !== "unarchive" },
-          dedupeKey: `task.updated:${taskId}:archive`,
         });
       }
     }
@@ -1663,15 +1660,21 @@ export default class TasksController extends TasksControllerBase {
 
     insertToActivityLogs(activityLog);
 
-    if (req.user?.team_id && task?.id) {
-      await DomainEventEmitter.emit({
-        teamId: req.user.team_id,
-        projectId: (req.query.project as string) || null,
-        eventType: WEBHOOK_EVENTS.TASK_ASSIGNED,
-        actor: DomainEventEmitter.buildActorFromRequest(req),
-        data: { task_id: task.id, assignees },
-        dedupeKey: `task.assigned:${task.id}:me`,
-      });
+    const tasksList = Array.isArray(req.body.tasks) ? req.body.tasks : [];
+    if (req.user?.team_id && tasksList.length > 0) {
+      const actor = DomainEventEmitter.buildActorFromRequest(req);
+      const projectId = (req.query.project as string) || null;
+      for (const t of tasksList) {
+        if (!t?.id) continue;
+        const tAssignees = t.id === task.id ? assignees : await getAssignees(t.id);
+        await DomainEventEmitter.emit({
+          teamId: req.user.team_id,
+          projectId,
+          eventType: WEBHOOK_EVENTS.TASK_ASSIGNED,
+          actor,
+          data: { task_id: t.id, assignees: tAssignees },
+        });
+      }
     }
 
     TasksController.notifyProjectUpdates(
@@ -1713,7 +1716,6 @@ export default class TasksController extends TasksControllerBase {
           eventType: WEBHOOK_EVENTS.TASK_UPDATED,
           actor,
           data: { task_id: task.id, project_id: projectId, label_id: req.body.label_id ?? null },
-          dedupeKey: `task.updated:${task.id}:label`,
         });
       }
     }
@@ -1743,7 +1745,6 @@ export default class TasksController extends TasksControllerBase {
             eventType: WEBHOOK_EVENTS.TASK_ASSIGNED,
             actor: DomainEventEmitter.buildActorFromRequest(req),
             data: { task_id: task.id, project_id, added_member_ids: members.map((m: any) => m.id) },
-            dedupeKey: `task.assigned:${task.id}:bulk`,
           });
         }
       }
@@ -1847,8 +1848,7 @@ export default class TasksController extends TasksControllerBase {
           eventType: WEBHOOK_EVENTS.TASK_UPDATED,
           actor,
           data: { task_id: task.id, project_id: projectId, end_date: req.body.end_date ?? null },
-          changes: { end_date: { from: null, to: req.body.end_date ?? null } },
-          dedupeKey: `task.updated:${task.id}:due_date`,
+          changes: { end_date: { old: null, new: req.body.end_date ?? null } },
         });
       }
     }

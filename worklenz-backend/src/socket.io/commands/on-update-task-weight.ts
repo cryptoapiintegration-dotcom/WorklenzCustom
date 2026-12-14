@@ -139,7 +139,6 @@ export async function on_update_task_weight(io: any, socket: Socket, data: strin
           eventType: WEBHOOK_EVENTS.TASK_UPDATED,
           actor,
           data: { task_id, project_id: projectId },
-          dedupeKey: `task.updated:${task_id}:weight`,
         });
       }
     }

@@ -172,9 +172,13 @@ server.on("error", onError);
 server.on("close", onClose);
 server.on("listening", onListening);
 
-process.on("SIGINT", () => {
+const shutdown = () => {
+  webhookDeliveryWorker.stop();
   server.close();
-});
+};
+
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);
 
 const startServer = async (): Promise<void> => {
   try {

@@ -1421,8 +1421,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
         eventType: WEBHOOK_EVENTS.TASK_UPDATED,
         actor: DomainEventEmitter.buildActorFromRequest(req),
         data: { task: model },
-        changes: { parent_task_id: { from: undefined, to: null } },
-        dedupeKey: `task.updated:${req.body.id}:convert_to_task`,
+        changes: { parent_task_id: { old: undefined, new: null } },
       });
     }
     return res.status(200).send(new ServerResponse(true, model));
@@ -1562,8 +1561,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
         eventType: WEBHOOK_EVENTS.TASK_UPDATED,
         actor: DomainEventEmitter.buildActorFromRequest(req),
         data: { task: model },
-        changes: { parent_task_id: { from: null, to: req.body.parent_task_id ?? null } },
-        dedupeKey: `task.updated:${req.body.id}:convert_to_subtask`,
+        changes: { parent_task_id: { old: null, new: req.body.parent_task_id ?? null } },
       });
     }
     return res.status(200).send(new ServerResponse(true, model));
@@ -1757,8 +1755,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
           eventType: WEBHOOK_EVENTS.TASK_UPDATED,
           actor: DomainEventEmitter.buildActorFromRequest(req),
           data: { task: model },
-          changes: { parent_task_id: { from: oldParentTaskId, to: newParentTaskId } },
-          dedupeKey: `task.updated:${taskId}:move_subtask`,
+          changes: { parent_task_id: { old: oldParentTaskId, new: newParentTaskId } },
         });
       }
       return res.status(200).send(new ServerResponse(true, model));
@@ -1987,7 +1984,6 @@ export default class TasksControllerV2 extends TasksControllerBase {
         eventType: WEBHOOK_EVENTS.TASK_UPDATED,
         actor: DomainEventEmitter.buildActorFromRequest(req),
         data: { task_id: id, labels: result.rows[0]?.labels || [] },
-        dedupeKey: `task.updated:${id}:labels`,
       });
     }
 
@@ -2197,7 +2193,6 @@ export default class TasksControllerV2 extends TasksControllerBase {
           eventType: WEBHOOK_EVENTS.TASK_UPDATED,
           actor: DomainEventEmitter.buildActorFromRequest(req),
           data: { task_id: taskId, project_id, column_key, value },
-          dedupeKey: `task.updated:${taskId}:cc:${column_key}`,
         });
       }
 
@@ -2243,9 +2238,8 @@ export default class TasksControllerV2 extends TasksControllerBase {
             destination_project_id: destProjectId,
           },
           changes: {
-            project_id: { from: req.body.source_project_id ?? null, to: destProjectId },
+            project_id: { old: req.body.source_project_id ?? null, new: destProjectId },
           },
-          dedupeKey: `task.updated:${taskId}:move_project:${destProjectId}`,
         });
       }
     }

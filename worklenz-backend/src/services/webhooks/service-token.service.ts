@@ -171,6 +171,7 @@ export class ServiceTokenService {
        WHERE id = $1::UUID
          AND team_id = $2::UUID
          AND revoked_at IS NULL
+         AND (expires_at IS NULL OR expires_at > NOW())
        RETURNING id`,
       [tokenId, teamId, tokenHash, tokenPrefix],
     );
@@ -199,6 +200,7 @@ export class ServiceTokenService {
        WHERE id = $1::UUID
          AND team_id = $2::UUID
          AND revoked_at IS NULL
+         AND (expires_at IS NULL OR expires_at > NOW())
        RETURNING id`,
       [tokenId, teamId, actorUserId],
     );

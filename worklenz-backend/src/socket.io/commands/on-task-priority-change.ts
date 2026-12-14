@@ -52,16 +52,16 @@ export async function on_task_priority_change(_io: Server, socket: Socket, data?
 
     notifyProjectUpdates(socket, body.task_id);
 
+    const userId = getLoggedInUserIdFromSocket(socket);
+    const projectQuery = `SELECT project_id FROM tasks WHERE id = $1`;
+    const projectResult = await db.query(projectQuery, [body.task_id]);
+    const projectId = projectResult.rows[0]?.project_id;
+
     // Send external notifications (Slack, Teams)
     try {
-      const userId = getLoggedInUserIdFromSocket(socket);
       const userQuery = `SELECT name FROM users WHERE id = $1`;
       const userResult = await db.query(userQuery, [userId]);
       const userName = userResult.rows[0]?.name || "Unknown User";
-
-      const projectQuery = `SELECT project_id FROM tasks WHERE id = $1`;
-      const projectResult = await db.query(projectQuery, [body.task_id]);
-      const projectId = projectResult.rows[0]?.project_id;
 
       if (projectId) {
         await ExternalNotificationsService.sendExternalNotifications(
@@ -72,24 +72,25 @@ export async function on_task_priority_change(_io: Server, socket: Socket, data?
           undefined,
           userId
         );
-
-        const teamId = await DomainEventEmitter.resolveTeamIdByProject(projectId);
-        if (teamId) {
-          const actor = await DomainEventEmitter.resolveActorFromUserId(userId, teamId);
-          await DomainEventEmitter.emit({
-            teamId,
-            projectId,
-            eventType: WEBHOOK_EVENTS.TASK_UPDATED,
-            actor,
-            data: { task_id: body.task_id, project_id: projectId, priority_id: body.priority_id },
-            changes: { priority_id: { from: task_data?.priority_id ?? null, to: body.priority_id ?? null } },
-            dedupeKey: `task.updated:${body.task_id}:priority`,
-          });
-        }
       }
     } catch (notifError) {
       log_error("Error sending external notifications:", notifError);
       // Don't throw - continue even if notifications fail
+    }
+
+    if (projectId) {
+      const teamId = await DomainEventEmitter.resolveTeamIdByProject(projectId);
+      if (teamId) {
+        const actor = await DomainEventEmitter.resolveActorFromUserId(userId, teamId);
+        await DomainEventEmitter.emit({
+          teamId,
+          projectId,
+          eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+          actor,
+          data: { task_id: body.task_id, project_id: projectId, priority_id: body.priority_id },
+          changes: { priority_id: { old: task_data?.priority_id ?? null, new: body.priority_id ?? null } },
+        });
+      }
     }
   } catch (error) {
     log_error(error);

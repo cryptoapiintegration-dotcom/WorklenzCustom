@@ -149,8 +149,7 @@ export async function on_time_estimation_change(io: Server, socket: Socket, data
         eventType: WEBHOOK_EVENTS.TASK_UPDATED,
         actor,
         data: { task_id: body.task_id, project_id: projectId ?? null, total_minutes: totalMinutes },
-        changes: { total_minutes: { from: task_data?.total_minutes ?? null, to: totalMinutes } },
-        dedupeKey: `task.updated:${body.task_id}:time_estimation`,
+        changes: { total_minutes: { old: task_data?.total_minutes ?? null, new: totalMinutes } },
       });
     }
   } catch (error) {

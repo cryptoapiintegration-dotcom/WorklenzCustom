@@ -75,24 +75,25 @@ export async function on_task_name_change(_io: Server, socket: Socket, data?: st
           undefined,
           userId
         );
-
-        const teamId = await DomainEventEmitter.resolveTeamIdByProject(response.project_id);
-        if (teamId) {
-          const actor = await DomainEventEmitter.resolveActorFromUserId(userId, teamId);
-          await DomainEventEmitter.emit({
-            teamId,
-            projectId: response.project_id,
-            eventType: WEBHOOK_EVENTS.TASK_UPDATED,
-            actor,
-            data: { task_id: body.task_id, project_id: response.project_id, name: response.name },
-            changes: { name: { from: task_data?.name ?? null, to: response?.name ?? null } },
-            dedupeKey: `task.updated:${body.task_id}:name`,
-          });
-        }
       }
     } catch (notifError) {
       log_error("Error sending external notifications:", notifError);
       // Don't throw - continue even if notifications fail
+    }
+
+    if (response.project_id) {
+      const teamId = await DomainEventEmitter.resolveTeamIdByProject(response.project_id);
+      if (teamId) {
+        const actor = await DomainEventEmitter.resolveActorFromUserId(userId, teamId);
+        await DomainEventEmitter.emit({
+          teamId,
+          projectId: response.project_id,
+          eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+          actor,
+          data: { task_id: body.task_id, project_id: response.project_id, name: response.name },
+          changes: { name: { old: task_data?.name ?? null, new: response?.name ?? null } },
+        });
+      }
     }
 
   } catch (error) {
