@@ -41,6 +41,9 @@ import { SocketEvents } from "../socket.io/events";
 import TasksControllerBase from "./tasks-controller-base";
 import { insertToActivityLogs } from "../services/activity-logs/activity-logs.service";
 import { syncTaskDescriptionLinks } from "../shared/url-extractor";
+import { DomainEventEmitter } from "../services/webhooks/domain-event-emitter";
+import { WEBHOOK_EVENTS } from "../services/webhooks/webhook-events";
+
 import {
   IActivityLog,
   IActivityLogAttributeTypes,
@@ -290,6 +293,20 @@ export default class TasksController extends TasksControllerBase {
       );
     }
 
+    if (data?.task?.task?.id && teamId) {
+      await DomainEventEmitter.emit({
+        teamId,
+        projectId: data.task.task.project_id ?? projectId ?? null,
+        eventType: WEBHOOK_EVENTS.TASK_CREATED,
+        actor: DomainEventEmitter.buildActorFromRequest(req),
+        data: {
+          task: data.task.task,
+          assignees: data.task.assignees || [],
+        },
+        dedupeKey: `task.created:${data.task.task.id}`,
+      });
+    }
+
     return res.status(200).send(new ServerResponse(true, data.task));
   }
 
@@ -403,6 +420,16 @@ export default class TasksController extends TasksControllerBase {
 
     const q = `SELECT update_task($1) AS task;`;
     const { expected_updated_at: expectedUpdatedAt, expected_assignees: expectedAssignees, ...body } = req.body;
+    const prevTaskRes = await db.query(
+      `SELECT t.id, t.name, t.description, t.status_id, t.priority_id, t.phase_id,
+              t.start_date, t.end_date, t.project_id, p.team_id
+       FROM tasks t
+       INNER JOIN projects p ON p.id = t.project_id
+       WHERE t.id = $1::UUID
+       LIMIT 1`,
+      [req.params.id],
+    );
+    const prevTask = prevTaskRes.rows[0] ?? null;
     let rows: any[];
 
     if (typeof expectedUpdatedAt === "string") {
@@ -439,6 +466,70 @@ export default class TasksController extends TasksControllerBase {
 
     if (task) {
       this.sendAssignmentNotifications(task, userId);
+
+      const teamId = (req.user?.team_id as string | undefined) || prevTask?.team_id || null;
+      const resolvedProjectId = task.project_id ?? body.project_id ?? prevTask?.project_id ?? null;
+      const actor = DomainEventEmitter.buildActorFromRequest(req);
+
+      if (teamId) {
+        const changes: Record<string, { from: unknown; to: unknown }> = {};
+        const trackedFields = ["name", "description", "priority_id", "phase_id", "start_date", "end_date"] as const;
+        for (const field of trackedFields) {
+          if (field in body && prevTask && prevTask[field] !== body[field]) {
+            changes[field] = { from: prevTask[field] ?? null, to: body[field] ?? null };
+          }
+        }
+
+        if (prevTask && "status_id" in body && body.status_id && prevTask.status_id !== body.status_id) {
+          await DomainEventEmitter.emit({
+            teamId,
+            projectId: resolvedProjectId,
+            eventType: WEBHOOK_EVENTS.TASK_STATUS_CHANGED,
+            actor,
+            data: {
+              task_id: task.id,
+              project_id: resolvedProjectId,
+              status_id: body.status_id,
+            },
+            changes: {
+              status_id: { from: prevTask.status_id ?? null, to: body.status_id },
+            },
+            dedupeKey: `task.status_changed:${task.id}:${body.status_id}`,
+          });
+        }
+
+        if (Array.isArray(task.new_assignees) && Array.isArray(task.old_assignees)) {
+          const oldIds = task.old_assignees.map((m: any) => m.team_member_id).sort();
+          const newIds = task.new_assignees.map((m: any) => m.team_member_id).sort();
+          if (oldIds.join(",") !== newIds.join(",")) {
+            await DomainEventEmitter.emit({
+              teamId,
+              projectId: resolvedProjectId,
+              eventType: WEBHOOK_EVENTS.TASK_ASSIGNED,
+              actor,
+              data: {
+                task_id: task.id,
+                project_id: resolvedProjectId,
+                assignees: task.new_assignees,
+              },
+              changes: {
+                assignees: { from: oldIds, to: newIds },
+              },
+              dedupeKey: `task.assigned:${task.id}:${newIds.join(",")}`,
+            });
+          }
+        }
+
+        await DomainEventEmitter.emit({
+          teamId,
+          projectId: resolvedProjectId,
+          eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+          actor,
+          data: { task },
+          changes: Object.keys(changes).length > 0 ? changes : null,
+          dedupeKey: `task.updated:${task.id}`,
+        });
+      }
     }
 
     if ("description" in req.body) {
@@ -457,6 +548,16 @@ export default class TasksController extends TasksControllerBase {
     const { id } = req.params;
     const { start, end } = req.body;
 
+    const prevCtx = await db.query(
+      `SELECT t.start_date, t.end_date, t.project_id, p.team_id
+       FROM tasks t
+       INNER JOIN projects p ON p.id = t.project_id
+       WHERE t.id = $1::UUID
+       LIMIT 1`,
+      [id],
+    );
+    const prevRow = prevCtx.rows[0] ?? null;
+
     const q = `
       UPDATE tasks
       SET start_date = ($1)::TIMESTAMP,
@@ -466,7 +567,24 @@ export default class TasksController extends TasksControllerBase {
     `;
     const result = await db.query(q, [start, end, id]);
     const [data] = result.rows;
-    if (data?.id) return res.status(200).send(new ServerResponse(true, {}));
+    if (data?.id) {
+      const teamId = (req.user?.team_id as string | undefined) || prevRow?.team_id;
+      if (teamId) {
+        await DomainEventEmitter.emit({
+          teamId,
+          projectId: prevRow?.project_id ?? null,
+          eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+          actor: DomainEventEmitter.buildActorFromRequest(req),
+          data: { task_id: id, start_date: start ?? null, end_date: end ?? null },
+          changes: {
+            start_date: { from: prevRow?.start_date ?? null, to: start ?? null },
+            end_date: { from: prevRow?.end_date ?? null, to: end ?? null },
+          },
+          dedupeKey: `task.updated:${id}:duration`,
+        });
+      }
+      return res.status(200).send(new ServerResponse(true, {}));
+    }
     return res
       .status(200)
       .send(new ServerResponse(false, {}, "Task update failed!"));
@@ -525,6 +643,25 @@ export default class TasksController extends TasksControllerBase {
         old_value: persisted.oldStatusId,
         new_value: status_id,
       }).catch(log_error);
+
+      const teamId = (req.user?.team_id as string | undefined) || await DomainEventEmitter.resolveTeamIdByProject(project_id);
+      if (teamId) {
+        await DomainEventEmitter.emit({
+          teamId,
+          projectId: project_id ?? null,
+          eventType: WEBHOOK_EVENTS.TASK_STATUS_CHANGED,
+          actor: DomainEventEmitter.buildActorFromRequest(req),
+          data: {
+            task_id,
+            project_id,
+            status_id,
+          },
+          changes: {
+            status_id: { from: persisted.oldStatusId, to: status_id },
+          },
+          dedupeKey: `task.status_changed:${task_id}:${status_id}`,
+        });
+      }
 
       return res.status(200).send(new ServerResponse(true, {}));
     }
@@ -630,6 +767,19 @@ export default class TasksController extends TasksControllerBase {
           });
         }
 
+        const teamId = (req.user?.team_id as string | undefined) || await DomainEventEmitter.resolveTeamIdByProject(project_id);
+        if (teamId) {
+          await DomainEventEmitter.emit({
+            teamId,
+            projectId: project_id,
+            eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+            actor: DomainEventEmitter.buildActorFromRequest(req),
+            data: { task_id: taskId, project_id, phase_id: newPhaseId },
+            changes: { phase_id: { from: null, to: newPhaseId } },
+            dedupeKey: `task.updated:${taskId}:phase:${newPhaseId}`,
+          });
+        }
+
         return res.status(200).send(new ServerResponse(true, { done: true }));
       }
 
@@ -653,8 +803,32 @@ export default class TasksController extends TasksControllerBase {
       if (group_type === 'status') {
         await this.notifyStatusChange(userId, taskId, group_value);
         IO.getInstance()?.to(project_id).emit(SocketEvents.TASK_STATUS_CHANGE.toString(), data?.task);
+        const teamId = (req.user?.team_id as string | undefined) || await DomainEventEmitter.resolveTeamIdByProject(project_id);
+        if (teamId) {
+          await DomainEventEmitter.emit({
+            teamId,
+            projectId: project_id,
+            eventType: WEBHOOK_EVENTS.TASK_STATUS_CHANGED,
+            actor: DomainEventEmitter.buildActorFromRequest(req),
+            data: { task_id: taskId, project_id, status_id: group_value },
+            changes: { status_id: { from: null, to: group_value } },
+            dedupeKey: `task.status_changed:${taskId}:${group_value}`,
+          });
+        }
       } else if (group_type === 'priority') {
         IO.getInstance()?.to(project_id).emit(SocketEvents.TASK_PRIORITY_CHANGE.toString(), data?.task);
+        const teamId = (req.user?.team_id as string | undefined) || await DomainEventEmitter.resolveTeamIdByProject(project_id);
+        if (teamId) {
+          await DomainEventEmitter.emit({
+            teamId,
+            projectId: project_id,
+            eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+            actor: DomainEventEmitter.buildActorFromRequest(req),
+            data: { task_id: taskId, project_id, priority_id: group_value },
+            changes: { priority_id: { from: null, to: group_value } },
+            dedupeKey: `task.updated:${taskId}:priority:${group_value}`,
+          });
+        }
       }
 
       return res.status(200).send(new ServerResponse(true, { done: true }));
@@ -993,6 +1167,19 @@ export default class TasksController extends TasksControllerBase {
       false,
     );
 
+    await DomainEventEmitter.emit({
+      teamId: taskDetails.team_id,
+      projectId: taskDetails.project_id,
+      eventType: WEBHOOK_EVENTS.TASK_DELETED,
+      actor: DomainEventEmitter.buildActorFromRequest(req),
+      data: {
+        task_id: taskId,
+        project_id: taskDetails.project_id,
+        name: taskDetails.name,
+      },
+      dedupeKey: `task.deleted:${taskId}`,
+    });
+
     return res.status(200).send(new ServerResponse(true, result.rows));
   }
 
@@ -1124,6 +1311,24 @@ export default class TasksController extends TasksControllerBase {
     );
     const result = await db.query(q, [JSON.stringify(req.body)]);
     const [data] = result.rows;
+
+    const createdTaskId = typeof data?.task_id === "string" ? data.task_id : data?.task_id?.id;
+    if (req.user?.team_id && createdTaskId) {
+      await DomainEventEmitter.emit({
+        teamId: req.user.team_id,
+        projectId: req.body.project_id ?? null,
+        eventType: WEBHOOK_EVENTS.TASK_CREATED,
+        actor: DomainEventEmitter.buildActorFromRequest(req),
+        data: {
+          task_id: createdTaskId,
+          name: req.body.name,
+          project_id: req.body.project_id ?? null,
+          parent_task_id: req.body.parent_task_id ?? null,
+        },
+        dedupeKey: `task.created:${createdTaskId}`,
+      });
+    }
+
     return res.status(200).send(new ServerResponse(true, data));
   }
 
@@ -1158,6 +1363,17 @@ export default class TasksController extends TasksControllerBase {
     req.body.team_id = req.user?.team_id ?? null;
     const result = await db.query(q, [JSON.stringify(req.body)]);
     const [data] = result.rows;
+    const homeTask = data?.create_home_task?.task;
+    if (req.user?.team_id && homeTask?.id) {
+      await DomainEventEmitter.emit({
+        teamId: req.user.team_id,
+        projectId: homeTask.project_id ?? req.body.project_id ?? null,
+        eventType: WEBHOOK_EVENTS.TASK_CREATED,
+        actor: DomainEventEmitter.buildActorFromRequest(req),
+        data: { task: homeTask },
+        dedupeKey: `task.created:${homeTask.id}`,
+      });
+    }
     return res
       .status(200)
       .send(new ServerResponse(true, data.create_home_task.task));
@@ -1178,6 +1394,24 @@ export default class TasksController extends TasksControllerBase {
       false,
     );
 
+    if (req.user?.team_id && Array.isArray(req.body.tasks)) {
+      const failedIds = new Set(Array.isArray(data.task) ? data.task.map((t: any) => t.id) : []);
+      const actor = DomainEventEmitter.buildActorFromRequest(req);
+      const projectId = (req.query.project as string) || req.body.project_id || null;
+      for (const task of req.body.tasks) {
+        if (!task?.id || failedIds.has(task.id)) continue;
+        await DomainEventEmitter.emit({
+          teamId: req.user.team_id,
+          projectId,
+          eventType: WEBHOOK_EVENTS.TASK_STATUS_CHANGED,
+          actor,
+          data: { task_id: task.id, project_id: projectId, status_id: req.body.status_id },
+          changes: { status_id: { from: null, to: req.body.status_id } },
+          dedupeKey: `task.status_changed:${task.id}:${req.body.status_id}`,
+        });
+      }
+    }
+
     return res
       .status(200)
       .send(new ServerResponse(true, { failed_tasks: data.task }));
@@ -1196,6 +1430,23 @@ export default class TasksController extends TasksControllerBase {
       req.user?.socket_id as string,
       req.query.project as string,
     );
+
+    if (req.user?.team_id && Array.isArray(req.body.tasks)) {
+      const actor = DomainEventEmitter.buildActorFromRequest(req);
+      const projectId = (req.query.project as string) || req.body.project_id || null;
+      for (const task of req.body.tasks) {
+        if (!task?.id) continue;
+        await DomainEventEmitter.emit({
+          teamId: req.user.team_id,
+          projectId,
+          eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+          actor,
+          data: { task_id: task.id, project_id: projectId, priority_id: req.body.priority_id },
+          changes: { priority_id: { from: null, to: req.body.priority_id } },
+          dedupeKey: `task.updated:${task.id}:priority`,
+        });
+      }
+    }
 
     return res.status(200).send(new ServerResponse(true, data));
   }
@@ -1219,6 +1470,23 @@ export default class TasksController extends TasksControllerBase {
       req.query.project as string,
     );
 
+    if (req.user?.team_id && Array.isArray(req.body.tasks)) {
+      const actor = DomainEventEmitter.buildActorFromRequest(req);
+      const projectId = (req.query.project as string) || req.body.project_id || null;
+      for (const task of req.body.tasks) {
+        if (!task?.id) continue;
+        await DomainEventEmitter.emit({
+          teamId: req.user.team_id,
+          projectId,
+          eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+          actor,
+          data: { task_id: task.id, project_id: projectId, phase_id: req.body.phase_id },
+          changes: { phase_id: { from: null, to: req.body.phase_id } },
+          dedupeKey: `task.updated:${task.id}:phase`,
+        });
+      }
+    }
+
     return res.status(200).send(new ServerResponse(true, data));
   }
 
@@ -1235,6 +1503,23 @@ export default class TasksController extends TasksControllerBase {
       req.user?.socket_id as string,
       req.query.project as string,
     );
+
+    if (req.user?.team_id && Array.isArray(req.body.tasks)) {
+      const actor = DomainEventEmitter.buildActorFromRequest(req);
+      const projectId = (req.query.project as string) || req.body.project_id || null;
+      for (const task of req.body.tasks) {
+        if (!task?.id) continue;
+        await DomainEventEmitter.emit({
+          teamId: req.user.team_id,
+          projectId,
+          eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+          actor,
+          data: { task_id: task.id, project_id: projectId, start_date: req.body.start_date ?? null },
+          changes: { start_date: { from: null, to: req.body.start_date ?? null } },
+          dedupeKey: `task.updated:${task.id}:start_date`,
+        });
+      }
+    }
 
     return res
       .status(200)
@@ -1280,6 +1565,14 @@ export default class TasksController extends TasksControllerBase {
         old_value: task.name,
         new_value: null,
       });
+      await DomainEventEmitter.emit({
+        teamId: task.team_id,
+        projectId: task.project_id,
+        eventType: WEBHOOK_EVENTS.TASK_DELETED,
+        actor: DomainEventEmitter.buildActorFromRequest(req),
+        data: { task_id: task.id, project_id: task.project_id, name: task.name },
+        dedupeKey: `task.deleted:${task.id}`,
+      });
     }
 
     TasksController.notifyProjectUpdates(
@@ -1303,6 +1596,20 @@ export default class TasksController extends TasksControllerBase {
       req.user?.socket_id as string,
       req.query.project as string,
     );
+    if (req.user?.team_id) {
+      const actor = DomainEventEmitter.buildActorFromRequest(req);
+      const projectId = (req.query.project as string) || req.body.project_id || null;
+      for (const taskId of tasks) {
+        await DomainEventEmitter.emit({
+          teamId: req.user.team_id,
+          projectId,
+          eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+          actor,
+          data: { task_id: taskId, project_id: projectId, archived: req.body.type !== "unarchive" },
+          dedupeKey: `task.updated:${taskId}:archive`,
+        });
+      }
+    }
     return res.status(200).send(new ServerResponse(true, tasks));
   }
 
@@ -1338,6 +1645,17 @@ export default class TasksController extends TasksControllerBase {
 
     insertToActivityLogs(activityLog);
 
+    if (req.user?.team_id && task?.id) {
+      await DomainEventEmitter.emit({
+        teamId: req.user.team_id,
+        projectId: (req.query.project as string) || null,
+        eventType: WEBHOOK_EVENTS.TASK_ASSIGNED,
+        actor: DomainEventEmitter.buildActorFromRequest(req),
+        data: { task_id: task.id, assignees },
+        dedupeKey: `task.assigned:${task.id}:me`,
+      });
+    }
+
     TasksController.notifyProjectUpdates(
       req.user?.socket_id as string,
       req.query.project as string,
@@ -1366,6 +1684,21 @@ export default class TasksController extends TasksControllerBase {
       req.user?.socket_id as string,
       req.query.project as string,
     );
+    if (req.user?.team_id && Array.isArray(req.body.tasks)) {
+      const actor = DomainEventEmitter.buildActorFromRequest(req);
+      const projectId = (req.query.project as string) || req.body.project_id || null;
+      for (const task of req.body.tasks) {
+        if (!task?.id) continue;
+        await DomainEventEmitter.emit({
+          teamId: req.user.team_id,
+          projectId,
+          eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+          actor,
+          data: { task_id: task.id, project_id: projectId, label_id: req.body.label_id ?? null },
+          dedupeKey: `task.updated:${task.id}:label`,
+        });
+      }
+    }
     return res.status(200).send(new ServerResponse(true, null));
   }
 
@@ -1384,6 +1717,16 @@ export default class TasksController extends TasksControllerBase {
             task.id,
             req.user?.id as string,
           );
+        }
+        if (req.user?.team_id && task?.id) {
+          await DomainEventEmitter.emit({
+            teamId: req.user.team_id,
+            projectId: project_id ?? null,
+            eventType: WEBHOOK_EVENTS.TASK_ASSIGNED,
+            actor: DomainEventEmitter.buildActorFromRequest(req),
+            data: { task_id: task.id, project_id, added_member_ids: members.map((m: any) => m.id) },
+            dedupeKey: `task.assigned:${task.id}:bulk`,
+          });
         }
       }
       TasksController.notifyProjectUpdates(
@@ -1474,6 +1817,23 @@ export default class TasksController extends TasksControllerBase {
       req.user?.socket_id as string,
       req.query.project as string,
     );
+
+    if (req.user?.team_id && Array.isArray(req.body.tasks)) {
+      const actor = DomainEventEmitter.buildActorFromRequest(req);
+      const projectId = (req.query.project as string) || req.body.project_id || null;
+      for (const task of req.body.tasks) {
+        if (!task?.id) continue;
+        await DomainEventEmitter.emit({
+          teamId: req.user.team_id,
+          projectId,
+          eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+          actor,
+          data: { task_id: task.id, project_id: projectId, end_date: req.body.end_date ?? null },
+          changes: { end_date: { from: null, to: req.body.end_date ?? null } },
+          dedupeKey: `task.updated:${task.id}:due_date`,
+        });
+      }
+    }
 
     return res
       .status(200)

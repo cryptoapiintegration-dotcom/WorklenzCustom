@@ -5,6 +5,8 @@ import { getLoggedInUserIdFromSocket, notifyProjectUpdates } from "../util";
 import { log_error } from "../../shared/utils";
 import { verifyNonGuestTaskAccessSocket, logUnauthorizedSocketAccess } from "../authorization";
 import { isTaskCreationRestrictedForTask } from "../../shared/task-creation-restriction";
+import { DomainEventEmitter } from "../../services/webhooks/domain-event-emitter";
+import { WEBHOOK_EVENTS } from "../../services/webhooks/webhook-events";
 
 export async function on_task_due_time_change(_io: Server, socket: Socket, data?: string) {
   try {
@@ -37,6 +39,19 @@ export async function on_task_due_time_change(_io: Server, socket: Socket, data?
     });
 
     notifyProjectUpdates(socket, body.task_id);
+
+    const ctx = await DomainEventEmitter.resolveTaskContext(body.task_id);
+    if (ctx?.team_id) {
+      const actor = await DomainEventEmitter.resolveActorFromUserId(getLoggedInUserIdFromSocket(socket), ctx.team_id);
+      await DomainEventEmitter.emit({
+        teamId: ctx.team_id,
+        projectId: ctx.project_id,
+        eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+        actor,
+        data: { task_id: body.task_id, project_id: ctx.project_id, due_time: storedTime },
+        dedupeKey: `task.updated:${body.task_id}:due_time`,
+      });
+    }
     return;
   } catch (error) {
     log_error(error);

@@ -22,22 +22,68 @@ const MCP_ROUTES: IMcpRoute[] = [
   { method: "GET",  pattern: /^\/api\/v1\/project-statuses$/, scope: "read" },
   { method: "GET",  pattern: /^\/api\/v1\/clients$/,          scope: "read" },
 
-  // get_project
-  { method: "GET", pattern: uuidPath("/api/v1/projects/"),             scope: "read" },
-  { method: "GET", pattern: uuidPath("/api/v1/projects/overview/"),    scope: "read" },
+  // get_project / update_project / delete_project
+  { method: "GET",    pattern: uuidPath("/api/v1/projects/"),             scope: "read" },
+  { method: "PUT",    pattern: uuidPath("/api/v1/projects/"),             scope: "write" },
+  { method: "DELETE", pattern: uuidPath("/api/v1/projects/"),             scope: "write" },
+  { method: "GET",    pattern: uuidPath("/api/v1/projects/overview/"),    scope: "read" },
 
-  // list_project_members
-  { method: "GET", pattern: uuidPath("/api/v1/project-members/"),      scope: "read" },
+  // list_project_members / manage project & team members
+  { method: "GET",    pattern: uuidPath("/api/v1/project-members/"),      scope: "read" },
+  { method: "POST",   pattern: /^\/api\/v1\/project-members$/,            scope: "write" },
+  { method: "DELETE", pattern: uuidPath("/api/v1/project-members/"),      scope: "write" },
+  { method: "GET",    pattern: /^\/api\/v1\/team-members$/,               scope: "read" },
+  { method: "GET",    pattern: /^\/api\/v1\/team-members\/list$/,         scope: "read" },
+  { method: "GET",    pattern: /^\/api\/v1\/team-members\/all$/,          scope: "read" },
+  { method: "GET",    pattern: uuidPath("/api/v1/team-members/project/"), scope: "read" },
 
   // list_project_tasks / get_my_tasks / search_tasks / list_subtasks
   { method: "GET", pattern: uuidPath("/api/v1/tasks/list/v2/"),        scope: "read" },
+  { method: "GET", pattern: uuidPath("/api/v1/tasks/list/v3/"),        scope: "read" },
   { method: "GET", pattern: /^\/api\/v1\/home\/tasks$/,                scope: "read" },
   { method: "GET", pattern: /^\/api\/v1\/tasks\/quick-search$/,        scope: "read" },
   { method: "GET", pattern: uuidPath("/api/v1/sub-tasks/"),            scope: "read" },
+  { method: "GET", pattern: uuidPath("/api/v1/sub-tasks/names/"),      scope: "read" },
 
-  // get_task
-  { method: "GET", pattern: /^\/api\/v1\/tasks\/info$/,                scope: "read" },
-  { method: "GET", pattern: uuidPath("/api/v1/task-comments/"),        scope: "read" },
+  // get_task / comments
+  { method: "GET",    pattern: /^\/api\/v1\/tasks\/info$/,                                  scope: "read" },
+  { method: "GET",    pattern: uuidPath("/api/v1/task-comments/"),                          scope: "read" },
+  { method: "PUT",    pattern: uuidPath("/api/v1/task-comments/"),                          scope: "write" },
+  { method: "DELETE", pattern: new RegExp(`^/api/v1/task-comments/${UUID}/${UUID}$`),       scope: "write" },
+  { method: "POST",   pattern: /^\/api\/v1\/task-comments\/attachment$/,                    scope: "write" },
+  { method: "GET",    pattern: /^\/api\/v1\/task-comments\/download$/,                      scope: "read" },
+  { method: "DELETE", pattern: new RegExp(`^/api/v1/task-comments/attachment/${UUID}/${UUID}$`), scope: "write" },
+
+  // attachments
+  { method: "GET",    pattern: uuidPath("/api/v1/attachments/tasks/"),   scope: "read" },
+  { method: "GET",    pattern: uuidPath("/api/v1/attachments/project/"), scope: "read" },
+  { method: "GET",    pattern: /^\/api\/v1\/attachments\/download$/,     scope: "read" },
+  { method: "POST",   pattern: /^\/api\/v1\/attachments\/tasks$/,        scope: "write" },
+  { method: "POST",   pattern: /^\/api\/v1\/attachments\/tasks\/presign$/, scope: "write" },
+  { method: "POST",   pattern: /^\/api\/v1\/attachments\/tasks\/confirm$/, scope: "write" },
+  { method: "DELETE", pattern: uuidPath("/api/v1/attachments/tasks/"),   scope: "write" },
+
+  // task dependencies
+  { method: "GET",    pattern: uuidPath("/api/v1/task-dependencies/"),   scope: "read" },
+  { method: "POST",   pattern: /^\/api\/v1\/task-dependencies$/,         scope: "write" },
+  { method: "DELETE", pattern: uuidPath("/api/v1/task-dependencies/"),   scope: "write" },
+  { method: "GET",    pattern: /^\/api\/v1\/tasks\/dependency-status$/,  scope: "read" },
+
+  // labels
+  { method: "GET", pattern: /^\/api\/v1\/labels$/,                       scope: "read" },
+  { method: "PUT", pattern: uuidPath("/api/v1/tasks/labels/"),           scope: "write" },
+
+  // webhooks management
+  { method: "GET",    pattern: /^\/api\/v1\/webhooks$/,                  scope: "read" },
+  { method: "POST",   pattern: /^\/api\/v1\/webhooks$/,                  scope: "write" },
+  { method: "GET",    pattern: /^\/api\/v1\/webhooks\/events$/,          scope: "read" },
+  { method: "GET",    pattern: uuidPath("/api/v1/webhooks/"),            scope: "read" },
+  { method: "PUT",    pattern: uuidPath("/api/v1/webhooks/"),            scope: "write" },
+  { method: "PATCH",  pattern: uuidPath("/api/v1/webhooks/"),            scope: "write" },
+  { method: "DELETE", pattern: uuidPath("/api/v1/webhooks/"),            scope: "write" },
+  { method: "POST",   pattern: uuidPath("/api/v1/webhooks/", "/rotate-secret"), scope: "write" },
+  { method: "POST",   pattern: uuidPath("/api/v1/webhooks/", "/ping"),          scope: "write" },
+  { method: "GET",    pattern: uuidPath("/api/v1/webhooks/", "/deliveries"),    scope: "read" },
 
   // list_phases (also sprints) / create_phase / update_phase / delete_phase / manage_sprint
   { method: "GET",    pattern: /^\/api\/v1\/task-phases$/,                       scope: "read" },
@@ -70,8 +116,9 @@ const MCP_ROUTES: IMcpRoute[] = [
   { method: "PUT", pattern: uuidPath("/api/v1/tasks/"),                scope: "write" },
   { method: "PUT", pattern: uuidPath("/api/v1/tasks/", "/group"),      scope: "write" },
 
-  // create_task / delete_task
+  // create_task / quick_task / delete_task
   { method: "POST",   pattern: /^\/api\/v1\/tasks$/,                     scope: "write" },
+  { method: "POST",   pattern: /^\/api\/v1\/tasks\/quick-task$/,         scope: "write" },
   { method: "DELETE", pattern: uuidPath("/api/v1/tasks/"),               scope: "write" },
 
   // log_time

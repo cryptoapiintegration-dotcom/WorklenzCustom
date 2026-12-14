@@ -5,6 +5,7 @@ import { IWorkLenzResponse } from "../interfaces/worklenz-response";
 import { ServerResponse } from "../models/server-response";
 import { WEBHOOK_EVENT_LIST } from "../services/webhooks/webhook-events";
 import { WebhookService } from "../services/webhooks/webhook.service";
+import { ServiceTokenService } from "../services/webhooks/service-token.service";
 import { isValidUuid, validatePagination } from "../shared/validation-helpers";
 import WorklenzControllerBase from "./worklenz-controller-base";
 
@@ -190,5 +191,70 @@ export default class WebhooksController extends WorklenzControllerBase {
     }
 
     return res.status(200).send(new ServerResponse(true, result));
+  }
+
+  @HandleExceptions()
+  public static async listTokens(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const teamId = req.user?.team_id;
+    if (!teamId) {
+      return res.status(401).send(new ServerResponse(false, null, "Authentication required"));
+    }
+
+    const tokens = await ServiceTokenService.listTokens(teamId);
+    return res.status(200).send(new ServerResponse(true, tokens));
+  }
+
+  @HandleExceptions()
+  public static async createToken(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const { user } = req;
+    if (!user?.id || !user.team_id || !user.organization_id) {
+      return res.status(401).send(new ServerResponse(false, null, "Authentication required"));
+    }
+
+    try {
+      const created = await ServiceTokenService.createToken({
+        teamId: user.team_id,
+        organizationId: user.organization_id,
+        userId: user.id,
+        name: req.body?.name,
+        scopes: req.body?.scopes,
+        expiresAt: req.body?.expires_at ?? null,
+      });
+      return res.status(201).send(new ServerResponse(true, created, "Service token created"));
+    } catch (error) {
+      const handled = sendHttpErrorIfKnown(error, res);
+      if (handled) return handled;
+      throw error;
+    }
+  }
+
+  @HandleExceptions()
+  public static async rotateToken(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const teamId = req.user?.team_id;
+    if (!teamId) {
+      return res.status(401).send(new ServerResponse(false, null, "Authentication required"));
+    }
+
+    const rotated = await ServiceTokenService.rotateToken(teamId, req.params.id);
+    if (!rotated) {
+      return res.status(404).send(new ServerResponse(false, null, "Service token not found"));
+    }
+
+    return res.status(200).send(new ServerResponse(true, rotated, "Service token rotated"));
+  }
+
+  @HandleExceptions()
+  public static async revokeToken(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const { user } = req;
+    if (!user?.id || !user.team_id) {
+      return res.status(401).send(new ServerResponse(false, null, "Authentication required"));
+    }
+
+    const revoked = await ServiceTokenService.revokeToken(user.team_id, req.params.id, user.id);
+    if (!revoked) {
+      return res.status(404).send(new ServerResponse(false, null, "Service token not found"));
+    }
+
+    return res.status(200).send(new ServerResponse(true, { id: req.params.id }, "Service token revoked"));
   }
 }

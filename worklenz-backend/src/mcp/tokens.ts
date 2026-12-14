@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "crypto";
 
 export const ACCESS_TOKEN_PREFIX = "wlz_at_";
 export const REFRESH_TOKEN_PREFIX = "wlz_rt_";
+export const SERVICE_TOKEN_PREFIX = "wlz_st_";
 
 export const generateToken = (prefix: string): string => prefix + randomBytes(32).toString("base64url");
 

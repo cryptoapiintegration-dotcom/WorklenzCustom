@@ -38,6 +38,9 @@ import {
   validateDependentSelectionValue,
 } from "../services/cascading-selection-service";
 
+import { DomainEventEmitter } from "../services/webhooks/domain-event-emitter";
+import { WEBHOOK_EVENTS } from "../services/webhooks/webhook-events";
+
 /** Internal map key for the synthetic Backlog group; avoids colliding with a phase named "Unmapped". */
 const SYNTHETIC_UNMAPPED_GROUP_KEY = "__worklenz_unmapped__";
 
@@ -1410,6 +1413,18 @@ export default class TasksControllerV2 extends TasksControllerBase {
     ]);
     const [data] = result.rows;
     const model = TasksControllerV2.updateTaskViewModel(data.task);
+    const teamId = (req.user?.team_id as string | undefined) || await DomainEventEmitter.resolveTeamIdByProject(req.body.project_id);
+    if (teamId) {
+      await DomainEventEmitter.emit({
+        teamId,
+        projectId: req.body.project_id ?? null,
+        eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+        actor: DomainEventEmitter.buildActorFromRequest(req),
+        data: { task: model },
+        changes: { parent_task_id: { from: undefined, to: null } },
+        dedupeKey: `task.updated:${req.body.id}:convert_to_task`,
+      });
+    }
     return res.status(200).send(new ServerResponse(true, model));
   }
 
@@ -1539,6 +1554,18 @@ export default class TasksControllerV2 extends TasksControllerBase {
     ]);
     const [data] = result.rows;
     const model = TasksControllerV2.updateTaskViewModel(data.task);
+    const teamId = (req.user?.team_id as string | undefined) || await DomainEventEmitter.resolveTeamIdByProject(req.body.project_id);
+    if (teamId) {
+      await DomainEventEmitter.emit({
+        teamId,
+        projectId: req.body.project_id ?? null,
+        eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+        actor: DomainEventEmitter.buildActorFromRequest(req),
+        data: { task: model },
+        changes: { parent_task_id: { from: null, to: req.body.parent_task_id ?? null } },
+        dedupeKey: `task.updated:${req.body.id}:convert_to_subtask`,
+      });
+    }
     return res.status(200).send(new ServerResponse(true, model));
   }
 
@@ -1722,6 +1749,18 @@ export default class TasksControllerV2 extends TasksControllerBase {
       const result = await db.query("SELECT get_single_task($1) AS task;", [taskId]);
       const [data] = result.rows;
       const model = TasksControllerV2.updateTaskViewModel(data.task);
+      const teamId = (req.user?.team_id as string | undefined) || await DomainEventEmitter.resolveTeamIdByProject(projectId);
+      if (teamId) {
+        await DomainEventEmitter.emit({
+          teamId,
+          projectId,
+          eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+          actor: DomainEventEmitter.buildActorFromRequest(req),
+          data: { task: model },
+          changes: { parent_task_id: { from: oldParentTaskId, to: newParentTaskId } },
+          dedupeKey: `task.updated:${taskId}:move_subtask`,
+        });
+      }
       return res.status(200).send(new ServerResponse(true, model));
     } catch (error) {
       try {
@@ -1939,6 +1978,19 @@ export default class TasksControllerV2 extends TasksControllerBase {
     const q = `SELECT replace_task_labels($1, $2) AS labels;`;
     const result = await db.query(q, [id, labels]);
 
+    const taskCtx = await DomainEventEmitter.resolveTaskContext(id);
+    const teamId = (req.user?.team_id as string | undefined) || taskCtx?.team_id;
+    if (teamId) {
+      await DomainEventEmitter.emit({
+        teamId,
+        projectId: taskCtx?.project_id ?? null,
+        eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+        actor: DomainEventEmitter.buildActorFromRequest(req),
+        data: { task_id: id, labels: result.rows[0]?.labels || [] },
+        dedupeKey: `task.updated:${id}:labels`,
+      });
+    }
+
     return res
       .status(200)
       .send(
@@ -2137,6 +2189,18 @@ export default class TasksControllerV2 extends TasksControllerBase {
 
       await client.query("COMMIT");
 
+      const teamId = (req.user?.team_id as string | undefined) || await DomainEventEmitter.resolveTeamIdByProject(project_id);
+      if (teamId) {
+        await DomainEventEmitter.emit({
+          teamId,
+          projectId: project_id,
+          eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+          actor: DomainEventEmitter.buildActorFromRequest(req),
+          data: { task_id: taskId, project_id, column_key, value },
+          dedupeKey: `task.updated:${taskId}:cc:${column_key}`,
+        });
+      }
+
       return res.status(200).send(
         new ServerResponse(true, {
           task_id: taskId,
@@ -2164,6 +2228,27 @@ export default class TasksControllerV2 extends TasksControllerBase {
     res: IWorkLenzResponse
   ): Promise<IWorkLenzResponse> {
     const result = await TaskMoveService.moveTasksToProject(req.body, req.user);
+    if (result.response?.done && req.user?.team_id && Array.isArray(req.body?.task_ids)) {
+      const actor = DomainEventEmitter.buildActorFromRequest(req);
+      const destProjectId = req.body.destination_project_id ?? null;
+      for (const taskId of req.body.task_ids) {
+        await DomainEventEmitter.emit({
+          teamId: req.user.team_id,
+          projectId: destProjectId,
+          eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+          actor,
+          data: {
+            task_id: taskId,
+            source_project_id: req.body.source_project_id ?? null,
+            destination_project_id: destProjectId,
+          },
+          changes: {
+            project_id: { from: req.body.source_project_id ?? null, to: destProjectId },
+          },
+          dedupeKey: `task.updated:${taskId}:move_project:${destProjectId}`,
+        });
+      }
+    }
     return res.status(result.status).send(result.response);
   }
 

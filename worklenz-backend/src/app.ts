@@ -243,18 +243,16 @@ app.options("*", cors());
 //   app.use(sqlInjectionDetectorWithBlocking);
 // }
 
-// Session setup - must be before passport and CSRF
-if (isMcpEnabled()) {
-  app.use(mcpBearerAuth);
-  app.use(skipForMcp(sessionMiddleware));
-} else {
-  app.use(sessionMiddleware);
-}
+// Session setup - must be before passport and CSRF.
+// Service tokens (wlz_st_...) and MCP OAuth tokens (wlz_at_...) authenticate via mcpBearerAuth
+// and skip session/CSRF regardless of ENABLE_MCP.
+app.use(mcpBearerAuth);
+app.use(skipForMcp(sessionMiddleware));
 
 // Passport initialization
 passportConfig(passport);
 app.use(passport.initialize());
-app.use(isMcpEnabled() ? skipForMcp(passport.session()) : passport.session());
+app.use(skipForMcp(passport.session()));
 
 // Flash messages
 app.use(flash());

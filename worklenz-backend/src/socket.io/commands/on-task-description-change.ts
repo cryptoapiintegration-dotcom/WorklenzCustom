@@ -12,6 +12,8 @@ import {
 } from "../../services/activity-logs/activity-logs.service";
 import {verifyNonGuestTaskAccessSocket, logUnauthorizedSocketAccess} from "../authorization";
 import { syncTaskDescriptionLinks } from "../../shared/url-extractor";
+import { DomainEventEmitter } from "../../services/webhooks/domain-event-emitter";
+import { WEBHOOK_EVENTS } from "../../services/webhooks/webhook-events";
 
 type DescriptionChangeAck = (response: { success: boolean; error?: string }) => void;
 
@@ -81,6 +83,22 @@ export async function on_task_description_change(
     }
 
     notifyProjectUpdates(socket, body.task_id);
+
+    const ctx = await DomainEventEmitter.resolveTaskContext(body.task_id);
+    if (ctx?.team_id) {
+      const userId = getLoggedInUserIdFromSocket(socket);
+      const actor = await DomainEventEmitter.resolveActorFromUserId(userId, ctx.team_id);
+      await DomainEventEmitter.emit({
+        teamId: ctx.team_id,
+        projectId: ctx.project_id,
+        eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+        actor,
+        data: { task_id: body.task_id, project_id: ctx.project_id, description },
+        changes: { description: { from: task_data?.description ?? null, to: description } },
+        dedupeKey: `task.updated:${body.task_id}:description`,
+      });
+    }
+
     // }
     callback?.({ success: true });
   } catch (error) {

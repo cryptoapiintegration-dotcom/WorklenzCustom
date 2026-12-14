@@ -9,6 +9,10 @@ const webhooksApiRouter = express.Router();
 webhooksApiRouter.use(teamOwnerOrAdminValidator);
 
 webhooksApiRouter.get("/events", safeControllerFunction(WebhooksController.listEvents));
+webhooksApiRouter.get("/tokens", safeControllerFunction(WebhooksController.listTokens));
+webhooksApiRouter.post("/tokens", safeControllerFunction(WebhooksController.createToken));
+webhooksApiRouter.post("/tokens/:id/rotate", idParamValidator, safeControllerFunction(WebhooksController.rotateToken));
+webhooksApiRouter.delete("/tokens/:id", idParamValidator, safeControllerFunction(WebhooksController.revokeToken));
 webhooksApiRouter.get("/", safeControllerFunction(WebhooksController.list));
 webhooksApiRouter.post("/", safeControllerFunction(WebhooksController.create));
 webhooksApiRouter.get("/:id", idParamValidator, safeControllerFunction(WebhooksController.getById));

@@ -299,9 +299,9 @@ describe("resolveEntitlements", () => {
       expect(e.primarySource).toBe("paddle_classic");
     });
 
-    it("self-hosted installs do not get hosted MCP, but keep Business-data API access", () => {
+    it("self-hosted installs get hosted MCP and Business-data API access", () => {
       const e = resolveEntitlements({ subscription_type: "SELF_HOSTED" }, NOW);
-      expect(hasFeature(e, "mcp_hosted")).toBe(false);
+      expect(hasFeature(e, "mcp_hosted")).toBe(true);
       expect(hasFeature(e, "api_business_data")).toBe(true);
     });
   });

@@ -12,6 +12,8 @@ import { ExternalNotificationsService } from "../../services/external-notificati
 import { log_error } from "../../shared/utils";
 import { isTaskCreationRestrictedForTask } from "../../shared/task-creation-restriction";
 import { isAssigneeScopeEditRestrictedForTask } from "../../shared/assignee-task-scope";
+import { DomainEventEmitter } from "../../services/webhooks/domain-event-emitter";
+import { WEBHOOK_EVENTS } from "../../services/webhooks/webhook-events";
 
 export interface ITaskAssignee {
   team_member_id?: string;
@@ -152,6 +154,22 @@ export async function on_quick_assign_or_remove(_io: Server, socket: Socket, dat
     // Ack before external notifications: those make outbound Slack/Teams HTTP calls,
     // and the client keeps the card's avatars stale until this ack lands.
     socket.emit(SocketEvents.QUICK_ASSIGNEES_UPDATE.toString(), res);
+
+    const actor = await DomainEventEmitter.resolveActorFromUserId(userId, body.team_id);
+    await DomainEventEmitter.emit({
+      teamId: body.team_id,
+      projectId: body.project_id ?? null,
+      eventType: WEBHOOK_EVENTS.TASK_ASSIGNED,
+      actor,
+      data: {
+        task_id: body.task_id,
+        project_id: body.project_id,
+        team_member_id: body.team_member_id,
+        action: isAssign ? "assign" : "unassign",
+        assignees,
+      },
+      dedupeKey: `task.assigned:${body.task_id}:${body.team_member_id}:${isAssign ? "add" : "remove"}`,
+    });
 
     // Send external notifications (Slack, Teams) only for assignments
     if (isAssign) {

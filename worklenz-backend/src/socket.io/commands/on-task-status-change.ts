@@ -13,6 +13,8 @@ import {verifyNonGuestTaskAccessSocket, logUnauthorizedSocketAccess} from "../au
 import { checkPhaseCompletionGuard } from "../../shared/phase-completion-guard";
 import { autoAdvanceToNextPhase } from "../../shared/phase-auto-advance";
 import { recordTaskStatusHistory } from "../../services/reporting-analytics/task-status-history.service";
+import { DomainEventEmitter } from "../../services/webhooks/domain-event-emitter";
+import { WEBHOOK_EVENTS } from "../../services/webhooks/webhook-events";
 
 export async function on_task_status_change(_io: Server, socket: Socket, data?: string) {
   try {
@@ -216,6 +218,26 @@ export async function on_task_status_change(_io: Server, socket: Socket, data?: 
           },
           userId
         );
+
+        const teamId = await DomainEventEmitter.resolveTeamIdByProject(projectId);
+        if (teamId) {
+          const actor = await DomainEventEmitter.resolveActorFromUserId(userId, teamId);
+          await DomainEventEmitter.emit({
+            teamId,
+            projectId,
+            eventType: WEBHOOK_EVENTS.TASK_STATUS_CHANGED,
+            actor,
+            data: {
+              task_id: body.task_id,
+              project_id: projectId,
+              status_id: body.status_id,
+            },
+            changes: {
+              status_id: { from: taskData.status_id ?? null, to: body.status_id },
+            },
+            dedupeKey: `task.status_changed:${body.task_id}:${body.status_id}`,
+          });
+        }
       }
     } catch (notifError) {
       log_error("Error sending external notifications:", notifError);

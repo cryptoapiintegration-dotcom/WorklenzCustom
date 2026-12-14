@@ -7,4 +7,5 @@ export interface IMcpAuth {
   organizationId: string;
   scopes: McpScope[];
   clientName: string;
+  isServiceToken?: boolean;
 }

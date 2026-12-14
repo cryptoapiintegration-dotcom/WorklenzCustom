@@ -16,6 +16,8 @@ import { isTaskCreationRestricted } from "../../shared/task-creation-restriction
 import { createQuickTaskRecord } from "../../shared/create-quick-task-record";
 import { verifyNonGuestProjectAccessSocket } from "../authorization";
 import { PROJECT_ROLE_PERMISSIONS } from "../../shared/organization-permissions";
+import { DomainEventEmitter } from "../../services/webhooks/domain-event-emitter";
+import { WEBHOOK_EVENTS } from "../../services/webhooks/webhook-events";
 
 export async function getTaskCompleteInfo(task: any) {
   if (!task) return null;
@@ -174,6 +176,20 @@ export async function on_quick_task(_io: Server, socket: Socket, data?: string, 
             undefined,
             userId
           );
+
+          const rawTeamId = typeof d.task.team_id === "string" ? d.task.team_id : null;
+          const teamId = rawTeamId || await DomainEventEmitter.resolveTeamIdByProject(d.task.project_id);
+          if (teamId) {
+            const actor = await DomainEventEmitter.resolveActorFromUserId(userId, teamId);
+            await DomainEventEmitter.emit({
+              teamId,
+              projectId: d.task.project_id ?? null,
+              eventType: WEBHOOK_EVENTS.TASK_CREATED,
+              actor,
+              data: { task: d.task },
+              dedupeKey: `task.created:${d.task.id}`,
+            });
+          }
         } catch (notifError) {
           log_error("Error sending external notifications:", notifError);
           // Don't throw - continue even if notifications fail

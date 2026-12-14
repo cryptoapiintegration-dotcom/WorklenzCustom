@@ -23,7 +23,7 @@ export const recordToolCall = async (record: IToolCallRecord): Promise<boolean> 
          (connection_id, organization_id, team_id, user_id, client_name, tool, scope, result, error_code, target_ids, duration_ms)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
       [
-        record.auth.connectionId, record.auth.organizationId, record.auth.teamId, record.auth.userId,
+        record.auth.isServiceToken ? null : record.auth.connectionId, record.auth.organizationId, record.auth.teamId, record.auth.userId,
         record.auth.clientName, record.tool, record.scope, record.result, record.errorCode ?? null,
         (record.targetIds ?? []).slice(0, 50), record.durationMs ?? null,
       ]

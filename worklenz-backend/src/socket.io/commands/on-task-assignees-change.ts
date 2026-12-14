@@ -12,6 +12,8 @@ import db from "../../config/db";
 import { log_error } from "../../shared/utils";
 import {verifyNonGuestTaskAccessSocket, logUnauthorizedSocketAccess} from "../authorization";
 import {isTaskCreationRestricted} from "../../shared/task-creation-restriction";
+import { DomainEventEmitter } from "../../services/webhooks/domain-event-emitter";
+import { WEBHOOK_EVENTS } from "../../services/webhooks/webhook-events";
 
 interface TaskAssigneesChangeData {
   task_id: string;
@@ -168,6 +170,31 @@ export async function on_task_assignees_change(
 
     // Emit updated assignee list (include task_id so the frontend can update the correct task)
     socket.emit(SocketEvents.TASK_ASSIGNEES_CHANGE.toString(), { task_id: body.task_id, assigneeIds: newAssignees });
+
+    const teamId = body.team_id || await DomainEventEmitter.resolveTeamIdByProject(body.project_id);
+    if (teamId && (addedAssignees.length > 0 || removedAssignees.length > 0)) {
+      const actor = await DomainEventEmitter.resolveActorFromUserId(userId, teamId);
+      await DomainEventEmitter.emit({
+        teamId,
+        projectId: body.project_id ?? null,
+        eventType: WEBHOOK_EVENTS.TASK_ASSIGNED,
+        actor,
+        data: {
+          task_id: body.task_id,
+          project_id: body.project_id,
+          assignee_ids: newAssignees,
+          added_member_ids: addResults,
+          removed_member_ids: removeResults,
+        },
+        changes: {
+          assignees: {
+            from: prevAssignees.map(a => a.team_member_id).filter(Boolean),
+            to: newAssignees,
+          },
+        },
+        dedupeKey: `task.assigned:${body.task_id}:${newAssignees.slice().sort().join(",")}`,
+      });
+    }
   } catch (error) {
     log_error(error);
   }

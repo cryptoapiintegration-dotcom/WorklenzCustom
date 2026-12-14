@@ -5,7 +5,7 @@ import { IPassportSession } from "../interfaces/passport-session";
 import { IWorkLenzRequest } from "../interfaces/worklenz-request";
 import { ServerResponse } from "../models/server-response";
 import { findMcpRoute } from "../mcp/route-allowlist";
-import { ACCESS_TOKEN_PREFIX, hashToken, readBearerToken } from "../mcp/tokens";
+import { ACCESS_TOKEN_PREFIX, SERVICE_TOKEN_PREFIX, hashToken, readBearerToken } from "../mcp/tokens";
 import { getResourceMetadataUrl, isMcpLoopbackRequest } from "../mcp/config";
 import { checkRateLimit } from "../mcp/rate-limit";
 import { recordToolCall } from "../mcp/audit";
@@ -42,19 +42,31 @@ const loadSessionUser = (userId: string, teamId?: string) =>
  */
 export const mcpBearerAuth = async (req: Request, res: Response, next: NextFunction) => {
   const token = readBearerToken(req.headers.authorization);
-  if (!token || !token.startsWith(ACCESS_TOKEN_PREFIX)) return next();
+  const isOAuthToken = Boolean(token && token.startsWith(ACCESS_TOKEN_PREFIX));
+  const isServiceToken = Boolean(token && token.startsWith(SERVICE_TOKEN_PREFIX));
+  if (!token || (!isOAuthToken && !isServiceToken)) return next();
 
   try {
-    const result = await db.query(
-      `SELECT c.id, c.user_id, c.team_id, c.organization_id, c.scopes, cl.client_name
-         FROM mcp_connections c
-         JOIN mcp_oauth_clients cl ON cl.id = c.client_id
-         JOIN team_members tm ON tm.user_id = c.user_id AND tm.team_id = c.team_id AND tm.active IS TRUE
-        WHERE c.access_token_hash = $1
-          AND c.revoked_at IS NULL
-          AND c.access_token_expires_at > NOW()`,
-      [hashToken(token)]
-    );
+    const result = isServiceToken
+      ? await db.query(
+        `SELECT st.id, st.user_id, st.team_id, st.organization_id, st.scopes, st.name AS client_name
+           FROM mcp_service_tokens st
+           JOIN team_members tm ON tm.user_id = st.user_id AND tm.team_id = st.team_id AND tm.active IS TRUE
+          WHERE st.token_hash = $1
+            AND st.revoked_at IS NULL
+            AND (st.expires_at IS NULL OR st.expires_at > NOW())`,
+        [hashToken(token)]
+      )
+      : await db.query(
+        `SELECT c.id, c.user_id, c.team_id, c.organization_id, c.scopes, cl.client_name
+           FROM mcp_connections c
+           JOIN mcp_oauth_clients cl ON cl.id = c.client_id
+           JOIN team_members tm ON tm.user_id = c.user_id AND tm.team_id = c.team_id AND tm.active IS TRUE
+          WHERE c.access_token_hash = $1
+            AND c.revoked_at IS NULL
+            AND c.access_token_expires_at > NOW()`,
+        [hashToken(token)]
+      );
     const connection = result.rows[0] as IConnectionRow | undefined;
     if (!connection) return deny(res, 401, "Invalid or expired access token.", "invalid_token", "invalid_token");
 
@@ -93,6 +105,7 @@ export const mcpBearerAuth = async (req: Request, res: Response, next: NextFunct
       organizationId: connection.organization_id,
       scopes: connection.scopes,
       clientName: connection.client_name,
+      ...(isServiceToken ? { isServiceToken: true } : {}),
     };
 
     (req as IWorkLenzRequest).user = user;
@@ -103,7 +116,7 @@ export const mcpBearerAuth = async (req: Request, res: Response, next: NextFunct
     const isDirectApiCall = !req.originalUrl.split("?")[0].replace(/\/+$/, "").endsWith("/mcp")
       && !isMcpLoopbackRequest(req.headers);
 
-    if (isDirectApiCall) {
+    if (isDirectApiCall && !isServiceToken) {
       const toolName = `api:${req.method.toUpperCase()} ${req.path}`;
       const limit = await checkRateLimit(mcpAuth, route.scope);
       if (!limit.allowed) {
@@ -143,9 +156,10 @@ export const mcpBearerAuth = async (req: Request, res: Response, next: NextFunct
       }
     }
 
+    const lastUsedTable = isServiceToken ? "mcp_service_tokens" : "mcp_connections";
     void db
       .query(
-        `UPDATE mcp_connections SET last_used_at = NOW()
+        `UPDATE ${lastUsedTable} SET last_used_at = NOW()
           WHERE id = $1 AND (last_used_at IS NULL OR last_used_at < NOW() - INTERVAL '1 minute')`,
         [connection.id]
       )
