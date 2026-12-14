@@ -48,7 +48,7 @@ This fork extends upstream Worklenz (v3.4.5, commit `c5a6371a`) with the followi
 - **Asana hierarchy import up to 9 levels** and protection against silent depth loss when saving or applying task templates.
 - **Local Docker build from source** (`docker-compose.local.yml`) with automated CI verification of the setup steps — see [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md).
 - **7 default task statuses out of the box** (`Backlog`, `To Do`, `In Progress`, `In Review`, `QA`, `Blocked`, `Done`) with contrasting light/dark colors across onboarding, new `general`/`software` projects, and workspace default status settings (`Reset` restores the 7 defaults without affecting existing projects).
-- **Outgoing webhooks & Emplair connector auth** — signed (`X-Worklenz-Signature-256` HMAC-SHA256) workspace/project webhook subscriptions with outbox worker, SSRF protection, delivery history, long-lived Service API tokens, and Hallmark-compliant management UI in `Settings -> Integrations -> Webhooks` — see [docs/webhooks.md](docs/webhooks.md).
+- **Outgoing webhooks & Emplair connector auth** — signed (`X-Worklenz-Signature-256` HMAC-SHA256) workspace/project webhook subscriptions with outbox worker, SSRF protection, delivery history, long-lived Service API tokens, and Hallmark-compliant management UI in `Settings -> Integrations -> Webhooks` — see [WEBHOOKS.md](WEBHOOKS.md).
 - **Fork CI pipeline in GitHub Actions** (`.github/workflows/fork-ci.yaml`) running tests and linters for `backend`, `frontend`, and `client-portal`.
 
 
