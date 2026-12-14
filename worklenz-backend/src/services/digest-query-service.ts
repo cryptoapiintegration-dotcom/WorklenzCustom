@@ -48,7 +48,7 @@ export interface AdminWorkspaceOverview {
 function notCompleteFilter(): string {
   return `
     ts.category_id NOT IN (
-      SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE
+      SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE OR is_cancelled IS TRUE
     )
   `;
 }
@@ -593,12 +593,12 @@ export async function getDailyAdminTeamOverview(
        COUNT(DISTINCT CASE
          WHEN t.end_date IS NOT NULL
            AND DATE(t.end_date AT TIME ZONE $2) = DATE(CURRENT_TIMESTAMP AT TIME ZONE $2)
-           AND ts.category_id NOT IN (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE)
+           AND ts.category_id NOT IN (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE OR is_cancelled IS TRUE)
          THEN t.id END) AS due_today,
        COUNT(DISTINCT CASE
          WHEN t.end_date IS NOT NULL
            AND DATE(t.end_date AT TIME ZONE $2) < DATE(CURRENT_TIMESTAMP AT TIME ZONE $2)
-           AND ts.category_id NOT IN (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE)
+           AND ts.category_id NOT IN (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE OR is_cancelled IS TRUE)
          THEN t.id END) AS overdue,
        COUNT(DISTINCT tm.id) FILTER (WHERE tm.active = TRUE) AS member_count
      FROM teams ws
@@ -625,7 +625,7 @@ export async function getWeeklyAdminTeamOverview(
          WHEN t.end_date IS NOT NULL
            AND DATE(t.end_date AT TIME ZONE $2) >= DATE_TRUNC('week', CURRENT_TIMESTAMP AT TIME ZONE $2)::DATE + 7
            AND DATE(t.end_date AT TIME ZONE $2) <= DATE_TRUNC('week', CURRENT_TIMESTAMP AT TIME ZONE $2)::DATE + 11
-           AND ts.category_id NOT IN (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE)
+           AND ts.category_id NOT IN (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE OR is_cancelled IS TRUE)
          THEN t.id END) AS due_next_week,`
     : "0::BIGINT AS due_next_week,";
 
@@ -639,12 +639,12 @@ export async function getWeeklyAdminTeamOverview(
          WHEN t.end_date IS NOT NULL
            AND DATE(t.end_date AT TIME ZONE $2) >= DATE_TRUNC('week', CURRENT_TIMESTAMP AT TIME ZONE $2)::DATE
            AND DATE(t.end_date AT TIME ZONE $2) < DATE(CURRENT_TIMESTAMP AT TIME ZONE $2)
-           AND ts.category_id NOT IN (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE)
+           AND ts.category_id NOT IN (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE OR is_cancelled IS TRUE)
          THEN t.id END) AS overdue_this_week,
        COUNT(DISTINCT CASE
          WHEN t.end_date IS NOT NULL
            AND DATE(t.end_date AT TIME ZONE $2) < DATE_TRUNC('week', CURRENT_TIMESTAMP AT TIME ZONE $2)::DATE
-           AND ts.category_id NOT IN (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE)
+           AND ts.category_id NOT IN (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE OR is_cancelled IS TRUE)
          THEN t.id END) AS all_time_overdue,`
     : "0::BIGINT AS completed, 0::BIGINT AS overdue_this_week, 0::BIGINT AS all_time_overdue,";
 
@@ -658,18 +658,18 @@ export async function getWeeklyAdminTeamOverview(
        COUNT(DISTINCT CASE
          WHEN t.end_date IS NOT NULL
            AND DATE(t.end_date AT TIME ZONE $2) = DATE(CURRENT_TIMESTAMP AT TIME ZONE $2)
-           AND ts.category_id NOT IN (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE)
+           AND ts.category_id NOT IN (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE OR is_cancelled IS TRUE)
          THEN t.id END) AS due_today,
        COUNT(DISTINCT CASE
          WHEN t.end_date IS NOT NULL
            AND DATE(t.end_date AT TIME ZONE $2) > DATE(CURRENT_TIMESTAMP AT TIME ZONE $2)
            AND DATE(t.end_date AT TIME ZONE $2) <= DATE_TRUNC('week', CURRENT_TIMESTAMP AT TIME ZONE $2)::DATE + 4
-           AND ts.category_id NOT IN (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE)
+           AND ts.category_id NOT IN (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE OR is_cancelled IS TRUE)
          THEN t.id END) AS due_this_week,
        COUNT(DISTINCT CASE
          WHEN t.end_date IS NOT NULL
            AND DATE(t.end_date AT TIME ZONE $2) < DATE(CURRENT_TIMESTAMP AT TIME ZONE $2)
-           AND ts.category_id NOT IN (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE)
+           AND ts.category_id NOT IN (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE OR is_cancelled IS TRUE)
          THEN t.id END) AS overdue,
        ${completedCol}
        ${nextWeekCol}

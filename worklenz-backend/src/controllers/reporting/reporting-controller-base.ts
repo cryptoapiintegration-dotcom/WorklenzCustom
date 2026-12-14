@@ -261,7 +261,9 @@ export default abstract class ReportingControllerBase extends ReportingControlle
               (SELECT JSON_BUILD_OBJECT(
                 'is_todo', stc.is_todo,
                 'is_doing', stc.is_doing,
-                'is_done', stc.is_done
+                'is_done', stc.is_done,
+                'is_cancelled', stc.is_cancelled,
+                'is_closed', COALESCE((SELECT is_closed FROM task_statuses WHERE id = t.status_id), FALSE)
               ) FROM sys_task_status_categories stc WHERE stc.id = (SELECT category_id FROM task_statuses WHERE id = t.status_id)) AS status_category,
               t.priority_id AS priority,
               (SELECT value FROM task_priorities WHERE id = t.priority_id) AS priority_value,
@@ -270,7 +272,7 @@ export default abstract class ReportingControllerBase extends ReportingControlle
               t.start_date,
               t.end_date,
               CASE WHEN t.end_date IS NOT NULL AND t.end_date < CURRENT_DATE 
-                   AND t.status_id NOT IN (SELECT id FROM task_statuses WHERE category_id = (SELECT id FROM sys_task_status_categories WHERE is_done = true))
+                   AND t.status_id NOT IN (SELECT id FROM task_statuses WHERE category_id IN (SELECT id FROM sys_task_status_categories WHERE is_done = true OR is_cancelled = true))
                    THEN true ELSE false END AS is_overdue,
               (SELECT phase_id FROM task_phase WHERE task_id = t.id) AS phase_id,
               (SELECT name FROM project_phases WHERE id = (SELECT phase_id FROM task_phase WHERE task_id = t.id)) AS phase_name,
@@ -287,7 +289,7 @@ export default abstract class ReportingControllerBase extends ReportingControlle
               (SELECT ROUND(
                 CASE 
                   WHEN (SELECT COUNT(*) FROM tasks WHERE parent_task_id = t.id) > 0 
-                  THEN (SELECT COUNT(*)::FLOAT FROM tasks WHERE parent_task_id = t.id AND status_id IN (SELECT id FROM task_statuses WHERE category_id = (SELECT id FROM sys_task_status_categories WHERE is_done = true))) / NULLIF((SELECT COUNT(*) FROM tasks WHERE parent_task_id = t.id), 0) * 100
+                  THEN (SELECT COUNT(*)::FLOAT FROM tasks WHERE parent_task_id = t.id AND status_id IN (SELECT id FROM task_statuses WHERE category_id = (SELECT id FROM sys_task_status_categories WHERE is_done = true))) / NULLIF((SELECT COUNT(*) FROM tasks WHERE parent_task_id = t.id AND status_id NOT IN (SELECT id FROM task_statuses WHERE category_id = (SELECT id FROM sys_task_status_categories WHERE is_cancelled = true))), 0) * 100
                   ELSE CASE WHEN t.status_id IN (SELECT id FROM task_statuses WHERE category_id = (SELECT id FROM sys_task_status_categories WHERE is_done = true)) THEN 100 ELSE 0 END
                 END
               )) AS complete_ratio

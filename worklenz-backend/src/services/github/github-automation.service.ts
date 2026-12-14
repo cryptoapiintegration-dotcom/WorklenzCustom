@@ -25,6 +25,7 @@ interface ITaskContext {
   parent_task_id: string | null;
   status_id: string;
   status_is_done: boolean;
+  status_is_cancelled: boolean;
   archived: boolean;
   settings: { status_map?: GithubStatusMap } | null;
   linked_by: string | null;
@@ -194,6 +195,7 @@ export async function reconcileTasks(
       const contextResult = await db.query(
         `SELECT t.id, t.project_id, t.parent_task_id, t.status_id, t.archived,
                 COALESCE(c.is_done, FALSE) AS status_is_done,
+                COALESCE(c.is_cancelled, FALSE) AS status_is_cancelled,
                 pr.settings, pr.linked_by
          FROM tasks t
          JOIN task_statuses s ON s.id = t.status_id
@@ -224,6 +226,7 @@ export async function reconcileTasks(
         statusMap,
         currentStatusId: context.status_id,
         currentStatusIsDone: context.status_is_done,
+        currentStatusIsCancelled: context.status_is_cancelled,
         isDoneStatus: id => doneIds.has(id),
       });
       if (!target) continue;

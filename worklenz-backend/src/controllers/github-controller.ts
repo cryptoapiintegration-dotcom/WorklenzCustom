@@ -125,7 +125,9 @@ async function getProjectStatuses(projectId: string): Promise<IProjectStatusOpti
     `SELECT s.id, s.name,
             COALESCE(c.is_todo, FALSE) AS is_todo,
             COALESCE(c.is_doing, FALSE) AS is_doing,
-            COALESCE(c.is_done, FALSE) AS is_done
+            COALESCE(c.is_done, FALSE) AS is_done,
+            COALESCE(c.is_cancelled, FALSE) AS is_cancelled,
+            COALESCE(s.is_closed, FALSE) AS is_closed
      FROM task_statuses s
      LEFT JOIN sys_task_status_categories c ON c.id = s.category_id
      WHERE s.project_id = $1

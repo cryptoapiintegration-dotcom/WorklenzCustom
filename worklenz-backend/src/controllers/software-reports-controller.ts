@@ -122,7 +122,7 @@ export default class SoftwareReportsController extends WorklenzControllerBase {
                 ts.name,
                 cat.color_code,
                 cat.color_code_dark,
-                CASE WHEN cat.is_done THEN 'done' WHEN cat.is_doing THEN 'doing' ELSE 'todo' END AS category,
+                CASE WHEN cat.is_cancelled THEN 'cancelled' WHEN cat.is_done THEN 'done' WHEN cat.is_doing THEN 'doing' ELSE 'todo' END AS category,
                 COUNT(t.id)::INT AS issue_count
          FROM task_statuses ts
          INNER JOIN sys_task_status_categories cat ON cat.id = ts.category_id
@@ -130,7 +130,7 @@ export default class SoftwareReportsController extends WorklenzControllerBase {
                           AND t.archived IS FALSE
                           ${scopeFilter}
          WHERE ts.project_id = $1
-         GROUP BY ts.id, ts.name, ts.sort_order, cat.color_code, cat.color_code_dark, cat.is_done, cat.is_doing
+         GROUP BY ts.id, ts.name, ts.sort_order, cat.color_code, cat.color_code_dark, cat.is_done, cat.is_doing, cat.is_cancelled
          ORDER BY ts.sort_order;`,
         scopeParams
       ),
@@ -143,6 +143,7 @@ export default class SoftwareReportsController extends WorklenzControllerBase {
            AND t.archived IS FALSE
            AND t.is_blocked IS TRUE
            AND cat.is_done IS NOT TRUE
+           AND cat.is_cancelled IS NOT TRUE
            ${scopeFilter};`,
         scopeParams
       ),
@@ -248,15 +249,15 @@ export default class SoftwareReportsController extends WorklenzControllerBase {
   private static async getSprintSummary(projectId: string, sprint: ISprintRow) {
     const sprintStart = sprint.started_at ?? sprint.start_date;
     const result = await db.query(
-      `SELECT COUNT(*)::INT AS issue_count,
+      `SELECT COUNT(*) FILTER (WHERE cat.is_cancelled IS NOT TRUE)::INT AS issue_count,
               COUNT(*) FILTER (WHERE cat.is_done IS TRUE)::INT AS done_issue_count,
-              COALESCE(SUM(t.story_points), 0)::FLOAT AS total_points,
+              COALESCE(SUM(t.story_points) FILTER (WHERE cat.is_cancelled IS NOT TRUE), 0)::FLOAT AS total_points,
               COALESCE(SUM(t.story_points) FILTER (WHERE cat.is_done IS TRUE), 0)::FLOAT AS done_points,
-              COUNT(*) FILTER (WHERE t.issue_type = 'bug' AND cat.is_done IS NOT TRUE)::INT AS open_bug_count,
+              COUNT(*) FILTER (WHERE t.issue_type = 'bug' AND cat.is_done IS NOT TRUE AND cat.is_cancelled IS NOT TRUE)::INT AS open_bug_count,
               COUNT(*) FILTER (
-                WHERE t.issue_type = 'bug' AND cat.is_done IS NOT TRUE AND tp_pr.value >= ${CRITICAL_PRIORITY_VALUE}
+                WHERE t.issue_type = 'bug' AND cat.is_done IS NOT TRUE AND cat.is_cancelled IS NOT TRUE AND tp_pr.value >= ${CRITICAL_PRIORITY_VALUE}
               )::INT AS open_critical_bug_count,
-              COUNT(*) FILTER (WHERE t.is_blocked IS TRUE AND cat.is_done IS NOT TRUE)::INT AS blocked_count,
+              COUNT(*) FILTER (WHERE t.is_blocked IS TRUE AND cat.is_done IS NOT TRUE AND cat.is_cancelled IS NOT TRUE)::INT AS blocked_count,
               COUNT(*) FILTER (WHERE added.added_at IS NOT NULL)::INT AS scope_added_count,
               COALESCE(SUM(t.story_points) FILTER (WHERE added.added_at IS NOT NULL), 0)::FLOAT AS scope_added_points
        FROM (${buildSprintScopeTasksFrom("$1::UUID")}) t

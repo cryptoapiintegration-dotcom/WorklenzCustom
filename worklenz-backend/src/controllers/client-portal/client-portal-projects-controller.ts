@@ -78,7 +78,7 @@ async function findVisibleTask(
 async function sharedTaskCounts(projectIds: string[]): Promise<Map<string, { total: number; done: number }>> {
   if (projectIds.length === 0) return new Map();
   const result = await db.query(
-    `SELECT t.project_id, COUNT(*)::int AS total, COUNT(*) FILTER (WHERE stc.is_done)::int AS done
+    `SELECT t.project_id, COUNT(*) FILTER (WHERE NOT stc.is_cancelled)::int AS total, COUNT(*) FILTER (WHERE stc.is_done)::int AS done
        FROM tasks t
        JOIN task_statuses ts ON ts.id = t.status_id
        JOIN sys_task_status_categories stc ON stc.id = ts.category_id
@@ -245,7 +245,7 @@ export default class ClientPortalProjectsController extends ClientPortalControll
         `SELECT t.id,
                 COALESCE(NULLIF(cts.client_title, ''), t.name) AS name,
                 cts.client_description AS description,
-                CASE WHEN stc.is_done THEN 'Done' WHEN stc.is_doing THEN 'In progress' ELSE 'Not started' END AS status,
+                CASE WHEN stc.is_cancelled THEN 'Cancelled' WHEN stc.is_done THEN 'Done' WHEN stc.is_doing THEN 'In progress' ELSE 'Not started' END AS status,
                 stc.color_code AS status_color,
                 t.end_date, t.created_at, t.updated_at,
                 (SELECT COUNT(*) FROM client_portal_task_comments c
@@ -295,7 +295,7 @@ export default class ClientPortalProjectsController extends ClientPortalControll
       const result = await db.query(
         `SELECT t.id, COALESCE(NULLIF(cts.client_title, ''), t.name) AS name, cts.client_description AS description,
                 t.end_date, t.created_at, t.updated_at,
-                CASE WHEN stc.is_done THEN 'Done' WHEN stc.is_doing THEN 'In progress' ELSE 'Not started' END AS status_name,
+                CASE WHEN stc.is_cancelled THEN 'Cancelled' WHEN stc.is_done THEN 'Done' WHEN stc.is_doing THEN 'In progress' ELSE 'Not started' END AS status_name,
                 stc.color_code AS status_color,
                 COALESCE((SELECT json_agg(json_build_object('id', pf.id, 'name', pf.name, 'type', pf.type, 'size', pf.size, 'created_at', pf.created_at) ORDER BY pf.name)
                             FROM client_portal_task_files tf

@@ -20,6 +20,7 @@ export default class PersonalOverviewController extends WorklenzControllerBase {
         FROM tasks t
                 JOIN tasks_assignees ta ON t.id = ta.task_id
         WHERE t.archived IS FALSE AND t.end_date::DATE = NOW()::DATE
+          AND is_cancelled(t.status_id, t.project_id) IS NOT TRUE
           AND is_member_of_project(t.project_id, $2, $1)
         ORDER BY end_date DESC
         LIMIT 5;
@@ -41,6 +42,7 @@ export default class PersonalOverviewController extends WorklenzControllerBase {
     FROM tasks t
             JOIN tasks_assignees ta ON t.id = ta.task_id
     WHERE t.archived IS FALSE AND t.end_date::DATE > NOW()::DATE
+      AND is_cancelled(t.status_id, t.project_id) IS NOT TRUE
       AND is_member_of_project(t.project_id, $2, $1)
     ORDER BY end_date DESC
     LIMIT 5;
@@ -82,7 +84,11 @@ export default class PersonalOverviewController extends WorklenzControllerBase {
             SELECT id FROM sys_task_status_categories WHERE is_done = TRUE
           )
         ) AS completed_tasks,
-        COUNT(*) AS total_tasks
+        COUNT(*) FILTER (
+          WHERE ts.category_id NOT IN (
+            SELECT id FROM sys_task_status_categories WHERE is_cancelled = TRUE
+          )
+        ) AS total_tasks
       FROM tasks t
       JOIN tasks_assignees ta ON t.id = ta.task_id
       JOIN task_statuses ts ON t.status_id = ts.id

@@ -157,9 +157,9 @@ export default class ReportingAllTasksController extends ReportingControllerBase
       if (body.completionStatus === "completed") {
         clauses.push(`is_completed(t.status_id, t.project_id)`);
       } else if (body.completionStatus === "incomplete") {
-        clauses.push(`NOT is_completed(t.status_id, t.project_id)`);
+        clauses.push(`NOT is_completed(t.status_id, t.project_id) AND is_cancelled(t.status_id, t.project_id) IS NOT TRUE`);
       } else if (body.completionStatus === "overdue") {
-        clauses.push(`t.end_date::DATE < CURRENT_DATE AND NOT is_completed(t.status_id, t.project_id)`);
+        clauses.push(`t.end_date::DATE < CURRENT_DATE AND NOT is_completed(t.status_id, t.project_id) AND is_cancelled(t.status_id, t.project_id) IS NOT TRUE`);
       }
     }
 
@@ -412,6 +412,7 @@ export default class ReportingAllTasksController extends ReportingControllerBase
           WHEN t.end_date IS NOT NULL 
             AND CURRENT_DATE::DATE > t.end_date::DATE 
             AND NOT is_completed(t.status_id, t.project_id)
+            AND is_cancelled(t.status_id, t.project_id) IS NOT TRUE
           THEN CURRENT_DATE::DATE - t.end_date::DATE
           ELSE NULL 
         END) AS overdue_days,
@@ -419,7 +420,8 @@ export default class ReportingAllTasksController extends ReportingControllerBase
         -- Is overdue flag
         (t.end_date IS NOT NULL 
           AND CURRENT_DATE::DATE > t.end_date::DATE 
-          AND NOT is_completed(t.status_id, t.project_id)) AS is_overdue,
+          AND NOT is_completed(t.status_id, t.project_id)
+          AND is_cancelled(t.status_id, t.project_id) IS NOT TRUE) AS is_overdue,
         
         -- Time data (will be formatted in application layer)
         (SELECT COALESCE(SUM(time_spent), 0) FROM task_work_log WHERE task_id = t.id) AS time_spent_seconds,
@@ -483,7 +485,7 @@ export default class ReportingAllTasksController extends ReportingControllerBase
         COUNT(*) AS total_tasks,
         COUNT(*) FILTER (WHERE is_completed(t.status_id, t.project_id)) AS completed_tasks,
         COUNT(*) FILTER (WHERE is_doing(t.status_id, t.project_id)) AS in_progress_tasks,
-        COUNT(*) FILTER (WHERE t.end_date::DATE < CURRENT_DATE AND NOT is_completed(t.status_id, t.project_id)) AS overdue_tasks,
+        COUNT(*) FILTER (WHERE t.end_date::DATE < CURRENT_DATE AND NOT is_completed(t.status_id, t.project_id) AND is_cancelled(t.status_id, t.project_id) IS NOT TRUE) AS overdue_tasks,
         COUNT(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM tasks_assignees ta WHERE ta.task_id = t.id)) AS unassigned_tasks,
         COUNT(*) FILTER (WHERE t.end_date::DATE >= CURRENT_DATE AND t.end_date::DATE <= CURRENT_DATE + INTERVAL '7 days') AS due_this_week
       FROM tasks t

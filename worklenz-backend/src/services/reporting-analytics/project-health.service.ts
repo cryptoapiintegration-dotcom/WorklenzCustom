@@ -272,6 +272,7 @@ export async function getProjectHealthSeries(
         WHERE ta.project_id = p.id
           AND ta.archived IS FALSE
           AND is_completed(ta.status_id, ta.project_id) IS FALSE
+          AND is_cancelled(ta.status_id, ta.project_id) IS NOT TRUE
       ), 0) AS open_tasks,
       COALESCE((
         SELECT COUNT(*)::INT
@@ -283,7 +284,9 @@ export async function getProjectHealthSeries(
       COALESCE((
         SELECT COUNT(*)::INT
         FROM tasks ta
-        WHERE ta.project_id = p.id AND ta.archived IS FALSE
+        WHERE ta.project_id = p.id
+          AND ta.archived IS FALSE
+          AND is_cancelled(ta.status_id, ta.project_id) IS NOT TRUE
       ), 0) AS total_tasks,
       COALESCE((
         SELECT COUNT(*)::INT

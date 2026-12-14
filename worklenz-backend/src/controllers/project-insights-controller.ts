@@ -176,7 +176,8 @@ export default class ProjectInsightsController extends WorklenzControllerBase {
                             AND category_id IN
                                 (SELECT id
                                  FROM sys_task_status_categories
-                                 WHERE sys_task_status_categories.is_done IS FALSE));
+                                 WHERE sys_task_status_categories.is_done IS FALSE
+                                   AND sys_task_status_categories.is_cancelled IS FALSE));
     `;
     const result = await db.query(q, [req.params.id, archived]);
 
