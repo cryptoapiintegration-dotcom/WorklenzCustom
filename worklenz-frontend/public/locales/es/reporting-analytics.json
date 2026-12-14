@@ -560,5 +560,6 @@
   "scheduleNameTooLong": "El nombre debe tener como máximo {{max}} caracteres",
   "scheduleNamePlaceholder": "p. ej. Informe semanal de tiempo",
   "scheduleFormatsRequired": "Selecciona al menos un formato",
-  "scheduleFormatsPlaceholder": "Selecciona uno o más formatos"
+  "scheduleFormatsPlaceholder": "Selecciona uno o más formatos",
+  "cfdCategoryCancelled": "Cancelada"
 }

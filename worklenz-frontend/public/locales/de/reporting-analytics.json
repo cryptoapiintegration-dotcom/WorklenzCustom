@@ -560,5 +560,6 @@
   "scheduleNameTooLong": "Name darf höchstens {{max}} Zeichen haben",
   "scheduleNamePlaceholder": "z. B. Wöchentlicher Zeitbericht",
   "scheduleFormatsRequired": "Mindestens ein Format auswählen",
-  "scheduleFormatsPlaceholder": "Ein oder mehrere Formate auswählen"
+  "scheduleFormatsPlaceholder": "Ein oder mehrere Formate auswählen",
+  "cfdCategoryCancelled": "Storniert"
 }

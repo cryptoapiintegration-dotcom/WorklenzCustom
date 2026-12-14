@@ -3,5 +3,5 @@ export interface ITaskStatusUpdateModel {
   category_id?: string;
   project_id?: string;
   color_code?: string | null;
-
+  is_closed?: boolean;
 }

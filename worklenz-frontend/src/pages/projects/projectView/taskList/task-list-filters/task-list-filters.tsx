@@ -12,7 +12,9 @@ import {
   fetchLabelsByProject,
   fetchTaskAssignees,
   toggleArchived,
+  toggleIncludeClosed,
 } from '@/features/tasks/tasks.slice';
+import { toggleBoardIncludeClosed } from '@/features/board/board-slice';
 import { getTeamMembers } from '@/features/team-members/team-members.slice';
 import useTabSearchParam from '@/hooks/useTabSearchParam';
 import { useFilterPersistence } from '@/hooks/useFilterPersistence';
@@ -52,6 +54,9 @@ const TaskListFilters: React.FC<TaskListFiltersProps> = ({ position }) => {
   const priorities = useAppSelector(state => state.priorityReducer.priorities);
   const projectId = useAppSelector(state => state.projectReducer.projectId);
   const archived = useAppSelector(state => state.taskReducer.archived);
+  const taskIncludeClosed = useAppSelector(state => state.taskReducer.includeClosed);
+  const boardIncludeClosed = useAppSelector(state => state.boardReducer.includeClosed);
+  const includeClosed = position === 'board' ? boardIncludeClosed : taskIncludeClosed;
   const statusCategoryOrder = useAppSelector(selectEffectiveStatusCategoryOrder);
   const [statuses, setStatusList] = useState<ITaskStatus[]>([]);
   const [phases, setPhaseList] = useState<ITaskPhase[]>([]);
@@ -62,6 +67,13 @@ const TaskListFilters: React.FC<TaskListFiltersProps> = ({ position }) => {
 
 
   const handleShowArchivedChange = () => dispatch(toggleArchived());
+  const handleShowClosedCancelledChange = () => {
+    if (position === 'board') {
+      dispatch(toggleBoardIncludeClosed());
+      return;
+    }
+    dispatch(toggleIncludeClosed());
+  };
 
   // Optimized filter data loading - staggered and non-blocking
   useEffect(() => {
@@ -134,6 +146,17 @@ const TaskListFilters: React.FC<TaskListFiltersProps> = ({ position }) => {
       <Flex gap={12} align="center" style={{ flexShrink: 0 }}>
         <AssigneeScopeIndicator />
         <GroupByFilterDropdown />
+        <Flex
+          gap={4}
+          align="center"
+          style={{ cursor: 'pointer' }}
+          onClick={handleShowClosedCancelledChange}
+        >
+          <Checkbox checked={includeClosed} />
+          <Typography.Text>
+            {t('showClosedCancelledText', { defaultValue: 'Show Closed & Cancelled' })}
+          </Typography.Text>
+        </Flex>
         {position === 'list' && (
           <>
             <Flex

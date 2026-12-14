@@ -291,6 +291,9 @@ const TimeInStatusPage: React.FC<TimeInStatusPageProps> = ({
       if (statusId === '__tis_done__') {
         return t('cfdCategoryDone', { defaultValue: 'Done' });
       }
+      if (statusId === '__tis_cancelled__') {
+        return t('cfdCategoryCancelled', { defaultValue: 'Cancelled' });
+      }
       return fallback;
     },
     [t]

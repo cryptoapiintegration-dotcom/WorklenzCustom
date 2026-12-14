@@ -6,6 +6,8 @@ import {
   Typography,
   Tooltip,
   ColorPicker,
+  Checkbox,
+  Tag,
   theme,
   ArrowUpOutlined,
   ArrowDownOutlined,
@@ -15,7 +17,7 @@ import { PlusOutlined, HolderOutlined, EditOutlined, DeleteOutlined } from '@/sh
 import { useTranslation } from 'react-i18next';
 import { decodeHtmlEntities } from '@/utils/html-entities';
 import {
-  findSameCategoryReplacementStatus,
+  findReplacementStatusesForDelete,
   isLastStatusInCategory,
 } from '@/utils/status-delete-same-category';
 import {
@@ -61,9 +63,11 @@ const { Text } = Typography;
 
 interface StatusItemProps {
   status: IKanbanTaskStatus;
+  isDoneCategory?: boolean;
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
   onColorChange: (id: string, color: string) => void;
+  onToggleClosed?: (id: string, isClosed: boolean) => void;
   disabled?: boolean;
 }
 
@@ -73,7 +77,8 @@ interface CategorySectionProps {
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
   onColorChange: (id: string, color: string) => void;
-  onCreateStatus: (categoryId: string, name: string) => void;
+  onToggleClosed: (id: string, isClosed: boolean) => void;
+  onCreateStatus: (categoryId: string, name: string, isClosed?: boolean) => void;
   dragOverCategory: string | null;
   activeId: string | null;
   dragOverIndex: number | null;
@@ -88,9 +93,11 @@ interface CategorySectionProps {
 const SortableStatusItem: React.FC<StatusItemProps & { id: string }> = ({
   id,
   status,
+  isDoneCategory = false,
   onRename,
   onDelete,
   onColorChange,
+  onToggleClosed,
   disabled = false,
 }) => {
   const { t } = useTranslation('task-list-filters');
@@ -257,6 +264,35 @@ const SortableStatusItem: React.FC<StatusItemProps & { id: string }> = ({
         )}
       </div>
 
+      {isDoneCategory && (
+        <Tooltip
+          title={t('closedStatusTooltip', {
+            defaultValue: 'Terminal closed status (hidden by default in active views)',
+          })}
+        >
+          {disabled ? (
+            status.is_closed ? (
+              <Tag style={{ margin: 0, fontSize: 11, lineHeight: '18px' }}>
+                {t('closedBadge', { defaultValue: 'Closed' })}
+              </Tag>
+            ) : null
+          ) : (
+            <Checkbox
+              checked={Boolean(status.is_closed)}
+              onChange={e => onToggleClosed?.(id, e.target.checked)}
+              aria-label={t('markAsClosedAria', {
+                defaultValue: 'Mark {{name}} as closed',
+                name: status.name || '',
+              })}
+            >
+              <Text type="secondary" style={{ fontSize: 11 }}>
+                {t('closedBadge', { defaultValue: 'Closed' })}
+              </Text>
+            </Checkbox>
+          )}
+        </Tooltip>
+      )}
+
       {!disabled && (
         <div style={{ display: 'flex', gap: 2, opacity: isHovered || isEditing ? 1 : 0 }}>
           <Tooltip title={t('rename')}>
@@ -292,6 +328,7 @@ const CategorySection: React.FC<CategorySectionProps> = ({
   onDelete,
   onCreateStatus,
   onColorChange,
+  onToggleClosed,
   dragOverCategory,
   activeId,
   dragOverIndex,
@@ -303,6 +340,7 @@ const CategorySection: React.FC<CategorySectionProps> = ({
   const { t } = useTranslation('task-list-filters');
   const { token } = theme.useToken();
   const [newStatusName, setNewStatusName] = useState('');
+  const [newStatusIsClosed, setNewStatusIsClosed] = useState(false);
 
   // Derived from lifted state — only this category's form is open when IDs match
   const showAddForm = !disabled && activeAddCategoryId === category.id;
@@ -319,11 +357,12 @@ const CategorySection: React.FC<CategorySectionProps> = ({
   const handleCreateStatus = useCallback(() => {
     if (disabled) return;
     if (newStatusName.trim()) {
-      onCreateStatus(category.id, newStatusName.trim());
+      onCreateStatus(category.id, newStatusName.trim(), Boolean(category.is_done && newStatusIsClosed));
       setNewStatusName('');
+      setNewStatusIsClosed(false);
       onSetActiveAddCategory(null);
     }
-  }, [newStatusName, category.id, onCreateStatus, onSetActiveAddCategory, disabled]);
+  }, [newStatusName, newStatusIsClosed, category.id, category.is_done, onCreateStatus, onSetActiveAddCategory, disabled]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -437,9 +476,11 @@ const CategorySection: React.FC<CategorySectionProps> = ({
                   <SortableStatusItem
                     id={status.id!}
                     status={status}
+                    isDoneCategory={Boolean(category.is_done)}
                     onRename={onRename}
                     onDelete={onDelete}
                     onColorChange={onColorChange}
+                    onToggleClosed={onToggleClosed}
                     disabled={disabled}
                   />
                 </React.Fragment>
@@ -476,6 +517,8 @@ const CategorySection: React.FC<CategorySectionProps> = ({
               borderRadius: 6,
               border: `1px dashed ${token.colorBorder}`,
               display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
               gap: 6,
             }}
           >
@@ -488,8 +531,16 @@ const CategorySection: React.FC<CategorySectionProps> = ({
               showCount
               size="small"
               autoFocus
-              style={{ flex: 1 }}
+              style={{ flex: 1, minWidth: 160 }}
             />
+            {Boolean(category.is_done) && (
+              <Checkbox
+                checked={newStatusIsClosed}
+                onChange={e => setNewStatusIsClosed(e.target.checked)}
+              >
+                <Text style={{ fontSize: 12 }}>{t('closedBadge', { defaultValue: 'Closed' })}</Text>
+              </Checkbox>
+            )}
             <Button
               type="primary"
               onClick={handleCreateStatus}
@@ -704,14 +755,14 @@ const ManageStatusContent: React.FC<ManageStatusContentProps> = ({ projectId, di
 
       const currentCategoryId = statusToMove.category_id;
 
-      // Check if moving this status would leave the source category with less than 1 status
+      // Check if moving this status would leave a non-Cancelled source category with less than 1 status
+      const currentCategory = statusCategories.find(c => c.id === currentCategoryId);
       const statusesInCurrentCategory = localStatuses.filter(
         s => (s as IKanbanTaskStatus).category_id === currentCategoryId
       );
 
-      if (statusesInCurrentCategory.length <= 1) {
+      if (!currentCategory?.is_cancelled && statusesInCurrentCategory.length <= 1) {
         // Find the category name for the error message
-        const currentCategory = statusCategories.find(c => c.id === currentCategoryId);
         const categoryName = currentCategory?.name || 'category';
 
         Modal.error({
@@ -976,7 +1027,7 @@ const ManageStatusContent: React.FC<ManageStatusContentProps> = ({ projectId, di
   );
 
   const handleCreateStatus = useCallback(
-    async (categoryId: string, name: string) => {
+    async (categoryId: string, name: string, isClosed = false) => {
       if (disabled || !name.trim() || !finalProjectId) return;
 
       try {
@@ -994,6 +1045,7 @@ const ManageStatusContent: React.FC<ManageStatusContentProps> = ({ projectId, di
           category_id: categoryId,
           project_id: finalProjectId,
           order_index: maxOrderIndex + 1,
+          is_closed: isClosed,
         };
 
         const res = await dispatch(
@@ -1042,9 +1094,10 @@ const ManageStatusContent: React.FC<ManageStatusContentProps> = ({ projectId, di
 
       const statusToDelete = localStatuses.find(s => s.id === id);
       const currentCategoryId = (statusToDelete as IKanbanTaskStatus | undefined)?.category_id;
+      const currentCategory = statusCategories.find(c => c.id === currentCategoryId);
+      const isCancelledCategory = Boolean(currentCategory?.is_cancelled);
       const showCannotDelete = () => {
-        const categoryName =
-          statusCategories.find(c => c.id === currentCategoryId)?.name || 'category';
+        const categoryName = currentCategory?.name || 'category';
         Modal.error({
           title: t('cannotDeleteStatus', {
             defaultValue: 'Cannot Delete Status',
@@ -1058,17 +1111,18 @@ const ManageStatusContent: React.FC<ManageStatusContentProps> = ({ projectId, di
         });
       };
 
-      if (isLastStatusInCategory(localStatuses, id, currentCategoryId)) {
+      if (isLastStatusInCategory(localStatuses, id, currentCategoryId, isCancelledCategory)) {
         showCannotDelete();
         return;
       }
 
-      // Move tasks to another status under the SAME category (never cross-category)
-      const replacingStatus = findSameCategoryReplacementStatus(
+      // Move tasks to another status under the SAME category (or any status when deleting the last Cancelled status)
+      const replacingStatus = findReplacementStatusesForDelete(
         localStatuses,
         id,
-        currentCategoryId
-      );
+        currentCategoryId,
+        isCancelledCategory
+      )[0];
       if (!replacingStatus?.id) {
         showCannotDelete();
         return;
@@ -1101,6 +1155,32 @@ const ManageStatusContent: React.FC<ManageStatusContentProps> = ({ projectId, di
       });
     },
     [localStatuses, finalProjectId, dispatch, t, disabled, statusCategories]
+  );
+
+  const handleToggleClosed = useCallback(
+    async (id: string, isClosed: boolean) => {
+      if (disabled || !finalProjectId) return;
+      const currentStatus = localStatuses.find(s => s.id === id) as IKanbanTaskStatus | undefined;
+      if (!currentStatus?.category_id) return;
+      try {
+        setLocalStatuses(prev =>
+          prev.map(s => (s.id === id ? { ...s, is_closed: isClosed } : s))
+        );
+        await statusApiService.updateStatusCategory(
+          id,
+          currentStatus.category_id,
+          finalProjectId,
+          isClosed
+        );
+        dispatch(fetchStatuses(finalProjectId));
+        dispatch(fetchTasksV3(finalProjectId));
+        dispatch(fetchEnhancedKanbanGroups(finalProjectId));
+      } catch (error) {
+        console.error('Error updating closed status flag:', error);
+        dispatch(fetchStatuses(finalProjectId));
+      }
+    },
+    [disabled, finalProjectId, localStatuses, dispatch]
   );
 
   const handleColorChange = useCallback(
@@ -1209,7 +1289,7 @@ const ManageStatusContent: React.FC<ManageStatusContentProps> = ({ projectId, di
             ))}
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 }}>
             <Button
               onClick={handleResetCategoryOrder}
               loading={isResettingCategoryOrder}
@@ -1265,6 +1345,7 @@ const ManageStatusContent: React.FC<ManageStatusContentProps> = ({ projectId, di
               onRename={handleRenameStatus}
               onDelete={handleDeleteStatus}
               onColorChange={handleColorChange}
+              onToggleClosed={handleToggleClosed}
               onCreateStatus={handleCreateStatus}
               dragOverCategory={dragOverCategory}
               activeId={activeId}

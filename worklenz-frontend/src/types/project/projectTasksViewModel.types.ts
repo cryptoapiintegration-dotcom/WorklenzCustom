@@ -14,6 +14,8 @@ export interface ITaskStatusCategory {
   is_todo?: boolean;
   is_doing?: boolean;
   is_done?: boolean;
+  is_cancelled?: boolean;
+  is_closed?: boolean;
 }
 
 export interface IProjectTask {

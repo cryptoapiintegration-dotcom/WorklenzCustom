@@ -14,6 +14,8 @@ export interface ITaskListStatusChangeResponse {
     is_todo: boolean;
     is_doing: boolean;
     is_done: boolean;
+    is_cancelled?: boolean;
+    is_closed?: boolean;
   };
   completed_deps?: boolean;
   /** Phase completion guard: true when the current user is not the phase assignee */

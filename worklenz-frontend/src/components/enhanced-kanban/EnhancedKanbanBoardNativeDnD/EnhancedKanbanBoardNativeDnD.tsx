@@ -69,10 +69,32 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
   const authService = useAuthService();
   const { socket } = useSocket();
   const groupBy = useSelector((state: RootState) => state.enhancedKanbanReducer.groupBy);
+  const includeClosed = useSelector(
+    (state: RootState) => state.enhancedKanbanReducer.includeClosed
+  );
+  const selectedKanbanStatuses = useSelector(
+    (state: RootState) => state.enhancedKanbanReducer.statuses
+  );
+  const projectStatuses = useSelector((state: RootState) => state.taskStatusReducer.status);
   const teamId = authService.getCurrentSession()?.team_id;
   const { taskGroups, loadingGroups, error } = useSelector(
     (state: RootState) => state.enhancedKanbanReducer
   );
+  const visibleTaskGroups = useMemo(() => {
+    if (groupBy !== 'status' || includeClosed || selectedKanbanStatuses.length > 0) {
+      return taskGroups;
+    }
+    const statusById = new Map(projectStatuses.map(s => [s.id, s]));
+    return taskGroups.filter(group => {
+      const status = statusById.get(group.id);
+      const isTerminal =
+        Boolean(group.is_closed) ||
+        Boolean(group.is_cancelled) ||
+        Boolean(status?.is_closed) ||
+        Boolean(status?.is_cancelled);
+      return !isTerminal;
+    });
+  }, [groupBy, includeClosed, selectedKanbanStatuses.length, projectStatuses, taskGroups]);
   const loadedProjectId = useAppSelector(selectKanbanLoadedProjectId);
   const statusCategoryOrder = useAppSelector(selectEffectiveStatusCategoryOrder);
   const categoryOrderKey = statusCategoryOrder.join(',');
@@ -611,7 +633,7 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
               }}
             />
           </div>
-        ) : taskGroups.length === 0 ? (
+        ) : visibleTaskGroups.length === 0 ? (
           <Card>
             <Empty
               description={
@@ -624,7 +646,7 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
           </Card>
         ) : (
           <div className="kanban-groups-container">
-            {taskGroups.map(group => (
+            {visibleTaskGroups.map(group => (
               <KanbanGroup
                 key={group.id}
                 group={group}

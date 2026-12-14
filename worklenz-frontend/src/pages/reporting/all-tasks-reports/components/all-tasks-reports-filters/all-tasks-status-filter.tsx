@@ -24,6 +24,7 @@ const statusCategories = [
   { key: 'todo', label: 'todoStatus', color: '#d9d9d9' },
   { key: 'doing', label: 'doingStatus', color: '#1890ff' },
   { key: 'done', label: 'doneStatus', color: '#52c41a' },
+  { key: 'cancelled', label: 'cancelledStatus', color: '#8c8c8c' },
 ];
 
 const AllTasksStatusFilter = () => {

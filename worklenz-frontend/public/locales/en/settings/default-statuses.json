@@ -36,5 +36,8 @@
   "reorderError": "Failed to reorder statuses.",
   "resetError": "Failed to reset default statuses.",
   "errorTitle": "Unable to load default statuses",
-  "emptyCategories": "No status categories available."
+  "emptyCategories": "No status categories available.",
+  "closedBadge": "Closed",
+  "closedStatusTooltip": "Terminal closed status (hidden by default in active views)",
+  "markAsClosedAria": "Mark {{name}} as closed"
 }

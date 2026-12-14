@@ -150,5 +150,10 @@
   "selectReplacementStatus": "Wybierz status w tej samej kategorii",
   "done": "Gotowe",
   "cannotDeleteStatus": "Nie można usunąć statusu",
-  "cannotDeleteStatusMessage": "Nie można usunąć tego statusu, ponieważ pozostawiłoby to pustą kategorię '{{categoryName}}'. Każda kategoria musi mieć co najmniej jeden status."
+  "cannotDeleteStatusMessage": "Nie można usunąć tego statusu, ponieważ pozostawiłoby to pustą kategorię '{{categoryName}}'. Każda kategoria musi mieć co najmniej jeden status.",
+  "showClosedCancelledText": "Pokaż zamknięte i anulowane",
+  "closedBadge": "Zamknięte",
+  "closedStatusTooltip": "Końcowy status zamknięty (domyślnie ukryty w aktywnych widokach)",
+  "markAsClosedAria": "Oznacz {{name}} jako zamknięty",
+  "markAsClosedStatus": "Oznacz jako końcowy status Zamknięte (domyślnie ukryty w aktywnych widokach)"
 }

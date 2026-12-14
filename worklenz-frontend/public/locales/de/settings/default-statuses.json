@@ -36,5 +36,8 @@
   "reorderError": "Status konnten nicht neu angeordnet werden.",
   "resetError": "Standardstatus konnten nicht zurückgesetzt werden.",
   "errorTitle": "Standardstatus konnten nicht geladen werden",
-  "emptyCategories": "Keine Statuskategorien verfügbar."
+  "emptyCategories": "Keine Statuskategorien verfügbar.",
+  "closedBadge": "Geschlossen",
+  "closedStatusTooltip": "Endgültiger Status „Geschlossen“ (in aktiven Ansichten standardmäßig ausgeblendet)",
+  "markAsClosedAria": "{{name}} als geschlossen markieren"
 }

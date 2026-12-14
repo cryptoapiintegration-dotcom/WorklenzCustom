@@ -36,7 +36,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 12px;
+  padding: 8px 12px;
   border-radius: 6px;
   border: 1px solid var(--ds-border-color);
   background-color: var(--ds-row-bg);
@@ -54,7 +54,7 @@
 .default-status-main {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
   flex: 1 1 200px;
 }
@@ -69,7 +69,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+}
+
+.default-status-drag-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 .default-status-drag-btn {

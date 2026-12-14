@@ -150,5 +150,10 @@
   "selectReplacementStatus": "Sélectionnez un statut dans la même catégorie",
   "done": "Terminé",
   "cannotDeleteStatus": "Impossible de supprimer le statut",
-  "cannotDeleteStatusMessage": "Impossible de supprimer ce statut car cela laisserait la catégorie '{{categoryName}}' vide. Chaque catégorie doit avoir au moins un statut."
+  "cannotDeleteStatusMessage": "Impossible de supprimer ce statut car cela laisserait la catégorie '{{categoryName}}' vide. Chaque catégorie doit avoir au moins un statut.",
+  "showClosedCancelledText": "Afficher fermées et annulées",
+  "closedBadge": "Fermé",
+  "closedStatusTooltip": "Statut terminal fermé (masqué par défaut dans les vues actives)",
+  "markAsClosedAria": "Marquer {{name}} comme fermé",
+  "markAsClosedStatus": "Marquer comme statut terminal Fermé (masqué par défaut dans les vues actives)"
 }

@@ -69,6 +69,7 @@ export const selectTasksByPhase = createSelector(
 
 // Add archived selector
 export const selectArchived = (state: RootState) => state.taskManagement.archived;
+export const selectIncludeClosed = (state: RootState) => state.taskManagement.includeClosed;
 
 // V3 API selectors - no processing needed, data is pre-processed by backend
 export const selectTaskGroupsV3 = (state: RootState) => state.taskManagement.groups;

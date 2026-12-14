@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { Form, Input, Select, Button, Drawer, Flex, Badge } from '@/shared/antd-imports';
+import { Form, Input, Select, Button, Drawer, Flex, Badge, Checkbox } from '@/shared/antd-imports';
 import { useTranslation } from 'react-i18next';
 
 import { useAppSelector } from '@/hooks/useAppSelector';
@@ -39,18 +39,25 @@ const StatusDrawer: React.FC = () => {
   const { projectId } = useAppSelector(state => state.projectReducer);
   const themeMode = useAppSelector(state => state.themeReducer.mode);
 
+  const selectedCategoryId = Form.useWatch('category', form);
+  const selectedCategory = statusCategories.find(
+    (category: ITaskStatusCategory) => category.id === selectedCategoryId
+  );
+  const isDoneCategorySelected = Boolean(selectedCategory?.is_done);
+
   const refreshTasks = useCallback(() => {
     if (!projectId) return;
     const fetchAction = projectView === 'list' ? fetchTaskGroups : fetchBoardTaskGroups;
     dispatch(fetchAction(projectId));
   }, [projectId, projectView, dispatch]);
 
-  const handleFormSubmit = async (values: { name: string; category: string }) => {
+  const handleFormSubmit = async (values: { name: string; category: string; is_closed?: boolean }) => {
     if (!projectId) return;
     const body = {
       name: values.name,
       category_id: values.category,
       project_id: projectId,
+      is_closed: isDoneCategorySelected ? Boolean(values.is_closed) : false,
     };
     const res = await dispatch(createStatus({ body, currentProjectId: projectId })).unwrap();
     if (res.done) {
@@ -102,8 +109,26 @@ const StatusDrawer: React.FC = () => {
           label={t('category')}
           rules={[{ required: true, message: t('pleaseSelectACategory') }]}
         >
-          <Select options={selectOptions} placeholder={t('selectCategory')} />
+          <Select
+            options={selectOptions}
+            placeholder={t('selectCategory')}
+            onChange={value => {
+              const cat = statusCategories.find((c: ITaskStatusCategory) => c.id === value);
+              if (!cat?.is_done) {
+                form.setFieldValue('is_closed', false);
+              }
+            }}
+          />
         </Form.Item>
+        {isDoneCategorySelected && (
+          <Form.Item name="is_closed" valuePropName="checked">
+            <Checkbox>
+              {t('markAsClosedStatus', {
+                defaultValue: 'Mark as terminal Closed status (hidden by default in active views)',
+              })}
+            </Checkbox>
+          </Form.Item>
+        )}
         <Form.Item>
           <Button htmlType="submit" type="primary" style={{ width: '100%' }}>
             {t('create')}

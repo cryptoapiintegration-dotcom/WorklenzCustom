@@ -34,12 +34,31 @@ export const findSameCategoryReplacementStatus = <T extends StatusWithCategory>(
   categoryId?: string | null
 ): T | undefined => findSameCategoryStatuses(statuses, statusId, categoryId)[0];
 
+/**
+ * Available replacement statuses when deleting a status.
+ * Non-Cancelled categories require a same-category replacement; Cancelled allows
+ * 0+ statuses so any other project status can be used when deleting the last one.
+ */
+export const findReplacementStatusesForDelete = <T extends StatusWithCategory>(
+  statuses: T[],
+  statusId: string,
+  categoryId?: string | null,
+  isCancelledCategory = false
+): T[] => {
+  const sameCategory = findSameCategoryStatuses(statuses, statusId, categoryId);
+  if (sameCategory.length > 0 || !isCancelledCategory) {
+    return sameCategory;
+  }
+  return statuses.filter(status => !!status.id && status.id !== statusId);
+};
+
 export const isLastStatusInCategory = <T extends StatusWithCategory>(
   statuses: T[],
   statusId: string,
-  categoryId?: string | null
+  categoryId?: string | null,
+  isCancelledCategory = false
 ): boolean => {
-  if (!categoryId) return false;
+  if (!categoryId || isCancelledCategory) return false;
   const inCategory = statuses.filter(status => status.category_id === categoryId);
   return inCategory.length <= 1 && inCategory.some(status => status.id === statusId);
 };

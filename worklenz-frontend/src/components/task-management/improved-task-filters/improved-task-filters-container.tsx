@@ -27,7 +27,9 @@ import {
   setSearch as setTaskManagementSearch,
   setSort,
   selectArchived,
+  selectIncludeClosed,
   toggleArchived as toggleTaskManagementArchived,
+  toggleIncludeClosed as toggleTaskManagementIncludeClosed,
 } from '@/features/task-management/task-management.slice';
 import { selectSortField } from '@/features/task-management/task-management.selectors';
 import {
@@ -40,6 +42,7 @@ import {
   IGroupBy,
   fetchEnhancedKanbanGroups,
   setArchived as setKanbanArchived,
+  setIncludeClosed as setKanbanIncludeClosed,
   setGroupBy as setKanbanGroupBy,
   setLabelSelection,
   setPriorities as setKanbanPriorities,
@@ -417,6 +420,12 @@ const ImprovedTaskFiltersContainer: React.FC<ImprovedTaskFiltersProps> = ({
   const taskManagementArchived = useAppSelector(selectArchived);
   const enhancedKanbanArchived = useAppSelector(state => state.enhancedKanbanReducer.archived);
   const showArchived = position === 'list' ? taskManagementArchived : enhancedKanbanArchived;
+  const taskManagementIncludeClosed = useAppSelector(selectIncludeClosed);
+  const enhancedKanbanIncludeClosed = useAppSelector(
+    state => state.enhancedKanbanReducer.includeClosed
+  );
+  const showClosedCancelled =
+    position === 'list' ? taskManagementIncludeClosed : enhancedKanbanIncludeClosed;
   const { refreshFilterData } = useFilterDataLoader();
   const taskManagementSearch = useAppSelector(state => state.taskManagement?.search || '');
   const kanbanSearch = useAppSelector(state => state.enhancedKanbanReducer?.search || '');
@@ -486,8 +495,10 @@ const ImprovedTaskFiltersContainer: React.FC<ImprovedTaskFiltersProps> = ({
       attributeFilterSections.reduce(
         (total, section) => total + section.selectedValues.length,
         0
-      ) + (position === 'list' && showArchived ? 1 : 0),
-    [attributeFilterSections, position, showArchived]
+      ) +
+      (position === 'list' && showArchived ? 1 : 0) +
+      (position === 'list' && showClosedCancelled ? 1 : 0),
+    [attributeFilterSections, position, showArchived, showClosedCancelled]
   );
 
   useEffect(() => {
@@ -910,6 +921,9 @@ const ImprovedTaskFiltersContainer: React.FC<ImprovedTaskFiltersProps> = ({
       if (position === 'list' && showArchived) {
         dispatch(toggleTaskManagementArchived());
       }
+      if (position === 'list' && showClosedCancelled) {
+        dispatch(toggleTaskManagementIncludeClosed());
+      }
 
       if (!isRestoringFilters) {
         dispatch(persistFilters());
@@ -932,6 +946,7 @@ const ImprovedTaskFiltersContainer: React.FC<ImprovedTaskFiltersProps> = ({
     clearingFilters,
     position,
     showArchived,
+    showClosedCancelled,
     kanbanState.labels,
     kanbanState.taskAssignees,
     currentTaskLabels,
@@ -939,6 +954,21 @@ const ImprovedTaskFiltersContainer: React.FC<ImprovedTaskFiltersProps> = ({
     isRestoringFilters,
     dispatch,
   ]);
+
+  const toggleClosedCancelled = useCallback(() => {
+    if (position === 'board') {
+      dispatch(setKanbanIncludeClosed(!showClosedCancelled));
+      if (projectId) {
+        dispatch(fetchEnhancedKanbanGroups(projectId));
+      }
+      return;
+    }
+
+    dispatch(toggleTaskManagementIncludeClosed());
+    if (projectId) {
+      dispatch(fetchTasksV3(projectId));
+    }
+  }, [dispatch, projectId, position, showClosedCancelled]);
 
   const toggleArchived = useCallback(() => {
     if (position === 'board') {
@@ -1033,6 +1063,25 @@ const ImprovedTaskFiltersContainer: React.FC<ImprovedTaskFiltersProps> = ({
             </label>
           )}
 
+          {position === 'board' && (
+            <label
+              className={`inline-flex items-center gap-2 cursor-pointer px-2.5 py-1.5 rounded-md border text-xs ${themeClasses.buttonBg} ${themeClasses.buttonBorder} ${themeClasses.buttonText}`}
+            >
+              <input
+                type="checkbox"
+                checked={showClosedCancelled}
+                onChange={toggleClosedCancelled}
+                className={`w-3.5 h-3.5 rounded focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 ${isDarkMode
+                  ? 'border-[#303030] bg-[#141414] focus:ring-offset-gray-800'
+                  : 'border-gray-300 bg-white focus:ring-offset-white'
+                  }`}
+              />
+              <span>
+                {t('showClosedCancelledText', { defaultValue: 'Show Closed & Cancelled' })}
+              </span>
+            </label>
+          )}
+
           {isCompactToolbar ? null : isDataLoaded ? (
             <>
               {attributeFilterSections.length > 0 && (
@@ -1050,6 +1099,10 @@ const ImprovedTaskFiltersContainer: React.FC<ImprovedTaskFiltersProps> = ({
                   onManagePhase={() => setShowManagePhaseModal(true)}
                   showArchived={position === 'list' ? showArchived : undefined}
                   onToggleArchived={position === 'list' ? toggleArchived : undefined}
+                  showClosedCancelled={position === 'list' ? showClosedCancelled : undefined}
+                  onToggleClosedCancelled={
+                    position === 'list' ? toggleClosedCancelled : undefined
+                  }
                 />
               )}
 

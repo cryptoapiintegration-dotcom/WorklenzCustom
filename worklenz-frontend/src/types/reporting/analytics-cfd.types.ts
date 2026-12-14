@@ -25,11 +25,13 @@ export interface CfdStatusMeta {
   id: string;
   name: string;
   color: string | null;
-  category: 'todo' | 'doing' | 'done' | 'other';
+  category: 'todo' | 'doing' | 'done' | 'cancelled' | 'other';
   sort_order: number;
   is_doing: boolean;
   is_done: boolean;
   is_todo: boolean;
+  is_cancelled?: boolean;
+  is_closed?: boolean;
 }
 
 export interface CfdSeriesRow {

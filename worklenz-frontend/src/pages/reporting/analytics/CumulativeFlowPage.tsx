@@ -253,6 +253,12 @@ const CumulativeFlowPage: React.FC<CumulativeFlowPageProps> = ({
               name: t('cfdCategoryDone', { defaultValue: 'Done' }),
             };
           }
+          if (status.id === '__cfd_cancelled__') {
+            return {
+              ...status,
+              name: t('cfdCategoryCancelled', { defaultValue: 'Cancelled' }),
+            };
+          }
           return status;
         });
         const body = { ...res.body, statuses: localizedStatuses };
@@ -283,8 +289,9 @@ const CumulativeFlowPage: React.FC<CumulativeFlowPageProps> = ({
           const preferred = [
             ...statuses.filter(s => s.is_doing),
             ...statuses.filter(s => s.is_todo),
-            ...statuses.filter(s => !s.is_doing && !s.is_todo && !s.is_done),
+            ...statuses.filter(s => !s.is_doing && !s.is_todo && !s.is_done && !s.is_cancelled),
             ...statuses.filter(s => s.is_done),
+            ...statuses.filter(s => s.is_cancelled),
           ];
           const unique: string[] = [];
           for (const s of preferred) {

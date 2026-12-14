@@ -3,6 +3,7 @@ import {
   Alert,
   Button,
   Card,
+  Checkbox,
   ColorPicker,
   DeleteOutlined,
   EditOutlined,
@@ -75,11 +76,13 @@ interface SortableStatusRowProps {
   status: ITeamDefaultStatus;
   categories: IStatusCategoryItem[];
   isLastInCategory: boolean;
+  isDoneCategory: boolean;
   isDark: boolean;
   isSaving: boolean;
   onRename: (id: string, name: string) => Promise<boolean>;
   onColorChange: (id: string, color: string) => Promise<boolean>;
   onCategoryChange: (id: string, categoryId: string) => Promise<void>;
+  onToggleClosed: (id: string, isClosed: boolean) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
 }
 
@@ -87,11 +90,13 @@ const SortableStatusRow: React.FC<SortableStatusRowProps> = ({
   status,
   categories,
   isLastInCategory,
+  isDoneCategory,
   isDark,
   isSaving,
   onRename,
   onColorChange,
   onCategoryChange,
+  onToggleClosed,
   onDelete,
 }) => {
   const { t } = useTranslation('settings/default-statuses');
@@ -258,6 +263,26 @@ const SortableStatusRow: React.FC<SortableStatusRowProps> = ({
       </div>
 
       <div className="default-status-actions">
+        {isDoneCategory && (
+          <Tooltip
+            title={t('closedStatusTooltip', {
+              defaultValue: 'Terminal closed status (hidden by default in active views)',
+            })}
+          >
+            <Checkbox
+              checked={Boolean(status.is_closed)}
+              disabled={isSaving}
+              onChange={e => void onToggleClosed(status.id, e.target.checked)}
+              aria-label={t('markAsClosedAria', {
+                defaultValue: 'Mark {{name}} as closed',
+                name: status.name,
+              })}
+            >
+              {t('closedBadge', { defaultValue: 'Closed' })}
+            </Checkbox>
+          </Tooltip>
+        )}
+
         <Tooltip title={isLastInCategory ? minCategoryTooltip : undefined}>
           <Select
             size="small"
@@ -337,6 +362,7 @@ export const DefaultStatusesSettings: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [addingCategoryId, setAddingCategoryId] = useState<string | null>(null);
   const [newStatusName, setNewStatusName] = useState('');
+  const [newStatusIsClosed, setNewStatusIsClosed] = useState(false);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -426,15 +452,18 @@ export const DefaultStatusesSettings: React.FC = () => {
       return;
     }
 
+    const targetCategory = categories.find(cat => cat.id === categoryId);
     setIsSaving(true);
     try {
       const res = await teamDefaultStatusApiService.createDefaultStatus({
         name: trimmed,
         category_id: categoryId,
+        ...(targetCategory?.is_done && newStatusIsClosed ? { is_closed: true } : {}),
       });
       if (res.done && res.body) {
         setStatuses(prev => [...prev, res.body]);
         setNewStatusName('');
+        setNewStatusIsClosed(false);
         setAddingCategoryId(null);
         await refreshIfSeeded();
         message.success(t('statusCreated', { defaultValue: 'Default status added.' }));
@@ -518,10 +547,41 @@ export const DefaultStatusesSettings: React.FC = () => {
               ? {
                   ...item,
                   category_id: categoryId,
+                  is_closed: res.body?.is_closed ?? false,
                   color_code: res.body?.color_code ?? item.color_code,
                   color_code_dark: res.body?.color_code_dark ?? item.color_code_dark,
                 }
               : item
+          )
+        );
+        await refreshIfSeeded();
+        message.success(t('statusUpdated', { defaultValue: 'Default status updated.' }));
+      } else {
+        message.error(
+          res.message || t('updateError', { defaultValue: 'Failed to update default status.' })
+        );
+      }
+    } catch {
+      message.error(t('updateError', { defaultValue: 'Failed to update default status.' }));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleToggleClosed = async (id: string, isClosed: boolean) => {
+    const target = statuses.find(item => item.id === id);
+    if (!target) return;
+    setIsSaving(true);
+    try {
+      const res = await teamDefaultStatusApiService.updateDefaultStatusCategory(
+        id,
+        target.category_id,
+        isClosed
+      );
+      if (res.done) {
+        setStatuses(prev =>
+          prev.map(item =>
+            item.id === id ? { ...item, is_closed: res.body?.is_closed ?? isClosed } : item
           )
         );
         await refreshIfSeeded();
@@ -737,6 +797,7 @@ export const DefaultStatusesSettings: React.FC = () => {
                     onClick={() => {
                       setAddingCategoryId(category.id);
                       setNewStatusName('');
+                      setNewStatusIsClosed(false);
                     }}
                   >
                     {t('addStatus', { defaultValue: 'Add status' })}
@@ -758,12 +819,14 @@ export const DefaultStatusesSettings: React.FC = () => {
                           key={status.id}
                           status={status}
                           categories={categories}
-                          isLastInCategory={catStatuses.length <= 1}
+                          isLastInCategory={!category.is_cancelled && catStatuses.length <= 1}
+                          isDoneCategory={Boolean(category.is_done)}
                           isDark={isDark}
                           isSaving={isSaving}
                           onRename={handleRename}
                           onColorChange={handleColorChange}
                           onCategoryChange={handleCategoryChange}
+                          onToggleClosed={handleToggleClosed}
                           onDelete={handleDelete}
                         />
                       ))}
@@ -783,11 +846,20 @@ export const DefaultStatusesSettings: React.FC = () => {
                               if (e.key === 'Escape') {
                                 setAddingCategoryId(null);
                                 setNewStatusName('');
+                                setNewStatusIsClosed(false);
                               }
                             }}
                             style={{ maxWidth: 260 }}
                             autoFocus
                           />
+                          {Boolean(category.is_done) && (
+                            <Checkbox
+                              checked={newStatusIsClosed}
+                              onChange={e => setNewStatusIsClosed(e.target.checked)}
+                            >
+                              {t('closedBadge', { defaultValue: 'Closed' })}
+                            </Checkbox>
+                          )}
                           <Button
                             size="small"
                             type="primary"

@@ -20,6 +20,7 @@ export interface ITeamDefaultStatusCreateRequest {
   name: string;
   category_id: string;
   color_code?: string | null;
+  is_closed?: boolean;
 }
 
 export const teamDefaultStatusApiService = {
@@ -59,11 +60,15 @@ export const teamDefaultStatusApiService = {
 
   updateDefaultStatusCategory: async (
     id: string,
-    categoryId: string
+    categoryId: string,
+    isClosed?: boolean
   ): Promise<IServerResponse<ITeamDefaultStatus>> => {
     const response = await apiClient.put<IServerResponse<ITeamDefaultStatus>>(
       `${rootUrl}/category/${id}`,
-      { category_id: categoryId }
+      {
+        category_id: categoryId,
+        ...(typeof isClosed === 'boolean' ? { is_closed: isClosed } : {}),
+      }
     );
     return response.data;
   },

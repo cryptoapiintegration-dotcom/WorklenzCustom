@@ -36,5 +36,8 @@
   "reorderError": "Dështoi rirenditja e statuseve.",
   "resetError": "Dështoi rivendosja e statuseve të parazgjedhura.",
   "errorTitle": "Nuk mund të ngarkohen statuset e parazgjedhura",
-  "emptyCategories": "Nuk ka kategori statusesh të disponueshme."
+  "emptyCategories": "Nuk ka kategori statusesh të disponueshme.",
+  "closedBadge": "Mbyllur",
+  "closedStatusTooltip": "Status përfundimtar i mbyllur (i fshehur si parazgjedhje në pamjet aktive)",
+  "markAsClosedAria": "Shëno {{name}} si të mbyllur"
 }

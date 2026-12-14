@@ -150,5 +150,10 @@
   "selectReplacementStatus": "Selecione um status na mesma categoria",
   "done": "Concluído",
   "cannotDeleteStatus": "Não é possível excluir o status",
-  "cannotDeleteStatusMessage": "Não é possível excluir este status porque deixaria a categoria '{{categoryName}}' vazia. Cada categoria deve ter pelo menos um status."
+  "cannotDeleteStatusMessage": "Não é possível excluir este status porque deixaria a categoria '{{categoryName}}' vazia. Cada categoria deve ter pelo menos um status.",
+  "showClosedCancelledText": "Mostrar fechadas e canceladas",
+  "closedBadge": "Fechado",
+  "closedStatusTooltip": "Status terminal fechado (oculto por padrão nas visualizações ativas)",
+  "markAsClosedAria": "Marcar {{name}} como fechado",
+  "markAsClosedStatus": "Marcar como status terminal Fechado (oculto por padrão nas visualizações ativas)"
 }

@@ -57,6 +57,7 @@ export const setCurrentBoardGroup = (groupBy: IGroupBy): void => {
 interface BoardState {
   search: string | null;
   archived: boolean;
+  includeClosed: boolean;
   groupBy: IGroupBy;
   isSubtasksInclude: boolean;
   fields: ITaskListSortableColumn[];
@@ -87,6 +88,7 @@ interface BoardState {
 const initialState: BoardState = {
   search: null,
   archived: false,
+  includeClosed: false,
   groupBy: getCurrentGroupBoard().value as IGroupBy,
   isSubtasksInclude: false,
   fields: [],
@@ -184,6 +186,7 @@ export const fetchBoardTaskGroups = createAsyncThunk(
       const config: ITaskListConfigV2 = {
         id: projectId,
         archived: boardReducer.archived,
+        include_closed: boardReducer.includeClosed || undefined,
         group: boardReducer.groupBy,
         field: boardReducer.fields.map(field => `${field.key} ${field.sort_order}`).join(','),
         order: '',
@@ -241,6 +244,7 @@ export const fetchBoardSubTasks = createAsyncThunk(
       const config: ITaskListConfigV2 = {
         id: projectId,
         archived: boardReducer.archived,
+        include_closed: boardReducer.includeClosed || undefined,
         group: boardReducer.groupBy,
         field: boardReducer.fields.map(field => `${field.key} ${field.sort_order}`).join(','),
         order: '',
@@ -315,6 +319,7 @@ const getTaskListConfig = (
   return {
     id: projectId,
     archived: state.archived,
+    include_closed: state.includeClosed || undefined,
     group: state.groupBy,
     field: state.fields.map(field => `${field.key} ${field.sort_order}`).join(','),
     order: '',
@@ -337,6 +342,14 @@ const boardSlice = createSlice({
     setBoardGroupBy: (state, action: PayloadAction<BoardState['groupBy']>) => {
       state.groupBy = action.payload;
       setCurrentBoardGroup(action.payload);
+    },
+
+    toggleBoardIncludeClosed: state => {
+      state.includeClosed = !state.includeClosed;
+    },
+
+    setBoardIncludeClosed: (state, action: PayloadAction<boolean>) => {
+      state.includeClosed = action.payload;
     },
 
     addBoardSectionCard: (
@@ -906,6 +919,8 @@ const boardSlice = createSlice({
 
 export const {
   setBoardGroupBy,
+  toggleBoardIncludeClosed,
+  setBoardIncludeClosed,
   addBoardSectionCard,
   setEditableSection,
   addTaskCardToTheTop,

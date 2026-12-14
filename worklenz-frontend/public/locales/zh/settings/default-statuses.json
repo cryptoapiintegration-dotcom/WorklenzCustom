@@ -36,5 +36,8 @@
   "reorderError": "重新排序状态失败。",
   "resetError": "恢复默认状态失败。",
   "errorTitle": "无法加载默认状态",
-  "emptyCategories": "没有可用的状态类别。"
+  "emptyCategories": "没有可用的状态类别。",
+  "closedBadge": "已关闭",
+  "closedStatusTooltip": "终态已关闭状态（在活动视图中默认隐藏）",
+  "markAsClosedAria": "将 {{name}} 标记为已关闭"
 }
