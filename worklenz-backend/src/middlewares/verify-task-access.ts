@@ -15,6 +15,7 @@ import {
 import {userHasProjectAccessInTeam} from "./verify-project-access";
 import { checkProjectRolePermission, checkTaskRolePermission } from "../shared/project-role-permissions";
 import { PROJECT_ROLE_PERMISSIONS, ProjectRolePermission } from "../shared/organization-permissions";
+import { isValidUuid } from "../shared/validation-helpers";
 
 export interface VerifyTaskAccessOptions {
   /**
@@ -1059,7 +1060,8 @@ export function verifyTaskAccessViaSchedule(
 
 /**
  * Проверяет доступ к задаче по ID чеклиста.
- * Для мутаций запрещает доступ гостям и проверяет право EDIT_TASKS и assignee-scope.
+ * Для мутаций запрещает доступ гостям, проверяет EDIT_TASKS и assignee-scope
+ * в контексте команды проекта задачи (а не только активной команды сессии).
  */
 export function verifyTaskAccessViaChecklist(
   location: 'params' | 'body' | 'query' = 'params',
@@ -1074,7 +1076,11 @@ export function verifyTaskAccessViaChecklist(
       return res.status(400).send(new ServerResponse(false, null, "Checklist ID is required"));
     }
 
-    if (!userId || !teamId) {
+    if (typeof checklistId !== "string" || !isValidUuid(checklistId)) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid checklist ID"));
+    }
+
+    if (!userId || !teamId || !req.user) {
       return res.status(401).send(new ServerResponse(false, null, "Authentication required"));
     }
 
@@ -1084,7 +1090,7 @@ export function verifyTaskAccessViaChecklist(
       if (req.mcpAuth) params.push(req.mcpAuth.teamId);
 
       const q = `
-        SELECT tc.task_id
+        SELECT tc.task_id, t.project_id, p.team_id AS project_team_id
         FROM task_checklists tc
         INNER JOIN tasks t ON tc.task_id = t.id
         INNER JOIN projects p ON t.project_id = p.id
@@ -1102,7 +1108,15 @@ export function verifyTaskAccessViaChecklist(
         );
       }
 
-      const taskId = result.rows[0].task_id;
+      const { task_id: taskId, project_id: projectId, project_team_id: projectTeamId } = result.rows[0];
+
+      const taskTeamContext = await resolveTaskProjectTeamContext(userId, projectId, projectTeamId);
+      if (!taskTeamContext) {
+        return res.status(403).send(
+          new ServerResponse(false, null, "You do not have permission to access this checklist")
+        );
+      }
+      const accessUser = sessionForTaskProjectTeam(req.user, taskTeamContext);
 
       if (!(await checkTaskRolePermission(userId, taskId, PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT)).allowed) {
         return res.status(403).send(new ServerResponse(false, null, "You do not have permission to access this task"));
@@ -1112,7 +1126,7 @@ export function verifyTaskAccessViaChecklist(
         if (!(await checkTaskRolePermission(userId, taskId, PROJECT_ROLE_PERMISSIONS.EDIT_TASKS)).allowed) {
           return res.status(403).send(new ServerResponse(false, null, "You do not have permission to modify this task"));
         }
-        const mayEdit = await canUserEditTask(userId, taskId, req.user);
+        const mayEdit = await canUserEditTask(userId, taskId, accessUser);
         if (!mayEdit) {
           return denyAssigneeReadonly(res);
         }
@@ -1130,7 +1144,8 @@ export function verifyTaskAccessViaChecklist(
 
 /**
  * Проверяет доступ к задаче по ID пункта чеклиста.
- * Для мутаций запрещает доступ гостям и проверяет право EDIT_TASKS и assignee-scope.
+ * Для мутаций запрещает доступ гостям, проверяет EDIT_TASKS и assignee-scope
+ * в контексте команды проекта задачи (а не только активной команды сессии).
  */
 export function verifyTaskAccessViaChecklistItem(
   location: 'params' | 'body' | 'query' = 'params',
@@ -1145,7 +1160,11 @@ export function verifyTaskAccessViaChecklistItem(
       return res.status(400).send(new ServerResponse(false, null, "Checklist item ID is required"));
     }
 
-    if (!userId || !teamId) {
+    if (typeof itemId !== "string" || !isValidUuid(itemId)) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid checklist item ID"));
+    }
+
+    if (!userId || !teamId || !req.user) {
       return res.status(401).send(new ServerResponse(false, null, "Authentication required"));
     }
 
@@ -1155,7 +1174,7 @@ export function verifyTaskAccessViaChecklistItem(
       if (req.mcpAuth) params.push(req.mcpAuth.teamId);
 
       const q = `
-        SELECT tci.task_id
+        SELECT tci.task_id, t.project_id, p.team_id AS project_team_id
         FROM task_checklist_items tci
         INNER JOIN tasks t ON tci.task_id = t.id
         INNER JOIN projects p ON t.project_id = p.id
@@ -1173,7 +1192,15 @@ export function verifyTaskAccessViaChecklistItem(
         );
       }
 
-      const taskId = result.rows[0].task_id;
+      const { task_id: taskId, project_id: projectId, project_team_id: projectTeamId } = result.rows[0];
+
+      const taskTeamContext = await resolveTaskProjectTeamContext(userId, projectId, projectTeamId);
+      if (!taskTeamContext) {
+        return res.status(403).send(
+          new ServerResponse(false, null, "You do not have permission to access this checklist item")
+        );
+      }
+      const accessUser = sessionForTaskProjectTeam(req.user, taskTeamContext);
 
       if (!(await checkTaskRolePermission(userId, taskId, PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT)).allowed) {
         return res.status(403).send(new ServerResponse(false, null, "You do not have permission to access this task"));
@@ -1183,7 +1210,7 @@ export function verifyTaskAccessViaChecklistItem(
         if (!(await checkTaskRolePermission(userId, taskId, PROJECT_ROLE_PERMISSIONS.EDIT_TASKS)).allowed) {
           return res.status(403).send(new ServerResponse(false, null, "You do not have permission to modify this task"));
         }
-        const mayEdit = await canUserEditTask(userId, taskId, req.user);
+        const mayEdit = await canUserEditTask(userId, taskId, accessUser);
         if (!mayEdit) {
           return denyAssigneeReadonly(res);
         }

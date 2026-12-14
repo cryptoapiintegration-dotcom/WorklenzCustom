@@ -151,18 +151,65 @@ describe("TaskChecklistsController & Checklist Subsystems", () => {
   });
 
   describe("verifyTaskAccessViaChecklist & verifyTaskAccessViaChecklistItem", () => {
-    it("allows valid non-guest editor via checklist", async () => {
-      mockedDb.query.mockResolvedValueOnce({ rowCount: 1, rows: [{ task_id: TASK_ID }] });
+    it("allows valid non-guest editor via checklist and passes project team context to canUserEditTask", async () => {
+      const OTHER_TEAM_ID = "88888888-8888-4888-8888-888888888888";
+      mockedDb.query
+        .mockResolvedValueOnce({
+          rowCount: 1,
+          rows: [{ task_id: TASK_ID, project_id: PROJECT_ID, project_team_id: OTHER_TEAM_ID }],
+        })
+        .mockResolvedValueOnce({
+          rowCount: 1,
+          rows: [{ id: "tm-other", owner: false, admin_role: false, name: "Member", is_guest: false }],
+        });
       const req: any = {
         method: "PUT",
         params: { id: CHECKLIST_ID },
-        user: { id: USER_ID, team_id: TEAM_ID },
+        user: { id: USER_ID, team_id: TEAM_ID, owner: true, is_admin: true, role_name: "Owner" },
       };
       const res = createMockRes();
       const next = jest.fn();
 
       await verifyTaskAccessViaChecklist("params", "id")(req, res, next);
       expect(next).toHaveBeenCalledTimes(1);
+      expect(mockedCanUserEditTask).toHaveBeenCalledWith(
+        USER_ID,
+        TASK_ID,
+        expect.objectContaining({
+          team_id: OTHER_TEAM_ID,
+          team_member_id: "tm-other",
+          owner: false,
+          is_admin: false,
+          role_name: "Member",
+        })
+      );
+    });
+
+    it("returns 400 on invalid UUID in checklistId or itemId without querying DB", async () => {
+      const reqChecklist: any = {
+        method: "PUT",
+        params: { id: "not-a-uuid" },
+        user: { id: USER_ID, team_id: TEAM_ID },
+      };
+      const resChecklist = createMockRes();
+      const nextChecklist = jest.fn();
+
+      await verifyTaskAccessViaChecklist("params", "id")(reqChecklist, resChecklist, nextChecklist);
+      expect(resChecklist.status).toHaveBeenCalledWith(400);
+      expect(nextChecklist).not.toHaveBeenCalled();
+
+      const reqItem: any = {
+        method: "DELETE",
+        params: { itemId: "bad-id" },
+        user: { id: USER_ID, team_id: TEAM_ID },
+      };
+      const resItem = createMockRes();
+      const nextItem = jest.fn();
+
+      await verifyTaskAccessViaChecklistItem("params", "itemId")(reqItem, resItem, nextItem);
+      expect(resItem.status).toHaveBeenCalledWith(400);
+      expect(nextItem).not.toHaveBeenCalled();
+      expect(mockedDb.query).not.toHaveBeenCalled();
     });
 
     it("denies access when checklist is not accessible or guest", async () => {
@@ -181,7 +228,15 @@ describe("TaskChecklistsController & Checklist Subsystems", () => {
     });
 
     it("denies mutation when EDIT_TASKS permission is missing", async () => {
-      mockedDb.query.mockResolvedValueOnce({ rowCount: 1, rows: [{ task_id: TASK_ID }] });
+      mockedDb.query
+        .mockResolvedValueOnce({
+          rowCount: 1,
+          rows: [{ task_id: TASK_ID, project_id: PROJECT_ID, project_team_id: TEAM_ID }],
+        })
+        .mockResolvedValueOnce({
+          rowCount: 1,
+          rows: [{ id: "tm-1", owner: false, admin_role: false, name: "Member", is_guest: false }],
+        });
       mockedCheckTaskRolePermission
         .mockResolvedValueOnce({ allowed: true }) // VIEW_PROJECT
         .mockResolvedValueOnce({ allowed: false }); // EDIT_TASKS
@@ -199,7 +254,15 @@ describe("TaskChecklistsController & Checklist Subsystems", () => {
     });
 
     it("denies mutation when assignee-scope is readonly", async () => {
-      mockedDb.query.mockResolvedValueOnce({ rowCount: 1, rows: [{ task_id: TASK_ID }] });
+      mockedDb.query
+        .mockResolvedValueOnce({
+          rowCount: 1,
+          rows: [{ task_id: TASK_ID, project_id: PROJECT_ID, project_team_id: TEAM_ID }],
+        })
+        .mockResolvedValueOnce({
+          rowCount: 1,
+          rows: [{ id: "tm-1", owner: false, admin_role: false, name: "Member", is_guest: false }],
+        });
       mockedCanUserEditTask.mockResolvedValueOnce(false);
       const req: any = {
         method: "DELETE",

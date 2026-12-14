@@ -1,6 +1,11 @@
 import express from "express";
 
+import { NextFunction } from "express";
 import TaskChecklistsController from "../../controllers/task-checklists-controller";
+import { IWorkLenzRequest } from "../../interfaces/worklenz-request";
+import { IWorkLenzResponse } from "../../interfaces/worklenz-response";
+import { ServerResponse } from "../../models/server-response";
+import { isValidUuid } from "../../shared/validation-helpers";
 import idParamValidator from "../../middlewares/validators/id-param-validator";
 import verifyTaskAccess, {
   verifyNonGuestTaskAccess,
@@ -60,8 +65,20 @@ taskChecklistsApiRouter.put(
   safeControllerFunction(TaskChecklistsController.reorderItems)
 );
 
+const validateTaskIdParam = (
+  req: IWorkLenzRequest,
+  res: IWorkLenzResponse,
+  next: NextFunction
+) => {
+  if (!isValidUuid(req.params.taskId)) {
+    return res.status(400).send(new ServerResponse(false, null, "Invalid task ID"));
+  }
+  return next();
+};
+
 taskChecklistsApiRouter.get(
   "/:taskId",
+  validateTaskIdParam,
   verifyTaskAccess("params", "taskId"),
   safeControllerFunction(TaskChecklistsController.getByTaskId)
 );
