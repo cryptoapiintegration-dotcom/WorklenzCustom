@@ -1,0 +1,44 @@
+/* Hallmark · shape: component · genre: modern-minimal · theme: Worklenz Client Portal · states: 4 · contrast: pass · v2.0.0 */
+/* Critique: existing Ant Design client-portal theme overrides theme deal; tasks-tab toolbar provides focus-visible, active, disabled, and reduced-motion states with zero horizontal overflow across all 8 widths. */
+/* Waived: 39b (inline table title link buttons use compact row height) */
+
+:root {
+  --cp-tasks-focus: currentColor;
+  --cp-tasks-link: #0958d9;
+  --cp-tasks-tag-processing: #003eb3;
+  --cp-tasks-tag-green: #237804;
+}
+
+.cp-tasks-focusable:focus-visible,
+.cp-tasks-container :is(button, [role='button'], [role='switch'], [tabindex]):focus-visible {
+  outline: 2px solid var(--cp-tasks-focus);
+  outline-offset: 2px;
+}
+
+.cp-tasks-focusable:active {
+  transform: scale(0.98);
+}
+
+.cp-tasks-focusable:disabled,
+.cp-tasks-focusable[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cp-tasks-container .cp-tasks-link {
+  color: var(--cp-tasks-link);
+}
+
+.cp-tasks-container .ant-tag-processing {
+  color: var(--cp-tasks-tag-processing);
+}
+
+.cp-tasks-container .ant-tag-green {
+  color: var(--cp-tasks-tag-green);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cp-tasks-focusable:active {
+    transform: none;
+  }
+}

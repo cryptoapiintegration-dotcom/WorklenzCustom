@@ -26,11 +26,12 @@ describe('StatusTag', () => {
         <StatusTag kind="changeRequest" status="more_info" />
         <StatusTag kind="milestone" status="delayed" />
         <StatusTag kind="task" status="not_started" />
+        <StatusTag kind="task" status="cancelled" />
         <StatusTag kind="project" status="at_risk" />
         <StatusTag kind="role" status="viewer" />
       </>
     );
-    ['Awaiting Approval', 'More Information Required', 'Delayed', 'Not started', 'At risk', 'Client Viewer'].forEach(label =>
+    ['Awaiting Approval', 'More Information Required', 'Delayed', 'Not started', 'Cancelled', 'At risk', 'Client Viewer'].forEach(label =>
       expect(screen.getByText(label)).toBeInTheDocument()
     );
   });
