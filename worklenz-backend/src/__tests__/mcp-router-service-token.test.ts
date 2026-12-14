@@ -23,6 +23,7 @@ jest.mock("../mcp/audit", () => ({
 import db from "../config/db";
 import { deserialize } from "../passport/deserialize";
 import mcpRouter from "../mcp/mcp-router";
+import * as rateLimitModule from "../mcp/rate-limit";
 import { checkRateLimit } from "../mcp/rate-limit";
 import { SERVICE_TOKEN_PREFIX } from "../mcp/tokens";
 
@@ -37,6 +38,9 @@ describe("POST /mcp with wlz_st_ service token (P1-8)", () => {
     process.env.WORKLENZ_DEPLOYMENT_MODE = "self_hosted";
     const app = express();
     app.use(express.json());
+    app.get("/api/v1/projects", (_req, res) => {
+      res.json({ done: true, body: { total: 0, data: [] } });
+    });
     app.use("/mcp", mcpRouter);
     await new Promise<void>((resolve) => {
       server = app.listen(0, "127.0.0.1", () => {
@@ -105,5 +109,53 @@ describe("POST /mcp with wlz_st_ service token (P1-8)", () => {
 
     expect(response.status).toBe(200);
     expect(mockedDb.pool.connect).not.toHaveBeenCalled();
+  });
+
+  it("handles POST /mcp tools/call with wlz_st_ bypassing checkRateLimit and mcp_rate_reservations", async () => {
+    const checkRateLimitSpy = jest.spyOn(rateLimitModule, "checkRateLimit");
+    try {
+      mockedDb.query
+        .mockResolvedValueOnce({
+          rows: [{
+            id: "st-99",
+            user_id: "u-1",
+            team_id: "t-1",
+            organization_id: "org-1",
+            scopes: ["read", "write"],
+            client_name: "Emplair",
+          }],
+        })
+        .mockResolvedValueOnce({ rows: [] });
+
+      mockedDeserialize.mockImplementation((_user: unknown, cb: (err: unknown, user: unknown) => void) => {
+        cb(null, { id: "u-1", team_id: "t-1", is_guest: false, subscription_type: "SELF_HOSTED" });
+      });
+
+      const response = await fetch(`${baseUrl}/mcp`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+          Authorization: `Bearer ${SERVICE_TOKEN_PREFIX}live_test_token`,
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/call",
+          params: {
+            name: "list_projects",
+            arguments: {},
+          },
+        }),
+      });
+
+      expect(response.status).toBe(200);
+      const body = await response.json() as { result?: { isError?: boolean } };
+      expect(body.result?.isError).not.toBe(true);
+      expect(checkRateLimitSpy).not.toHaveBeenCalled();
+      expect(mockedDb.pool.connect).not.toHaveBeenCalled();
+    } finally {
+      checkRateLimitSpy.mockRestore();
+    }
   });
 });

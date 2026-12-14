@@ -10,6 +10,7 @@ export const WEBHOOK_MAX_ATTEMPTS = 5;
 export const WEBHOOK_STALE_PROCESSING_MINUTES = 10;
 export const WEBHOOK_HTTP_TIMEOUT_MS = 10_000;
 export const WEBHOOK_MAX_RESPONSE_BYTES = 64 * 1024;
+export const WEBHOOK_MAX_REQUEST_BODY_BYTES = 10 * 1024 * 1024;
 const MAX_EXCERPT_LENGTH = 1000;
 
 export interface IWebhookDeliveryAttemptResult {
@@ -73,7 +74,7 @@ export async function deliverWebhookRequest(params: {
       responseType: "text",
       transformResponse: [(d: unknown) => d],
       maxContentLength: WEBHOOK_MAX_RESPONSE_BYTES,
-      maxBodyLength: WEBHOOK_MAX_RESPONSE_BYTES,
+      maxBodyLength: WEBHOOK_MAX_REQUEST_BODY_BYTES,
       httpAgent: target.httpAgent,
       httpsAgent: target.httpsAgent,
       validateStatus: () => true,

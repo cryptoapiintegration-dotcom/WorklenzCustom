@@ -193,5 +193,56 @@ integration("WebhookService & WebhookDeliveryWorker PG integration", () => {
     expect(after302.response_status).toBe(302);
     expect(after302.response_body_excerpt).toBe("redirectbody");
     postSpy.mockRestore();
+
+    // 3. Real worker.tick() batch: error isolation + NUL-byte sanitization
+    await pool.query(`DELETE FROM webhook_deliveries WHERE id = $1`, [staleRegular]);
+    const failingDeliveryId = (await pool.query(
+      `INSERT INTO webhook_deliveries (webhook_id, event_id, event_type, payload, status, attempts, next_attempt_at)
+       VALUES ($1, uuid_generate_v4(), 'task.created', '{}'::jsonb, 'pending', 0, NOW() - INTERVAL '2 seconds')
+       RETURNING id`,
+      [hook.id],
+    )).rows[0].id;
+    const succeedingDeliveryId = (await pool.query(
+      `INSERT INTO webhook_deliveries (webhook_id, event_id, event_type, payload, status, attempts, next_attempt_at)
+       VALUES ($1, uuid_generate_v4(), 'task.created', '{"note":"ok"}'::jsonb, 'pending', 0, NOW() - INTERVAL '1 second')
+       RETURNING id`,
+      [hook.id],
+    )).rows[0].id;
+
+    const origProcessDelivery = worker.processDelivery.bind(worker);
+    const processSpy = jest.spyOn(worker, "processDelivery")
+      .mockRejectedValueOnce(new Error("boom\0tick"))
+      .mockImplementationOnce((delivery) => origProcessDelivery(delivery));
+    const tickPostSpy = jest.spyOn(axios, "post")
+      .mockResolvedValueOnce({ status: 200, data: "ok\0tick" } as never);
+
+    try {
+      await worker.tick();
+    } finally {
+      processSpy.mockRestore();
+      tickPostSpy.mockRestore();
+    }
+
+    const tickResults = await pool.query(
+      `SELECT id, status, response_status, response_body_excerpt, error_message
+       FROM webhook_deliveries
+       WHERE id IN ($1, $2)`,
+      [failingDeliveryId, succeedingDeliveryId],
+    );
+    interface ITickDeliveryRow {
+      id: string;
+      status: string;
+      response_status: number | null;
+      response_body_excerpt: string | null;
+      error_message: string | null;
+    }
+    const tickById = Object.fromEntries(
+      (tickResults.rows as ITickDeliveryRow[]).map((r) => [r.id, r]),
+    );
+    expect(tickById[failingDeliveryId].status).toBe("pending");
+    expect(tickById[failingDeliveryId].error_message).toBe("boomtick");
+    expect(tickById[succeedingDeliveryId].status).toBe("delivered");
+    expect(tickById[succeedingDeliveryId].response_status).toBe(200);
+    expect(tickById[succeedingDeliveryId].response_body_excerpt).toBe("oktick");
   });
 });

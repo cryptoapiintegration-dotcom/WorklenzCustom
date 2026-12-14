@@ -315,4 +315,16 @@ describe("Service tokens, self-hosted mcp_hosted & mcpBearerAuth", () => {
       }
     }
   });
+
+  it("revokes an expired service token without filtering by expires_at > NOW()", async () => {
+    mockedDb.query.mockResolvedValueOnce({ rowCount: 1, rows: [{ id: "st-expired" }] });
+
+    const revoked = await ServiceTokenService.revokeToken("t-1", "st-expired", "u-1");
+
+    expect(revoked).toBe(true);
+    const sql = String(mockedDb.query.mock.calls.at(-1)?.[0]);
+    expect(sql).toContain("UPDATE mcp_service_tokens");
+    expect(sql).toContain("revoked_at IS NULL");
+    expect(sql).not.toContain("expires_at > NOW()");
+  });
 });
