@@ -20,9 +20,6 @@ integration("WebhookService & WebhookDeliveryWorker PG integration", () => {
 
   beforeAll(async () => {
     process.env.ENCRYPTION_KEY = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-    lookupSpy = jest.spyOn(dns.promises, "lookup").mockResolvedValue([
-      { address: "93.184.216.34", family: 4 },
-    ] as never);
 
     const tzRes = await db.query(`SELECT id FROM timezones LIMIT 1`);
     const timezoneId = tzRes.rows[0]?.id ?? randomUUID();
@@ -55,8 +52,17 @@ integration("WebhookService & WebhookDeliveryWorker PG integration", () => {
     )).rows[0].id;
   });
 
-  afterAll(async () => {
+  beforeEach(() => {
+    lookupSpy = jest.spyOn(dns.promises, "lookup").mockResolvedValue([
+      { address: "93.184.216.34", family: 4 },
+    ] as never);
+  });
+
+  afterEach(() => {
     lookupSpy?.mockRestore();
+  });
+
+  afterAll(async () => {
     if (prevEncKey === undefined) delete process.env.ENCRYPTION_KEY;
     else process.env.ENCRYPTION_KEY = prevEncKey;
 
