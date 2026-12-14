@@ -931,6 +931,14 @@ export default class TasksControllerV2 extends TasksControllerBase {
         WHERE ta.task_id IN (SELECT id FROM base)
         GROUP BY ta.task_id
       )`,
+      `checklist_agg AS (
+        SELECT task_id,
+               COUNT(*)::INT AS checklist_items_count,
+               COUNT(*) FILTER (WHERE resolved)::INT AS checklist_resolved_count
+        FROM task_checklist_items
+        WHERE task_id IN (SELECT id FROM base)
+        GROUP BY task_id
+      )`,
       `worklog_agg AS (
         SELECT task_id, SUM(time_spent) AS total_minutes_spent
         FROM task_work_log WHERE task_id IN (SELECT id FROM base) GROUP BY task_id
@@ -1045,6 +1053,8 @@ export default class TasksControllerV2 extends TasksControllerBase {
              COALESCE(cma.comments_count, 0) AS comments_count,
              COALESCE(ata.attachments_count, 0) AS attachments_count,
              COALESCE(ata.attachments, '[]'::JSON) AS attachments,
+             COALESCE(cha.checklist_items_count, 0) AS checklist_items_count,
+             COALESCE(cha.checklist_resolved_count, 0) AS checklist_resolved_count,
              ${includeLatestComment
                ? "lc.latest_comment_id, lc.latest_comment, lc.latest_comment_at, lc.latest_comment_author"
                : "NULL AS latest_comment_id, NULL AS latest_comment, NULL AS latest_comment_at, NULL AS latest_comment_author"},
@@ -1078,6 +1088,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
       LEFT JOIN users ru ON ru.id = t.reporter_id
       LEFT JOIN comments_agg cma ON cma.task_id = t.id
       LEFT JOIN attachments_agg ata ON ata.task_id = t.id
+      LEFT JOIN checklist_agg cha ON cha.task_id = t.id
       ${includeLatestComment ? "LEFT JOIN latest_comment_agg lc ON lc.task_id = t.id" : ""}
       LEFT JOIN worklog_agg wla ON wla.task_id = t.id
       LEFT JOIN subscribers_agg sub ON sub.task_id = t.id
@@ -2588,6 +2599,8 @@ export default class TasksControllerV2 extends TasksControllerBase {
         comments_count: task.comments_count || 0,
         has_subscribers: !!task.has_subscribers,
         attachments_count: task.attachments_count || 0,
+        checklist_items_count: Number(task.checklist_items_count || 0),
+        checklist_resolved_count: Number(task.checklist_resolved_count || 0),
         attachments: (task.attachments || []).map((attachment: any) => ({
           ...attachment,
           size: humanFileSize(Number(attachment.size || 0)),

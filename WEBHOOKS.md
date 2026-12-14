@@ -98,6 +98,12 @@ All webhook events share a standardized JSON envelope (`IWebhookPayload`):
 | `task.comment_deleted` | `task` | Task comment deleted |
 | `task.attachment_created` | `task` | Task attachment added |
 | `task.attachment_deleted` | `task` | Task attachment deleted |
+| `task.checklist_created` | `task` | Task checklist created |
+| `task.checklist_updated` | `task` | Task checklist updated |
+| `task.checklist_deleted` | `task` | Task checklist deleted |
+| `task.checklist_item_created` | `task` | Task checklist item created |
+| `task.checklist_item_updated` | `task` | Task checklist item updated |
+| `task.checklist_item_deleted` | `task` | Task checklist item deleted |
 | `project.created` | `project` | Project created |
 | `project.updated` | `project` | Project updated |
 | `project.deleted` | `project` | Project deleted |

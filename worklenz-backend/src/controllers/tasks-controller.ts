@@ -52,6 +52,7 @@ import {
 import { getKey, getRootDir, uploadBase64 } from "../shared/s3";
 import { isRestrictedFromProPlanFeatures } from "../middlewares/subscription-middleware";
 import { isEnforceMode, teamCanUseFeature } from "../shared/entitlements/gates";
+import { isValidUuid } from "../shared/validation-helpers";
 
 export default class TasksController extends TasksControllerBase {
   private static async getTaskDrawerCustomColumns(projectId: string | null) {
@@ -1120,6 +1121,47 @@ export default class TasksController extends TasksControllerBase {
     return res.status(200).send(new ServerResponse(true, dataset));
   }
 
+  private static async attachChecklistProgressToTasks(tasks: any[]): Promise<void> {
+    const taskIds = tasks
+      .map((t) => t?.id)
+      .filter((id): id is string => typeof id === "string" && isValidUuid(id));
+
+    if (!taskIds.length) {
+      for (const task of tasks) {
+        if (task) {
+          task.checklist_items_count = 0;
+          task.checklist_resolved_count = 0;
+        }
+      }
+      return;
+    }
+
+    const res = await db.query(
+      `SELECT task_id,
+              COUNT(*)::INT AS checklist_items_count,
+              COUNT(*) FILTER (WHERE resolved)::INT AS checklist_resolved_count
+       FROM task_checklist_items
+       WHERE task_id = ANY($1::UUID[])
+       GROUP BY task_id`,
+      [taskIds]
+    );
+
+    const countsByTaskId = new Map<string, { total: number; resolved: number }>();
+    for (const row of res.rows) {
+      countsByTaskId.set(row.task_id, {
+        total: Number(row.checklist_items_count || 0),
+        resolved: Number(row.checklist_resolved_count || 0),
+      });
+    }
+
+    for (const task of tasks) {
+      if (!task) continue;
+      const counts = countsByTaskId.get(task.id);
+      task.checklist_items_count = counts?.total ?? 0;
+      task.checklist_resolved_count = counts?.resolved ?? 0;
+    }
+  }
+
   @HandleExceptions()
   public static async getProjectTasksByStatus(
     req: IWorkLenzRequest,
@@ -1136,6 +1178,8 @@ export default class TasksController extends TasksControllerBase {
       task.labels = this.createTagList(task.labels, 3);
       task.names.map((a: any) => (a.color_code = getColor(a.name)));
     }
+
+    await TasksController.attachChecklistProgressToTasks(data.tasks || []);
 
     return res.status(200).send(new ServerResponse(true, data?.tasks));
   }
@@ -1312,6 +1356,8 @@ export default class TasksController extends TasksControllerBase {
       t.id,
       req.user
     );
+
+    await TasksController.attachChecklistProgressToTasks([t]);
 
     data.view_model.task = t;
 

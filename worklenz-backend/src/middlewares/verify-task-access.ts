@@ -1057,3 +1057,146 @@ export function verifyTaskAccessViaSchedule(
   };
 }
 
+/**
+ * Проверяет доступ к задаче по ID чеклиста.
+ * Для мутаций запрещает доступ гостям и проверяет право EDIT_TASKS и assignee-scope.
+ */
+export function verifyTaskAccessViaChecklist(
+  location: 'params' | 'body' | 'query' = 'params',
+  fieldName: string = 'id'
+) {
+  return async (req: IWorkLenzRequest, res: IWorkLenzResponse, next: NextFunction) => {
+    const userId = req.user?.id;
+    const teamId = req.user?.team_id;
+    const checklistId = req[location]?.[fieldName];
+
+    if (!checklistId) {
+      return res.status(400).send(new ServerResponse(false, null, "Checklist ID is required"));
+    }
+
+    if (!userId || !teamId) {
+      return res.status(401).send(new ServerResponse(false, null, "Authentication required"));
+    }
+
+    try {
+      const params: unknown[] = [checklistId, userId];
+      const mcpTeamFilter = req.mcpAuth ? "AND p.team_id = $3" : "";
+      if (req.mcpAuth) params.push(req.mcpAuth.teamId);
+
+      const q = `
+        SELECT tc.task_id
+        FROM task_checklists tc
+        INNER JOIN tasks t ON tc.task_id = t.id
+        INNER JOIN projects p ON t.project_id = p.id
+        ${NON_GUEST_ACCESS_JOIN('$2')}
+        WHERE tc.id = $1
+          AND ${NON_GUEST_ACCESS_PREDICATE}
+          ${mcpTeamFilter}
+        LIMIT 1;
+      `;
+      const result = await db.query(q, params);
+
+      if (!result.rowCount) {
+        return res.status(403).send(
+          new ServerResponse(false, null, "You do not have permission to access this checklist")
+        );
+      }
+
+      const taskId = result.rows[0].task_id;
+
+      if (!(await checkTaskRolePermission(userId, taskId, PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT)).allowed) {
+        return res.status(403).send(new ServerResponse(false, null, "You do not have permission to access this task"));
+      }
+
+      if (!isReadOnlyHttpMethod(req.method)) {
+        if (!(await checkTaskRolePermission(userId, taskId, PROJECT_ROLE_PERMISSIONS.EDIT_TASKS)).allowed) {
+          return res.status(403).send(new ServerResponse(false, null, "You do not have permission to modify this task"));
+        }
+        const mayEdit = await canUserEditTask(userId, taskId, req.user);
+        if (!mayEdit) {
+          return denyAssigneeReadonly(res);
+        }
+      }
+
+      return next();
+    } catch (error) {
+      log_error(error);
+      return res.status(500).send(
+        new ServerResponse(false, null, "An error occurred while verifying checklist access")
+      );
+    }
+  };
+}
+
+/**
+ * Проверяет доступ к задаче по ID пункта чеклиста.
+ * Для мутаций запрещает доступ гостям и проверяет право EDIT_TASKS и assignee-scope.
+ */
+export function verifyTaskAccessViaChecklistItem(
+  location: 'params' | 'body' | 'query' = 'params',
+  fieldName: string = 'itemId'
+) {
+  return async (req: IWorkLenzRequest, res: IWorkLenzResponse, next: NextFunction) => {
+    const userId = req.user?.id;
+    const teamId = req.user?.team_id;
+    const itemId = req[location]?.[fieldName];
+
+    if (!itemId) {
+      return res.status(400).send(new ServerResponse(false, null, "Checklist item ID is required"));
+    }
+
+    if (!userId || !teamId) {
+      return res.status(401).send(new ServerResponse(false, null, "Authentication required"));
+    }
+
+    try {
+      const params: unknown[] = [itemId, userId];
+      const mcpTeamFilter = req.mcpAuth ? "AND p.team_id = $3" : "";
+      if (req.mcpAuth) params.push(req.mcpAuth.teamId);
+
+      const q = `
+        SELECT tci.task_id
+        FROM task_checklist_items tci
+        INNER JOIN tasks t ON tci.task_id = t.id
+        INNER JOIN projects p ON t.project_id = p.id
+        ${NON_GUEST_ACCESS_JOIN('$2')}
+        WHERE tci.id = $1
+          AND ${NON_GUEST_ACCESS_PREDICATE}
+          ${mcpTeamFilter}
+        LIMIT 1;
+      `;
+      const result = await db.query(q, params);
+
+      if (!result.rowCount) {
+        return res.status(403).send(
+          new ServerResponse(false, null, "You do not have permission to access this checklist item")
+        );
+      }
+
+      const taskId = result.rows[0].task_id;
+
+      if (!(await checkTaskRolePermission(userId, taskId, PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT)).allowed) {
+        return res.status(403).send(new ServerResponse(false, null, "You do not have permission to access this task"));
+      }
+
+      if (!isReadOnlyHttpMethod(req.method)) {
+        if (!(await checkTaskRolePermission(userId, taskId, PROJECT_ROLE_PERMISSIONS.EDIT_TASKS)).allowed) {
+          return res.status(403).send(new ServerResponse(false, null, "You do not have permission to modify this task"));
+        }
+        const mayEdit = await canUserEditTask(userId, taskId, req.user);
+        if (!mayEdit) {
+          return denyAssigneeReadonly(res);
+        }
+      }
+
+      return next();
+    } catch (error) {
+      log_error(error);
+      return res.status(500).send(
+        new ServerResponse(false, null, "An error occurred while verifying checklist item access")
+      );
+    }
+  };
+}
+
+

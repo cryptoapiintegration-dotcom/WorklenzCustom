@@ -125,6 +125,19 @@ const MCP_ROUTES: IMcpRoute[] = [
 
   // add_comment
   { method: "POST", pattern: /^\/api\/v1\/task-comments$/,             scope: "write" },
+
+  // task checklists
+  { method: "GET",    pattern: uuidPath("/api/v1/task-checklists/"),                         scope: "read" },
+  { method: "POST",   pattern: /^\/api\/v1\/task-checklists$/,                               scope: "write" },
+  { method: "PUT",    pattern: /^\/api\/v1\/task-checklists\/reorder$/,                      scope: "write" },
+  { method: "PUT",    pattern: uuidPath("/api/v1/task-checklists/"),                         scope: "write" },
+  { method: "PATCH",  pattern: uuidPath("/api/v1/task-checklists/"),                         scope: "write" },
+  { method: "DELETE", pattern: uuidPath("/api/v1/task-checklists/"),                         scope: "write" },
+  { method: "POST",   pattern: uuidPath("/api/v1/task-checklists/", "/items"),               scope: "write" },
+  { method: "PUT",    pattern: uuidPath("/api/v1/task-checklists/", "/items/reorder"),       scope: "write" },
+  { method: "PUT",    pattern: uuidPath("/api/v1/task-checklists/items/"),                   scope: "write" },
+  { method: "PATCH",  pattern: uuidPath("/api/v1/task-checklists/items/"),                   scope: "write" },
+  { method: "DELETE", pattern: uuidPath("/api/v1/task-checklists/items/"),                   scope: "write" },
 ];
 
 export const findMcpRoute = (method: string, url: string): IMcpRoute | null => {

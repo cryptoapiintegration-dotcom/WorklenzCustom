@@ -42,6 +42,12 @@ export const LOG_I18N_KEYS = {
   PROJECT_MANAGER_FINANCE_CHANGED: "activityLogs.project.managerFinanceChanged",
   TASK_CREATED: "activityLogs.task.created",
   TASK_UPDATED: "activityLogs.task.updated",
+  TASK_CHECKLIST_CREATED: "activityLogs.task.checklistCreated",
+  TASK_CHECKLIST_UPDATED: "activityLogs.task.checklistUpdated",
+  TASK_CHECKLIST_DELETED: "activityLogs.task.checklistDeleted",
+  TASK_CHECKLIST_ITEM_CREATED: "activityLogs.task.checklistItemCreated",
+  TASK_CHECKLIST_ITEM_UPDATED: "activityLogs.task.checklistItemUpdated",
+  TASK_CHECKLIST_ITEM_DELETED: "activityLogs.task.checklistItemDeleted",
   PROJECT_MEMBER_ADDED: "activityLogs.project.memberAdded",
   PROJECT_MEMBER_REMOVED: "activityLogs.project.memberRemoved",
 };
