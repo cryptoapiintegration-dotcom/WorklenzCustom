@@ -1,7 +1,6 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { Card, Empty } from '@/shared/antd-imports';
 import { useSelector, useDispatch } from 'react-redux';
-import { themeWiseColor } from '@/utils/themeWiseColor';
 import { RootState } from '@/app/store';
 import '../EnhancedKanbanBoard.css';
 import '../EnhancedKanbanGroup.css';
@@ -605,32 +604,20 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
         {loadingGroups ? (
           <div className="flex flex-row gap-2 h-[600px]">
             <div
-              className="rounded animate-pulse w-1/6"
-              style={{
-                height: '60%',
-                backgroundColor: themeWiseColor('#e5e7eb', '#1e1e1e', themeMode),
-              }}
+              className={`rounded motion-safe:animate-pulse w-1/6 ${themeMode === 'dark' ? 'bg-neutral-800' : 'bg-gray-200'}`}
+              style={{ height: '60%' }}
             />
             <div
-              className="rounded animate-pulse w-1/6"
-              style={{
-                height: '100%',
-                backgroundColor: themeWiseColor('#e5e7eb', '#1e1e1e', themeMode),
-              }}
+              className={`rounded motion-safe:animate-pulse w-1/6 ${themeMode === 'dark' ? 'bg-neutral-800' : 'bg-gray-200'}`}
+              style={{ height: '100%' }}
             />
             <div
-              className="rounded animate-pulse w-1/6"
-              style={{
-                height: '80%',
-                backgroundColor: themeWiseColor('#e5e7eb', '#1e1e1e', themeMode),
-              }}
+              className={`rounded motion-safe:animate-pulse w-1/6 ${themeMode === 'dark' ? 'bg-neutral-800' : 'bg-gray-200'}`}
+              style={{ height: '80%' }}
             />
             <div
-              className="rounded animate-pulse w-1/6"
-              style={{
-                height: '40%',
-                backgroundColor: themeWiseColor('#e5e7eb', '#1e1e1e', themeMode),
-              }}
+              className={`rounded motion-safe:animate-pulse w-1/6 ${themeMode === 'dark' ? 'bg-neutral-800' : 'bg-gray-200'}`}
+              style={{ height: '40%' }}
             />
           </div>
         ) : visibleTaskGroups.length === 0 ? (
