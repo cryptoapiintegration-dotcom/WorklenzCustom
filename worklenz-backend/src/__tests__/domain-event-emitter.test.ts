@@ -181,24 +181,26 @@ describe("DomainEventEmitter & mutation coverage", () => {
       });
     });
 
-    it("deduplicates identical dedupeKey within the dedupe window", async () => {
+    it("does not drop rapid sequential events for the same task", async () => {
       await DomainEventEmitter.emit({
         teamId: "team-1",
         projectId: "proj-1",
-        eventType: WEBHOOK_EVENTS.TASK_CREATED,
-        data: { id: "t-dedupe" },
-        dedupeKey: "task.created:t-dedupe-unique",
+        eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+        data: { id: "t-seq" },
+        changes: { name: { from: "A", to: "B" } },
+        dedupeKey: "task.updated:t-seq",
       });
       const second = await DomainEventEmitter.emit({
         teamId: "team-1",
         projectId: "proj-1",
-        eventType: WEBHOOK_EVENTS.TASK_CREATED,
-        data: { id: "t-dedupe" },
-        dedupeKey: "task.created:t-dedupe-unique",
+        eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+        data: { id: "t-seq" },
+        changes: { name: { from: "B", to: "A" } },
+        dedupeKey: "task.updated:t-seq",
       });
 
-      expect(second).toEqual([]);
-      expect(mockedEnqueue).toHaveBeenCalledTimes(1);
+      expect(second).toEqual(["del-1"]);
+      expect(mockedEnqueue).toHaveBeenCalledTimes(2);
     });
 
     it("never throws when WebhookService.enqueueEvent fails", async () => {
@@ -295,6 +297,59 @@ describe("DomainEventEmitter & mutation coverage", () => {
       expect(mockedEnqueue).toHaveBeenNthCalledWith(2, expect.objectContaining({
         eventType: WEBHOOK_EVENTS.TASK_UPDATED,
         changes: { name: { from: "Old Title", to: "New Title" } },
+      }));
+    });
+
+    it("TasksController.update normalizes Date vs ISO string so unchanged dates do not appear in changes", async () => {
+      const sameDate = new Date("2026-12-20T00:00:00.000Z");
+      mockedDb.query
+        .mockResolvedValueOnce({
+          rows: [{
+            id: "task-201",
+            name: "Same Title",
+            description: null,
+            status_id: "st-1",
+            priority_id: "pr-1",
+            phase_id: null,
+            start_date: sameDate,
+            end_date: sameDate,
+            project_id: "proj-200",
+            team_id: "team-200",
+          }],
+        })
+        .mockResolvedValueOnce({ rows: [{ res: { members: [] } }] })
+        .mockResolvedValueOnce({
+          rows: [{
+            task: {
+              id: "task-201",
+              name: "Same Title",
+              project_id: "proj-200",
+              old_assignees: [],
+              new_assignees: [],
+            },
+          }],
+        });
+
+      const req: any = {
+        params: { id: "task-201" },
+        user: { id: "u-1", team_member_id: "tm-1", name: "Alice", team_id: "team-200" },
+        body: {
+          name: "Same Title",
+          status_id: "st-1",
+          start_date: "2026-12-20T00:00:00.000Z",
+          end_date: "2026-12-20T00:00:00Z",
+          project_id: "proj-200",
+        },
+      };
+      const res = makeRes();
+
+      await TasksController.update(req, res);
+
+      expect(res.statusCode).toBe(200);
+      expect(mockedEnqueue).toHaveBeenCalledTimes(1);
+      expect(mockedEnqueue).toHaveBeenCalledWith(expect.objectContaining({
+        eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+        changes: null,
       }));
     });
 

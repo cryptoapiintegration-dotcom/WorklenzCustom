@@ -22,10 +22,9 @@ const MCP_ROUTES: IMcpRoute[] = [
   { method: "GET",  pattern: /^\/api\/v1\/project-statuses$/, scope: "read" },
   { method: "GET",  pattern: /^\/api\/v1\/clients$/,          scope: "read" },
 
-  // get_project / update_project / delete_project
+  // get_project / update_project
   { method: "GET",    pattern: uuidPath("/api/v1/projects/"),             scope: "read" },
   { method: "PUT",    pattern: uuidPath("/api/v1/projects/"),             scope: "write" },
-  { method: "DELETE", pattern: uuidPath("/api/v1/projects/"),             scope: "write" },
   { method: "GET",    pattern: uuidPath("/api/v1/projects/overview/"),    scope: "read" },
 
   // list_project_members / manage project & team members

@@ -23,27 +23,6 @@ export interface ITaskContext {
   parent_task_id: string | null;
 }
 
-const DEDUPE_WINDOW_MS = 1000;
-const recentDedupeKeys = new Map<string, number>();
-
-function isDuplicateEvent(dedupeKey?: string): boolean {
-  if (!dedupeKey) return false;
-  const now = Date.now();
-  const prev = recentDedupeKeys.get(dedupeKey);
-  if (prev !== undefined && now - prev < DEDUPE_WINDOW_MS) {
-    return true;
-  }
-  recentDedupeKeys.set(dedupeKey, now);
-  if (recentDedupeKeys.size > 500) {
-    for (const [key, ts] of recentDedupeKeys.entries()) {
-      if (now - ts >= DEDUPE_WINDOW_MS) {
-        recentDedupeKeys.delete(key);
-      }
-    }
-  }
-  return false;
-}
-
 /**
  * Единая точка публикации доменных событий в outbox-очередь исходящих вебхуков.
  * Ошибки логируются и не прерывают основную мутацию.
@@ -131,7 +110,6 @@ export class DomainEventEmitter {
   public static async emit(input: IDomainEventInput): Promise<string[]> {
     try {
       if (!input.teamId) return [];
-      if (isDuplicateEvent(input.dedupeKey)) return [];
       return await WebhookService.enqueueEvent({
         teamId: input.teamId,
         projectId: input.projectId ?? null,

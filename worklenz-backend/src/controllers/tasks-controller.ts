@@ -472,10 +472,23 @@ export default class TasksController extends TasksControllerBase {
       const actor = DomainEventEmitter.buildActorFromRequest(req);
 
       if (teamId) {
+        const normalizeDateValue = (val: unknown): string | null => {
+          if (val === null || val === undefined || val === "") return null;
+          const ms = Date.parse(String(val));
+          return Number.isNaN(ms) ? String(val) : new Date(ms).toISOString();
+        };
+
         const changes: Record<string, { from: unknown; to: unknown }> = {};
         const trackedFields = ["name", "description", "priority_id", "phase_id", "start_date", "end_date"] as const;
         for (const field of trackedFields) {
-          if (field in body && prevTask && prevTask[field] !== body[field]) {
+          if (!(field in body) || !prevTask) continue;
+          if (field === "start_date" || field === "end_date") {
+            const oldNorm = normalizeDateValue(prevTask[field]);
+            const newNorm = normalizeDateValue(body[field]);
+            if (oldNorm !== newNorm) {
+              changes[field] = { from: oldNorm, to: newNorm };
+            }
+          } else if (prevTask[field] !== body[field]) {
             changes[field] = { from: prevTask[field] ?? null, to: body[field] ?? null };
           }
         }
