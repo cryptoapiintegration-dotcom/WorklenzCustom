@@ -11,6 +11,10 @@ import tasksReducer, {
   setIncludeClosed as setTasksIncludeClosed,
   toggleIncludeClosed as toggleTasksIncludeClosed,
 } from '../tasks/tasks.slice';
+import boardReducer, {
+  setBoardIncludeClosed,
+  toggleBoardIncludeClosed,
+} from '../board/board-slice';
 
 describe('Cancelled & Closed includeClosed state', () => {
   it('defaults includeClosed to false in taskManagementSlice and toggles/resets cleanly', () => {
@@ -47,6 +51,17 @@ describe('Cancelled & Closed includeClosed state', () => {
     expect(toggled.includeClosed).toBe(true);
 
     const setFalse = tasksReducer(toggled, setTasksIncludeClosed(false));
+    expect(setFalse.includeClosed).toBe(false);
+  });
+
+  it('defaults includeClosed to false in boardSlice and toggles cleanly', () => {
+    const initial = boardReducer(undefined, { type: 'unknown' });
+    expect(initial.includeClosed).toBe(false);
+
+    const toggled = boardReducer(initial, toggleBoardIncludeClosed());
+    expect(toggled.includeClosed).toBe(true);
+
+    const setFalse = boardReducer(toggled, setBoardIncludeClosed(false));
     expect(setFalse.includeClosed).toBe(false);
   });
 });

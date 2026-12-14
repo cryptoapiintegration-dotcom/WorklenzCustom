@@ -1289,7 +1289,7 @@ const ManageStatusContent: React.FC<ManageStatusContentProps> = ({ projectId, di
             ))}
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 }}>
             <Button
               onClick={handleResetCategoryOrder}
               loading={isResettingCategoryOrder}

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Drawer,
   Alert,
@@ -95,22 +95,30 @@ const DeleteStatusDrawer: React.FC = () => {
     statusCategories.find(c => c.id === selectedForDelete?.category_id)?.is_cancelled
   );
   // Only allow moving tasks to another status in the SAME category (except Cancelled, which allows 0+ statuses)
-  const replacementStatuses = selectedForDelete?.id
-    ? findReplacementStatusesForDelete(
-        status,
-        selectedForDelete.id,
-        selectedForDelete.category_id,
-        isCancelledCategory
-      )
-    : [];
+  const replacementStatuses = useMemo(
+    () =>
+      selectedForDelete?.id
+        ? findReplacementStatusesForDelete(
+            status,
+            selectedForDelete.id,
+            selectedForDelete.category_id,
+            isCancelledCategory
+          )
+        : [],
+    [status, selectedForDelete?.id, selectedForDelete?.category_id, isCancelledCategory]
+  );
 
   useEffect(() => {
     if (!isDelteStatusDrawerOpen || !selectedForDelete?.category_id) {
       setCurrentStatus('');
       return;
     }
-    setCurrentStatus(replacementStatuses[0]?.id || '');
-  }, [isDelteStatusDrawerOpen, selectedForDelete, replacementStatuses]);
+    setCurrentStatus(prev =>
+      prev && replacementStatuses.some(item => item.id === prev)
+        ? prev
+        : replacementStatuses[0]?.id || ''
+    );
+  }, [isDelteStatusDrawerOpen, selectedForDelete?.id, selectedForDelete?.category_id, replacementStatuses]);
 
   return (
     <Drawer

@@ -91,7 +91,7 @@ const [isLoading, setIsLoading] = useState(true);
 
   const { projectId } = useAppSelector(state => state.projectReducer);
   const statusCategoryOrder = useAppSelector(selectEffectiveStatusCategoryOrder);
-  const { taskGroups, groupBy, loadingGroups, search, archived } = useAppSelector(
+  const { taskGroups, groupBy, loadingGroups, search, archived, includeClosed } = useAppSelector(
     state => state.boardReducer
   );
   const { statusCategories, loading: loadingStatusCategories } = useAppSelector(
@@ -133,7 +133,7 @@ const [isLoading, setIsLoading] = useState(true);
     };
 
     loadData();
-  }, [dispatch, projectId, groupBy, projectView, search, archived]);
+  }, [dispatch, projectId, groupBy, projectView, search, archived, includeClosed]);
 
   useEffect(() => {
     if (previousCategoryOrderKey.current === categoryOrderKey) return;
