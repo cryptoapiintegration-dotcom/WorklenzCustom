@@ -505,7 +505,9 @@ class ImportsService {
           `SELECT ts.id,
                   ts.name,
                   COALESCE(cat.is_done, FALSE) AS is_done,
-                  COALESCE(cat.is_todo, FALSE) AS is_todo
+                  COALESCE(cat.is_todo, FALSE) AS is_todo,
+                  COALESCE(cat.is_cancelled, FALSE) AS is_cancelled,
+                  COALESCE(ts.is_closed, FALSE) AS is_closed
              FROM task_statuses ts
              LEFT JOIN sys_task_status_categories cat ON cat.id = ts.category_id
              WHERE ts.project_id = $1
@@ -721,6 +723,7 @@ class ImportsService {
 
       const statusMap = new Map<string, string>();
       const doneStatusIds = new Set<string>();
+      const cancelledStatusIds = new Set<string>();
       let defaultDoneStatusId: string | null = null;
       statusRows.forEach((row: any) => {
         if (row.name) {
@@ -728,7 +731,15 @@ class ImportsService {
         }
         if (row.is_done) {
           doneStatusIds.add(row.id);
-          if (!defaultDoneStatusId) defaultDoneStatusId = row.id;
+          if (!defaultDoneStatusId || !row.is_closed) {
+            if (!defaultDoneStatusId) defaultDoneStatusId = row.id;
+            else if (!row.is_closed && statusRows.find((r: any) => r.id === defaultDoneStatusId)?.is_closed) {
+              defaultDoneStatusId = row.id;
+            }
+          }
+        }
+        if (row.is_cancelled) {
+          cancelledStatusIds.add(row.id);
         }
       });
       const defaultStatusId =
@@ -1200,6 +1211,7 @@ class ImportsService {
         statusId: string | null,
         completedDate: Date | null,
       ) => {
+        if (statusId && cancelledStatusIds.has(statusId)) return;
         const shouldMarkDone =
           (statusId && doneStatusIds.has(statusId)) || !!completedDate;
         if (!shouldMarkDone) return;
@@ -1293,7 +1305,7 @@ class ImportsService {
         if (
           completedDate &&
           defaultDoneStatusId &&
-          (!statusId || !doneStatusIds.has(statusId))
+          (!statusId || (!doneStatusIds.has(statusId) && !cancelledStatusIds.has(statusId)))
         ) {
           statusId = defaultDoneStatusId;
         }

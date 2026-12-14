@@ -22,7 +22,7 @@ import { Queryable } from "./types";
  * The staff-side "Preview as client" calls these same functions with the previewed user as subject.
  */
 
-const TASK_STATUS_CLIENT = { todo: "not_started", in_progress: "in_progress", done: "done" } as const;
+const TASK_STATUS_CLIENT = { todo: "not_started", in_progress: "in_progress", done: "done", cancelled: "cancelled" } as const;
 
 export interface ClientProjectDto {
   id: string;
@@ -242,7 +242,7 @@ export interface ClientTaskDto {
   key: string;
   title: string;
   description: string;
-  status: "not_started" | "in_progress" | "done";
+  status: "not_started" | "in_progress" | "done" | "cancelled";
   due_date: string | null;
   attachments: Array<{ id: string; name: string; version: number }>;
 }
@@ -254,7 +254,7 @@ export async function listClientTasks(q: Queryable, subject: ClientSubject, proj
     `SELECT t.id, (p.key || '-' || t.task_no::text) AS key,
             COALESCE(NULLIF(cts.client_title, ''), t.name) AS title,
             cts.client_description AS description,
-            CASE WHEN stc.is_done THEN 'done' WHEN stc.is_doing THEN 'in_progress' ELSE 'todo' END AS status,
+            CASE WHEN stc.is_cancelled THEN 'cancelled' WHEN stc.is_done THEN 'done' WHEN stc.is_doing THEN 'in_progress' ELSE 'todo' END AS status,
             t.end_date::date::text AS due_date,
             COALESCE((SELECT json_agg(json_build_object('id', pf.id, 'name', pf.name, 'version', pf.current_version) ORDER BY pf.name)
                         FROM client_portal_task_files tf

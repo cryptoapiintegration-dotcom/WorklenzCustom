@@ -381,7 +381,7 @@ export default class ReportingMembersController extends ReportingControllerBaseW
                                         FROM task_statuses
                                         WHERE project_id = t.project_id
                                           AND category_id IN
-                                              (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE)))
+                                              (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE AND is_cancelled IS FALSE)))
                         THEN CURRENT_DATE::DATE - end_date::DATE
                     ELSE 0 END) AS days_overdue,
 
@@ -814,13 +814,14 @@ export default class ReportingMembersController extends ReportingControllerBaseW
                               LEFT JOIN tasks_assignees ta ON ta.task_id = t.id
                       WHERE project_id = pm.project_id
                       AND ta.team_member_id = pm.team_member_id
-                      AND is_overdue(t.status_id) IS TRUE)::INT AS overdue,
+                      AND is_overdue(t.id) IS TRUE)::INT AS overdue,
                   (SELECT COUNT(*)
                       FROM tasks t
                               LEFT JOIN tasks_assignees ta ON ta.task_id = t.id
                       WHERE project_id = pm.project_id
                       AND ta.team_member_id = pm.team_member_id
-                      AND is_completed(t.status_id, t.project_id) IS FALSE)::INT AS incompleted,
+                      AND is_completed(t.status_id, t.project_id) IS FALSE
+                      AND is_cancelled(t.status_id, t.project_id) IS NOT TRUE)::INT AS incompleted,
                   (SELECT SUM(time_spent)
                       FROM task_work_log twl
                       WHERE task_id IN (SELECT id FROM tasks WHERE tasks.project_id = pm.project_id)

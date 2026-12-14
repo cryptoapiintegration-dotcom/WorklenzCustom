@@ -15,8 +15,10 @@ export class ReportingExportModel extends ReportingOverviewBase {
               FROM project_members
               WHERE project_members.team_member_id = team_member_info_view.team_member_id) AS projects,
              (SELECT COUNT(*)
-              FROM tasks_assignees
-              WHERE tasks_assignees.team_member_id = team_member_info_view.team_member_id) AS tasks,
+              FROM tasks_assignees ta_cnt
+              INNER JOIN tasks t_cnt ON t_cnt.id = ta_cnt.task_id
+              WHERE ta_cnt.team_member_id = team_member_info_view.team_member_id
+                AND is_cancelled(t_cnt.status_id, t_cnt.project_id) IS NOT TRUE) AS tasks,
              (SELECT COUNT(*)
               FROM tasks_assignees
               WHERE tasks_assignees.team_member_id = team_member_info_view.team_member_id
@@ -48,9 +50,9 @@ export class ReportingExportModel extends ReportingOverviewBase {
               SELECT pm.id,
                   pm.team_member_id,
                   (SELECT name FROM team_member_info_view WHERE team_member_id = pm.team_member_id) AS name,
-                  COUNT(ta.task_id) AS tasks_count,
+                  COUNT(CASE WHEN is_cancelled(t.status_id, t.project_id) IS NOT TRUE THEN ta.task_id END) AS tasks_count,
                   COUNT(CASE WHEN is_completed(t.status_id, t.project_id) IS TRUE THEN 1 END) AS completed,
-                  COUNT(CASE WHEN is_completed(t.status_id, t.project_id) IS FALSE THEN 1 END) AS incompleted,
+                  COUNT(CASE WHEN is_completed(t.status_id, t.project_id) IS FALSE AND is_cancelled(t.status_id, t.project_id) IS NOT TRUE THEN 1 END) AS incompleted,
                   COUNT(CASE WHEN is_overdue(t.id) THEN 1 END) AS overdue,
                   (SELECT SUM(time_spent)
                     FROM task_work_log twl
@@ -115,7 +117,7 @@ export class ReportingExportModel extends ReportingOverviewBase {
                                     FROM task_statuses
                                     WHERE project_id = t.project_id
                                       AND category_id IN
-                                          (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE)))
+                                          (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE AND is_cancelled IS FALSE)))
                     THEN CURRENT_DATE::DATE - end_date::DATE
                 ELSE 0 END) AS days_overdue,
           tp.name AS priority_name,

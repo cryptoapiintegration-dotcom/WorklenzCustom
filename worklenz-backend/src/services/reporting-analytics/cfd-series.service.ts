@@ -35,11 +35,12 @@ export interface CfdStatusMeta {
   id: string;
   name: string;
   color: string | null;
-  category: "todo" | "doing" | "done" | "other";
+  category: "todo" | "doing" | "done" | "cancelled" | "other";
   sort_order: number;
   is_doing: boolean;
   is_done: boolean;
   is_todo: boolean;
+  is_cancelled?: boolean;
 }
 
 export interface CfdSeriesRow {
@@ -90,6 +91,7 @@ export const CFD_CATEGORY_STATUS = {
   todo: "__cfd_todo__",
   doing: "__cfd_doing__",
   done: "__cfd_done__",
+  cancelled: "__cfd_cancelled__",
 } as const;
 
 const CATEGORY_STATUS_META: CfdStatusMeta[] = [
@@ -102,6 +104,7 @@ const CATEGORY_STATUS_META: CfdStatusMeta[] = [
     is_todo: true,
     is_doing: false,
     is_done: false,
+    is_cancelled: false,
   },
   {
     id: CFD_CATEGORY_STATUS.doing,
@@ -112,6 +115,7 @@ const CATEGORY_STATUS_META: CfdStatusMeta[] = [
     is_todo: false,
     is_doing: true,
     is_done: false,
+    is_cancelled: false,
   },
   {
     id: CFD_CATEGORY_STATUS.done,
@@ -122,6 +126,18 @@ const CATEGORY_STATUS_META: CfdStatusMeta[] = [
     is_todo: false,
     is_doing: false,
     is_done: true,
+    is_cancelled: false,
+  },
+  {
+    id: CFD_CATEGORY_STATUS.cancelled,
+    name: "Cancelled",
+    color: "#8c8c8c",
+    category: "cancelled",
+    sort_order: 4,
+    is_todo: false,
+    is_doing: false,
+    is_done: false,
+    is_cancelled: true,
   },
 ];
 
@@ -276,7 +292,9 @@ function categoryOf(row: {
   is_todo?: boolean;
   is_doing?: boolean;
   is_done?: boolean;
+  is_cancelled?: boolean;
 }): CfdStatusMeta["category"] {
+  if (row.is_cancelled) return "cancelled";
   if (row.is_done) return "done";
   if (row.is_doing) return "doing";
   if (row.is_todo) return "todo";
@@ -325,7 +343,8 @@ async function loadStatuses(
            COALESCE(ts.sort_order, 0) AS sort_order,
            COALESCE(cat.is_todo, FALSE) AS is_todo,
            COALESCE(cat.is_doing, FALSE) AS is_doing,
-           COALESCE(cat.is_done, FALSE) AS is_done
+           COALESCE(cat.is_done, FALSE) AS is_done,
+           COALESCE(cat.is_cancelled, FALSE) AS is_cancelled
     FROM task_statuses ts
     LEFT JOIN sys_task_status_categories cat ON cat.id = ts.category_id
     WHERE ts.project_id = ANY($1::UUID[])
@@ -343,6 +362,7 @@ async function loadStatuses(
     is_todo: boolean;
     is_doing: boolean;
     is_done: boolean;
+    is_cancelled: boolean;
   }>;
 
   return rows
@@ -355,6 +375,7 @@ async function loadStatuses(
       is_doing: !!row.is_doing,
       is_done: !!row.is_done,
       is_todo: !!row.is_todo,
+      is_cancelled: !!row.is_cancelled,
     }))
     .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
 }
@@ -639,13 +660,14 @@ async function loadSprints(
 }
 
 function categoryBucketId(status: CfdStatusMeta): string {
+  if (status.is_cancelled || status.category === "cancelled") return CFD_CATEGORY_STATUS.cancelled;
   if (status.is_done || status.category === "done") return CFD_CATEGORY_STATUS.done;
   if (status.is_doing || status.category === "doing") return CFD_CATEGORY_STATUS.doing;
   return CFD_CATEGORY_STATUS.todo;
 }
 
 /**
- * Roll every custom status into the three main categories (To do / In progress / Done).
+ * Roll every custom status into the main categories (To do / In progress / Done / Cancelled).
  * Used when no project is selected so the chart stays readable across the workspace.
  */
 function collapseByCategory(
@@ -662,6 +684,7 @@ function collapseByCategory(
     [CFD_CATEGORY_STATUS.todo, dates.map(() => 0)],
     [CFD_CATEGORY_STATUS.doing, dates.map(() => 0)],
     [CFD_CATEGORY_STATUS.done, dates.map(() => 0)],
+    [CFD_CATEGORY_STATUS.cancelled, dates.map(() => 0)],
   ]);
 
   for (const row of series) {

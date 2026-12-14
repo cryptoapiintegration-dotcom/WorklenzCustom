@@ -311,7 +311,7 @@ export default class HomePageController extends WorklenzControllerBase {
       SELECT COUNT(*) AS total,
              COUNT(CASE WHEN (t.end_date AT TIME ZONE $3)::DATE = (NOW() AT TIME ZONE $3)::DATE THEN 1 END) AS today,
              COUNT(CASE WHEN (t.end_date AT TIME ZONE $3)::DATE > (NOW() AT TIME ZONE $3)::DATE THEN 1 END) AS upcoming,
-             COUNT(CASE WHEN (t.end_date AT TIME ZONE $3)::DATE < (NOW() AT TIME ZONE $3)::DATE AND NOT is_completed(t.status_id, t.project_id) THEN 1 END) AS overdue,
+             COUNT(CASE WHEN (t.end_date AT TIME ZONE $3)::DATE < (NOW() AT TIME ZONE $3)::DATE AND NOT is_completed(t.status_id, t.project_id) AND is_cancelled(t.status_id, t.project_id) IS NOT TRUE THEN 1 END) AS overdue,
              COUNT(CASE WHEN t.end_date IS NULL THEN 1 END) AS no_due_date,
              COUNT(CASE WHEN is_doing(t.status_id, t.project_id) THEN 1 END) AS in_progress
       FROM tasks t
@@ -618,7 +618,7 @@ export default class HomePageController extends WorklenzControllerBase {
     const q = `SELECT COUNT(*) AS total,
                       COUNT(CASE WHEN (t.end_date AT TIME ZONE $3)::DATE = (NOW() AT TIME ZONE $3)::DATE THEN 1 END) AS today,
                       COUNT(CASE WHEN (t.end_date AT TIME ZONE $3)::DATE > (NOW() AT TIME ZONE $3)::DATE THEN 1 END) AS upcoming,
-                      COUNT(CASE WHEN (t.end_date AT TIME ZONE $3)::DATE < (NOW() AT TIME ZONE $3)::DATE AND NOT is_completed(t.status_id, t.project_id) THEN 1 END) AS overdue,
+                      COUNT(CASE WHEN (t.end_date AT TIME ZONE $3)::DATE < (NOW() AT TIME ZONE $3)::DATE AND NOT is_completed(t.status_id, t.project_id) AND is_cancelled(t.status_id, t.project_id) IS NOT TRUE THEN 1 END) AS overdue,
                       COUNT(CASE WHEN t.end_date::DATE IS NULL THEN 1 END) AS no_due_date,
                       COUNT(CASE WHEN is_doing(t.status_id, t.project_id) THEN 1 END) AS in_progress
                FROM tasks t

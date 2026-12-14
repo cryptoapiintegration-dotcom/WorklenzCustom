@@ -30,7 +30,7 @@ export type ProgressSource = "worklenz" | "manual";
  */
 export const WORKLENZ_PROGRESS_SQL = `
   COALESCE((
-    SELECT ROUND(100.0 * COUNT(*) FILTER (WHERE stc.is_done) / NULLIF(COUNT(*), 0))::int
+    SELECT ROUND(100.0 * COUNT(*) FILTER (WHERE stc.is_done) / NULLIF(COUNT(*) FILTER (WHERE NOT stc.is_cancelled), 0))::int
       FROM tasks t
       JOIN task_statuses ts ON ts.id = t.status_id
       JOIN sys_task_status_categories stc ON stc.id = ts.category_id

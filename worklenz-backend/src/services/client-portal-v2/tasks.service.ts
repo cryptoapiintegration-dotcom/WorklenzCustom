@@ -22,7 +22,7 @@ export interface PortalTaskView {
   key: string;
   project_id: string;
   title: string;
-  status: "todo" | "in_progress" | "done";
+  status: "todo" | "in_progress" | "done" | "cancelled";
   due_date: string | null;
   assignee: StaffRef | null;
   visibility: PortalVisibility;
@@ -39,7 +39,7 @@ export interface PortalTaskView {
 // $1 = project id, $2 = team id.
 const TASK_SELECT = `
   SELECT t.id, t.task_no, (p.key || '-' || t.task_no::text) AS key, t.project_id, t.name AS title,
-         CASE WHEN stc.is_done THEN 'done' WHEN stc.is_doing THEN 'in_progress' ELSE 'todo' END AS status,
+         CASE WHEN stc.is_cancelled THEN 'cancelled' WHEN stc.is_done THEN 'done' WHEN stc.is_doing THEN 'in_progress' ELSE 'todo' END AS status,
          t.end_date::date::text AS due_date,
          asg.team_member_id, asg.assignee_name,
          COALESCE(cts.visibility, 'internal') AS visibility,

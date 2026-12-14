@@ -262,7 +262,7 @@ describe("buildTabClause", () => {
 
   it("Overdue includes the not-null guard and the completion guard, matching is_overdue", () => {
     expect(buildTabClause("Overdue", 3)).toBe(
-      "AND t.end_date IS NOT NULL AND (t.end_date AT TIME ZONE $3)::DATE < (NOW() AT TIME ZONE $3)::DATE AND NOT is_completed(t.status_id, t.project_id)"
+      "AND t.end_date IS NOT NULL AND (t.end_date AT TIME ZONE $3)::DATE < (NOW() AT TIME ZONE $3)::DATE AND NOT is_completed(t.status_id, t.project_id) AND is_cancelled(t.status_id, t.project_id) IS NOT TRUE"
     );
   });
 

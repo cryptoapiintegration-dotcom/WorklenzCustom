@@ -894,7 +894,8 @@ export default class ReportingController extends WorklenzControllerBase {
                                     (SELECT COUNT(*)
                                      FROM tasks
                                      WHERE archived IS FALSE
-                                       AND project_id = projects.id) AS all_tasks_count,
+                                       AND project_id = projects.id
+                                       AND is_cancelled(tasks.status_id, tasks.project_id) IS NOT TRUE) AS all_tasks_count,
                                     (SELECT COUNT(*)
                                      FROM tasks
                                      WHERE archived IS FALSE
@@ -1006,7 +1007,8 @@ export default class ReportingController extends WorklenzControllerBase {
                       (SELECT COUNT(*)
                        FROM tasks
                        WHERE archived IS FALSE
-                         AND project_id = projects.id) AS all_tasks_count,
+                         AND project_id = projects.id
+                         AND is_cancelled(tasks.status_id, tasks.project_id) IS NOT TRUE) AS all_tasks_count,
                       (SELECT COUNT(*)
                        FROM tasks
                        WHERE archived IS FALSE
@@ -1204,7 +1206,7 @@ export default class ReportingController extends WorklenzControllerBase {
                                       (SELECT id
                                        FROM task_statuses
                                        WHERE category_id IN
-                                             (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE)))::INT AS overdue_tasks,
+                                             (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE AND is_cancelled IS FALSE)))::INT AS overdue_tasks,
                                (SELECT COUNT(DISTINCT project_id)
                                 FROM tasks_assignees ta
                                        CROSS JOIN tasks t
@@ -1220,7 +1222,7 @@ export default class ReportingController extends WorklenzControllerBase {
                                       (SELECT id
                                        FROM task_statuses
                                        WHERE category_id IN
-                                             (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE)))::INT AS projects,
+                                             (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE AND is_cancelled IS FALSE)))::INT AS projects,
                                (SELECT SUM(t.total_minutes * 60) - SUM(twl.time_spent)
                                 FROM tasks_assignees ta
                                        CROSS JOIN tasks t,
@@ -1239,7 +1241,7 @@ export default class ReportingController extends WorklenzControllerBase {
                                       (SELECT id
                                        FROM task_statuses
                                        WHERE category_id IN
-                                             (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE))) AS overdue_time
+                                             (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE AND is_cancelled IS FALSE))) AS overdue_time
                FROM team_members tm
                       LEFT JOIN team_member_info_view tmiv ON tm.id = tmiv.team_member_id
                WHERE tm.team_id = $1
@@ -1257,7 +1259,7 @@ export default class ReportingController extends WorklenzControllerBase {
                                      (SELECT id
                                       FROM task_statuses
                                       WHERE category_id IN
-                                            (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE)))
+                                            (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE AND is_cancelled IS FALSE)))
                ORDER BY tmiv.name;`;
     const result = await db.query(q, [req.params?.id]);
     for (const member of result.rows) {

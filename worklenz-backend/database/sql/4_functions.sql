@@ -2132,7 +2132,7 @@ BEGIN
                                                             FROM task_statuses
                                                             WHERE id = t.status_id
                                                               AND category_id IN
-                                                                  (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE))
+                                                                  (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE AND is_cancelled IS FALSE))
                                                LIMIT 10
                                                --
                                            ) r)
@@ -2358,7 +2358,7 @@ BEGIN
                               AND t.status_id NOT IN (SELECT id
                                                       FROM task_statuses
                                                       WHERE category_id NOT IN
-                                                            (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE))
+                                                            (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE AND is_cancelled IS FALSE))
                               AND t.id IN
                                   (SELECT task_id
                                    FROM tasks_assignees
@@ -2376,7 +2376,7 @@ BEGIN
                 AND t.status_id NOT IN (SELECT id
                                         FROM task_statuses
                                         WHERE category_id NOT IN
-                                              (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE))
+                                              (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE AND is_cancelled IS FALSE))
                 AND t.id IN
                     (SELECT task_id
                      FROM tasks_assignees
@@ -2417,7 +2417,7 @@ BEGIN
                               AND t.status_id NOT IN (SELECT id
                                                       FROM task_statuses
                                                       WHERE category_id NOT IN
-                                                            (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE))
+                                                            (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE AND is_cancelled IS FALSE))
                               AND t.id IN
                                   (SELECT task_id
                                    FROM tasks_assignees
@@ -2435,7 +2435,7 @@ BEGIN
                 AND t.status_id NOT IN (SELECT id
                                         FROM task_statuses
                                         WHERE category_id NOT IN
-                                              (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE))
+                                              (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE AND is_cancelled IS FALSE))
                 AND t.id IN
                     (SELECT task_id
                      FROM tasks_assignees
@@ -2476,7 +2476,7 @@ BEGIN
                               AND t.status_id NOT IN (SELECT id
                                                       FROM task_statuses
                                                       WHERE category_id NOT IN
-                                                            (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE))
+                                                            (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE AND is_cancelled IS FALSE))
                               AND t.id IN
                                   (SELECT task_id
                                    FROM tasks_assignees
@@ -2494,7 +2494,7 @@ BEGIN
                 AND t.status_id NOT IN (SELECT id
                                         FROM task_statuses
                                         WHERE category_id NOT IN
-                                              (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE))
+                                              (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE AND is_cancelled IS FALSE))
                 AND t.id IN
                     (SELECT task_id
                      FROM tasks_assignees
@@ -3054,7 +3054,7 @@ BEGIN
                                (SELECT id
                                 FROM task_statuses
                                 WHERE category_id IN
-                                      (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE))
+                                      (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE AND is_cancelled IS FALSE))
                          ORDER BY end_date DESC
                          LIMIT _limit OFFSET _offset)) rec) AS data
           FROM tasks t
@@ -3076,7 +3076,7 @@ BEGIN
                 (SELECT id
                  FROM task_statuses
                  WHERE category_id IN
-                       (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE))) rec;
+                       (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE AND is_cancelled IS FALSE))) rec;
     RETURN _result;
 END;
 $$;
@@ -3127,7 +3127,7 @@ BEGIN
                                (SELECT id
                                 FROM task_statuses
                                 WHERE category_id IN
-                                      (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE))
+                                      (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE AND is_cancelled IS FALSE))
                            AND t.end_date::DATE < NOW()::DATE
                          ORDER BY end_date DESC
                          LIMIT _limit OFFSET _offset)) rec) AS data
@@ -3150,7 +3150,7 @@ BEGIN
                 (SELECT id
                  FROM task_statuses
                  WHERE category_id IN
-                       (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE))
+                       (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE AND is_cancelled IS FALSE))
             AND t.end_date::DATE < NOW()::DATE) rec;
     RETURN _result;
 END;
@@ -3338,6 +3338,12 @@ BEGIN
                      -- check if the team is a team that the user is either an admin or owner
                      AND p.team_id IN (SELECT UNNEST(_teams))
 
+                     AND tasks.status_id NOT IN
+                         (SELECT id
+                          FROM task_statuses
+                          WHERE category_id IN
+                                (SELECT id FROM sys_task_status_categories WHERE is_cancelled IS TRUE))
+
                      AND CASE
                              WHEN (_include_archived IS TRUE) THEN tasks.project_id IS NOT NULL
                              ELSE NOT EXISTS(SELECT project_id
@@ -3392,7 +3398,7 @@ BEGIN
                          (SELECT id
                           FROM task_statuses
                           WHERE category_id IN
-                                (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE))
+                                (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE AND is_cancelled IS FALSE))
                      AND CASE
                              WHEN (_include_archived IS TRUE) THEN tasks.project_id IS NOT NULL
                              ELSE NOT EXISTS(SELECT project_id
@@ -3582,6 +3588,7 @@ BEGIN
                   (SELECT COUNT(*)
                    FROM tasks
                    WHERE archived IS FALSE
+                     AND is_cancelled(tasks.status_id, tasks.project_id) IS NOT TRUE
                      AND project_id IN (SELECT id
                                         FROM projects
                                         WHERE team_id IN (SELECT UNNEST(_teams))
@@ -4327,7 +4334,7 @@ BEGIN
                                                  AND category_id IN
                                                      (SELECT id
                                                       FROM sys_task_status_categories
-                                                      WHERE sys_task_status_categories.is_done IS FALSE))
+                                                      WHERE sys_task_status_categories.is_done IS FALSE AND is_cancelled IS FALSE))
                          THEN FALSE
                      ELSE
                          CASE
@@ -4343,7 +4350,7 @@ BEGIN
                                    AND category_id IN
                                        (SELECT id
                                         FROM sys_task_status_categories
-                                        WHERE sys_task_status_categories.is_done IS FALSE))
+                                        WHERE sys_task_status_categories.is_done IS FALSE AND is_cancelled IS FALSE))
                          THEN 0
                      ELSE
                          CASE
@@ -4431,6 +4438,7 @@ BEGIN
     FROM tasks
     WHERE (parent_task_id = _task_id OR id = _task_id)
       AND archived IS FALSE
+      AND is_cancelled(tasks.status_id, tasks.project_id) IS NOT TRUE
     INTO _total_tasks;
 
     SELECT COUNT(*)

@@ -552,7 +552,7 @@ async function changeTaskStatus(
 
     // Get the status category information to determine if it's a "done" status
     const statusCategoryQuery = `
-      SELECT sc.is_done, sc.is_todo, sc.is_doing
+      SELECT sc.is_done, sc.is_todo, sc.is_doing, sc.is_cancelled
       FROM task_statuses ts
       JOIN sys_task_status_categories sc ON ts.category_id = sc.id
       WHERE ts.id = $1;

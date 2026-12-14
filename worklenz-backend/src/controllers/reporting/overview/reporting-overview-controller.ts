@@ -84,7 +84,9 @@ export default class ReportingOverviewController extends ReportingOverviewBase {
                                               SELECT ts.id
                                               FROM   task_statuses ts
                                               WHERE  ts.project_id  = t.project_id
-                                                AND  ts.category_id = (SELECT id FROM done_category)
+                                                AND  ts.category_id IN (
+                                                  SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE OR is_cancelled IS TRUE
+                                                )
                                           ))
       ) AS stats;
     `;

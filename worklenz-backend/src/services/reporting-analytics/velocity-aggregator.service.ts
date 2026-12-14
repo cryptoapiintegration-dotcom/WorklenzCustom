@@ -48,22 +48,24 @@ async function computeMemberBreakdown(
   const result = await db.query(
     `WITH scope AS (
        SELECT t.id, COALESCE(t.story_points, 0)::FLOAT AS points,
-              COALESCE(cat.is_done, FALSE) AS is_done
+              COALESCE(cat.is_done, FALSE) AS is_done,
+              COALESCE(cat.is_cancelled, FALSE) AS is_cancelled
        FROM (${buildSprintScopeTasksFrom("$1::UUID")}) t
        LEFT JOIN task_statuses ts ON ts.id = t.status_id
        LEFT JOIN sys_task_status_categories cat ON cat.id = ts.category_id
      ),
      assignee_counts AS (
-       SELECT s.id AS task_id, s.points, s.is_done, COUNT(ta.team_member_id)::INT AS assignee_count
+       SELECT s.id AS task_id, s.points, s.is_done, s.is_cancelled, COUNT(ta.team_member_id)::INT AS assignee_count
        FROM scope s
        LEFT JOIN tasks_assignees ta ON ta.task_id = s.id
-       GROUP BY s.id, s.points, s.is_done
+       GROUP BY s.id, s.points, s.is_done, s.is_cancelled
      ),
      shares AS (
        SELECT ta.team_member_id,
               CASE WHEN ac.assignee_count > 0 THEN ac.points / ac.assignee_count ELSE 0 END AS point_share,
               CASE WHEN ac.assignee_count > 0 THEN 1.0 / ac.assignee_count ELSE 0 END AS issue_share,
-              ac.is_done
+              ac.is_done,
+              ac.is_cancelled
        FROM assignee_counts ac
        INNER JOIN tasks_assignees ta ON ta.task_id = ac.task_id
        WHERE ac.assignee_count > 0
@@ -74,9 +76,9 @@ async function computeMemberBreakdown(
               (SELECT ei.name FROM email_invitations ei WHERE ei.team_member_id = s.team_member_id LIMIT 1),
               'Unknown'
             ) AS name,
-            COALESCE(SUM(s.point_share), 0)::FLOAT AS committed_points,
+            COALESCE(SUM(s.point_share) FILTER (WHERE s.is_cancelled IS NOT TRUE), 0)::FLOAT AS committed_points,
             COALESCE(SUM(s.point_share) FILTER (WHERE s.is_done IS TRUE), 0)::FLOAT AS completed_points,
-            COALESCE(SUM(s.issue_share), 0)::FLOAT AS committed_issue_count,
+            COALESCE(SUM(s.issue_share) FILTER (WHERE s.is_cancelled IS NOT TRUE), 0)::FLOAT AS committed_issue_count,
             COALESCE(SUM(s.issue_share) FILTER (WHERE s.is_done IS TRUE), 0)::FLOAT AS completed_issue_count
      FROM shares s
      LEFT JOIN team_member_info_view tmiv ON tmiv.team_member_id = s.team_member_id
@@ -99,9 +101,9 @@ async function computeMemberBreakdown(
 async function computeLivePhaseMetrics(phaseId: string): Promise<LivePhaseMetrics> {
   const result = await db.query(
     `SELECT
-       COALESCE(SUM(t.story_points), 0)::FLOAT AS committed_points,
+       COALESCE(SUM(t.story_points) FILTER (WHERE cat.is_cancelled IS NOT TRUE), 0)::FLOAT AS committed_points,
        COALESCE(SUM(t.story_points) FILTER (WHERE cat.is_done IS TRUE), 0)::FLOAT AS completed_points,
-       COUNT(*)::INT AS committed_issue_count,
+       COUNT(*) FILTER (WHERE cat.is_cancelled IS NOT TRUE)::INT AS committed_issue_count,
        COUNT(*) FILTER (WHERE cat.is_done IS TRUE)::INT AS completed_issue_count
      FROM (${buildSprintScopeTasksFrom("$1::UUID")}) t
      LEFT JOIN task_statuses ts ON ts.id = t.status_id

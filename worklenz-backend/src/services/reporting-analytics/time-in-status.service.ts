@@ -47,7 +47,7 @@ export interface TimeInStatusStatusMeta {
   name: string;
   color: string | null;
   sort_order: number;
-  category: "todo" | "doing" | "done" | "other";
+  category: "todo" | "doing" | "done" | "cancelled" | "other";
 }
 
 export interface TimeInStatusAggregateRow {
@@ -115,6 +115,7 @@ export const TIS_CATEGORY_STATUS = {
   todo: "__tis_todo__",
   doing: "__tis_doing__",
   done: "__tis_done__",
+  cancelled: "__tis_cancelled__",
 } as const;
 
 const CATEGORY_STATUS_META: TimeInStatusStatusMeta[] = [
@@ -138,6 +139,13 @@ const CATEGORY_STATUS_META: TimeInStatusStatusMeta[] = [
     color: "#52c41a",
     sort_order: 3,
     category: "done",
+  },
+  {
+    id: TIS_CATEGORY_STATUS.cancelled,
+    name: "Cancelled",
+    color: "#8c8c8c",
+    sort_order: 4,
+    category: "cancelled",
   },
 ];
 
@@ -348,7 +356,9 @@ function categoryOf(row: {
   is_todo?: boolean;
   is_doing?: boolean;
   is_done?: boolean;
+  is_cancelled?: boolean;
 }): TimeInStatusStatusMeta["category"] {
+  if (row.is_cancelled) return "cancelled";
   if (row.is_done) return "done";
   if (row.is_doing) return "doing";
   if (row.is_todo) return "todo";
@@ -377,6 +387,7 @@ interface HistoryRow {
   is_todo: boolean;
   is_doing: boolean;
   is_done: boolean;
+  is_cancelled: boolean;
 }
 
 async function loadHistoryRows(filters: TimeInStatusFilters): Promise<HistoryRow[]> {
@@ -482,7 +493,8 @@ async function loadHistoryRows(filters: TimeInStatusFilters): Promise<HistoryRow
       COALESCE(ts.sort_order, 0) AS status_sort_order,
       COALESCE(cat.is_todo, FALSE) AS is_todo,
       COALESCE(cat.is_doing, FALSE) AS is_doing,
-      COALESCE(cat.is_done, FALSE) AS is_done
+      COALESCE(cat.is_done, FALSE) AS is_done,
+      COALESCE(cat.is_cancelled, FALSE) AS is_cancelled
     FROM task_status_history h
     INNER JOIN tasks t ON t.id = h.task_id
     INNER JOIN projects p ON p.id = t.project_id
@@ -512,6 +524,7 @@ async function loadHistoryRows(filters: TimeInStatusFilters): Promise<HistoryRow
     is_todo: Boolean(row.is_todo),
     is_doing: Boolean(row.is_doing),
     is_done: Boolean(row.is_done),
+    is_cancelled: Boolean(row.is_cancelled),
   }));
 }
 
@@ -577,7 +590,8 @@ async function loadProjectStatuses(
            COALESCE(ts.sort_order, 0) AS sort_order,
            COALESCE(cat.is_todo, FALSE) AS is_todo,
            COALESCE(cat.is_doing, FALSE) AS is_doing,
-           COALESCE(cat.is_done, FALSE) AS is_done
+           COALESCE(cat.is_done, FALSE) AS is_done,
+           COALESCE(cat.is_cancelled, FALSE) AS is_cancelled
     FROM task_statuses ts
     LEFT JOIN sys_task_status_categories cat ON cat.id = ts.category_id
     WHERE ts.project_id = ANY($1::UUID[])
@@ -596,6 +610,7 @@ async function loadProjectStatuses(
       is_todo: boolean;
       is_doing: boolean;
       is_done: boolean;
+      is_cancelled: boolean;
     }>
   )
     .map(row => ({
@@ -660,6 +675,7 @@ function remapVisitsByStatusId(
         is_todo: meta.category === "todo",
         is_doing: meta.category === "doing",
         is_done: meta.category === "done",
+        is_cancelled: meta.category === "cancelled",
       },
     };
   });
@@ -669,7 +685,9 @@ function categoryBucketId(row: {
   is_todo: boolean;
   is_doing: boolean;
   is_done: boolean;
+  is_cancelled?: boolean;
 }): string {
+  if (row.is_cancelled) return TIS_CATEGORY_STATUS.cancelled;
   if (row.is_done) return TIS_CATEGORY_STATUS.done;
   if (row.is_doing) return TIS_CATEGORY_STATUS.doing;
   return TIS_CATEGORY_STATUS.todo;

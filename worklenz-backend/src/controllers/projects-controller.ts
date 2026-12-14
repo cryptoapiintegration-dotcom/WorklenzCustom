@@ -311,7 +311,8 @@ export default class ProjectsController extends WorklenzControllerBase {
                                  (SELECT COUNT(*)
                                   FROM tasks
                                   WHERE archived IS FALSE
-                                    AND project_id = projects.id) AS all_tasks_count,
+                                    AND project_id = projects.id
+                                    AND is_cancelled(tasks.status_id, tasks.project_id) IS NOT TRUE) AS all_tasks_count,
                                  (SELECT COUNT(*)
                                   FROM tasks
                                   WHERE archived IS FALSE
@@ -694,7 +695,8 @@ export default class ProjectsController extends WorklenzControllerBase {
                                  (SELECT COUNT(*)
                                   FROM tasks
                                   WHERE archived IS FALSE
-                                    AND project_id = projects.id) AS all_tasks_count,
+                                    AND project_id = projects.id
+                                    AND is_cancelled(tasks.status_id, tasks.project_id) IS NOT TRUE) AS all_tasks_count,
                                  (SELECT COUNT(*)
                                   FROM tasks
                                   WHERE archived IS FALSE
@@ -1477,6 +1479,7 @@ export default class ProjectsController extends WorklenzControllerBase {
               FROM tasks
               WHERE archived IS FALSE
                 AND project_id = $1
+                AND is_cancelled(tasks.status_id, tasks.project_id) IS NOT TRUE
                 AND CASE
                       WHEN ($2 IS TRUE) THEN project_id IS NOT NULL
                       ELSE archived IS FALSE END) AS project_task_count,
@@ -1486,6 +1489,7 @@ export default class ProjectsController extends WorklenzControllerBase {
               WHERE CASE
                       WHEN ($2 IS TRUE) THEN t.project_id IS NOT NULL
                       ELSE archived IS FALSE END
+                AND is_cancelled(t.status_id, t.project_id) IS NOT TRUE
                 AND project_member_id = project_members.id) AS task_count,
              (SELECT COUNT(*)
               FROM tasks_assignees
@@ -1510,7 +1514,7 @@ export default class ProjectsController extends WorklenzControllerBase {
                 AND t.status_id NOT IN (SELECT id
                                         FROM task_statuses
                                         WHERE category_id NOT IN
-                                              (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE))) AS overdue_task_count,
+                                              (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE AND is_cancelled IS FALSE))) AS overdue_task_count,
              (SELECT COUNT(*)
               FROM tasks_assignees
                      INNER JOIN tasks t ON tasks_assignees.task_id = t.id
@@ -2054,7 +2058,8 @@ export default class ProjectsController extends WorklenzControllerBase {
                                    (SELECT COUNT(*)
                                     FROM tasks
                                     WHERE archived IS FALSE
-                                      AND project_id = p2.id) AS all_tasks_count,
+                                      AND project_id = p2.id
+                                      AND is_cancelled(tasks.status_id, tasks.project_id) IS NOT TRUE) AS all_tasks_count,
                                    (SELECT COUNT(*)
                                     FROM tasks
                                     WHERE archived IS FALSE

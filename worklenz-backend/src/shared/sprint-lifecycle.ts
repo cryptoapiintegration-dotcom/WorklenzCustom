@@ -235,7 +235,7 @@ async function getCarryOverTaskIds(client: PoolClient, projectId: string, phaseI
   const result = await client.query(
     `WITH RECURSIVE
        sprint_tasks AS (
-         SELECT t.id, t.parent_task_id, cat.is_done
+         SELECT t.id, t.parent_task_id, cat.is_done, cat.is_cancelled
          FROM task_phase tp
          INNER JOIN tasks t ON t.id = tp.task_id AND t.project_id = $1
          LEFT JOIN task_statuses ts ON ts.id = t.status_id
@@ -252,6 +252,7 @@ async function getCarryOverTaskIds(client: PoolClient, projectId: string, phaseI
            AND t.parent_task_id IS NOT NULL
            AND t.archived IS FALSE
            AND cat.is_done IS NOT TRUE
+           AND cat.is_cancelled IS NOT TRUE
          UNION
          SELECT parent.parent_task_id
          FROM tasks parent
@@ -261,7 +262,7 @@ async function getCarryOverTaskIds(client: PoolClient, projectId: string, phaseI
        carry AS (
          SELECT st.id
          FROM sprint_tasks st
-         WHERE st.is_done IS NOT TRUE
+         WHERE (st.is_done IS NOT TRUE AND st.is_cancelled IS NOT TRUE)
             OR st.id IN (SELECT id FROM open_lineage)
          UNION
          SELECT child.id
@@ -336,8 +337,8 @@ export async function completeSprintRecord(
        FROM (
          SELECT COALESCE(SUM(t.story_points) FILTER (WHERE cat.is_done IS TRUE), 0)::FLOAT AS done_points,
                 COUNT(*) FILTER (WHERE cat.is_done IS TRUE)::INT AS done_count,
-                COALESCE(SUM(t.story_points) FILTER (WHERE cat.is_done IS NOT TRUE), 0)::FLOAT AS open_points,
-                COUNT(*) FILTER (WHERE cat.is_done IS NOT TRUE)::INT AS open_count
+                COALESCE(SUM(t.story_points) FILTER (WHERE cat.is_done IS NOT TRUE AND cat.is_cancelled IS NOT TRUE), 0)::FLOAT AS open_points,
+                COUNT(*) FILTER (WHERE cat.is_done IS NOT TRUE AND cat.is_cancelled IS NOT TRUE)::INT AS open_count
          FROM task_phase tp
          INNER JOIN tasks t ON t.id = tp.task_id AND t.archived IS FALSE
          LEFT JOIN task_statuses ts ON ts.id = t.status_id

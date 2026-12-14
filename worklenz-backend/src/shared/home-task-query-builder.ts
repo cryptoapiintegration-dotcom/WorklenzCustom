@@ -170,7 +170,7 @@ export function buildTabClause(tab: string, tzParamIndex: number): string {
     case "Upcoming":
       return `AND ${endDateInTz} > ${todayInTz}`;
     case "Overdue":
-      return `AND t.end_date IS NOT NULL AND ${endDateInTz} < ${todayInTz} AND NOT is_completed(t.status_id, t.project_id)`;
+      return `AND t.end_date IS NOT NULL AND ${endDateInTz} < ${todayInTz} AND NOT is_completed(t.status_id, t.project_id) AND is_cancelled(t.status_id, t.project_id) IS NOT TRUE`;
     case "UpcomingNowOn":
       return `AND ${endDateInTz} >= ${todayInTz}`;
     case "NoDueDate":
