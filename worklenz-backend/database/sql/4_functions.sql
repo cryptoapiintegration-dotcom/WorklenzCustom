@@ -350,16 +350,34 @@ BEGIN
             (SELECT id FROM sys_project_statuses WHERE is_default IS TRUE), (_body ->> 'key')::TEXT)
     RETURNING id INTO _project_id;
 
-    -- Insert task's statuses
-    INSERT INTO task_statuses (name, project_id, team_id, category_id)
-    VALUES ('To do', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE))
+    -- Insert 9 WorklenzCustom default task statuses
+    INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order, color_code, is_closed)
+    VALUES ('Backlog', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE LIMIT 1), 0, '#64748b', FALSE);
+
+    INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order, color_code, is_closed)
+    VALUES ('To Do', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE LIMIT 1), 1, '#3b82f6', FALSE)
     RETURNING id INTO _default_status_id;
 
-    INSERT INTO task_statuses (name, project_id, team_id, category_id)
-    VALUES ('Doing', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE));
+    INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order, color_code, is_closed)
+    VALUES ('In Progress', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 2, '#0ea5e9', FALSE);
 
-    INSERT INTO task_statuses (name, project_id, team_id, category_id)
-    VALUES ('Done', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE));
+    INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order, color_code, is_closed)
+    VALUES ('In Review', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 3, '#8b5cf6', FALSE);
+
+    INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order, color_code, is_closed)
+    VALUES ('QA', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 4, '#f59e0b', FALSE);
+
+    INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order, color_code, is_closed)
+    VALUES ('Blocked', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 5, '#ef4444', FALSE);
+
+    INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order, color_code, is_closed)
+    VALUES ('Done', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE LIMIT 1), 6, '#10b981', FALSE);
+
+    INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order, color_code, is_closed)
+    VALUES ('Closed', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE LIMIT 1), 7, '#059669', TRUE);
+
+    INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order, color_code, is_closed)
+    VALUES ('Cancelled', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_cancelled IS TRUE LIMIT 1), 8, '#6b7280', FALSE);
 
     SELECT id FROM team_members WHERE user_id = _user_id AND team_id = _team_id INTO _team_member_id;
 
@@ -704,12 +722,24 @@ BEGIN
     -- insert statuses
     -- NOTE: status_category_order on the projects table defaults to NULL (system default order).
     -- It is intentionally not set here; projects start with the system default (Doing → To do → Done).
-    INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order)
-    VALUES ('To Do', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE), 0);
-    INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order)
-    VALUES ('Doing', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE), 1);
-    INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order)
-    VALUES ('Done', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE), 2);
+    INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order, color_code, is_closed)
+    VALUES ('Backlog', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE LIMIT 1), 0, '#64748b', FALSE);
+    INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order, color_code, is_closed)
+    VALUES ('To Do', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE LIMIT 1), 1, '#3b82f6', FALSE);
+    INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order, color_code, is_closed)
+    VALUES ('In Progress', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 2, '#0ea5e9', FALSE);
+    INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order, color_code, is_closed)
+    VALUES ('In Review', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 3, '#8b5cf6', FALSE);
+    INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order, color_code, is_closed)
+    VALUES ('QA', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 4, '#f59e0b', FALSE);
+    INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order, color_code, is_closed)
+    VALUES ('Blocked', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 5, '#ef4444', FALSE);
+    INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order, color_code, is_closed)
+    VALUES ('Done', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE LIMIT 1), 6, '#10b981', FALSE);
+    INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order, color_code, is_closed)
+    VALUES ('Closed', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE LIMIT 1), 7, '#059669', TRUE);
+    INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order, color_code, is_closed)
+    VALUES ('Cancelled', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_cancelled IS TRUE LIMIT 1), 8, '#6b7280', FALSE);
 
     -- insert default columns for task list
     PERFORM insert_task_list_columns(_project_id);
@@ -1380,15 +1410,25 @@ $$
 DECLARE
     _status_id    UUID;
     _group_status JSON;
+    _is_closed    BOOLEAN := FALSE;
 BEGIN
+    IF COALESCE((_body ->> 'is_closed')::BOOLEAN, FALSE) IS TRUE THEN
+        SELECT EXISTS(
+            SELECT 1
+            FROM sys_task_status_categories
+            WHERE id = (_body ->> 'category_id')::UUID
+              AND is_done IS TRUE
+        ) INTO _is_closed;
+    END IF;
 
-    INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order)
+    INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order, is_closed)
     VALUES (TRIM((_body ->> 'name')::TEXT),
             (_body ->> 'project_id')::UUID,
             _team_id,
             (_body ->> 'category_id')::UUID,
             COALESCE((SELECT MAX(sort_order) + 1 FROM task_statuses WHERE project_id = (_body ->> 'project_id')::UUID),
-                     0))
+                     0),
+            _is_closed)
     RETURNING id INTO _status_id;
 
     SELECT ARRAY_TO_JSON(ARRAY_AGG(ROW_TO_JSON(rec)))
@@ -1398,6 +1438,7 @@ BEGIN
                  team_id,
                  category_id,
                  sort_order,
+                 is_closed,
                  (SELECT color_code
                   FROM sys_task_status_categories
                   WHERE id =
@@ -2824,7 +2865,14 @@ BEGIN
                     AND CASE
                             WHEN (_archived IS TRUE) THEN project_id IS NOT NULL
                             ELSE archived IS FALSE END
-                    AND is_completed(status_id, project_id) IS FALSE) AS todo_tasks_count,
+                    AND status_id NOT IN (SELECT id
+                                          FROM task_statuses
+                                          WHERE project_id = _project_id
+                                            AND category_id IN
+                                                (SELECT id
+                                                 FROM sys_task_status_categories
+                                                 WHERE sys_task_status_categories.is_done IS TRUE
+                                                    OR sys_task_status_categories.is_cancelled IS TRUE))) AS todo_tasks_count,
                  (SELECT color_code
                   FROM sys_task_status_categories
                   WHERE sys_task_status_categories.is_todo IS TRUE) AS todo_tasks_color_code,
@@ -2841,7 +2889,8 @@ BEGIN
                                         AND category_id IN
                                             (SELECT id
                                              FROM sys_task_status_categories
-                                             WHERE sys_task_status_categories.is_done IS FALSE))) AS overdue_count,
+                                             WHERE sys_task_status_categories.is_done IS FALSE
+                                               AND sys_task_status_categories.is_cancelled IS FALSE))) AS overdue_count,
                  (SELECT SUM(total_minutes)
                   FROM tasks
                   WHERE project_id = _project_id
@@ -4747,9 +4796,14 @@ BEGIN
     INTO _schedule_id;
 
     SELECT COALESCE(ROW_TO_JSON(r), '{}'::JSON)
-    FROM (SELECT is_done, is_doing, is_todo
-          FROM sys_task_status_categories
-          WHERE id = (SELECT category_id FROM task_statuses WHERE id = _status_id)) r
+    FROM (SELECT stsc.is_done,
+                 stsc.is_doing,
+                 stsc.is_todo,
+                 stsc.is_cancelled,
+                 COALESCE(ts.is_closed, FALSE) AS is_closed
+          FROM task_statuses ts
+          INNER JOIN sys_task_status_categories stsc ON stsc.id = ts.category_id
+          WHERE ts.id = _status_id) r
     INTO _status_category;
 
     RETURN JSON_BUILD_OBJECT(
@@ -5388,6 +5442,20 @@ BEGIN
 END
 $$;
 
+CREATE OR REPLACE FUNCTION is_cancelled(_status_id uuid, _project_id uuid) RETURNS boolean
+    LANGUAGE plpgsql
+AS
+$$
+DECLARE
+BEGIN
+    RETURN (SELECT _status_id IN (SELECT id
+                                  FROM task_statuses
+                                  WHERE project_id = _project_id
+                                    AND category_id =
+                                        (SELECT id FROM sys_task_status_categories WHERE is_cancelled IS TRUE LIMIT 1)));
+END
+$$;
+
 CREATE OR REPLACE FUNCTION is_completed(_status_id uuid, _project_id uuid) RETURNS boolean
     LANGUAGE plpgsql
 AS
@@ -5448,7 +5516,8 @@ BEGIN
                   FROM tasks
                   WHERE id = _task_id
                     AND end_date < CURRENT_TIMESTAMP
-                    AND is_completed(tasks.status_id, tasks.project_id) IS FALSE);
+                    AND is_completed(tasks.status_id, tasks.project_id) IS FALSE
+                    AND is_cancelled(tasks.status_id, tasks.project_id) IS FALSE);
 END
 $$;
 
@@ -5522,24 +5591,27 @@ DECLARE
     _status_id            UUID;
     _project_id           UUID;
     _category_id          UUID;
+    _is_cancelled         BOOLEAN := FALSE;
     _replacing_status_id  UUID;
+    _has_tasks            BOOLEAN := FALSE;
 BEGIN
     _status_id = (_body ->> 'id')::UUID;
     _project_id = (_body ->> 'project_id')::UUID;
 
-    SELECT category_id
-    FROM task_statuses
-    WHERE id = _status_id
-      AND project_id = _project_id
-    INTO _category_id;
+    SELECT ts.category_id, COALESCE(stsc.is_cancelled, FALSE)
+    FROM task_statuses ts
+    INNER JOIN sys_task_status_categories stsc ON stsc.id = ts.category_id
+    WHERE ts.id = _status_id
+      AND ts.project_id = _project_id
+    INTO _category_id, _is_cancelled;
 
     IF _category_id IS NULL
     THEN
         RAISE 'ERROR_STATUS_NOT_FOUND';
     END IF;
 
-    -- Keep at least one status under each category
-    IF ((SELECT COUNT(*)
+    -- Keep at least one status under each non-Cancelled category (Cancelled allows 0+)
+    IF NOT _is_cancelled AND ((SELECT COUNT(*)
          FROM task_statuses
          WHERE category_id = _category_id
            AND project_id = _project_id) < 2)
@@ -5547,15 +5619,15 @@ BEGIN
         RAISE 'ERROR_ONE_SHOULD_EXISTS';
     END IF;
 
-    -- Prefer an explicit replacement, but only if it stays in the same category
+    -- Prefer an explicit replacement, keeping same category for non-Cancelled
     IF (is_null_or_empty(_body ->> 'replacing_status') IS FALSE)
     THEN
         SELECT id
         FROM task_statuses
         WHERE id = (_body ->> 'replacing_status')::UUID
           AND project_id = _project_id
-          AND category_id = _category_id
           AND id <> _status_id
+          AND (_is_cancelled OR category_id = _category_id)
         INTO _replacing_status_id;
     END IF;
 
@@ -5572,16 +5644,25 @@ BEGIN
         INTO _replacing_status_id;
     END IF;
 
-    IF _replacing_status_id IS NULL
+    SELECT EXISTS(
+        SELECT 1
+        FROM tasks
+        WHERE project_id = _project_id
+          AND status_id = _status_id
+    ) INTO _has_tasks;
+
+    IF _replacing_status_id IS NULL AND (NOT _is_cancelled OR _has_tasks)
     THEN
         RAISE 'ERROR_ONE_SHOULD_EXISTS';
     END IF;
 
-    -- Move tasks to the same-category replacement before deleting the status
-    UPDATE tasks
-    SET status_id = _replacing_status_id
-    WHERE project_id = _project_id
-      AND status_id = _status_id;
+    IF _replacing_status_id IS NOT NULL
+    THEN
+        UPDATE tasks
+        SET status_id = _replacing_status_id
+        WHERE project_id = _project_id
+          AND status_id = _status_id;
+    END IF;
 
     DELETE FROM task_statuses WHERE id = _status_id AND project_id = _project_id;
 END
@@ -6836,7 +6917,8 @@ BEGIN
                   FROM tasks
                   WHERE id = _task_id
                     AND end_date < _end_date
-                    AND is_completed(tasks.status_id, tasks.project_id) IS FALSE);
+                    AND is_completed(tasks.status_id, tasks.project_id) IS FALSE
+                    AND is_cancelled(tasks.status_id, tasks.project_id) IS FALSE);
 END
 $$;
 
@@ -6991,7 +7073,7 @@ BEGIN
               FROM task_statuses ts
               WHERE t.project_id = ts.project_id
                 AND ts.category_id IN (
-                    SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE
+                    SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE OR is_cancelled IS TRUE
                 )
           )
     ) INTO can_continue;
@@ -7012,7 +7094,7 @@ BEGIN
               FROM task_statuses ts
               WHERE dep_task.project_id = ts.project_id
                 AND ts.category_id IN (
-                    SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE
+                    SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE OR is_cancelled IS TRUE
                 )
           )
     ) INTO can_continue;

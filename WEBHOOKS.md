@@ -83,6 +83,7 @@ All webhook events share a standardized JSON envelope (`IWebhookPayload`):
 - `event_id`: UUID for receiver idempotency / deduplication.
 - `actor`: Identifies the user/member who triggered the change (`null` for system actions). External connectors such as Emplair use `actor.user_id` to ignore echo events caused by their own service account.
 - `changes`: Optional map of `{ field: { old, new } }` for update/status/assignment mutations.
+- For `task.status_changed`, `data` preserves backward-compatible status fields (`task_id`, `project_id`, `status_id`) and additively includes `status_name`, `is_todo`, `is_doing`, `is_done`, `is_cancelled`, `is_closed`, and `status_category` (`{ is_todo, is_doing, is_done, is_cancelled, is_closed }`).
 
 ## Event Catalog
 

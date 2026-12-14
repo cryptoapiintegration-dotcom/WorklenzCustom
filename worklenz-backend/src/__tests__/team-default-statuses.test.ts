@@ -82,23 +82,26 @@ describe('TeamDefaultStatusesController & helpers', () => {
   });
 
   describe('SYSTEM_DEFAULT_STATUSES & lazy seeding', () => {
-    it('defines 7 unique deterministic UUIDs with expected names, colors, and sort_order 0..6', () => {
-      expect(SYSTEM_DEFAULT_STATUSES).toHaveLength(7);
+    it('defines 9 unique deterministic UUIDs with expected names, colors, is_closed, and sort_order 0..8', () => {
+      expect(SYSTEM_DEFAULT_STATUSES).toHaveLength(9);
       const ids = new Set(SYSTEM_DEFAULT_STATUSES.map(s => s.id));
-      expect(ids.size).toBe(7);
+      expect(ids.size).toBe(9);
       expect(SYSTEM_DEFAULT_STATUSES.map(s => ({
         name: s.name,
         categoryFlag: s.categoryFlag,
         color_code: s.color_code,
         sort_order: s.sort_order,
+        is_closed: s.is_closed,
       }))).toEqual([
-        { name: 'Backlog', categoryFlag: 'todo', color_code: '#64748b', sort_order: 0 },
-        { name: 'To Do', categoryFlag: 'todo', color_code: '#3b82f6', sort_order: 1 },
-        { name: 'In Progress', categoryFlag: 'doing', color_code: '#0ea5e9', sort_order: 2 },
-        { name: 'In Review', categoryFlag: 'doing', color_code: '#8b5cf6', sort_order: 3 },
-        { name: 'QA', categoryFlag: 'doing', color_code: '#f59e0b', sort_order: 4 },
-        { name: 'Blocked', categoryFlag: 'doing', color_code: '#ef4444', sort_order: 5 },
-        { name: 'Done', categoryFlag: 'done', color_code: '#10b981', sort_order: 6 },
+        { name: 'Backlog', categoryFlag: 'todo', color_code: '#64748b', sort_order: 0, is_closed: false },
+        { name: 'To Do', categoryFlag: 'todo', color_code: '#3b82f6', sort_order: 1, is_closed: false },
+        { name: 'In Progress', categoryFlag: 'doing', color_code: '#0ea5e9', sort_order: 2, is_closed: false },
+        { name: 'In Review', categoryFlag: 'doing', color_code: '#8b5cf6', sort_order: 3, is_closed: false },
+        { name: 'QA', categoryFlag: 'doing', color_code: '#f59e0b', sort_order: 4, is_closed: false },
+        { name: 'Blocked', categoryFlag: 'doing', color_code: '#ef4444', sort_order: 5, is_closed: false },
+        { name: 'Done', categoryFlag: 'done', color_code: '#10b981', sort_order: 6, is_closed: false },
+        { name: 'Closed', categoryFlag: 'done', color_code: '#059669', sort_order: 7, is_closed: true },
+        { name: 'Cancelled', categoryFlag: 'cancelled', color_code: '#6b7280', sort_order: 8, is_closed: false },
       ]);
     });
 
@@ -438,7 +441,7 @@ describe('TeamDefaultStatusesController & helpers', () => {
 
       expect(mockClient.query).toHaveBeenCalledWith(
         expect.stringContaining('WITH updated AS'),
-        [STATUS_ID, TEAM_ID, CAT_DOING]
+        [STATUS_ID, TEAM_ID, CAT_DOING, null]
       );
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.send).toHaveBeenCalledWith(expect.objectContaining({ done: true, body: updated }));

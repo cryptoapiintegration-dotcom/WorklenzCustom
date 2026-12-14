@@ -356,7 +356,7 @@ export async function autoAdvanceToNextPhase(
         color_code_dark: statusRow?.color_code_dark ?? "",
         completed_deps: true,
         phase_auto_advanced: true,
-        statusCategory: { is_todo: true, is_doing: false, is_done: false },
+        statusCategory: { is_todo: true, is_doing: false, is_done: false, is_cancelled: false, is_closed: false },
         completed_at: null,
       };
       socket.emit(SocketEvents.TASK_STATUS_CHANGE.toString(), statusChangePayload);

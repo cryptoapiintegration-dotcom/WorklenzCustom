@@ -170,14 +170,28 @@ describe('validateCategoryOrder', () => {
   it('rejects an array with 2 elements (too few)', async () => {
     const result = await validateCategoryOrder([DOING_ID, TODO_ID]);
     expect(result.valid).toBe(false);
-    expect(result.error).toMatch(/exactly 3/i);
+    expect(result.error).toMatch(/3 or 4/i);
     expect(mockDb.query).not.toHaveBeenCalled();
   });
 
-  it('rejects an array with 4 elements (too many)', async () => {
-    const result = await validateCategoryOrder([DOING_ID, TODO_ID, DONE_ID, UNKNOWN_ID]);
+  it('accepts a valid 4-element UUID array when all 4 exist in DB', async () => {
+    const CANCELLED_ID = '44444444-4444-4444-4444-444444444444';
+    const order = [DOING_ID, TODO_ID, DONE_ID, CANCELLED_ID];
+    mockDb.query.mockResolvedValueOnce({
+      rows: [{ id: DOING_ID }, { id: TODO_ID }, { id: DONE_ID }, { id: CANCELLED_ID }],
+      rowCount: 4,
+      command: 'SELECT',
+      oid: 0,
+      fields: [],
+    } as any);
+    const result = await validateCategoryOrder(order);
+    expect(result).toEqual({ valid: true });
+  });
+
+  it('rejects an array with 5 elements (too many)', async () => {
+    const result = await validateCategoryOrder([DOING_ID, TODO_ID, DONE_ID, UNKNOWN_ID, '55555555-5555-5555-5555-555555555555']);
     expect(result.valid).toBe(false);
-    expect(result.error).toMatch(/exactly 3/i);
+    expect(result.error).toMatch(/3 or 4/i);
     expect(mockDb.query).not.toHaveBeenCalled();
   });
 

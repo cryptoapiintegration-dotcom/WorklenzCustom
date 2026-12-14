@@ -115,7 +115,7 @@ export function buildTaskFilterClauses(
   }
 
   if (query.overdue_only === "true") {
-    clauses.push(`t.end_date IS NOT NULL AND (t.end_date AT TIME ZONE $${tzParamIndex})::DATE < (NOW() AT TIME ZONE $${tzParamIndex})::DATE AND NOT is_completed(t.status_id, t.project_id)`);
+    clauses.push(`t.end_date IS NOT NULL AND (t.end_date AT TIME ZONE $${tzParamIndex})::DATE < (NOW() AT TIME ZONE $${tzParamIndex})::DATE AND NOT is_completed(t.status_id, t.project_id) AND NOT is_cancelled(t.status_id, t.project_id)`);
   }
   if (query.no_due_only === "true") {
     clauses.push(`t.end_date IS NULL`);

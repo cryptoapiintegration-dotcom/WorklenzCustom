@@ -158,8 +158,8 @@ export async function on_task_status_change(_io: Server, socket: Socket, data?: 
     });
 
     // Auto-advance to next phase AFTER Done is confirmed to client
-    // This ensures phase_auto_advanced To Do reset arrives after Done, not before
-    if (changeResponse.status_category?.is_done) {
+    // Only triggers for non-closed Done statuses (is_done && !is_closed)
+    if (changeResponse.status_category?.is_done && !changeResponse.status_category?.is_closed) {
       await autoAdvanceToNextPhase(_io, socket, body.task_id);
     }
 

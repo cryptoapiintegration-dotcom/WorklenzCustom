@@ -87,7 +87,7 @@ export default class HomePageController extends WorklenzControllerBase {
                                 FROM task_statuses
                                 WHERE category_id NOT IN (SELECT id
                                                           FROM sys_task_status_categories
-                                                          WHERE is_done IS FALSE))
+                                                          WHERE is_done IS FALSE AND is_cancelled IS FALSE))
         AND NOT EXISTS(SELECT project_id
                        FROM archived_projects
                        WHERE project_id = p.id
@@ -175,11 +175,18 @@ export default class HomePageController extends WorklenzControllerBase {
              COALESCE(ts.color_code, stc.color_code_dark, stc.color_code) AS status_color_dark,
              (CASE
                 WHEN stc.id IS NULL THEN '{}'::JSON
-                ELSE JSON_BUILD_OBJECT('is_done', stc.is_done, 'is_doing', stc.is_doing, 'is_todo', stc.is_todo)
+                ELSE JSON_BUILD_OBJECT(
+                  'is_done', stc.is_done,
+                  'is_doing', stc.is_doing,
+                  'is_todo', stc.is_todo,
+                  'is_cancelled', stc.is_cancelled,
+                  'is_closed', COALESCE(ts.is_closed, FALSE)
+                )
               END) AS status_category,
              (t.end_date IS NOT NULL
                AND (t.end_date AT TIME ZONE $${tzParamIndex})::DATE < (NOW() AT TIME ZONE $${tzParamIndex})::DATE
-               AND NOT is_completed(t.status_id, t.project_id)) AS is_overdue,
+               AND NOT is_completed(t.status_id, t.project_id)
+               AND NOT is_cancelled(t.status_id, t.project_id)) AS is_overdue,
              t.priority_id,
              tp.name AS priority_name,
              tp.color_code AS priority_color,
@@ -264,7 +271,7 @@ export default class HomePageController extends WorklenzControllerBase {
                                 FROM task_statuses
                                 WHERE category_id NOT IN (SELECT id
                                                           FROM sys_task_status_categories
-                                                          WHERE is_done IS FALSE))
+                                                          WHERE is_done IS FALSE AND is_cancelled IS FALSE))
         AND NOT EXISTS(SELECT project_id
                        FROM archived_projects
                        WHERE project_id = p.id
@@ -370,7 +377,7 @@ export default class HomePageController extends WorklenzControllerBase {
                               FROM task_statuses
                               WHERE category_id NOT IN (SELECT id
                                                         FROM sys_task_status_categories
-                                                        WHERE is_done IS FALSE))
+                                                        WHERE is_done IS FALSE AND is_cancelled IS FALSE))
       AND NOT EXISTS(SELECT project_id
                      FROM archived_projects
                      WHERE project_id = p.id
@@ -515,7 +522,7 @@ export default class HomePageController extends WorklenzControllerBase {
                                 FROM task_statuses
                                 WHERE category_id NOT IN (SELECT id
                                                           FROM sys_task_status_categories
-                                                          WHERE is_done IS FALSE))
+                                                          WHERE is_done IS FALSE AND is_cancelled IS FALSE))
         AND NOT EXISTS(SELECT project_id
                        FROM archived_projects
                        WHERE project_id = p.id
@@ -950,7 +957,7 @@ export default class HomePageController extends WorklenzControllerBase {
         AND t.status_id NOT IN (
           SELECT id FROM task_statuses
           WHERE category_id NOT IN (
-            SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE
+            SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE AND is_cancelled IS FALSE
           )
         )
         AND NOT EXISTS(

@@ -6,12 +6,14 @@ SELECT (SELECT team_labels.name
        task_labels.label_id
 FROM task_labels;
 
-CREATE OR REPLACE VIEW tasks_with_status_view(task_id, parent_task_id, is_todo, is_doing, is_done) AS
+CREATE OR REPLACE VIEW tasks_with_status_view(task_id, parent_task_id, is_todo, is_doing, is_done, is_cancelled, is_closed) AS
 SELECT tasks.id AS task_id,
        tasks.parent_task_id,
        stsc.is_todo,
        stsc.is_doing,
-       stsc.is_done
+       stsc.is_done,
+       stsc.is_cancelled,
+       ts.is_closed
 FROM tasks
          JOIN task_statuses ts ON tasks.status_id = ts.id
          JOIN sys_task_status_categories stsc ON ts.category_id = stsc.id
