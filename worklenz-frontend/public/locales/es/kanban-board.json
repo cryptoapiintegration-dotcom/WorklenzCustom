@@ -75,5 +75,6 @@
   "cannotDeleteStatusMessage": "No se puede eliminar este estado porque dejaría vacía la categoría '{{categoryName}}'. Cada categoría debe tener al menos un estado.",
   "cannotMoveStatus": "No se puede mover el estado",
   "cannotMoveStatusMessage": "No se puede mover este estado porque dejaría vacía la categoría '{{categoryName}}'. Cada categoría debe tener al menos un estado.",
-  "ok": "OK"
+  "ok": "OK",
+  "checklistProgressTooltip": "Lista de verificación: {{resolved}}/{{total}}"
 }

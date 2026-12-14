@@ -38,6 +38,7 @@ import { isSoftwareProjectType } from '@/lib/project/software-project';
 import { IssueTypeBadge } from '@/components/projects/software/issue-type-badge';
 import { IssueTypePicker } from './IssueTypePicker';
 import { MAX_TASK_LEVELS } from '../constants/hierarchy';
+import { ChecklistProgressBadge } from '@/components/task-drawer/shared/info-tab/checklists/ChecklistProgressBadge';
 
 interface InlineTitleInputProps {
   inputRef: React.RefObject<InputRef | null>;
@@ -429,6 +430,18 @@ export const TitleColumn: React.FC<TitleColumnProps> = memo(
                           style={{ fontSize: 12 }}
                         />
                       </Tooltip>
+                    )}
+
+                    {(task.checklist_items_count ?? 0) > 0 && (
+                      <ChecklistProgressBadge
+                        resolvedCount={task.checklist_resolved_count ?? 0}
+                        totalCount={task.checklist_items_count ?? 0}
+                        tooltip={t('indicators.tooltips.checklist', {
+                          defaultValue: 'Checklist: {{resolved}}/{{total}}',
+                          resolved: task.checklist_resolved_count ?? 0,
+                          total: task.checklist_items_count ?? 0,
+                        })}
+                      />
                     )}
 
                     {task.has_dependencies && (

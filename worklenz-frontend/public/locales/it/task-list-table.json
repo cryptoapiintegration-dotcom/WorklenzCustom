@@ -335,7 +335,8 @@
       "attachments_plural": "{{count}} allegati",
       "subscribers": "L'attività ha iscritti",
       "dependencies": "L'attività ha delle dipendenze",
-      "recurring": "Compito ricorrente"
+      "recurring": "Compito ricorrente",
+      "checklist": "Lista di controllo: {{resolved}}/{{total}}"
     }
   },
   "timer": {

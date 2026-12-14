@@ -46,6 +46,8 @@ export interface IProjectTask {
   comments_count?: number;
   has_subscribers?: boolean;
   attachments_count?: number;
+  checklist_items_count?: number;
+  checklist_resolved_count?: number;
   has_dependencies?: boolean;
   schedule_id?: string;
   status_name?: string;

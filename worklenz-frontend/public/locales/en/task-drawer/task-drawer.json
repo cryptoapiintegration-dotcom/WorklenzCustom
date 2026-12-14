@@ -177,7 +177,44 @@
       "pressCmdEnterToSubmit": "Press Ctrl+Enter (or Cmd+Enter) to submit"
     },
     "searchInputPlaceholder": "Search by name",
-    "pendingInvitation": "Pending Invitation"
+    "pendingInvitation": "Pending Invitation",
+    "checklists": {
+      "title": "Checklists",
+      "empty": "No checklists yet. Break this task into smaller steps.",
+      "confirmDeleteChecklist": "Delete this checklist and all its items?",
+      "actions": {
+        "addChecklist": "Add checklist",
+        "create": "Add",
+        "cancel": "Cancel",
+        "expand": "Expand checklist",
+        "collapse": "Collapse checklist",
+        "renameChecklist": "Rename checklist",
+        "deleteChecklist": "Delete checklist",
+        "delete": "Delete",
+        "retry": "Retry",
+        "dragItem": "Reorder item",
+        "assignMember": "Assign checklist item",
+        "addSubItem": "Add sub-item",
+        "editItem": "Edit item",
+        "deleteItem": "Delete item"
+      },
+      "placeholders": {
+        "checklistName": "Checklist name...",
+        "addItem": "Add an item and press Enter...",
+        "addSubItem": "Add sub-item and press Enter...",
+        "assignee": "Assign"
+      },
+      "errors": {
+        "loadFailed": "Could not load checklists",
+        "createChecklist": "Failed to create checklist",
+        "updateChecklist": "Failed to update checklist",
+        "deleteChecklist": "Failed to delete checklist",
+        "createItem": "Failed to add checklist item",
+        "updateItem": "Failed to update checklist item",
+        "deleteItem": "Failed to delete checklist item",
+        "reorderItems": "Failed to reorder checklist items"
+      }
+    }
   },
   "taskTimeLogTab": {
     "title": "Time Log",

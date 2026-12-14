@@ -241,6 +241,8 @@ export const fetchTasks = createAsyncThunk(
             priorityColor: task.priorityColor || undefined,
             comments_count: task.comments_count || 0,
             attachments_count: task.attachments_count || 0,
+            checklist_items_count: Number(task.checklist_items_count || 0),
+            checklist_resolved_count: Number(task.checklist_resolved_count || 0),
             attachments: task.attachments || [],
             latest_comment_id: task.latest_comment_id || null,
             latest_comment: task.latest_comment || null,
@@ -438,6 +440,8 @@ export const fetchTasksV3 = createAsyncThunk(
           priorityColor: task.priorityColor || undefined,
           comments_count: task.comments_count || 0,
           attachments_count: task.attachments_count || 0,
+          checklist_items_count: Number(task.checklist_items_count || 0),
+          checklist_resolved_count: Number(task.checklist_resolved_count || 0),
           attachments: task.attachments || [],
           latest_comment_id: task.latest_comment_id || null,
           latest_comment: task.latest_comment || null,
@@ -1332,6 +1336,8 @@ const taskManagementSlice = createSlice({
         counts: {
           comments_count?: number;
           attachments_count?: number;
+          checklist_items_count?: number;
+          checklist_resolved_count?: number;
           has_subscribers?: boolean;
           has_dependencies?: boolean;
           schedule_id?: string | null; // Add schedule_id for recurring tasks
@@ -1347,6 +1353,12 @@ const taskManagementSlice = createSlice({
         }
         if (counts.attachments_count !== undefined) {
           task.attachments_count = counts.attachments_count;
+        }
+        if (counts.checklist_items_count !== undefined) {
+          task.checklist_items_count = counts.checklist_items_count;
+        }
+        if (counts.checklist_resolved_count !== undefined) {
+          task.checklist_resolved_count = counts.checklist_resolved_count;
         }
         if (counts.has_subscribers !== undefined) {
           task.has_subscribers = counts.has_subscribers;
@@ -1510,6 +1522,8 @@ const taskManagementSlice = createSlice({
               comments_count: subtask.comments_count || 0,
               has_subscribers: subtask.has_subscribers || false,
               attachments_count: subtask.attachments_count || 0,
+              checklist_items_count: Number(subtask.checklist_items_count || 0),
+              checklist_resolved_count: Number(subtask.checklist_resolved_count || 0),
               attachments: subtask.attachments || [],
               latest_comment_id: subtask.latest_comment_id || null,
               latest_comment: subtask.latest_comment || null,

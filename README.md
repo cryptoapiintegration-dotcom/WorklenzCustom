@@ -49,6 +49,7 @@ This fork extends upstream Worklenz (v3.4.5, commit `c5a6371a`) with the followi
 - **Local Docker build from source** (`docker-compose.local.yml`) with automated CI verification of the setup steps — see [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md).
 - **7 default task statuses out of the box** (`Backlog`, `To Do`, `In Progress`, `In Review`, `QA`, `Blocked`, `Done`) with contrasting light/dark colors across onboarding, new `general`/`software` projects, and workspace default status settings (`Reset` restores the 7 defaults without affecting existing projects).
 - **Outgoing webhooks & Emplair connector auth** — signed (`X-Worklenz-Signature-256` HMAC-SHA256) workspace/project webhook subscriptions with outbox worker, SSRF protection, delivery history, long-lived Service API tokens, and Hallmark-compliant management UI in `Settings -> Integrations -> Webhooks` — see [WEBHOOKS.md](WEBHOOKS.md).
+- **Task checklists with 1-level sub-items & progress badges** — multiple named checklists per task in the Task Drawer (`@dnd-kit` drag-and-drop reordering, inline editing, quick-add on Enter, member assignment, light/dark themes, and 9-locale i18n) with aggregated `resolved/total` progress badges in the Task List and Kanban Board.
 - **Fork CI pipeline in GitHub Actions** (`.github/workflows/fork-ci.yaml`) running tests and linters for `backend`, `frontend`, and `client-portal`.
 
 

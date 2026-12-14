@@ -45,6 +45,7 @@ import { useSocket } from '@/socket/socketContext';
 import { SocketEvents } from '@/shared/socket-events';
 import { isSoftwareProjectType } from '@/lib/project/software-project';
 import TaskDrawerDevelopment from './TaskDrawerDevelopment';
+import { TaskChecklistsSection } from './checklists/TaskChecklistsSection';
 
 interface TaskDrawerInfoTabProps {
   t: TFunction;
@@ -100,7 +101,7 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
   const dragCounterRef = useRef(0);
 
   // Controlled collapse keys so we can auto-expand attachments on drop
-  const defaultCollapseKeys = ['details', 'description', 'subTasks', 'dependencies', 'attachments', 'development', 'comments'];
+  const defaultCollapseKeys = ['details', 'description', 'checklists', 'subTasks', 'dependencies', 'attachments', 'development', 'comments'];
   const [collapseActiveKeys, setCollapseActiveKeys] = useState<string[]>(defaultCollapseKeys);
   const [expandedCustomFieldsByTask, setExpandedCustomFieldsByTask] = useState<Record<string, boolean>>({});
 
@@ -537,6 +538,23 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
       className: 'custom-task-drawer-info-collapse',
     },
     {
+      key: 'checklists',
+      label: (
+        <Typography.Text strong>
+          {t('taskInfoTab.checklists.title', { defaultValue: 'Checklists' })}
+        </Typography.Text>
+      ),
+      children: (
+        <TaskChecklistsSection
+          taskId={selectedTaskId || ''}
+          isReadOnly={Boolean(isGuest) || !canCreateTask}
+          t={t}
+        />
+      ),
+      style: panelStyle,
+      className: 'custom-task-drawer-info-collapse',
+    },
+    {
       key: 'dependencies',
       label: <Typography.Text strong>{t('taskInfoTab.dependencies.title', { defaultValue: 'Dependencies' })}</Typography.Text>,
       children: (
@@ -730,6 +748,7 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
 /** Sections shown in the software issue drawer, in display order. */
 const SOFTWARE_SECTION_ORDER = [
   'description',
+  'checklists',
   'details',
   'customFields',
   'development',

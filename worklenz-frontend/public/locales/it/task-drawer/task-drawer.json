@@ -177,7 +177,44 @@
       "pressCmdEnterToSubmit": "Premi Ctrl+Invio (o Cmd+Invio) per inviare"
     },
     "searchInputPlaceholder": "Cerca per nome",
-    "pendingInvitation": "Invito in sospeso"
+    "pendingInvitation": "Invito in sospeso",
+    "checklists": {
+      "title": "Liste di controllo",
+      "empty": "Nessuna lista di controllo ancora. Suddividi questa attività in passaggi più piccoli.",
+      "confirmDeleteChecklist": "Eliminare questa lista di controllo e tutti i suoi elementi?",
+      "actions": {
+        "addChecklist": "Aggiungi lista di controllo",
+        "create": "Aggiungi",
+        "cancel": "Annulla",
+        "expand": "Espandi lista di controllo",
+        "collapse": "Comprimi lista di controllo",
+        "renameChecklist": "Rinomina lista di controllo",
+        "deleteChecklist": "Elimina lista di controllo",
+        "delete": "Elimina",
+        "retry": "Riprova",
+        "dragItem": "Riordina elemento",
+        "assignMember": "Assegna elemento",
+        "addSubItem": "Aggiungi sotto-elemento",
+        "editItem": "Modifica elemento",
+        "deleteItem": "Elimina elemento"
+      },
+      "placeholders": {
+        "checklistName": "Nome della lista...",
+        "addItem": "Aggiungi un elemento e premi Invio...",
+        "addSubItem": "Aggiungi un sotto-elemento e premi Invio...",
+        "assignee": "Assegna"
+      },
+      "errors": {
+        "loadFailed": "Impossibile caricare le liste di controllo",
+        "createChecklist": "Creazione della lista non riuscita",
+        "updateChecklist": "Aggiornamento della lista non riuscito",
+        "deleteChecklist": "Eliminazione della lista non riuscita",
+        "createItem": "Aggiunta dell'elemento non riuscita",
+        "updateItem": "Aggiornamento dell'elemento non riuscito",
+        "deleteItem": "Eliminazione dell'elemento non riuscita",
+        "reorderItems": "Riordinamento degli elementi non riuscito"
+      }
+    }
   },
   "taskTimeLogTab": {
     "title": "Registro del tempo",

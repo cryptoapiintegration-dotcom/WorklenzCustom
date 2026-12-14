@@ -177,7 +177,44 @@
       "pressCmdEnterToSubmit": "Drücken Sie Strg+Eingabe (oder Cmd+Eingabe) zum Absenden"
     },
     "searchInputPlaceholder": "Nach Name suchen",
-    "pendingInvitation": "Ausstehende Einladung"
+    "pendingInvitation": "Ausstehende Einladung",
+    "checklists": {
+      "title": "Checklisten",
+      "empty": "Noch keine Checklisten. Teilen Sie diese Aufgabe in kleinere Schritte auf.",
+      "confirmDeleteChecklist": "Diese Checkliste und alle ihre Einträge löschen?",
+      "actions": {
+        "addChecklist": "Checkliste hinzufügen",
+        "create": "Hinzufügen",
+        "cancel": "Abbrechen",
+        "expand": "Checkliste ausklappen",
+        "collapse": "Checkliste einklappen",
+        "renameChecklist": "Checkliste umbenennen",
+        "deleteChecklist": "Checkliste löschen",
+        "delete": "Löschen",
+        "retry": "Erneut versuchen",
+        "dragItem": "Eintrag neu anordnen",
+        "assignMember": "Checklisteneintrag zuweisen",
+        "addSubItem": "Unterpunkt hinzufügen",
+        "editItem": "Eintrag bearbeiten",
+        "deleteItem": "Eintrag löschen"
+      },
+      "placeholders": {
+        "checklistName": "Name der Checkliste...",
+        "addItem": "Eintrag hinzufügen und Enter drücken...",
+        "addSubItem": "Unterpunkt hinzufügen und Enter drücken...",
+        "assignee": "Zuweisen"
+      },
+      "errors": {
+        "loadFailed": "Checklisten konnten nicht geladen werden",
+        "createChecklist": "Checkliste konnte nicht erstellt werden",
+        "updateChecklist": "Checkliste konnte nicht aktualisiert werden",
+        "deleteChecklist": "Checkliste konnte nicht gelöscht werden",
+        "createItem": "Checklisteneintrag konnte nicht hinzugefügt werden",
+        "updateItem": "Checklisteneintrag konnte nicht aktualisiert werden",
+        "deleteItem": "Checklisteneintrag konnte nicht gelöscht werden",
+        "reorderItems": "Checklisteneinträge konnten nicht neu sortiert werden"
+      }
+    }
   },
   "taskTimeLogTab": {
     "title": "Zeitprotokoll",

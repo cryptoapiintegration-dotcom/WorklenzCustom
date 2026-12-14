@@ -335,7 +335,8 @@
       "attachments_plural": "{{count}} bashkëngjitje",
       "subscribers": "Detyra ka pajtues",
       "dependencies": "Detyra ka varësi",
-      "recurring": "Detyrë përsëritëse"
+      "recurring": "Detyrë përsëritëse",
+      "checklist": "Lista e kontrollit: {{resolved}}/{{total}}"
     }
   },
   "timer": {

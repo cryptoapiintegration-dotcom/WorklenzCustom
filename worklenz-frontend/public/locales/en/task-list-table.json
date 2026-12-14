@@ -332,7 +332,8 @@
       "attachments_plural": "{{count}} attachments",
       "subscribers": "Task has subscribers",
       "dependencies": "Task has dependencies",
-      "recurring": "Recurring task"
+      "recurring": "Recurring task",
+      "checklist": "Checklist: {{resolved}}/{{total}}"
     }
   },
   "timer": {

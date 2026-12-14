@@ -335,7 +335,8 @@
       "attachments_plural": "{{count}} anexos",
       "subscribers": "A tarefa tem assinantes",
       "dependencies": "A tarefa tem dependências",
-      "recurring": "Tarefa recorrente"
+      "recurring": "Tarefa recorrente",
+      "checklist": "Lista de verificação: {{resolved}}/{{total}}"
     }
   },
   "timer": {

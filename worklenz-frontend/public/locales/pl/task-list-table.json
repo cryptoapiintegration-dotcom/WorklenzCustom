@@ -335,7 +335,8 @@
       "attachments_plural": "{{count}} załączniki",
       "subscribers": "Zadanie ma subskrybentów",
       "dependencies": "Zadanie ma zależności",
-      "recurring": "Zadanie powtarzające się"
+      "recurring": "Zadanie powtarzające się",
+      "checklist": "Lista kontrolna: {{resolved}}/{{total}}"
     }
   },
   "timer": {

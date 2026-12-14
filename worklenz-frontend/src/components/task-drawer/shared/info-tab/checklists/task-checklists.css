@@ -1,0 +1,47 @@
+/* Hallmark · shape: component · genre: modern-minimal · theme: Worklenz DESIGN.md · states: 4 · contrast: pass · v2.0.0 */
+/* Critique: locked DESIGN.md system overrides theme deal; component scope uses Ant Design theme tokens and vertical-axis sortable rows to prevent 320px horizontal overflow. */
+/* Waived: none */
+
+:root {
+  --wl-checklist-focus-color: #1890ff;
+}
+
+.wl-checklist-focusable:focus-visible {
+  outline: 2px solid var(--wl-checklist-focus-color, currentColor);
+  outline-offset: 2px;
+}
+
+.wl-checklist-focusable:active {
+  transform: scale(0.98);
+}
+
+.wl-checklist-focusable:disabled,
+.wl-checklist-focusable[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.wl-checklist-row-actions {
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.wl-checklist-row:hover .wl-checklist-row-actions,
+.wl-checklist-row:focus-within .wl-checklist-row-actions {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .wl-checklist-row-actions {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-checklist-row-actions,
+  .wl-checklist-chevron,
+  .wl-checklist-focusable:active {
+    transition: none;
+    transform: none;
+  }
+}

@@ -75,5 +75,6 @@
   "cannotDeleteStatusMessage": "Impossible de supprimer ce statut car cela laisserait la catégorie '{{categoryName}}' vide. Chaque catégorie doit avoir au moins un statut.",
   "cannotMoveStatus": "Impossible de déplacer le statut",
   "cannotMoveStatusMessage": "Impossible de déplacer ce statut car cela laisserait la catégorie '{{categoryName}}' vide. Chaque catégorie doit avoir au moins un statut.",
-  "ok": "OK"
+  "ok": "OK",
+  "checklistProgressTooltip": "Liste de contrôle : {{resolved}}/{{total}}"
 }

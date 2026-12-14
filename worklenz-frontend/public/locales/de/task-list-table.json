@@ -335,7 +335,8 @@
       "attachments_plural": "{{count}} Anhänge",
       "subscribers": "Aufgabe hat Abonnenten",
       "dependencies": "Aufgabe hat Abhängigkeiten",
-      "recurring": "Wiederkehrende Aufgabe"
+      "recurring": "Wiederkehrende Aufgabe",
+      "checklist": "Checkliste: {{resolved}}/{{total}}"
     }
   },
   "timer": {
