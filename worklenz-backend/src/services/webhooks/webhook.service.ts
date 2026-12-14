@@ -216,7 +216,10 @@ export class WebhookService {
   }
 
   public static async createWebhook(input: ICreateWebhookInput): Promise<IWebhookCreatedDto> {
-    const trimmedName = (input.name ?? "").trim();
+    if (typeof input.name !== "string") {
+      throw createHttpError(400, "Webhook name is required and must be a string");
+    }
+    const trimmedName = input.name.trim();
     if (!trimmedName || trimmedName.length > 255) {
       throw createHttpError(400, "Webhook name is required and must be at most 255 characters");
     }
@@ -224,11 +227,19 @@ export class WebhookService {
     const target = validateWebhookUrl(input.url);
     const events = normalizeWebhookEvents(input.events);
 
+    if (input.isActive !== undefined && typeof input.isActive !== "boolean") {
+      throw createHttpError(400, "is_active must be a boolean");
+    }
+
+    if (input.secret !== undefined && input.secret !== null && typeof input.secret !== "string") {
+      throw createHttpError(400, "Webhook secret must be a string");
+    }
+
     if (input.projectId) {
       await assertProjectBelongsToTeam(input.projectId, input.teamId);
     }
 
-    const plainSecret = input.secret && input.secret.trim().length > 0
+    const plainSecret = typeof input.secret === "string" && input.secret.trim().length > 0
       ? input.secret.trim()
       : EncryptionService.generateToken(32);
     const secretEncrypted = EncryptionService.encrypt(plainSecret);
@@ -277,6 +288,20 @@ export class WebhookService {
   }
 
   public static async updateWebhook(input: IUpdateWebhookInput): Promise<IWebhookDto | null> {
+    if (input.name !== undefined && typeof input.name !== "string") {
+      throw createHttpError(400, "Webhook name must be a string");
+    }
+    if (input.isActive !== undefined && typeof input.isActive !== "boolean") {
+      throw createHttpError(400, "is_active must be a boolean");
+    }
+
+    const validatedUrl = input.url !== undefined
+      ? validateWebhookUrl(input.url).normalizedUrl
+      : undefined;
+    const validatedEvents = input.events !== undefined
+      ? normalizeWebhookEvents(input.events)
+      : undefined;
+
     const existing = await this.getWebhookById(input.teamId, input.webhookId);
     if (!existing) {
       return null;
@@ -287,20 +312,15 @@ export class WebhookService {
       throw createHttpError(400, "Webhook name is required and must be at most 255 characters");
     }
 
-    const nextUrl = input.url !== undefined
-      ? validateWebhookUrl(input.url).normalizedUrl
-      : existing.url;
-
-    const nextEvents = input.events !== undefined
-      ? normalizeWebhookEvents(input.events)
-      : existing.events;
+    const nextUrl = validatedUrl ?? existing.url;
+    const nextEvents = validatedEvents ?? existing.events;
 
     const nextProjectId = input.projectId !== undefined ? input.projectId : existing.project_id;
     if (nextProjectId) {
       await assertProjectBelongsToTeam(nextProjectId, input.teamId);
     }
 
-    const nextIsActive = input.isActive !== undefined ? Boolean(input.isActive) : existing.is_active;
+    const nextIsActive = input.isActive !== undefined ? input.isActive : existing.is_active;
 
     const result = await db.query(
       `UPDATE webhooks

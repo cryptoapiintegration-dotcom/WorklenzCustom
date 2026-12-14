@@ -121,6 +121,37 @@ describe("WebhooksController CRUD, ping and deliveries", () => {
     expect(res.body.done).toBe(false);
   });
 
+  it("returns 400 on non-string name/url/secret or non-boolean is_active in create and update", async () => {
+    for (const badBody of [
+      { name: 123, url: "https://hooks.example.com/ok", events: [WEBHOOK_EVENTS.TASK_CREATED] },
+      { name: "Hook", url: { href: "https://hooks.example.com/ok" }, events: [WEBHOOK_EVENTS.TASK_CREATED] },
+      { name: "Hook", url: "https://hooks.example.com/ok", events: [WEBHOOK_EVENTS.TASK_CREATED], secret: 12345 },
+      { name: "Hook", url: "https://hooks.example.com/ok", events: [WEBHOOK_EVENTS.TASK_CREATED], is_active: "false" },
+    ]) {
+      const req = { user: baseUser, body: badBody } as unknown as IWorkLenzRequest;
+      const res = createMockRes();
+      await WebhooksController.create(req, res);
+      expect(res.statusCode).toBe(400);
+      expect(res.body.done).toBe(false);
+    }
+
+    for (const badUpdate of [
+      { name: 123 },
+      { url: ["https://hooks.example.com/ok"] },
+      { is_active: "false" },
+    ]) {
+      const req = {
+        user: baseUser,
+        params: { id: "55555555-5555-4555-8555-555555555555" },
+        body: badUpdate,
+      } as unknown as IWorkLenzRequest;
+      const res = createMockRes();
+      await WebhooksController.update(req, res);
+      expect(res.statusCode).toBe(400);
+      expect(res.body.done).toBe(false);
+    }
+  });
+
   it("rotates secret and sends ping", async () => {
     jest.spyOn(WebhookService, "rotateSecret").mockResolvedValue({
       id: "55555555-5555-4555-8555-555555555555",

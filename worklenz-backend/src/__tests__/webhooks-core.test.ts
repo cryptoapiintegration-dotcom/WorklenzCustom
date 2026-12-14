@@ -91,6 +91,10 @@ describe("Webhook URL SSRF validation", () => {
     expect(() => validateWebhookUrl("ftp://127.0.0.1/hook")).toThrow();
     expect(() => validateWebhookUrl("http://user:pass@127.0.0.1/hook")).toThrow();
   });
+
+  it.each([123, {}, [], true])("rejects non-string URL input with 400: %p", (badUrl) => {
+    expect(() => validateWebhookUrl(badUrl)).toThrow(/must be a string/i);
+  });
 });
 
 describe("Webhook events normalization & enqueueEvent", () => {

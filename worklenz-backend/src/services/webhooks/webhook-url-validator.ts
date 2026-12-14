@@ -22,10 +22,16 @@ export function isWebhookLocalUrlsAllowed(): boolean {
  * При WEBHOOK_ALLOW_LOCAL_URLS=true разрешает локальные и приватные адреса для локальной среды.
  */
 export function validateWebhookUrl(
-  rawUrl: string | undefined | null,
+  rawUrl: unknown,
   allowLocalUrls = isWebhookLocalUrlsAllowed(),
 ): IValidatedWebhookTarget {
-  const trimmed = (rawUrl ?? "").trim();
+  if (rawUrl === undefined || rawUrl === null) {
+    throw createHttpError(400, "Webhook URL is required");
+  }
+  if (typeof rawUrl !== "string") {
+    throw createHttpError(400, "Webhook URL must be a string");
+  }
+  const trimmed = rawUrl.trim();
   if (!trimmed) {
     throw createHttpError(400, "Webhook URL is required");
   }

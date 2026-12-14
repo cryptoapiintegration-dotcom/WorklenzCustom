@@ -38,12 +38,14 @@ DB_PASS=$(openssl rand -hex 16)
 SESS_SEC=$(openssl rand -hex 32)
 COOK_SEC=$(openssl rand -hex 32)
 JWT_SEC=$(openssl rand -hex 32)
+ENC_KEY=$(openssl rand -hex 32)
 S3_SEC=$(openssl rand -hex 24)
 sed \
   -e "s|^DB_PASSWORD=.*|DB_PASSWORD=${DB_PASS}|" \
   -e "s|^SESSION_SECRET=.*|SESSION_SECRET=${SESS_SEC}|" \
   -e "s|^COOKIE_SECRET=.*|COOKIE_SECRET=${COOK_SEC}|" \
   -e "s|^JWT_SECRET=.*|JWT_SECRET=${JWT_SEC}|" \
+  -e "s|^ENCRYPTION_KEY=.*|ENCRYPTION_KEY=${ENC_KEY}|" \
   -e "s|^S3_SECRET_ACCESS_KEY=.*|S3_SECRET_ACCESS_KEY=${S3_SEC}|" \
   .env.example > .env
 ```
