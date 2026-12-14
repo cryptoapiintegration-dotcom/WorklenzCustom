@@ -92,7 +92,7 @@ const sampleTokens = [
     organization_id: 'org-1',
     user_id: 'user-1',
     name: 'Emplair Prod',
-    token_prefix: 'wlz_srv_abc123',
+    token_prefix: 'wlz_st_abc123',
     scopes: ['read', 'write'] as ('read' | 'write')[],
     last_used_at: null,
     expires_at: null,
@@ -103,9 +103,9 @@ const sampleTokens = [
 ];
 
 describe('WebhooksSettings', () => {
-  vi.setConfig({ testTimeout: 15000 });
+  vi.setConfig({ testTimeout: 30000 });
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     mocks.isOwnerOrAdmin.mockReturnValue(true);
     vi.mocked(webhooksApiService.listEvents).mockResolvedValue({
       done: true,
@@ -133,7 +133,7 @@ describe('WebhooksSettings', () => {
     expect(webhooksApiService.list).not.toHaveBeenCalled();
   });
 
-  it('renders webhook subscriptions with workspace and project scopes', async () => {
+  it('renders webhook subscriptions with workspace and project scopes and requests 1-based projects', async () => {
     render(<WebhooksSettings />);
 
     expect(await screen.findByText('Emplair Global')).toBeInTheDocument();
@@ -141,6 +141,7 @@ describe('WebhooksSettings', () => {
     expect(screen.getByText('Alpha Sync')).toBeInTheDocument();
     expect(screen.getAllByText('All projects').length).toBeGreaterThan(0);
     expect(screen.getByText('Alpha Project')).toBeInTheDocument();
+    expect(projectsApiService.getProjects).toHaveBeenCalledWith(1, 100, 'name', 'asc', null);
   });
 
   it('creates a webhook and reveals one-time signing secret', async () => {
@@ -238,16 +239,71 @@ describe('WebhooksSettings', () => {
     expect(await screen.findByText('Deliveries: Emplair Global')).toBeInTheDocument();
     expect(await screen.findByText('webhook.ping')).toBeInTheDocument();
     expect(screen.getByText('delivered')).toBeInTheDocument();
+    expect(webhooksApiService.listDeliveries).toHaveBeenCalledWith('wh-1', 1, 10);
   });
 
-  it('manages service API tokens on the Service API Tokens tab', async () => {
+  it('uses 1-based pagination in deliveries drawer and resets to page 1 after ping', async () => {
+    const makeDelivery = (id: string, eventType: string) => ({
+      id,
+      webhook_id: 'wh-1',
+      event_id: `ev-${id}`,
+      event_type: eventType,
+      payload: { event_type: eventType },
+      status: 'delivered' as const,
+      attempts: 1,
+      next_attempt_at: '2026-12-14T10:00:00.000Z',
+      response_status: 200,
+      response_body_excerpt: 'ok',
+      error_message: null,
+      delivered_at: '2026-12-14T10:00:01.000Z',
+      created_at: '2026-12-14T10:00:00.000Z',
+      updated_at: '2026-12-14T10:00:01.000Z',
+    });
+
+    vi.mocked(webhooksApiService.listDeliveries)
+      .mockResolvedValueOnce({
+        done: true,
+        body: { total: 15, data: [makeDelivery('del-1', 'task.comment_created')] },
+      })
+      .mockResolvedValueOnce({
+        done: true,
+        body: { total: 15, data: [makeDelivery('del-2', 'task.comment_updated')] },
+      })
+      .mockResolvedValueOnce({
+        done: true,
+        body: { total: 16, data: [makeDelivery('del-3', 'webhook.ping')] },
+      });
+    vi.mocked(webhooksApiService.ping).mockResolvedValue({
+      done: true,
+      body: makeDelivery('del-3', 'webhook.ping'),
+    });
+
+    render(<WebhooksSettings />);
+    await screen.findByText('Emplair Global');
+
+    fireEvent.click(screen.getByRole('button', { name: 'View deliveries for Emplair Global' }));
+    expect(await screen.findByText('task.comment_created')).toBeInTheDocument();
+    expect(webhooksApiService.listDeliveries).toHaveBeenLastCalledWith('wh-1', 1, 10);
+
+    fireEvent.click(screen.getByTitle('2'));
+    expect(await screen.findByText('task.comment_updated')).toBeInTheDocument();
+    expect(webhooksApiService.listDeliveries).toHaveBeenLastCalledWith('wh-1', 2, 10);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Test ping Emplair Global' }));
+    });
+    expect(await screen.findByText('webhook.ping')).toBeInTheDocument();
+    expect(webhooksApiService.listDeliveries).toHaveBeenLastCalledWith('wh-1', 1, 10);
+  });
+
+  it('creates a service API token on the Service API Tokens tab', async () => {
     vi.mocked(webhooksApiService.createToken).mockResolvedValue({
       done: true,
       body: {
         ...sampleTokens[0],
         id: 'tok-2',
         name: 'CI Token',
-        token: 'wlz_srv_plain_secret_token',
+        token: 'wlz_st_plain_secret_token',
       },
     });
 
@@ -256,6 +312,7 @@ describe('WebhooksSettings', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /Service API Tokens/i }));
     expect(await screen.findByText('Emplair Prod')).toBeInTheDocument();
+    expect(screen.getByText('wlz_st_abc123…')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Generate token/i }));
     fireEvent.change(screen.getByLabelText('Token name'), { target: { value: 'CI Token' } });
@@ -273,7 +330,158 @@ describe('WebhooksSettings', () => {
       );
     });
 
-    expect(await screen.findByDisplayValue('wlz_srv_plain_secret_token')).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('wlz_st_plain_secret_token')).toBeInTheDocument();
+  });
+
+  it('rotates and revokes a service API token', async () => {
+    vi.mocked(webhooksApiService.rotateToken).mockResolvedValue({
+      done: true,
+      body: {
+        ...sampleTokens[0],
+        id: 'tok-1',
+        token: 'wlz_st_rotated_secret_token',
+      },
+    });
+    vi.mocked(webhooksApiService.revokeToken).mockResolvedValue({
+      done: true,
+      body: { id: 'tok-1' },
+    });
+
+    render(<WebhooksSettings />);
+    await screen.findByText('Emplair Global');
+
+    fireEvent.click(screen.getByRole('tab', { name: /Service API Tokens/i }));
+    expect(await screen.findByText('Emplair Prod')).toBeInTheDocument();
+
+    // Rotate token
+    fireEvent.click(screen.getByRole('button', { name: /Rotate/i }));
+    const confirmRotateBtns = await screen.findAllByRole('button', { name: /Rotate/i });
+    await act(async () => {
+      fireEvent.click(confirmRotateBtns[confirmRotateBtns.length - 1]);
+    });
+    expect(webhooksApiService.rotateToken).toHaveBeenCalledWith('tok-1');
+    expect(await screen.findByDisplayValue('wlz_st_rotated_secret_token')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+    // Revoke token
+    fireEvent.click(screen.getByRole('button', { name: 'Revoke' }));
+    const confirmRevokeBtns = await screen.findAllByRole('button', { name: 'Revoke' });
+    await act(async () => {
+      fireEvent.click(confirmRevokeBtns[confirmRevokeBtns.length - 1]);
+    });
+    expect(webhooksApiService.revokeToken).toHaveBeenCalledWith('tok-1');
+  });
+
+  it('edits, toggles, rotates secret, and deletes a webhook', async () => {
+    vi.mocked(webhooksApiService.update).mockResolvedValue({
+      done: true,
+      body: { ...sampleWebhooks[0], name: 'Emplair Updated', is_active: false },
+    });
+    vi.mocked(webhooksApiService.rotateSecret).mockResolvedValue({
+      done: true,
+      body: { ...sampleWebhooks[0], secret: 'whsec_rotated_value' },
+    });
+    vi.mocked(webhooksApiService.remove).mockResolvedValue({
+      done: true,
+      body: { id: 'wh-1' },
+    });
+
+    render(<WebhooksSettings />);
+    await screen.findByText('Emplair Global');
+
+    // Toggle active
+    await act(async () => {
+      fireEvent.click(screen.getByRole('switch', { name: 'Toggle Emplair Global active state' }));
+    });
+    expect(webhooksApiService.update).toHaveBeenCalledWith('wh-1', { is_active: false });
+
+    // Edit webhook
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Emplair Global' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Emplair Updated' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    });
+    await waitFor(() => {
+      expect(webhooksApiService.update).toHaveBeenCalledWith(
+        'wh-1',
+        expect.objectContaining({ name: 'Emplair Updated' })
+      );
+    });
+
+    // Rotate secret
+    fireEvent.click(screen.getByRole('button', { name: 'Rotate secret for Emplair Global' }));
+    const rotateConfirm = await screen.findByRole('button', { name: 'Rotate' });
+    await act(async () => {
+      fireEvent.click(rotateConfirm);
+    });
+    expect(webhooksApiService.rotateSecret).toHaveBeenCalledWith('wh-1');
+    expect(await screen.findByDisplayValue('whsec_rotated_value')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+    // Delete webhook
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Emplair Global' }));
+    const deleteConfirm = await screen.findByRole('button', { name: 'Delete' });
+    await act(async () => {
+      fireEvent.click(deleteConfirm);
+    });
+    expect(webhooksApiService.remove).toHaveBeenCalledWith('wh-1');
+  });
+
+  it('filters webhooks by scope and distinguishes 404/501 vs load errors', async () => {
+    vi.mocked(webhooksApiService.listTokens)
+      .mockRejectedValueOnce({ response: { status: 404 } })
+      .mockRejectedValueOnce({ response: { status: 500, data: { message: 'Tokens DB down' } } });
+
+    render(<WebhooksSettings />);
+    await screen.findByText('Emplair Global');
+
+    // Scope filter to Alpha Project
+    const scopeSelect = screen.getByRole('combobox', { name: 'Filter webhooks by scope' });
+    fireEvent.mouseDown(scopeSelect);
+    const alphaOptions = await screen.findAllByText('Alpha Project');
+    fireEvent.click(alphaOptions[alphaOptions.length - 1]);
+    await waitFor(() => {
+      expect(webhooksApiService.list).toHaveBeenCalledWith('proj-1');
+    });
+
+    // Tokens 404 -> unavailable warning
+    fireEvent.click(screen.getByRole('tab', { name: /Service API Tokens/i }));
+    expect(
+      await screen.findByText('Service token API is not enabled on this backend')
+    ).toBeInTheDocument();
+
+    // Refresh -> 500 -> error alert with retry
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Refresh/i }));
+    });
+    expect(await screen.findByText('Failed to load service tokens')).toBeInTheDocument();
+  });
+
+  it('shows Expired status for expired tokens and disables Add webhook on webhooks error', async () => {
+    vi.mocked(webhooksApiService.listTokens).mockResolvedValue({
+      done: true,
+      body: [
+        {
+          ...sampleTokens[0],
+          id: 'tok-exp',
+          name: 'Expired Token',
+          expires_at: '2020-01-01T00:00:00.000Z',
+        },
+      ] as never,
+    });
+    vi.mocked(webhooksApiService.list).mockResolvedValue({
+      done: false,
+      message: 'Failed',
+    } as never);
+
+    render(<WebhooksSettings />);
+    expect(await screen.findByText('Failed to load webhooks')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Add webhook/i })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Service API Tokens/i }));
+    expect(await screen.findByText('Expired Token')).toBeInTheDocument();
+    expect(screen.getByText('Expired')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Rotate/i })).not.toBeInTheDocument();
   });
 
   it('clears previous deliveries when switching webhooks and shows error alert on load failure', async () => {

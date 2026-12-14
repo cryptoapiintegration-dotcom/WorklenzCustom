@@ -7,7 +7,11 @@
   --wh-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --wh-radius-control: 6px;
   --wh-radius-surface: 8px;
-  --wh-focus-color: #1890ff;
+  --wh-focus-color: #0958d9;
+  --wh-primary-bg: #0958d9;
+  --wh-primary-hover: #003eb3;
+  --wh-primary-text: #ffffff;
+  --wh-dark-accent: #69b1ff;
   --wh-dur-micro: 150ms;
 }
 
@@ -98,9 +102,43 @@
 .webhooks-settings-page button:focus-visible,
 .webhooks-settings-page a:focus-visible,
 .webhooks-settings-page input:focus-visible,
-.webhooks-settings-page [tabindex]:focus-visible {
-  outline: 2px solid var(--wh-focus-color);
+.webhooks-settings-page [tabindex]:focus-visible,
+.webhooks-settings-page .ant-select-selection-search-input:focus-visible {
+  outline: 2px solid var(--wh-focus-color) !important;
   outline-offset: 2px;
+}
+
+.webhooks-settings-page .ant-select:has(.ant-select-selection-search-input:focus-visible),
+.webhooks-settings-page .ant-select-focused .ant-select-selector {
+  outline: 2px solid var(--wh-focus-color) !important;
+  outline-offset: 2px;
+}
+
+.webhooks-settings-page .ant-btn-primary:not(:disabled) {
+  background-color: var(--wh-primary-bg);
+  border-color: var(--wh-primary-bg);
+  color: var(--wh-primary-text);
+}
+
+.webhooks-settings-page .ant-btn-primary:not(:disabled):hover {
+  background-color: var(--wh-primary-hover);
+  border-color: var(--wh-primary-hover);
+}
+
+.webhooks-settings-page[data-theme='light'] .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: var(--wh-primary-bg);
+}
+
+.webhooks-settings-page[data-theme='light'] .ant-tabs-ink-bar {
+  background-color: var(--wh-primary-bg);
+}
+
+.webhooks-settings-page[data-theme='dark'] .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: var(--wh-dark-accent);
+}
+
+.webhooks-settings-page[data-theme='dark'] .ant-tabs-ink-bar {
+  background-color: var(--wh-dark-accent);
 }
 
 .webhooks-settings-page button:active:not(:disabled) {

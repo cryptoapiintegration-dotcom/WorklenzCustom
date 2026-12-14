@@ -102,6 +102,20 @@ const validateEndpointUrl = (value: string): boolean => {
   }
 };
 
+const getApiErrorMessage = (error: unknown, fallback: string): string => {
+  const msg = (error as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
+  return typeof msg === 'string' && msg.trim().length > 0 ? msg : fallback;
+};
+
+const getHttpStatus = (error: unknown): number | undefined =>
+  (error as { response?: { status?: number } })?.response?.status;
+
+const isTokenExpired = (expiresAt: string | null | undefined): boolean => {
+  if (!expiresAt) return false;
+  const ms = new Date(expiresAt).getTime();
+  return !Number.isNaN(ms) && ms <= Date.now();
+};
+
 export const WebhooksSettings: React.FC = () => {
   const { t } = useTranslation('settings/webhooks');
   const { token } = theme.useToken();
@@ -125,6 +139,7 @@ export const WebhooksSettings: React.FC = () => {
   const [tokens, setTokens] = useState<IServiceToken[]>([]);
   const [isLoadingTokens, setIsLoadingTokens] = useState(true);
   const [tokensUnavailable, setTokensUnavailable] = useState(false);
+  const [hasTokensError, setHasTokensError] = useState(false);
 
   const [isWebhookDrawerOpen, setIsWebhookDrawerOpen] = useState(false);
   const [editingWebhook, setEditingWebhook] = useState<IWebhook | null>(null);
@@ -153,6 +168,7 @@ export const WebhooksSettings: React.FC = () => {
 
   const latestWebhooksReq = useRef(0);
   const latestTokensReq = useRef(0);
+  const latestDeliveriesReq = useRef(0);
 
   const loadWebhooksData = useCallback(
     async (projectFilter?: string) => {
@@ -185,6 +201,8 @@ export const WebhooksSettings: React.FC = () => {
 
         if (eventsRes.done && Array.isArray(eventsRes.body)) {
           setEventsCatalog(eventsRes.body);
+        } else {
+          setHasWebhooksError(true);
         }
       } catch (error) {
         if (reqId !== latestWebhooksReq.current) return;
@@ -202,7 +220,7 @@ export const WebhooksSettings: React.FC = () => {
   const loadProjects = useCallback(async () => {
     if (!isOwnerOrAdmin) return;
     try {
-      const response = await projectsApiService.getProjects(0, 100, 'name', 'asc', null);
+      const response = await projectsApiService.getProjects(1, 100, 'name', 'asc', null);
       if (response.done && response.body?.data) {
         setProjects(
           response.body.data
@@ -225,6 +243,7 @@ export const WebhooksSettings: React.FC = () => {
     const reqId = ++latestTokensReq.current;
     setIsLoadingTokens(true);
     setTokensUnavailable(false);
+    setHasTokensError(false);
 
     try {
       const response = await webhooksApiService.listTokens(true);
@@ -232,11 +251,17 @@ export const WebhooksSettings: React.FC = () => {
       if (response.done && Array.isArray(response.body)) {
         setTokens(response.body);
       } else {
-        setTokensUnavailable(true);
+        setHasTokensError(true);
       }
-    } catch {
+    } catch (error) {
       if (reqId !== latestTokensReq.current) return;
-      setTokensUnavailable(true);
+      const status = getHttpStatus(error);
+      if (status === 404 || status === 501) {
+        setTokensUnavailable(true);
+      } else {
+        logger.error('Failed to load service tokens', error);
+        setHasTokensError(true);
+      }
     } finally {
       if (reqId === latestTokensReq.current) {
         setIsLoadingTokens(false);
@@ -351,7 +376,9 @@ export const WebhooksSettings: React.FC = () => {
       }
     } catch (error) {
       logger.error('Failed to save webhook', error);
-      void messageApi.error(t('saveError', { defaultValue: 'Failed to save webhook' }));
+      void messageApi.error(
+        getApiErrorMessage(error, t('saveError', { defaultValue: 'Failed to save webhook' }))
+      );
     } finally {
       setIsSavingWebhook(false);
     }
@@ -377,7 +404,9 @@ export const WebhooksSettings: React.FC = () => {
       }
     } catch (error) {
       logger.error('Failed to toggle webhook status', error);
-      void messageApi.error(t('updateError', { defaultValue: 'Failed to update webhook' }));
+      void messageApi.error(
+        getApiErrorMessage(error, t('updateError', { defaultValue: 'Failed to update webhook' }))
+      );
     } finally {
       setTogglingId(null);
     }
@@ -396,7 +425,9 @@ export const WebhooksSettings: React.FC = () => {
       }
     } catch (error) {
       logger.error('Failed to delete webhook', error);
-      void messageApi.error(t('deleteError', { defaultValue: 'Failed to delete webhook' }));
+      void messageApi.error(
+        getApiErrorMessage(error, t('deleteError', { defaultValue: 'Failed to delete webhook' }))
+      );
     }
   };
 
@@ -419,15 +450,22 @@ export const WebhooksSettings: React.FC = () => {
       }
     } catch (error) {
       logger.error('Failed to rotate webhook secret', error);
-      void messageApi.error(t('rotateSecretError', { defaultValue: 'Failed to rotate secret' }));
+      void messageApi.error(
+        getApiErrorMessage(
+          error,
+          t('rotateSecretError', { defaultValue: 'Failed to rotate secret' })
+        )
+      );
     }
   };
 
   const loadDeliveriesPage = useCallback(async (webhook: IWebhook, page: number) => {
+    const reqId = ++latestDeliveriesReq.current;
     setIsLoadingDeliveries(true);
     setHasDeliveriesError(false);
     try {
-      const response = await webhooksApiService.listDeliveries(webhook.id, page - 1, 10);
+      const response = await webhooksApiService.listDeliveries(webhook.id, page, 10);
+      if (reqId !== latestDeliveriesReq.current) return;
       if (response.done && response.body) {
         setDeliveries(response.body.data);
         setDeliveriesTotal(response.body.total);
@@ -435,10 +473,13 @@ export const WebhooksSettings: React.FC = () => {
         setHasDeliveriesError(true);
       }
     } catch (error) {
+      if (reqId !== latestDeliveriesReq.current) return;
       logger.error('Failed to load webhook deliveries', error);
       setHasDeliveriesError(true);
     } finally {
-      setIsLoadingDeliveries(false);
+      if (reqId === latestDeliveriesReq.current) {
+        setIsLoadingDeliveries(false);
+      }
     }
   }, []);
 
@@ -474,6 +515,7 @@ export const WebhooksSettings: React.FC = () => {
           );
         }
         if (deliveriesWebhook?.id === record.id) {
+          setDeliveriesPage(1);
           void loadDeliveriesPage(record, 1);
         }
       } else {
@@ -483,7 +525,9 @@ export const WebhooksSettings: React.FC = () => {
       }
     } catch (error) {
       logger.error('Failed to send webhook ping', error);
-      void messageApi.error(t('pingError', { defaultValue: 'Failed to send test ping' }));
+      void messageApi.error(
+        getApiErrorMessage(error, t('pingError', { defaultValue: 'Failed to send test ping' }))
+      );
     } finally {
       setPingingId(null);
     }
@@ -516,7 +560,12 @@ export const WebhooksSettings: React.FC = () => {
       }
     } catch (error) {
       logger.error('Failed to create service token', error);
-      void messageApi.error(t('tokenCreateError', { defaultValue: 'Failed to create token' }));
+      void messageApi.error(
+        getApiErrorMessage(
+          error,
+          t('tokenCreateError', { defaultValue: 'Failed to create token' })
+        )
+      );
     } finally {
       setIsSavingToken(false);
     }
@@ -542,7 +591,12 @@ export const WebhooksSettings: React.FC = () => {
       }
     } catch (error) {
       logger.error('Failed to rotate service token', error);
-      void messageApi.error(t('tokenRotateError', { defaultValue: 'Failed to rotate token' }));
+      void messageApi.error(
+        getApiErrorMessage(
+          error,
+          t('tokenRotateError', { defaultValue: 'Failed to rotate token' })
+        )
+      );
     }
   };
 
@@ -559,7 +613,12 @@ export const WebhooksSettings: React.FC = () => {
       }
     } catch (error) {
       logger.error('Failed to revoke service token', error);
-      void messageApi.error(t('tokenRevokeError', { defaultValue: 'Failed to revoke token' }));
+      void messageApi.error(
+        getApiErrorMessage(
+          error,
+          t('tokenRevokeError', { defaultValue: 'Failed to revoke token' })
+        )
+      );
     }
   };
 
@@ -582,7 +641,6 @@ export const WebhooksSettings: React.FC = () => {
     <Space size={4} wrap>
       <Tooltip title={t('testPingTooltip', { defaultValue: 'Send test ping' })}>
         <Button
-          size="small"
           icon={<SendOutlined />}
           loading={pingingId === record.id}
           onClick={() => void handleTestPing(record)}
@@ -596,7 +654,6 @@ export const WebhooksSettings: React.FC = () => {
       </Tooltip>
       <Tooltip title={t('deliveriesTooltip', { defaultValue: 'Delivery history' })}>
         <Button
-          size="small"
           icon={<HistoryOutlined />}
           onClick={() => openDeliveriesDrawer(record)}
           aria-label={t('deliveriesAria', {
@@ -615,7 +672,6 @@ export const WebhooksSettings: React.FC = () => {
       >
         <Tooltip title={t('rotateSecretTooltip', { defaultValue: 'Rotate signing secret' })}>
           <Button
-            size="small"
             icon={<SyncOutlined />}
             aria-label={t('rotateSecretAria', {
               defaultValue: 'Rotate secret for {{name}}',
@@ -626,7 +682,6 @@ export const WebhooksSettings: React.FC = () => {
       </Popconfirm>
       <Tooltip title={t('editTooltip', { defaultValue: 'Edit subscription' })}>
         <Button
-          size="small"
           icon={<EditOutlined />}
           onClick={() => openEditDrawer(record)}
           aria-label={t('editAria', {
@@ -646,7 +701,6 @@ export const WebhooksSettings: React.FC = () => {
       >
         <Tooltip title={t('deleteTooltip', { defaultValue: 'Delete subscription' })}>
           <Button
-            size="small"
             danger
             icon={<DeleteOutlined />}
             aria-label={t('deleteAria', {
@@ -758,14 +812,24 @@ export const WebhooksSettings: React.FC = () => {
         formatDateTime(val, t('never', { defaultValue: 'Never' })),
     },
     {
+      title: t('colTokenExpires', { defaultValue: 'Expires' }),
+      dataIndex: 'expires_at',
+      key: 'expires_at',
+      render: (val: string | null) =>
+        formatDateTime(val, t('never', { defaultValue: 'Never' })),
+    },
+    {
       title: t('colTokenStatus', { defaultValue: 'Status' }),
       key: 'status',
-      render: (_, record) =>
-        record.revoked_at ? (
-          <Tag color="default">{t('statusRevoked', { defaultValue: 'Revoked' })}</Tag>
-        ) : (
-          <Tag color="success">{t('statusActive', { defaultValue: 'Active' })}</Tag>
-        ),
+      render: (_, record) => {
+        if (record.revoked_at) {
+          return <Tag color="default">{t('statusRevoked', { defaultValue: 'Revoked' })}</Tag>;
+        }
+        if (isTokenExpired(record.expires_at)) {
+          return <Tag color="error">{t('statusExpired', { defaultValue: 'Expired' })}</Tag>;
+        }
+        return <Tag color="success">{t('statusActive', { defaultValue: 'Active' })}</Tag>;
+      },
     },
     {
       title: t('colActions', { defaultValue: 'Actions' }),
@@ -774,25 +838,31 @@ export const WebhooksSettings: React.FC = () => {
       render: (_, record) =>
         record.revoked_at ? null : (
           <Space size={4}>
-            <Popconfirm
-              title={t('rotateTokenConfirmTitle', { defaultValue: 'Rotate service token?' })}
-              description={t('rotateTokenConfirmDesc', {
-                defaultValue: 'The current token will be invalidated immediately.',
-              })}
-              okText={t('rotateBtn', { defaultValue: 'Rotate' })}
-              onConfirm={() => void handleRotateToken(record.id)}
-            >
-              <Button size="small" icon={<SyncOutlined />}>
-                {t('rotateBtn', { defaultValue: 'Rotate' })}
-              </Button>
-            </Popconfirm>
+            {!isTokenExpired(record.expires_at) && (
+              <Popconfirm
+                title={t('rotateTokenConfirmTitle', { defaultValue: 'Rotate service token?' })}
+                description={t('rotateTokenConfirmDesc', {
+                  defaultValue: 'The current token will be invalidated immediately.',
+                })}
+                okText={t('rotateBtn', { defaultValue: 'Rotate' })}
+                onConfirm={() => void handleRotateToken(record.id)}
+              >
+                <Button icon={<SyncOutlined />}>
+                  {t('rotateBtn', { defaultValue: 'Rotate' })}
+                </Button>
+              </Popconfirm>
+            )}
             <Popconfirm
               title={t('revokeTokenConfirmTitle', { defaultValue: 'Revoke service token?' })}
               okText={t('revokeBtn', { defaultValue: 'Revoke' })}
               okButtonProps={{ danger: true }}
               onConfirm={() => void handleRevokeToken(record.id)}
             >
-              <Button size="small" danger icon={<DeleteOutlined />} />
+              <Button
+                danger
+                icon={<DeleteOutlined />}
+                aria-label={t('revokeBtn', { defaultValue: 'Revoke' })}
+              />
             </Popconfirm>
           </Space>
         ),
@@ -835,10 +905,18 @@ export const WebhooksSettings: React.FC = () => {
     },
   ];
 
+  const isDarkTheme = token.colorBgContainer === '#1f1f1f' || token.colorBgLayout === '#141414';
+
   return (
     <div
       className="webhooks-settings-page"
-      style={{ color: token.colorText }}
+      data-theme={isDarkTheme ? 'dark' : 'light'}
+      style={
+        {
+          color: token.colorText,
+          '--wh-focus-color': isDarkTheme ? '#91caff' : '#0958d9',
+        } as React.CSSProperties
+      }
     >
       {contextHolder}
 
@@ -866,14 +944,19 @@ export const WebhooksSettings: React.FC = () => {
             {t('refreshBtn', { defaultValue: 'Refresh' })}
           </Button>
           {activeTab === 'webhooks' ? (
-            <Button type="primary" icon={<PlusOutlined />} onClick={openCreateDrawer}>
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              disabled={isLoadingWebhooks || hasWebhooksError}
+              onClick={openCreateDrawer}
+            >
               {t('addWebhookBtn', { defaultValue: 'Add webhook' })}
             </Button>
           ) : (
             <Button
               type="primary"
               icon={<KeyOutlined />}
-              disabled={tokensUnavailable}
+              disabled={isLoadingTokens || tokensUnavailable || hasTokensError}
               onClick={() => {
                 tokenForm.setFieldsValue({ name: '', scopes: ['read', 'write'], expires_at: null });
                 setIsTokenModalOpen(true);
@@ -1049,6 +1132,22 @@ export const WebhooksSettings: React.FC = () => {
                       defaultValue:
                         'Upgrade or enable the service token endpoints to generate long-lived connector tokens.',
                     })}
+                  />
+                ) : hasTokensError ? (
+                  <Alert
+                    type="error"
+                    showIcon
+                    message={t('tokensLoadErrorTitle', {
+                      defaultValue: 'Failed to load service tokens',
+                    })}
+                    description={t('tokensLoadErrorDesc', {
+                      defaultValue: 'Could not fetch service API tokens. Please try again.',
+                    })}
+                    action={
+                      <Button size="small" onClick={() => void loadTokens()}>
+                        {t('retryBtn', { defaultValue: 'Retry' })}
+                      </Button>
+                    }
                   />
                 ) : tokens.length === 0 ? (
                   <Empty
@@ -1406,7 +1505,13 @@ export const WebhooksSettings: React.FC = () => {
             name="expires_at"
             label={t('fieldTokenExpires', { defaultValue: 'Expiration (optional)' })}
           >
-            <DatePicker style={{ width: '100%' }} showTime />
+            <DatePicker
+              style={{ width: '100%' }}
+              showTime
+              disabledDate={current =>
+                Boolean(current && current.valueOf() < new Date().setHours(0, 0, 0, 0))
+              }
+            />
           </Form.Item>
 
           <Flex justify="end" gap={8}>

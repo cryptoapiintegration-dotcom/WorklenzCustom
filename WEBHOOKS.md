@@ -6,7 +6,7 @@ WorklenzCustom provides a signed outgoing webhook subsystem with transactional o
 
 - **Storage & Outbox (`webhooks`, `webhook_deliveries`):** Subscriptions are scoped to a workspace (`team_id`) and optionally to a specific project (`project_id`, or `null` for all projects). Every emitted event enqueues delivery rows into `webhook_deliveries`.
 - **Delivery Worker (`WebhookDeliveryWorker`):** Polls pending deliveries using `FOR UPDATE SKIP LOCKED`, signs the raw JSON body with HMAC-SHA256, sends `POST` requests with a 10-second timeout (`maxRedirects: 0`), and retries failed deliveries with exponential backoff up to 5 attempts.
-- **Domain Event Emitter (`DomainEventEmitter`):** Emits standardized events across REST controllers, Socket.IO task commands, and MCP actions while deduplicating overlapping mutations.
+- **Domain Event Emitter (`DomainEventEmitter`):** Emits standardized events across REST controllers, Socket.IO task commands, and MCP actions.
 
 ## HTTP Headers
 
@@ -73,8 +73,8 @@ All webhook events share a standardized JSON envelope (`IWebhookPayload`):
   },
   "changes": {
     "status_id": {
-      "from": "aaaaaaa0-0000-0000-0000-000000000001",
-      "to": "aaaaaaa0-0000-0000-0000-000000000002"
+      "old": "aaaaaaa0-0000-0000-0000-000000000001",
+      "new": "aaaaaaa0-0000-0000-0000-000000000002"
     }
   }
 }
@@ -82,7 +82,7 @@ All webhook events share a standardized JSON envelope (`IWebhookPayload`):
 
 - `event_id`: UUID for receiver idempotency / deduplication.
 - `actor`: Identifies the user/member who triggered the change (`null` for system actions). External connectors such as Emplair use `actor.user_id` to ignore echo events caused by their own service account.
-- `changes`: Optional map of `{ field: { from, to } }` for update/status/assignment mutations.
+- `changes`: Optional map of `{ field: { old, new } }` for update/status/assignment mutations.
 
 ## Event Catalog
 
@@ -129,12 +129,14 @@ All endpoints require an authenticated workspace **Owner** or **Admin** (`teamOw
 | `POST` | `/api/v1/webhooks` | Create a subscription (returns one-time `secret`) |
 | `GET` | `/api/v1/webhooks/:id` | Get subscription details |
 | `PUT` / `PATCH` | `/api/v1/webhooks/:id` | Update subscription (`name`, `url`, `events`, `project_id`, `is_active`) |
-| `DELETE` | `/api/v1/webhooks/:id` | Delete subscription and pending deliveries |
+| `DELETE` | `/api/v1/webhooks/:id` | Delete subscription and its delivery history (`ON DELETE CASCADE`) |
 | `POST` | `/api/v1/webhooks/:id/rotate-secret` | Rotate signing secret (returns new one-time `secret`) |
 | `POST` | `/api/v1/webhooks/:id/ping` | Send a synchronous `webhook.ping` test delivery |
-| `GET` | `/api/v1/webhooks/:id/deliveries` | Paginated delivery log (`?index=0&size=20`) |
+| `GET` | `/api/v1/webhooks/:id/deliveries` | Paginated delivery log (`?index=1&size=20`, 1-indexed) |
 
 ### Service API Tokens (Emplair Connector Auth)
+
+> **Session-only endpoints:** `/api/v1/webhooks/tokens*` require an authenticated workspace Owner/Admin browser session with a valid CSRF token (`X-CSRF-Token`). They cannot be called using a Bearer Service API token.
 
 | Method | Path | Description |
 | --- | --- | --- |
@@ -145,10 +147,10 @@ All endpoints require an authenticated workspace **Owner** or **Admin** (`teamOw
 
 ## Emplair Connector Authorization
 
-In self-hosted and cloud deployments, the Emplair connector authenticates against `/api/v1/*` routes using a long-lived Service API token (`wlz_srv_...`) generated in **Settings -> Integrations -> Webhooks -> Service API Tokens**:
+In self-hosted and cloud deployments, the Emplair connector authenticates against `/api/v1/*` routes using a long-lived Service API token (`wlz_st_...`) generated in **Settings -> Integrations -> Webhooks -> Service API Tokens**:
 
 ```http
-Authorization: Bearer wlz_srv_<token>
+Authorization: Bearer wlz_st_<token>
 ```
 
 Requests carrying a Service API token are authenticated by `mcpBearerAuth` and authorized against `route-allowlist.ts` according to the token's `scopes` (`read`, `write`).
