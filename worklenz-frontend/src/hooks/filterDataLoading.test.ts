@@ -25,6 +25,7 @@ describe('project filter data loading', () => {
         labels: [],
         search: '',
         archived: false,
+        includeClosed: false,
       },
       'fast-project'
     );

@@ -63,10 +63,30 @@ vi.mock('../../task-management/improved-task-filters', async () => {
 
 import EnhancedKanbanBoardNativeDnD from './EnhancedKanbanBoardNativeDnD';
 
+const initialKanbanState = enhancedKanbanReducer(undefined, { type: 'unknown' });
+
 const createTestStore = () =>
   configureStore({
     reducer: {
-      enhancedKanbanReducer,
+      enhancedKanbanReducer: (
+        state = {
+          ...initialKanbanState,
+          projectId: 'proj-1',
+          loadedProjectId: 'proj-1',
+          groupBy: 'status',
+          includeClosed: false,
+          statuses: [],
+          taskGroups: [
+            { id: 'st-open', name: 'Open', tasks: [] },
+            { id: 'st-done', name: 'Done', tasks: [] },
+            { id: 'st-closed', name: 'Closed', is_closed: true, tasks: [] },
+            { id: 'st-cancelled', name: 'Cancelled', is_cancelled: true, tasks: [] },
+          ],
+          loadingGroups: false,
+          error: null,
+        },
+        action
+      ) => enhancedKanbanReducer(state, action),
       taskStatusReducer: (
         state = {
           status: [
@@ -85,24 +105,6 @@ const createTestStore = () =>
           project: { id: 'proj-1', project_type: 'general', status_category_order: [] },
         }
       ) => state,
-    },
-    preloadedState: {
-      enhancedKanbanReducer: {
-        ...enhancedKanbanReducer(undefined, { type: 'unknown' }),
-        projectId: 'proj-1',
-        loadedProjectId: 'proj-1',
-        groupBy: 'status' as const,
-        includeClosed: false,
-        statuses: [],
-        taskGroups: [
-          { id: 'st-open', name: 'Open', tasks: [] },
-          { id: 'st-done', name: 'Done', tasks: [] },
-          { id: 'st-closed', name: 'Closed', is_closed: true, tasks: [] },
-          { id: 'st-cancelled', name: 'Cancelled', is_cancelled: true, tasks: [] },
-        ],
-        loadingGroups: false,
-        error: null,
-      },
     },
   });
 

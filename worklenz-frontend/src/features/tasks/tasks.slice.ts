@@ -1253,6 +1253,7 @@ const taskSlice = createSlice({
           labels: state.labels.filter(l => l.selected).map(l => l.id || ''),
           search: state.search,
           archived: state.archived,
+          includeClosed: state.includeClosed,
         },
         state.projectId
       );
