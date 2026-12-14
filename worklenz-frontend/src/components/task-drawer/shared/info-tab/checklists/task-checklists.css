@@ -4,6 +4,7 @@
 
 :root {
   --wl-checklist-focus-color: #1890ff;
+  --wl-checklist-text: rgba(0, 0, 0, 0.88);
   --wl-checklist-border: #f0f0f0;
   --wl-checklist-bg: #ffffff;
   --wl-checklist-muted: rgba(0, 0, 0, 0.45);
@@ -17,6 +18,7 @@
 }
 
 html[data-theme="dark"] {
+  --wl-checklist-text: rgba(255, 255, 255, 0.85);
   --wl-checklist-border: #303030;
   --wl-checklist-bg: #1f1f1f;
   --wl-checklist-muted: rgba(255, 255, 255, 0.45);
@@ -30,6 +32,7 @@ html[data-theme="dark"] {
 }
 
 .wl-checklist-card {
+  color: var(--wl-checklist-text);
   border: 1px solid var(--wl-checklist-border);
   border-radius: 8px;
   background-color: var(--wl-checklist-bg);
@@ -59,7 +62,7 @@ html[data-theme="dark"] {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 1px 6px;
+  padding: 0 8px;
   border-radius: 4px;
   font-size: 11px;
   line-height: 16px;
