@@ -343,32 +343,46 @@ async function saveRenderedHtml(page, outFile) {
   writeFileSync(outFile, html, 'utf8');
 }
 
+async function expandDrawerNineLevelTree(page, chainIds) {
+  for (let level = 2; level <= 8; level += 1) {
+    const parentSubtaskId = chainIds[level - 1];
+    const nextSubtaskId = chainIds[level];
+    await page.waitForSelector(`[data-drawer-subtask-expand="${parentSubtaskId}"]`, {
+      timeout: 20000,
+    });
+    await page.evaluate(id => {
+      const btn = document.querySelector(`[data-drawer-subtask-expand="${id}"]`);
+      if (!btn) throw new Error(`Drawer expand button missing for ${id}`);
+      btn.click();
+    }, parentSubtaskId);
+    await page.waitForSelector(`[data-drawer-subtask-id="${nextSubtaskId}"]`, {
+      timeout: 20000,
+    });
+  }
+}
+
+async function openLevel9FromDrawerTree(page, level9Id) {
+  await page.evaluate(id => {
+    const row = document.querySelector(`[data-drawer-subtask-id="${id}"]`);
+    if (!row) throw new Error(`Level 9 drawer tree row ${id} missing`);
+    row.click();
+  }, level9Id);
+
+  await page.waitForFunction(
+    () => {
+      const drawer = document.querySelector('.ant-drawer-content');
+      return Boolean(drawer && (drawer.textContent || '').includes('Chain 01 - L9 - 1'));
+    },
+    { timeout: 20000 }
+  );
+  await sleep(1500);
+}
+
 async function captureMainHtmlSnapshots(context, baseUrl, projectId, chain1Ids, mainHtmlDir) {
   mkdirSync(mainHtmlDir, { recursive: true });
   const projectUrl = `${baseUrl}/worklenz/projects/${projectId}?tab=tasks-list&pinned_tab=tasks-list`;
 
-  // Expand up to level 3 on main (main's max visible list depth)
-  const expandUpToLevel3 = async page => {
-    for (let level = 1; level <= 2; level += 1) {
-      const taskId = chain1Ids[level - 1];
-      const nextTaskId = chain1Ids[level];
-      await page.waitForSelector(`[data-task-id="${taskId}"]`, { timeout: 30000 });
-      const alreadyVisible = await page.evaluate(
-        id => Boolean(document.querySelector(`[data-task-id="${id}"]`)),
-        nextTaskId
-      );
-      if (!alreadyVisible) {
-        await page.evaluate(id => {
-          const row = document.querySelector(`[data-task-id="${id}"]`);
-          const btn = row?.querySelector('button');
-          if (btn) btn.click();
-        }, taskId);
-        await page.waitForSelector(`[data-task-id="${nextTaskId}"]`, { timeout: 30000 }).catch(() => {});
-      }
-    }
-  };
-
-  // Light list + drawer snapshots on main
+  // Light list + drawer snapshots on main (symmetric L1-L9 expansion & drawer state with branch)
   {
     const page = await context.newPage();
     await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
@@ -376,17 +390,20 @@ async function captureMainHtmlSnapshots(context, baseUrl, projectId, chain1Ids, 
     await page.evaluate(() => localStorage.setItem('theme', 'light'));
     await page.goto(projectUrl, { waitUntil: 'networkidle2', timeout: 60000 });
     await dismissCookieBanner(page);
-    await expandUpToLevel3(page);
+    await expandNineLevelChain(page, chain1Ids);
     await sleep(400);
     await saveRenderedHtml(page, join(mainHtmlDir, 'task-list-light.html'));
 
     await openTaskDrawerForRow(page, chain1Ids[0]);
-    await sleep(800);
+    await expandDrawerNineLevelTree(page, chain1Ids);
+    await page.evaluate(() => {
+      const list = document.querySelector('.subtask-list');
+      if (list) list.scrollIntoView({ block: 'start' });
+    });
+    await sleep(400);
     await saveRenderedHtml(page, join(mainHtmlDir, 'task-drawer-tree-9-levels.html'));
 
-    await closeTaskDrawer(page);
-    await openTaskDrawerForRow(page, chain1Ids[2]);
-    await sleep(1000);
+    await openLevel9FromDrawerTree(page, chain1Ids[8]);
     await saveRenderedHtml(page, join(mainHtmlDir, 'task-drawer-l9.html'));
     await page.close();
   }
@@ -399,7 +416,7 @@ async function captureMainHtmlSnapshots(context, baseUrl, projectId, chain1Ids, 
     await page.evaluate(() => localStorage.setItem('theme', 'dark'));
     await page.goto(projectUrl, { waitUntil: 'networkidle2', timeout: 60000 });
     await dismissCookieBanner(page);
-    await expandUpToLevel3(page);
+    await expandNineLevelChain(page, chain1Ids);
     await sleep(400);
     await saveRenderedHtml(page, join(mainHtmlDir, 'task-list-dark.html'));
     await page.close();
@@ -1041,21 +1058,7 @@ async function verifyUiAndCapture(context, baseUrl, projectId, chain1Ids, archiv
     await sleep(250);
     await openTaskDrawerForRow(page, chain1Ids[0]);
 
-    for (let level = 2; level <= 8; level += 1) {
-      const parentSubtaskId = chain1Ids[level - 1];
-      const nextSubtaskId = chain1Ids[level];
-      await page.waitForSelector(`[data-drawer-subtask-expand="${parentSubtaskId}"]`, {
-        timeout: 20000,
-      });
-      await page.evaluate(id => {
-        const btn = document.querySelector(`[data-drawer-subtask-expand="${id}"]`);
-        if (!btn) throw new Error(`Drawer expand button missing for ${id}`);
-        btn.click();
-      }, parentSubtaskId);
-      await page.waitForSelector(`[data-drawer-subtask-id="${nextSubtaskId}"]`, {
-        timeout: 20000,
-      });
-    }
+    await expandDrawerNineLevelTree(page, chain1Ids);
 
     const level9Id = chain1Ids[8];
     const drawerTreeCheck = await page.evaluate(id => {
@@ -1141,20 +1144,7 @@ async function verifyUiAndCapture(context, baseUrl, projectId, chain1Ids, archiv
     // 3) Click Level 9 inside drawer tree to open Level 9 task and verify no add-subtask button
     await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
     await sleep(250);
-    await page.evaluate(id => {
-      const row = document.querySelector(`[data-drawer-subtask-id="${id}"]`);
-      if (!row) throw new Error(`Level 9 drawer tree row ${id} missing`);
-      row.click();
-    }, level9Id);
-
-    await page.waitForFunction(
-      () => {
-        const drawer = document.querySelector('.ant-drawer-content');
-        return Boolean(drawer && (drawer.textContent || '').includes('Chain 01 - L9 - 1'));
-      },
-      { timeout: 20000 }
-    );
-    await sleep(1500);
+    await openLevel9FromDrawerTree(page, level9Id);
 
     const drawerCheck = await page.evaluate(() => {
       const drawer = document.querySelector('.ant-drawer-content');
@@ -1228,20 +1218,7 @@ async function verifyUiAndCapture(context, baseUrl, projectId, chain1Ids, archiv
     await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
     await sleep(200);
     await openTaskDrawerForRow(page, chain1Ids[0]);
-    for (let level = 2; level <= 8; level += 1) {
-      const parentSubtaskId = chain1Ids[level - 1];
-      const nextSubtaskId = chain1Ids[level];
-      await page.waitForSelector(`[data-drawer-subtask-expand="${parentSubtaskId}"]`, {
-        timeout: 20000,
-      });
-      await page.evaluate(id => {
-        const btn = document.querySelector(`[data-drawer-subtask-expand="${id}"]`);
-        if (btn) btn.click();
-      }, parentSubtaskId);
-      await page.waitForSelector(`[data-drawer-subtask-id="${nextSubtaskId}"]`, {
-        timeout: 20000,
-      });
-    }
+    await expandDrawerNineLevelTree(page, chain1Ids);
     // Capture dark-theme drawer 9-level tree top on desktop (1440) + end of tree on mobile (320/375/414) and desktop (1440)
     await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
     await sleep(250);
