@@ -65,6 +65,9 @@ const AccountDeletion = lazy(() => import('@/pages/settings/account-deletion/Acc
 const IntegrationsSettings = lazy(
   () => import('@/pages/settings/integrations/IntegrationsSettings')
 );
+const WebhooksSettings = lazy(
+  () => import('@/pages/settings/webhooks/WebhooksSettings')
+);
 const MobileAppSettings = lazy(
   () => import('@/pages/settings/mobile-app/mobile-app-settings')
 );
@@ -349,6 +352,17 @@ export const settingsItems: SettingMenuItem[] = [
     groupDefaultValue: 'System & Integrations',
     icon: React.createElement(ApiOutlined),
     element: React.createElement(IntegrationsSettings),
+    adminOnly: true,
+  },
+  {
+    key: 'webhooks',
+    name: 'webhooks',
+    defaultValue: 'Webhooks',
+    endpoint: 'webhooks',
+    groupKey: 'system-integrations',
+    groupDefaultValue: 'System & Integrations',
+    icon: React.createElement(ApiOutlined),
+    element: React.createElement(WebhooksSettings),
     adminOnly: true,
   },
   {

@@ -59,5 +59,7 @@
   "mobile-app": "Aplikacioni Mobil",
   "mobile-app-search": "ios android telefon mobil shkarko kod qr dyqan aplikacioni google play",
   "ai-assistants": "Asistentët AI",
-  "ai-assistants-search": "mcp claude cursor chatgpt asistentë ai aplikacione të lidhura oauth tokenë"
+  "ai-assistants-search": "mcp claude cursor chatgpt asistentë ai aplikacione të lidhura oauth tokenë",
+  "webhooks": "Menaxhimi i Webhook-eve",
+  "webhooks-search": "webhooks hmac api dërgesa tokenë shërbimi"
 }

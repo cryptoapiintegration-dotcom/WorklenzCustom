@@ -1,0 +1,154 @@
+# Outgoing Webhooks & Emplair Connector Integration
+
+WorklenzCustom provides a signed outgoing webhook subsystem with transactional outbox delivery, SSRF protection, and long-lived Service API tokens for external automation such as the Emplair tracker connector.
+
+## Architecture Overview
+
+- **Storage & Outbox (`webhooks`, `webhook_deliveries`):** Subscriptions are scoped to a workspace (`team_id`) and optionally to a specific project (`project_id`, or `null` for all projects). Every emitted event enqueues delivery rows into `webhook_deliveries`.
+- **Delivery Worker (`WebhookDeliveryWorker`):** Polls pending deliveries using `FOR UPDATE SKIP LOCKED`, signs the raw JSON body with HMAC-SHA256, sends `POST` requests with a 10-second timeout (`maxRedirects: 0`), and retries failed deliveries with exponential backoff up to 5 attempts.
+- **Domain Event Emitter (`DomainEventEmitter`):** Emits standardized events across REST controllers, Socket.IO task commands, and MCP actions while deduplicating overlapping mutations.
+
+## HTTP Headers
+
+Every outgoing webhook request includes the following headers:
+
+| Header | Description |
+| --- | --- |
+| `Content-Type` | `application/json` |
+| `User-Agent` | `Worklenz-Webhooks/1.0` |
+| `X-Worklenz-Signature-256` | HMAC-SHA256 hex digest of the raw request body in `sha256=<hex>` format |
+| `X-Worklenz-Event` | Event type name (e.g. `task.created`, `webhook.ping`) |
+| `X-Worklenz-Delivery-Id` | Unique UUID of the delivery attempt record in `webhook_deliveries` |
+| `X-Worklenz-Timestamp` | Event timestamp in RFC 3339 UTC format (`ISO-8601`) |
+
+## HMAC-SHA256 Signature Verification
+
+Secrets are stored encrypted at rest using `ENCRYPTION_KEY` (AES-256-GCM) and are shown only once upon creation or rotation.
+
+To verify a webhook request on the receiver side, compute the HMAC-SHA256 digest of the **raw** request body bytes using your signing secret and compare it in constant time against `X-Worklenz-Signature-256`:
+
+```ts
+import crypto from "crypto";
+
+export function verifyWorklenzSignature(
+  rawBody: string | Buffer,
+  signatureHeader: string | undefined,
+  secret: string,
+): boolean {
+  const prefix = "sha256=";
+  if (!signatureHeader || !signatureHeader.startsWith(prefix)) {
+    return false;
+  }
+  const providedHex = signatureHeader.slice(prefix.length);
+  if (!/^[0-9a-f]{64}$/i.test(providedHex)) {
+    return false;
+  }
+  const expectedHex = crypto.createHmac("sha256", secret).update(rawBody).digest("hex");
+  return crypto.timingSafeEqual(
+    Buffer.from(providedHex.toLowerCase(), "utf8"),
+    Buffer.from(expectedHex.toLowerCase(), "utf8"),
+  );
+}
+```
+
+## Payload Schema
+
+All webhook events share a standardized JSON envelope (`IWebhookPayload`):
+
+```json
+{
+  "event_id": "550e8400-e29b-41d4-a716-446655440000",
+  "event_type": "task.status_changed",
+  "timestamp": "2026-12-14T10:00:00.000Z",
+  "team_id": "11111111-1111-1111-1111-111111111111",
+  "project_id": "22222222-2222-2222-2222-222222222222",
+  "actor": {
+    "user_id": "33333333-3333-3333-3333-333333333333",
+    "team_member_id": "44444444-4444-4444-4444-444444444444",
+    "name": "Alice"
+  },
+  "data": {
+    "task_id": "55555555-5555-5555-5555-555555555555",
+    "name": "Implement webhooks"
+  },
+  "changes": {
+    "status_id": {
+      "from": "aaaaaaa0-0000-0000-0000-000000000001",
+      "to": "aaaaaaa0-0000-0000-0000-000000000002"
+    }
+  }
+}
+```
+
+- `event_id`: UUID for receiver idempotency / deduplication.
+- `actor`: Identifies the user/member who triggered the change (`null` for system actions). External connectors such as Emplair use `actor.user_id` to ignore echo events caused by their own service account.
+- `changes`: Optional map of `{ field: { from, to } }` for update/status/assignment mutations.
+
+## Event Catalog
+
+| Event | Category | Description |
+| --- | --- | --- |
+| `task.created` | `task` | Task or subtask created |
+| `task.updated` | `task` | Task fields updated (title, description, dates, priority, etc.) |
+| `task.deleted` | `task` | Task deleted |
+| `task.status_changed` | `task` | Task status changed |
+| `task.assigned` | `task` | Task assignee added or removed |
+| `task.comment_created` | `task` | Task comment created |
+| `task.comment_updated` | `task` | Task comment updated |
+| `task.comment_deleted` | `task` | Task comment deleted |
+| `task.attachment_created` | `task` | Task attachment added |
+| `task.attachment_deleted` | `task` | Task attachment deleted |
+| `project.created` | `project` | Project created |
+| `project.updated` | `project` | Project updated |
+| `project.deleted` | `project` | Project deleted |
+| `project.member_added` | `project` | Member added to project |
+| `project.member_removed` | `project` | Member removed from project |
+| `team.member_added` | `team` | Member added to workspace |
+| `team.member_removed` | `team` | Member removed from workspace |
+| `webhook.ping` | `system` | Manual test ping triggered from API or UI |
+
+## SSRF Protection
+
+Target URLs are validated both when creating/updating a subscription and immediately before every HTTP delivery (`validateWebhookUrl`):
+
+- Only `http://` and `https://` URLs without embedded credentials (`username`/`password`) are allowed.
+- Redirects are disabled (`maxRedirects: 0`).
+- By default, private/loopback/link-local IP ranges and internal hostnames are blocked via `assertSafeExternalHost` and pinned public HTTP(S) agents (`publicHttpAgent`, `publicHttpsAgent`).
+- For local development or internal self-hosted networks, set `WEBHOOK_ALLOW_LOCAL_URLS=true` in the backend environment.
+
+## REST API (`/api/v1/webhooks`)
+
+All endpoints require an authenticated workspace **Owner** or **Admin** (`teamOwnerOrAdminValidator`).
+
+### Webhook Subscriptions
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/v1/webhooks/events` | List supported webhook event descriptors |
+| `GET` | `/api/v1/webhooks` | List subscriptions (optional `?project_id=<uuid>`) |
+| `POST` | `/api/v1/webhooks` | Create a subscription (returns one-time `secret`) |
+| `GET` | `/api/v1/webhooks/:id` | Get subscription details |
+| `PUT` / `PATCH` | `/api/v1/webhooks/:id` | Update subscription (`name`, `url`, `events`, `project_id`, `is_active`) |
+| `DELETE` | `/api/v1/webhooks/:id` | Delete subscription and pending deliveries |
+| `POST` | `/api/v1/webhooks/:id/rotate-secret` | Rotate signing secret (returns new one-time `secret`) |
+| `POST` | `/api/v1/webhooks/:id/ping` | Send a synchronous `webhook.ping` test delivery |
+| `GET` | `/api/v1/webhooks/:id/deliveries` | Paginated delivery log (`?index=0&size=20`) |
+
+### Service API Tokens (Emplair Connector Auth)
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/v1/webhooks/tokens` | List workspace service tokens (masked by `token_prefix`) |
+| `POST` | `/api/v1/webhooks/tokens` | Create a service token (`name`, `scopes`, optional `expires_at`; returns one-time `token`) |
+| `POST` | `/api/v1/webhooks/tokens/:id/rotate` | Rotate a service token (returns new one-time `token`) |
+| `DELETE` | `/api/v1/webhooks/tokens/:id` | Revoke a service token |
+
+## Emplair Connector Authorization
+
+In self-hosted and cloud deployments, the Emplair connector authenticates against `/api/v1/*` routes using a long-lived Service API token (`wlz_srv_...`) generated in **Settings -> Integrations -> Webhooks -> Service API Tokens**:
+
+```http
+Authorization: Bearer wlz_srv_<token>
+```
+
+Requests carrying a Service API token are authenticated by `mcpBearerAuth` and authorized against `route-allowlist.ts` according to the token's `scopes` (`read`, `write`).

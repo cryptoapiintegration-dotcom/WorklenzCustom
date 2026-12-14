@@ -26,5 +26,9 @@
   "aiAssistants": {
     "title": "AI 助手 (MCP)",
     "description": "连接 Claude、Cursor 及其他兼容 MCP 的 AI 助手，并管理工作区的当前访问权限。"
+  },
+  "webhooks": {
+    "title": "Webhooks",
+    "description": "通过签名 HTTP 推送和服务 API 令牌，让外部系统实时订阅工作区和项目事件。"
   }
 }

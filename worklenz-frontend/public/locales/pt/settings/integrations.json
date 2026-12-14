@@ -26,5 +26,9 @@
   "aiAssistants": {
     "title": "Assistentes de IA (MCP)",
     "description": "Conecte Claude, Cursor e outros assistentes de IA compatíveis com MCP e gerencie o acesso ativo do espaço de trabalho."
+  },
+  "webhooks": {
+    "title": "Webhooks",
+    "description": "Inscreva sistemas externos em eventos em tempo real do espaço de trabalho e projetos com entregas HTTP assinadas e tokens de API de serviço."
   }
 }

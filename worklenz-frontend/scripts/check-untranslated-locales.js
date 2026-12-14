@@ -32,6 +32,7 @@ const ALLOWED_SOURCE_VALUES = new Set([
   'Microsoft Teams',
   'Teams',
   'GitHub',
+  'Webhooks',
   'LinkedIn',
   'Google',
   'Apple',

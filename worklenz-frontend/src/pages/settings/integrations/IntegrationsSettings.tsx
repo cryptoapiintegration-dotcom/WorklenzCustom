@@ -1,7 +1,7 @@
 import { Card, Button } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { RobotOutlined } from '@ant-design/icons';
+import { ApiOutlined, RobotOutlined } from '@ant-design/icons';
 import { SlackIntegration } from '@/components/settings/integrations/SlackIntegration';
 import { GithubIntegrationCard } from '@/components/github/GithubIntegrationCard';
 import {
@@ -98,6 +98,19 @@ function IntegrationsSettings() {
 
         {/* GitHub Integration - Active (software projects) */}
         <GithubIntegrationCard />
+
+        {/* Outgoing Webhooks & Service Tokens - Active */}
+        <IntegrationCard
+          icon={<ApiOutlined className="text-blue-500" />}
+          title={t('webhooks.title', { defaultValue: 'Webhooks' })}
+          description={t('webhooks.description', {
+            defaultValue:
+              'Subscribe external systems to real-time workspace and project events with signed HTTP deliveries and service API tokens.',
+          })}
+          available={true}
+          actionLabel={t('manage', { defaultValue: 'Manage' })}
+          onAction={() => navigate('/worklenz/settings/webhooks')}
+        />
 
         {/* AI Assistants (MCP) - Active */}
         {import.meta.env.VITE_ENABLE_MCP === 'true' && (

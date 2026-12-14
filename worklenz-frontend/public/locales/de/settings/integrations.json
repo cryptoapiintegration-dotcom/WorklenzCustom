@@ -26,5 +26,9 @@
   "aiAssistants": {
     "title": "KI-Assistenten (MCP)",
     "description": "Verbinden Sie Claude, Cursor und andere MCP-kompatible KI-Assistenten und verwalten Sie den aktiven Arbeitsbereich-Zugriff."
+  },
+  "webhooks": {
+    "title": "Webhooks",
+    "description": "Abonnieren Sie externe Systeme für Echtzeit-Ereignisse im Arbeitsbereich und in Projekten mit signierten HTTP-Zustellungen und Service-API-Tokens."
   }
 }

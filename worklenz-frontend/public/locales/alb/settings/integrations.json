@@ -26,5 +26,9 @@
   "aiAssistants": {
     "title": "Asistentët AI (MCP)",
     "description": "Lidhni Claude, Cursor dhe asistentë të tjerë AI të pajtueshëm me MCP dhe menaxhoni aksesin aktiv të hapësirës së punës."
+  },
+  "webhooks": {
+    "title": "Webhook-e",
+    "description": "Abononi sisteme të jashtme në ngjarje në kohë reale të hapësirës së punës dhe projekteve me dërgesa HTTP të nënshkruara dhe tokenë API shërbimi."
   }
 }
