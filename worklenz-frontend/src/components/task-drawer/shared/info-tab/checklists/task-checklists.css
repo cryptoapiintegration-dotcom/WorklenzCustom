@@ -4,6 +4,76 @@
 
 :root {
   --wl-checklist-focus-color: #1890ff;
+  --wl-checklist-border: #f0f0f0;
+  --wl-checklist-bg: #ffffff;
+  --wl-checklist-muted: rgba(0, 0, 0, 0.45);
+  --wl-checklist-drag-bg: rgba(0, 0, 0, 0.02);
+  --wl-checklist-badge-color: rgba(0, 0, 0, 0.65);
+  --wl-checklist-badge-bg: rgba(0, 0, 0, 0.04);
+  --wl-checklist-badge-border: #f0f0f0;
+  --wl-checklist-badge-done-color: #52c41a;
+  --wl-checklist-badge-done-bg: #f6ffed;
+  --wl-checklist-badge-done-border: #b7eb8f;
+}
+
+html[data-theme="dark"] {
+  --wl-checklist-border: #303030;
+  --wl-checklist-bg: #1f1f1f;
+  --wl-checklist-muted: rgba(255, 255, 255, 0.45);
+  --wl-checklist-drag-bg: rgba(255, 255, 255, 0.04);
+  --wl-checklist-badge-color: rgba(255, 255, 255, 0.65);
+  --wl-checklist-badge-bg: rgba(255, 255, 255, 0.08);
+  --wl-checklist-badge-border: #303030;
+  --wl-checklist-badge-done-color: #73d13d;
+  --wl-checklist-badge-done-bg: rgba(82, 196, 26, 0.15);
+  --wl-checklist-badge-done-border: rgba(82, 196, 26, 0.35);
+}
+
+.wl-checklist-card {
+  border: 1px solid var(--wl-checklist-border);
+  border-radius: 8px;
+  background-color: var(--wl-checklist-bg);
+  padding: 12px;
+  min-width: 0;
+}
+
+.wl-checklist-muted-icon {
+  color: var(--wl-checklist-muted);
+}
+
+.wl-checklist-drag-handle {
+  border: none;
+  background: transparent;
+  padding: 2px;
+  cursor: grab;
+  color: var(--wl-checklist-muted);
+  display: inline-flex;
+  align-items: center;
+}
+
+.wl-checklist-row-dragging {
+  background-color: var(--wl-checklist-drag-bg);
+}
+
+.wl-checklist-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--wl-checklist-badge-color);
+  background-color: var(--wl-checklist-badge-bg);
+  border: 1px solid var(--wl-checklist-badge-border);
+}
+
+.wl-checklist-badge-done {
+  color: var(--wl-checklist-badge-done-color);
+  background-color: var(--wl-checklist-badge-done-bg);
+  border-color: var(--wl-checklist-badge-done-border);
 }
 
 .wl-checklist-focusable:focus-visible {

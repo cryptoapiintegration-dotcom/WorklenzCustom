@@ -6,7 +6,6 @@ import {
   Checkbox,
   DeleteOutlined,
   EditOutlined,
-  Empty,
   Flex,
   HolderOutlined,
   Input,
@@ -20,7 +19,6 @@ import {
   Typography,
   UserOutlined,
   message,
-  theme,
 } from '@/shared/antd-imports';
 import type { CheckboxChangeEvent, InputRef } from '@/shared/antd-imports';
 import {
@@ -78,12 +76,11 @@ export const TaskChecklistsSection: React.FC<TaskChecklistsSectionProps> = ({
   isReadOnly = false,
   t,
 }) => {
-  const { token } = theme.useToken();
   const dispatch = useAppDispatch();
 
-  const membersList = useAppSelector(state => state.projectMemberReducer.membersList);
+  const membersList = useAppSelector(state => state.projectMemberReducer?.membersList);
   const drawerMembers = useAppSelector(
-    state => state.taskDrawerReducer.taskFormViewModel?.team_members
+    state => state.taskDrawerReducer?.taskFormViewModel?.team_members
   );
 
   const memberOptions = useMemo<ChecklistMemberOption[]>(() => {
@@ -221,29 +218,18 @@ export const TaskChecklistsSection: React.FC<TaskChecklistsSectionProps> = ({
   }
 
   return (
-    <Flex
-      vertical
-      gap={12}
-      style={
-        {
-          '--wl-checklist-focus-color': token.colorPrimary,
-        } as React.CSSProperties
-      }
-    >
+    <Flex vertical gap={12}>
       {checklists.length === 0 && !isAddingChecklist ? (
-        <Empty
-          image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description={
-            <Typography.Text type="secondary">
-              {t('taskInfoTab.checklists.empty', {
-                defaultValue: 'No checklists yet. Break this task into smaller steps.',
-              })}
-            </Typography.Text>
-          }
-        >
+        <Flex align="center" justify="space-between" gap={8} wrap="wrap">
+          <Typography.Text type="secondary">
+            {t('taskInfoTab.checklists.empty', {
+              defaultValue: 'No checklists yet. Break this task into smaller steps.',
+            })}
+          </Typography.Text>
           {!isReadOnly && (
             <Button
               type="dashed"
+              size="small"
               icon={<PlusOutlined />}
               onClick={() => setIsAddingChecklist(true)}
             >
@@ -252,7 +238,7 @@ export const TaskChecklistsSection: React.FC<TaskChecklistsSectionProps> = ({
               })}
             </Button>
           )}
-        </Empty>
+        </Flex>
       ) : (
         <>
           {checklists.map(checklist => (
@@ -451,7 +437,6 @@ const ChecklistBlock: React.FC<ChecklistBlockProps> = ({
   onReorderItems,
   t,
 }) => {
-  const { token } = theme.useToken();
   const [isEditingName, setIsEditingName] = useState(false);
   const [draftName, setDraftName] = useState(checklist.name);
   const [newItemTitle, setNewItemTitle] = useState('');
@@ -518,15 +503,7 @@ const ChecklistBlock: React.FC<ChecklistBlockProps> = ({
   };
 
   return (
-    <div
-      style={{
-        border: `1px solid ${token.colorBorderSecondary}`,
-        borderRadius: token.borderRadiusLG,
-        backgroundColor: token.colorBgContainer,
-        padding: 12,
-        minWidth: 0,
-      }}
-    >
+    <div className="wl-checklist-card">
       {/* Checklist Header */}
       <Flex align="center" justify="space-between" gap={8} wrap="wrap">
         <Flex align="center" gap={6} style={{ flex: '1 1 160px', minWidth: 0 }}>
@@ -647,7 +624,7 @@ const ChecklistBlock: React.FC<ChecklistBlockProps> = ({
         percent={percent}
         size="small"
         showInfo={false}
-        strokeColor={percent === 100 && totalCount > 0 ? token.colorSuccess : token.colorPrimary}
+        status={percent === 100 && totalCount > 0 ? 'success' : 'normal'}
         style={{ marginTop: 6, marginBottom: isCollapsed ? 0 : 8 }}
       />
 
@@ -698,7 +675,7 @@ const ChecklistBlock: React.FC<ChecklistBlockProps> = ({
               value={newItemTitle}
               onChange={e => setNewItemTitle(e.target.value)}
               onPressEnter={handleAddTopItem}
-              prefix={<PlusOutlined style={{ color: token.colorTextTertiary }} />}
+              prefix={<PlusOutlined className="wl-checklist-muted-icon" />}
               placeholder={t('taskInfoTab.checklists.placeholders.addItem', {
                 defaultValue: 'Add an item and press Enter...',
               })}
@@ -746,7 +723,6 @@ const ChecklistItemWithSubItems: React.FC<ChecklistItemWithSubItemsProps> = ({
   onReorderSubItems,
   t,
 }) => {
-  const { token } = theme.useToken();
   const subItems = item.sub_items ?? [];
   const subSensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
@@ -830,7 +806,7 @@ const ChecklistItemWithSubItems: React.FC<ChecklistItemWithSubItemsProps> = ({
                 onCancelAddSubItem();
               }
             }}
-            prefix={<PlusOutlined style={{ color: token.colorTextTertiary }} />}
+            prefix={<PlusOutlined className="wl-checklist-muted-icon" />}
             placeholder={t('taskInfoTab.checklists.placeholders.addSubItem', {
               defaultValue: 'Add sub-item and press Enter...',
             })}
@@ -871,7 +847,6 @@ const SortableChecklistItemRow: React.FC<SortableChecklistItemRowProps> = ({
   onDelete,
   t,
 }) => {
-  const { token } = theme.useToken();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
     disabled: isReadOnly,
@@ -910,9 +885,8 @@ const SortableChecklistItemRow: React.FC<SortableChecklistItemRowProps> = ({
     transform: CSS.Transform.toString(transform),
     transition,
     opacity: isDragging ? 0.6 : 1,
-    borderRadius: token.borderRadiusSM,
+    borderRadius: 4,
     padding: '4px 6px',
-    backgroundColor: isDragging ? token.colorFillAlter : 'transparent',
     minWidth: 0,
   };
 
@@ -923,26 +897,17 @@ const SortableChecklistItemRow: React.FC<SortableChecklistItemRowProps> = ({
       align="center"
       justify="space-between"
       gap={6}
-      className="wl-checklist-row"
+      className={isDragging ? 'wl-checklist-row wl-checklist-row-dragging' : 'wl-checklist-row'}
       wrap="wrap"
     >
       <Flex align="center" gap={6} style={{ flex: '1 1 160px', minWidth: 0 }}>
         {!isReadOnly && (
           <button
             type="button"
-            className="wl-checklist-focusable"
+            className="wl-checklist-focusable wl-checklist-drag-handle"
             aria-label={t('taskInfoTab.checklists.actions.dragItem', {
               defaultValue: 'Reorder item',
             })}
-            style={{
-              border: 'none',
-              background: 'transparent',
-              padding: 2,
-              cursor: 'grab',
-              color: token.colorTextTertiary,
-              display: 'inline-flex',
-              alignItems: 'center',
-            }}
             {...attributes}
             {...listeners}
           >
