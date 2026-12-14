@@ -101,9 +101,17 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
   const dragCounterRef = useRef(0);
 
   // Controlled collapse keys so we can auto-expand attachments on drop
-  const defaultCollapseKeys = ['details', 'description', 'checklists', 'subTasks', 'dependencies', 'attachments', 'development', 'comments'];
+  const defaultCollapseKeys = ['details', 'description', 'subTasks', 'dependencies', 'attachments', 'development', 'comments'];
   const [collapseActiveKeys, setCollapseActiveKeys] = useState<string[]>(defaultCollapseKeys);
   const [expandedCustomFieldsByTask, setExpandedCustomFieldsByTask] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if ((taskFormViewModel?.task?.checklist_items_count ?? 0) > 0) {
+      setCollapseActiveKeys(previousKeys =>
+        previousKeys.includes('checklists') ? previousKeys : [...previousKeys, 'checklists']
+      );
+    }
+  }, [taskFormViewModel?.task?.checklist_items_count]);
 
   useEffect(() => {
     if (!targetCommentId) return;
