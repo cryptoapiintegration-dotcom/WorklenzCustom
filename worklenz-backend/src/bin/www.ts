@@ -30,6 +30,7 @@ import { getDeploymentMode } from "../shared/deployment-mode";
 import { isPaddleServiceConfigured } from "../shared/paddle-requests";
 import { initializeI18n } from "../config/i18n";
 import { startTelemetryHeartbeat } from "../services/telemetry-heartbeat";
+import webhookDeliveryWorker from "../services/webhooks/webhook-delivery-worker";
 import { isValidClientHandshakeToken } from "../socket.io/client-handshake-auth";
 
 function normalizePort(val?: string) {
@@ -164,6 +165,7 @@ function onListening() {
 
 function onClose() {
   DbTaskStatusChangeListener.disconnect();
+  webhookDeliveryWorker.stop();
 }
 
 server.on("error", onError);

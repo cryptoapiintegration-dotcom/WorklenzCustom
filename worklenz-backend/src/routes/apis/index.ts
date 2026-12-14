@@ -98,6 +98,7 @@ import usersApiRouter from "./users-api-router";
 import clientPortalApiRouter from "../../routes/apis/client-portal-api-router";
 import slackApiRouter from "../../routes/apis/slack-api-router";
 import githubApiRouter from "../../routes/apis/github-api-router";
+import webhooksApiRouter from "../../routes/apis/webhooks-api-router";
 import onboardingApiRouter from "./onboarding-api-router";
 import importsApiRouter from "./imports-api-router";
 import digestApiRouter from "./digest-api-router";
@@ -242,6 +243,9 @@ api.use("/slack", slackApiRouter);
 
 // GitHub integration APIs
 api.use("/github", githubApiRouter);
+
+// Outgoing webhooks APIs
+api.use("/webhooks", webhooksApiRouter);
 
 // Digest preferences (auth required)
 api.use("/digest", digestApiRouter);

@@ -34,6 +34,7 @@ import BillingController from "./controllers/billing-controller";
 import { CSP_POLICIES } from "./shared/csp";
 import importWorker from "./services/import-worker";
 import githubWebhookWorker from "./services/github/github-webhook-worker";
+import webhookDeliveryWorker from "./services/webhooks/webhook-delivery-worker";
 import { githubWebhookHandler } from "./services/github/github-webhook-handler";
 import taskExportWorker from "./services/task-export/task-export-worker";
 import auditLogExportWorker from "./services/audit-log-export/audit-log-export-worker";
@@ -70,6 +71,10 @@ export const startBackgroundWorkers = (): void => {
 
   if (process.env.GITHUB_WEBHOOK_WORKER_ENABLED !== "false") {
     githubWebhookWorker.start();
+  }
+
+  if (process.env.WEBHOOK_DELIVERY_WORKER_ENABLED !== "false") {
+    webhookDeliveryWorker.start();
   }
 
   if (process.env.AUDIT_LOG_EXPORT_WORKER_ENABLED !== "false") {
