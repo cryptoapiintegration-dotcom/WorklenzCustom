@@ -150,4 +150,12 @@
   .webhooks-settings-page .ant-tabs-tab {
     margin: 0 16px 0 0 !important;
   }
+
+  .webhooks-settings-page .ant-tabs-ink-bar {
+    display: none !important;
+  }
+
+  .webhooks-settings-page .ant-tabs-tab-active {
+    border-bottom: 2px solid var(--wh-focus-color);
+  }
 }
