@@ -137,4 +137,17 @@
   .webhooks-settings-page .webhooks-toolbar .ant-select {
     width: 100% !important;
   }
+
+  .webhooks-settings-page .ant-tabs-nav-list {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .webhooks-settings-page .ant-tabs-nav-operations {
+    display: none !important;
+  }
+
+  .webhooks-settings-page .ant-tabs-tab {
+    margin: 0 16px 0 0 !important;
+  }
 }
