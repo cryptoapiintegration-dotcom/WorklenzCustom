@@ -143,7 +143,7 @@ webhooksApiService.listTokens = async () => ({
       organization_id: 'o1',
       user_id: 'u1',
       name: 'Emplair Production Token',
-      token_prefix: 'wlz_srv_9a8b7c',
+      token_prefix: 'wlz_st_9a8b7c',
       scopes: ['read', 'write'],
       last_used_at: '2026-12-14T10:15:00.000Z',
       expires_at: null,
@@ -286,6 +286,19 @@ async function run() {
     console.log(renderRes.stdout);
     if (renderRes.stderr) console.error(renderRes.stderr);
 
+    const renderDarkRes = runSloplint([
+      targetDir,
+      '--scope',
+      'app',
+      '--genre',
+      'modern-minimal',
+      '--render',
+      '--url',
+      `${baseUrl}?theme=dark`,
+    ]);
+    console.log(renderDarkRes.stdout);
+    if (renderDarkRes.stderr) console.error(renderDarkRes.stderr);
+
     // 2. Capture 8-width screenshots in light & dark themes + verify no horizontal overflow
     browser = await puppeteer.launch({
       executablePath: CHROME_PATH,
@@ -339,7 +352,7 @@ async function run() {
       process.exitCode = 1;
     }
 
-    if (staticRes.status !== 0 || renderRes.status !== 0) {
+    if (staticRes.status !== 0 || renderRes.status !== 0 || renderDarkRes.status !== 0) {
       process.exitCode = 1;
     }
 
@@ -351,6 +364,7 @@ async function run() {
           themes: THEMES,
           staticStatus: staticRes.status,
           renderStatus: renderRes.status,
+          renderDarkStatus: renderDarkRes.status,
           overflowIssues,
         },
         null,

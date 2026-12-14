@@ -49,9 +49,11 @@
   "colTokenPrefix": "Präfix",
   "colTokenScopes": "Bereiche",
   "colTokenLastUsed": "Zuletzt verwendet",
+  "colTokenExpires": "Läuft ab",
   "colTokenStatus": "Status-Info",
   "never": "Nie",
   "statusRevoked": "Widerrufen",
+  "statusExpired": "Abgelaufen",
   "statusActive": "Aktiv",
   "rotateTokenConfirmTitle": "Service-Token rotieren?",
   "rotateTokenConfirmDesc": "Das aktuelle Token wird sofort ungültig.",
@@ -122,5 +124,7 @@
   "tokenRevoked": "Service-Token widerrufen",
   "tokenRevokeError": "Token konnte nicht widerrufen werden",
   "deliveriesLoadErrorTitle": "Zustellungsverlauf konnte nicht geladen werden",
-  "deliveriesLoadErrorDesc": "Webhook-Zustellungen konnten nicht abgerufen werden. Bitte versuchen Sie es erneut."
+  "deliveriesLoadErrorDesc": "Webhook-Zustellungen konnten nicht abgerufen werden. Bitte versuchen Sie es erneut.",
+  "tokensLoadErrorTitle": "Service-Tokens konnten nicht geladen werden",
+  "tokensLoadErrorDesc": "Service-API-Tokens konnten nicht abgerufen werden. Bitte versuchen Sie es erneut."
 }

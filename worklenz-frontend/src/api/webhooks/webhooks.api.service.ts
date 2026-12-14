@@ -14,23 +14,32 @@ import {
 import apiClient from '../api-client';
 
 const API_BASE_URL = '/api/v1/webhooks';
+const SILENT_REQUEST_CONFIG = { headers: { 'X-Silent-Request': '1' } };
 
 export const webhooksApiService = {
   async listEvents(): Promise<IServerResponse<IWebhookEventDescriptor[]>> {
     const response = await apiClient.get<IServerResponse<IWebhookEventDescriptor[]>>(
-      `${API_BASE_URL}/events`
+      `${API_BASE_URL}/events`,
+      SILENT_REQUEST_CONFIG
     );
     return response.data;
   },
 
   async list(projectId?: string | null): Promise<IServerResponse<IWebhook[]>> {
     const query = projectId ? `?project_id=${encodeURIComponent(projectId)}` : '';
-    const response = await apiClient.get<IServerResponse<IWebhook[]>>(`${API_BASE_URL}${query}`);
+    const response = await apiClient.get<IServerResponse<IWebhook[]>>(
+      `${API_BASE_URL}${query}`,
+      SILENT_REQUEST_CONFIG
+    );
     return response.data;
   },
 
   async create(payload: ICreateWebhookPayload): Promise<IServerResponse<IWebhookCreated>> {
-    const response = await apiClient.post<IServerResponse<IWebhookCreated>>(API_BASE_URL, payload);
+    const response = await apiClient.post<IServerResponse<IWebhookCreated>>(
+      API_BASE_URL,
+      payload,
+      SILENT_REQUEST_CONFIG
+    );
     return response.data;
   },
 
@@ -40,47 +49,54 @@ export const webhooksApiService = {
   ): Promise<IServerResponse<IWebhook>> {
     const response = await apiClient.put<IServerResponse<IWebhook>>(
       `${API_BASE_URL}/${id}`,
-      payload
+      payload,
+      SILENT_REQUEST_CONFIG
     );
     return response.data;
   },
 
   async remove(id: string): Promise<IServerResponse<{ id: string }>> {
     const response = await apiClient.delete<IServerResponse<{ id: string }>>(
-      `${API_BASE_URL}/${id}`
+      `${API_BASE_URL}/${id}`,
+      SILENT_REQUEST_CONFIG
     );
     return response.data;
   },
 
   async rotateSecret(id: string): Promise<IServerResponse<IWebhookCreated>> {
     const response = await apiClient.post<IServerResponse<IWebhookCreated>>(
-      `${API_BASE_URL}/${id}/rotate-secret`
+      `${API_BASE_URL}/${id}/rotate-secret`,
+      undefined,
+      SILENT_REQUEST_CONFIG
     );
     return response.data;
   },
 
   async ping(id: string): Promise<IServerResponse<IWebhookDelivery>> {
     const response = await apiClient.post<IServerResponse<IWebhookDelivery>>(
-      `${API_BASE_URL}/${id}/ping`
+      `${API_BASE_URL}/${id}/ping`,
+      undefined,
+      SILENT_REQUEST_CONFIG
     );
     return response.data;
   },
 
   async listDeliveries(
     id: string,
-    index = 0,
+    index = 1,
     size = 20
   ): Promise<IServerResponse<IWebhookDeliveriesResponse>> {
     const response = await apiClient.get<IServerResponse<IWebhookDeliveriesResponse>>(
-      `${API_BASE_URL}/${id}/deliveries?index=${index}&size=${size}`
+      `${API_BASE_URL}/${id}/deliveries?index=${index}&size=${size}`,
+      SILENT_REQUEST_CONFIG
     );
     return response.data;
   },
 
-  async listTokens(silent = false): Promise<IServerResponse<IServiceToken[]>> {
+  async listTokens(silent = true): Promise<IServerResponse<IServiceToken[]>> {
     const response = await apiClient.get<IServerResponse<IServiceToken[]>>(
       `${API_BASE_URL}/tokens`,
-      silent ? { headers: { 'X-Silent-Request': '1' } } : undefined
+      silent ? SILENT_REQUEST_CONFIG : undefined
     );
     return response.data;
   },
@@ -90,21 +106,25 @@ export const webhooksApiService = {
   ): Promise<IServerResponse<IServiceTokenCreated>> {
     const response = await apiClient.post<IServerResponse<IServiceTokenCreated>>(
       `${API_BASE_URL}/tokens`,
-      payload
+      payload,
+      SILENT_REQUEST_CONFIG
     );
     return response.data;
   },
 
   async rotateToken(id: string): Promise<IServerResponse<IServiceTokenCreated>> {
     const response = await apiClient.post<IServerResponse<IServiceTokenCreated>>(
-      `${API_BASE_URL}/tokens/${id}/rotate`
+      `${API_BASE_URL}/tokens/${id}/rotate`,
+      undefined,
+      SILENT_REQUEST_CONFIG
     );
     return response.data;
   },
 
   async revokeToken(id: string): Promise<IServerResponse<{ id: string }>> {
     const response = await apiClient.delete<IServerResponse<{ id: string }>>(
-      `${API_BASE_URL}/tokens/${id}`
+      `${API_BASE_URL}/${id ? `tokens/${id}` : 'tokens'}`,
+      SILENT_REQUEST_CONFIG
     );
     return response.data;
   },

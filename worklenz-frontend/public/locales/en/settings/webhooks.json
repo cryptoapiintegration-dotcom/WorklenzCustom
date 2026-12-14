@@ -49,9 +49,11 @@
   "colTokenPrefix": "Prefix",
   "colTokenScopes": "Scopes",
   "colTokenLastUsed": "Last used",
+  "colTokenExpires": "Expires",
   "colTokenStatus": "Status",
   "never": "Never",
   "statusRevoked": "Revoked",
+  "statusExpired": "Expired",
   "statusActive": "Active",
   "rotateTokenConfirmTitle": "Rotate service token?",
   "rotateTokenConfirmDesc": "The current token will be invalidated immediately.",
@@ -122,5 +124,7 @@
   "tokenRevoked": "Service token revoked",
   "tokenRevokeError": "Failed to revoke token",
   "deliveriesLoadErrorTitle": "Failed to load delivery history",
-  "deliveriesLoadErrorDesc": "Could not fetch webhook deliveries. Please try again."
+  "deliveriesLoadErrorDesc": "Could not fetch webhook deliveries. Please try again.",
+  "tokensLoadErrorTitle": "Failed to load service tokens",
+  "tokensLoadErrorDesc": "Could not fetch service API tokens. Please try again."
 }
