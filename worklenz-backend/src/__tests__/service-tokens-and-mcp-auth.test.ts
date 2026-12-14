@@ -259,21 +259,60 @@ describe("Service tokens, self-hosted mcp_hosted & mcpBearerAuth", () => {
   });
 
   it("allows wlz_st_ even when ENABLE_MCP=false and revokes service tokens with member removal", async () => {
-    process.env.ENABLE_MCP = "false";
-    expect(isMcpEnabled()).toBe(false);
+    const prevEnableMcp = process.env.ENABLE_MCP;
+    try {
+      process.env.ENABLE_MCP = "false";
+      expect(isMcpEnabled()).toBe(false);
 
-    mockedDb.query.mockResolvedValue({ rows: [] });
-    await revokeConnectionsForTeamMember("tm-1", "actor-1");
-    await revokeConnectionsForUserInTeam("u-1", "t-1", "actor-1");
+      const plainToken = `${SERVICE_TOKEN_PREFIX}mcpdisabled123456`;
+      mockedDb.query
+        .mockResolvedValueOnce({
+          rows: [{
+            id: "st-disabled",
+            user_id: "u-1",
+            team_id: "t-1",
+            organization_id: "org-1",
+            scopes: ["read", "write"],
+            client_name: "Emplair",
+          }],
+        })
+        .mockResolvedValueOnce({ rows: [] });
+      mockedDeserialize.mockImplementation((_user: unknown, cb: (err: unknown, user: unknown) => void) => {
+        cb(null, { id: "u-1", team_id: "t-1", is_guest: false, subscription_type: "SELF_HOSTED" });
+      });
 
-    const queries = mockedDb.query.mock.calls.map(c => String(c[0]));
-    expect(queries.some(q => q.includes("UPDATE mcp_service_tokens st"))).toBe(true);
-    expect(queries.some(q => q.includes("UPDATE mcp_service_tokens\n"))).toBe(true);
+      const req: any = {
+        method: "GET",
+        path: "/api/v1/projects",
+        originalUrl: "/api/v1/projects",
+        headers: { authorization: `Bearer ${plainToken}` },
+      };
+      const res = makeRes();
+      const next = jest.fn();
 
-    // rotateToken SQL includes expiry check
-    mockedDb.query.mockResolvedValueOnce({ rows: [] });
-    const expiredRotate = await ServiceTokenService.rotateToken("t-1", "st-expired");
-    expect(expiredRotate).toBeNull();
-    expect(String(mockedDb.query.mock.calls.at(-1)?.[0])).toContain("expires_at > NOW()");
+      await mcpBearerAuth(req, res, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(req.mcpAuth?.isServiceToken).toBe(true);
+
+      mockedDb.query.mockResolvedValue({ rows: [] });
+      await revokeConnectionsForTeamMember("tm-1", "actor-1");
+      await revokeConnectionsForUserInTeam("u-1", "t-1", "actor-1");
+
+      const queries = mockedDb.query.mock.calls.map(c => String(c[0]));
+      expect(queries.some(q => q.includes("UPDATE mcp_service_tokens st"))).toBe(true);
+      expect(queries.some(q => q.includes("UPDATE mcp_service_tokens\n"))).toBe(true);
+
+      // rotateToken SQL includes expiry check
+      mockedDb.query.mockResolvedValueOnce({ rows: [] });
+      const expiredRotate = await ServiceTokenService.rotateToken("t-1", "st-expired");
+      expect(expiredRotate).toBeNull();
+      expect(String(mockedDb.query.mock.calls.at(-1)?.[0])).toContain("expires_at > NOW()");
+    } finally {
+      if (prevEnableMcp === undefined) {
+        delete process.env.ENABLE_MCP;
+      } else {
+        process.env.ENABLE_MCP = prevEnableMcp;
+      }
+    }
   });
 });

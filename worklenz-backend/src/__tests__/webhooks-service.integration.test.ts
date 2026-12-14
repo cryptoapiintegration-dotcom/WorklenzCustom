@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import dns from "dns";
 import axios from "axios";
 import db from "../config/db";
@@ -23,9 +24,14 @@ integration("WebhookService & WebhookDeliveryWorker PG integration", () => {
       { address: "93.184.216.34", family: 4 },
     ] as never);
 
+    const tzRes = await db.query(`SELECT id FROM timezones LIMIT 1`);
+    const timezoneId = tzRes.rows[0]?.id ?? randomUUID();
+    const statusRes = await db.query(`SELECT id FROM sys_project_statuses LIMIT 1`);
+    const projectStatusId = statusRes.rows[0]?.id ?? randomUUID();
+
     userId = (await db.query(
-      `INSERT INTO users (name, email, password) VALUES ('WH Test', $1, 'hash') RETURNING id`,
-      [`wh-int-${Date.now()}@example.com`],
+      `INSERT INTO users (name, email, password, timezone_id) VALUES ('WH Test', $1, 'hash', $2) RETURNING id`,
+      [`wh-int-${Date.now()}@example.com`, timezoneId],
     )).rows[0].id;
     orgId = (await db.query(
       `INSERT INTO organizations (organization_name, user_id) VALUES ('WH Org', $1) RETURNING id`,
@@ -40,12 +46,12 @@ integration("WebhookService & WebhookDeliveryWorker PG integration", () => {
       [orgId, userId],
     )).rows[0].id;
     project1Id = (await db.query(
-      `INSERT INTO projects (name, team_id) VALUES ('Proj 1', $1) RETURNING id`,
-      [team1Id],
+      `INSERT INTO projects (name, key, team_id, owner_id, status_id) VALUES ('Proj 1', 'WHP1', $1, $2, $3) RETURNING id`,
+      [team1Id, userId, projectStatusId],
     )).rows[0].id;
     project2Id = (await db.query(
-      `INSERT INTO projects (name, team_id) VALUES ('Proj 2', $1) RETURNING id`,
-      [team2Id],
+      `INSERT INTO projects (name, key, team_id, owner_id, status_id) VALUES ('Proj 2', 'WHP2', $1, $2, $3) RETURNING id`,
+      [team2Id, userId, projectStatusId],
     )).rows[0].id;
   });
 
