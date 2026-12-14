@@ -177,20 +177,31 @@ describe("Webhook events normalization & enqueueEvent", () => {
       rows: [{ id: "11111111-1111-4111-8111-111111111111" }],
     } as never);
 
+    const createdAt = new Date("2026-12-14T10:15:30.000Z");
     await WebhookService.enqueueEvent({
       teamId: "22222222-2222-4222-8222-222222222222",
       eventType: WEBHOOK_EVENTS.TASK_UPDATED,
       actor: { user_id: "u1", team_member_id: "tm1", name: "Al\0ice" },
-      data: { name: "Task\0Name", nested: ["a\0b"] },
-      changes: { name: { old: "Old\0", new: "New\0" } },
+      data: { name: "Task\0Name", nested: ["a\0b"], created_at: createdAt },
+      changes: {
+        name: { old: "Old\0", new: "New\0" },
+        end_date: { old: null, new: createdAt },
+      },
     });
 
     const serialized = String(querySpy.mock.calls[0]?.[1]?.[2]);
     expect(serialized).not.toContain("\\u0000");
     const parsed = JSON.parse(serialized);
     expect(parsed.actor.name).toBe("Alice");
-    expect(parsed.data).toEqual({ name: "TaskName", nested: ["ab"] });
-    expect(parsed.changes).toEqual({ name: { old: "Old", new: "New" } });
+    expect(parsed.data).toEqual({
+      name: "TaskName",
+      nested: ["ab"],
+      created_at: "2026-12-14T10:15:30.000Z",
+    });
+    expect(parsed.changes).toEqual({
+      name: { old: "Old", new: "New" },
+      end_date: { old: null, new: "2026-12-14T10:15:30.000Z" },
+    });
   });
 });
 

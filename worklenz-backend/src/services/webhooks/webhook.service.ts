@@ -77,6 +77,9 @@ function stripNulFromJson<T>(value: T): T {
   if (Array.isArray(value)) {
     return value.map(item => stripNulFromJson(item)) as unknown as T;
   }
+  if (value instanceof Date) {
+    return value;
+  }
   if (value !== null && typeof value === "object") {
     const cleaned: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
