@@ -13,6 +13,7 @@ import {
 import {
   deliverWebhookRequest,
   WEBHOOK_MAX_ATTEMPTS,
+  WEBHOOK_MAX_REQUEST_BODY_BYTES,
   WEBHOOK_MAX_RESPONSE_BYTES,
   WebhookDeliveryWorker,
 } from "../services/webhooks/webhook-delivery-worker";
@@ -379,6 +380,38 @@ describe("WebhookDeliveryWorker & deliverWebhookRequest", () => {
     expect(config?.maxContentLength).toBe(WEBHOOK_MAX_RESPONSE_BYTES);
     expect(config?.signal).toBeDefined();
     expect(res.responseBodyExcerpt).toBe("okwithnul");
+  });
+
+  it("allows outgoing webhook payload > 64 KB using WEBHOOK_MAX_REQUEST_BODY_BYTES while keeping maxContentLength at 64 KB", async () => {
+    const encrypted = EncryptionService.encrypt("secret");
+    const postSpy = jest.spyOn(axios, "post").mockResolvedValue({
+      status: 200,
+      data: "ok",
+    } as never);
+
+    const res = await deliverWebhookRequest({
+      deliveryId: "deliv-large",
+      eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+      payload: {
+        event_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        event_type: WEBHOOK_EVENTS.TASK_UPDATED,
+        timestamp: "2026-12-14T10:00:00.000Z",
+        team_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        project_id: null,
+        actor: null,
+        data: { description: "x".repeat(100 * 1024) },
+        changes: null,
+      },
+      url: "https://hooks.example.com/endpoint",
+      secretEncrypted: encrypted,
+    });
+
+    expect(res.success).toBe(true);
+    const [, rawBody, config] = postSpy.mock.calls[0] ?? [];
+    expect(Buffer.byteLength(String(rawBody), "utf8")).toBeGreaterThan(WEBHOOK_MAX_RESPONSE_BYTES);
+    expect(config?.maxBodyLength).toBe(WEBHOOK_MAX_REQUEST_BODY_BYTES);
+    expect(config?.maxBodyLength).toBeGreaterThan(WEBHOOK_MAX_RESPONSE_BYTES);
+    expect(config?.maxContentLength).toBe(WEBHOOK_MAX_RESPONSE_BYTES);
   });
 
   it("isolates per-item errors in tick() and marks max-attempts/ping stale deliveries failed", async () => {
