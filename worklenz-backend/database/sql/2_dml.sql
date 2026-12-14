@@ -35,18 +35,22 @@ $$ LANGUAGE plpgsql;
 CREATE OR REPLACE FUNCTION sys_insert_task_status_categories() RETURNS VOID AS
 $$
 BEGIN
-    INSERT INTO public.sys_task_status_categories (name, color_code, index, is_todo, is_doing, is_done, description,
+    INSERT INTO public.sys_task_status_categories (name, color_code, index, is_todo, is_doing, is_done, is_cancelled, description,
                                                    color_code_dark)
-    VALUES ('To do', '#a9a9a9', 1, TRUE, FALSE, FALSE,
+    VALUES ('To do', '#a9a9a9', 1, TRUE, FALSE, FALSE, FALSE,
             'For tasks that have not been started.', '#989898');
-    INSERT INTO public.sys_task_status_categories (name, color_code, index, is_todo, is_doing, is_done, description,
+    INSERT INTO public.sys_task_status_categories (name, color_code, index, is_todo, is_doing, is_done, is_cancelled, description,
                                                    color_code_dark)
-    VALUES ('Doing', '#70a6f3', 2, FALSE, TRUE, FALSE,
+    VALUES ('Doing', '#70a6f3', 2, FALSE, TRUE, FALSE, FALSE,
             'For tasks that have been started.', '#4190FF');
-    INSERT INTO public.sys_task_status_categories (name, color_code, index, is_todo, is_doing, is_done, description,
+    INSERT INTO public.sys_task_status_categories (name, color_code, index, is_todo, is_doing, is_done, is_cancelled, description,
                                                    color_code_dark)
-    VALUES ('Done', '#75c997', 3, FALSE, FALSE, TRUE,
+    VALUES ('Done', '#75c997', 3, FALSE, FALSE, TRUE, FALSE,
             'For tasks that have been completed.', '#46D980');
+    INSERT INTO public.sys_task_status_categories (name, color_code, index, is_todo, is_doing, is_done, is_cancelled, description,
+                                                   color_code_dark)
+    VALUES ('Cancelled', '#6b7280', 4, FALSE, FALSE, FALSE, TRUE,
+            'For tasks that have been cancelled.', '#9ca3af');
 END;
 $$ LANGUAGE plpgsql;
 

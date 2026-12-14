@@ -266,7 +266,7 @@ ON task_timers(user_id, task_id);
 
 -- Index for sys_task_status_categories lookups
 CREATE INDEX IF NOT EXISTS idx_sys_task_status_categories_covering
-ON sys_task_status_categories(id, color_code, color_code_dark, is_done, is_doing, is_todo);
+ON sys_task_status_categories(id, color_code, color_code_dark, is_done, is_doing, is_todo, is_cancelled);
 
 -- Indexes for task_updates table to prevent deadlocks and improve performance
 CREATE INDEX IF NOT EXISTS idx_task_updates_user_project_type_sent

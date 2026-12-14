@@ -20,10 +20,28 @@ export default class TaskStatusesController extends WorklenzControllerBase {
   @HandleExceptions()
   public static async create(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
     const q = `
-      INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order)
-      VALUES ($1, $2, $3, $4, (SELECT MAX(sort_order) FROM task_statuses WHERE project_id = $2) + 1);
+      INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order, is_closed)
+      VALUES (
+        $1,
+        $2,
+        $3,
+        $4,
+        COALESCE((SELECT MAX(sort_order) + 1 FROM task_statuses WHERE project_id = $2), 0),
+        CASE
+          WHEN $5::boolean IS TRUE AND EXISTS (
+            SELECT 1 FROM sys_task_status_categories WHERE id = $4 AND is_done IS TRUE
+          ) THEN TRUE
+          ELSE FALSE
+        END
+      );
     `;
-    const result = await db.query(q, [req.body.name, req.body.project_id, req.user?.team_id, req.body.category_id]);
+    const result = await db.query(q, [
+      req.body.name,
+      req.body.project_id,
+      req.user?.team_id,
+      req.body.category_id,
+      Boolean(req.body.is_closed),
+    ]);
     const [data] = result.rows;
     TaskStatusesController.notifyProjectStatusUpdate(req.body.project_id);
     return res.status(200).send(new ServerResponse(true, data));
@@ -63,7 +81,11 @@ export default class TaskStatusesController extends WorklenzControllerBase {
          stsc.name                                             AS category_name,
          task_statuses.category_id,
          stsc.description,
-         stsc.is_done
+         stsc.is_done,
+         stsc.is_doing,
+         stsc.is_todo,
+         stsc.is_cancelled,
+         task_statuses.is_closed
   FROM task_statuses
          INNER JOIN sys_task_status_categories stsc ON task_statuses.category_id = stsc.id
   WHERE project_id = $1
@@ -78,7 +100,7 @@ export default class TaskStatusesController extends WorklenzControllerBase {
 
   @HandleExceptions()
   public static async getCategories(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
-    const q = `SELECT id, name, color_code, color_code_dark, description
+    const q = `SELECT id, name, color_code, color_code_dark, description, is_todo, is_doing, is_done, is_cancelled
                FROM sys_task_status_categories
                ORDER BY index;`;
     const result = await db.query(q, []);
@@ -99,6 +121,8 @@ export default class TaskStatusesController extends WorklenzControllerBase {
     const q = `
       SELECT task_statuses.id,
              task_statuses.name,
+             task_statuses.is_closed,
+             stsc.is_cancelled,
              COALESCE(task_statuses.color_code, stsc.color_code)                       AS color_code,
              COALESCE(task_statuses.color_code, stsc.color_code_dark, stsc.color_code) AS color_code_dark
       FROM task_statuses
@@ -116,14 +140,19 @@ export default class TaskStatusesController extends WorklenzControllerBase {
       return false;
 
     const q = `
-      SELECT COUNT(*) AS count
-      FROM task_statuses
-      WHERE category_id = (SELECT category_id FROM task_statuses WHERE id = $1)
-        AND project_id = $2;
+      SELECT COUNT(*) AS count,
+             BOOL_OR(stsc.is_cancelled) AS is_cancelled
+      FROM task_statuses ts
+      INNER JOIN sys_task_status_categories stsc ON stsc.id = ts.category_id
+      WHERE ts.category_id = (SELECT category_id FROM task_statuses WHERE id = $1)
+        AND ts.project_id = $2;
     `;
 
     const result = await db.query(q, [statusId, projectId]);
     const [data] = result.rows;
+    if (data?.is_cancelled) {
+      return true;
+    }
     return +data.count >= 2;
   }
 
@@ -137,7 +166,16 @@ export default class TaskStatusesController extends WorklenzControllerBase {
     const q = `
       UPDATE task_statuses
       SET name        = $2,
-          category_id = COALESCE($4, (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE))
+          category_id = COALESCE($4, (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE)),
+          is_closed   = CASE
+                          WHEN COALESCE($5::boolean, task_statuses.is_closed) IS TRUE
+                            AND EXISTS (
+                              SELECT 1 FROM sys_task_status_categories
+                              WHERE id = COALESCE($4, (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE))
+                                AND is_done IS TRUE
+                            ) THEN TRUE
+                          ELSE FALSE
+                        END
       WHERE id = $1
         AND project_id = $3
       RETURNING (SELECT COALESCE(s.color_code, c.color_code)
@@ -147,9 +185,11 @@ export default class TaskStatusesController extends WorklenzControllerBase {
                 (SELECT COALESCE(s.color_code, c.color_code_dark, c.color_code)
                  FROM task_statuses s
                         INNER JOIN sys_task_status_categories c ON c.id = s.category_id
-                 WHERE s.id = task_statuses.id);
+                 WHERE s.id = task_statuses.id),
+                task_statuses.is_closed;
     `;
-    const result = await db.query(q, [req.params.id, req.body.name, req.body.project_id, req.body.category_id]);
+    const isClosedArg = typeof req.body.is_closed === "boolean" ? req.body.is_closed : null;
+    const result = await db.query(q, [req.params.id, req.body.name, req.body.project_id, req.body.category_id, isClosedArg]);
     const [data] = result.rows;
     TaskStatusesController.notifyProjectStatusUpdate(req.body.project_id);
     return res.status(200).send(new ServerResponse(true, data));
@@ -186,7 +226,17 @@ export default class TaskStatusesController extends WorklenzControllerBase {
 
     const q = `
       UPDATE task_statuses
-      SET category_id = $2
+      SET category_id = $2,
+          is_closed = CASE
+                        WHEN $4::boolean IS TRUE AND EXISTS (
+                          SELECT 1 FROM sys_task_status_categories WHERE id = $2 AND is_done IS TRUE
+                        ) THEN TRUE
+                        WHEN $4::boolean IS FALSE THEN FALSE
+                        WHEN EXISTS (
+                          SELECT 1 FROM sys_task_status_categories WHERE id = $2 AND is_done IS TRUE
+                        ) THEN task_statuses.is_closed
+                        ELSE FALSE
+                      END
       WHERE id = $1
         AND project_id = $3
       RETURNING (SELECT COALESCE(s.color_code, c.color_code)
@@ -196,9 +246,11 @@ export default class TaskStatusesController extends WorklenzControllerBase {
                 (SELECT COALESCE(s.color_code, c.color_code_dark, c.color_code)
                  FROM task_statuses s
                         INNER JOIN sys_task_status_categories c ON c.id = s.category_id
-                 WHERE s.id = task_statuses.id);
+                 WHERE s.id = task_statuses.id),
+                task_statuses.is_closed;
     `;
-    const result = await db.query(q, [req.params.id, req.body.category_id, req.query.current_project_id]);
+    const isClosedArg = typeof req.body.is_closed === "boolean" ? req.body.is_closed : null;
+    const result = await db.query(q, [req.params.id, req.body.category_id, req.query.current_project_id, isClosedArg]);
     const [data] = result.rows;
     TaskStatusesController.notifyProjectStatusUpdate(req.query.current_project_id as string);
     return res.status(200).send(new ServerResponse(true, data));

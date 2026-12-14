@@ -8,7 +8,11 @@ interface IStatus {
   id: string;
   name: string;
   category_name: string | null;
+  is_todo?: boolean;
+  is_doing?: boolean;
   is_done: boolean;
+  is_cancelled?: boolean;
+  is_closed?: boolean;
 }
 
 interface IPriority {
@@ -108,12 +112,25 @@ export const getTask = defineTool({
         task_no:  task.task_no,
         status: matchedStatus
           ? {
-              id:       matchedStatus.id,
-              name:     matchedStatus.name,
-              category: matchedStatus.category_name ?? null,
-              is_done:  matchedStatus.is_done,
+              id:           matchedStatus.id,
+              name:         matchedStatus.name,
+              category:     matchedStatus.category_name ?? null,
+              is_todo:      Boolean(matchedStatus.is_todo),
+              is_doing:     Boolean(matchedStatus.is_doing),
+              is_done:      Boolean(matchedStatus.is_done),
+              is_cancelled: Boolean(matchedStatus.is_cancelled),
+              is_closed:    Boolean(matchedStatus.is_closed),
             }
-          : { id: task.status_id ?? null, name: null, category: null, is_done: false },
+          : {
+              id:           task.status_id ?? null,
+              name:         null,
+              category:     null,
+              is_todo:      false,
+              is_doing:     false,
+              is_done:      false,
+              is_cancelled: false,
+              is_closed:    false,
+            },
         priority:  matchedPriority?.name ?? null,
         assignees: assigneeNames,
         labels:    (task.labels ?? []).map((l) => l.name),
@@ -128,6 +145,8 @@ export const getTask = defineTool({
           : null,
         subtask_count:   task.sub_tasks_count ?? 0,
         completed:       Boolean(task.is_complete ?? task.done),
+        is_cancelled:    Boolean(matchedStatus?.is_cancelled),
+        is_closed:       Boolean(matchedStatus?.is_closed),
         recent_comments: recentComments,
         link: `${baseUrl}/worklenz/projects/${project_id}?task=${task.id}`,
       },

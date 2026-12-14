@@ -20,6 +20,7 @@ export const SYSTEM_DEFAULT_STATUSES = [
     categoryFlag: "todo" as const,
     color_code: "#64748b",
     sort_order: 0,
+    is_closed: false,
   },
   {
     id: "00000000-0000-4000-8000-000000000002",
@@ -27,6 +28,7 @@ export const SYSTEM_DEFAULT_STATUSES = [
     categoryFlag: "todo" as const,
     color_code: "#3b82f6",
     sort_order: 1,
+    is_closed: false,
   },
   {
     id: "00000000-0000-4000-8000-000000000003",
@@ -34,6 +36,7 @@ export const SYSTEM_DEFAULT_STATUSES = [
     categoryFlag: "doing" as const,
     color_code: "#0ea5e9",
     sort_order: 2,
+    is_closed: false,
   },
   {
     id: "00000000-0000-4000-8000-000000000004",
@@ -41,6 +44,7 @@ export const SYSTEM_DEFAULT_STATUSES = [
     categoryFlag: "doing" as const,
     color_code: "#8b5cf6",
     sort_order: 3,
+    is_closed: false,
   },
   {
     id: "00000000-0000-4000-8000-000000000005",
@@ -48,6 +52,7 @@ export const SYSTEM_DEFAULT_STATUSES = [
     categoryFlag: "doing" as const,
     color_code: "#f59e0b",
     sort_order: 4,
+    is_closed: false,
   },
   {
     id: "00000000-0000-4000-8000-000000000006",
@@ -55,6 +60,7 @@ export const SYSTEM_DEFAULT_STATUSES = [
     categoryFlag: "doing" as const,
     color_code: "#ef4444",
     sort_order: 5,
+    is_closed: false,
   },
   {
     id: "00000000-0000-4000-8000-000000000007",
@@ -62,6 +68,23 @@ export const SYSTEM_DEFAULT_STATUSES = [
     categoryFlag: "done" as const,
     color_code: "#10b981",
     sort_order: 6,
+    is_closed: false,
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000008",
+    name: "Closed",
+    categoryFlag: "done" as const,
+    color_code: "#059669",
+    sort_order: 7,
+    is_closed: true,
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000009",
+    name: "Cancelled",
+    categoryFlag: "cancelled" as const,
+    color_code: "#6b7280",
+    sort_order: 8,
+    is_closed: false,
   },
 ] as const;
 
@@ -157,15 +180,17 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
     if ((countRes.rows[0]?.count ?? 0) === 0) {
       const inserted = await client.query(
         `
-        INSERT INTO team_default_task_statuses (team_id, name, category_id, sort_order, color_code)
+        INSERT INTO team_default_task_statuses (team_id, name, category_id, sort_order, color_code, is_closed)
         VALUES
-          ($1::uuid, 'Backlog', (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE LIMIT 1), 0, '#64748b'),
-          ($1::uuid, 'To Do', (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE LIMIT 1), 1, '#3b82f6'),
-          ($1::uuid, 'In Progress', (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 2, '#0ea5e9'),
-          ($1::uuid, 'In Review', (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 3, '#8b5cf6'),
-          ($1::uuid, 'QA', (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 4, '#f59e0b'),
-          ($1::uuid, 'Blocked', (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 5, '#ef4444'),
-          ($1::uuid, 'Done', (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE LIMIT 1), 6, '#10b981')
+          ($1::uuid, 'Backlog', (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE LIMIT 1), 0, '#64748b', FALSE),
+          ($1::uuid, 'To Do', (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE LIMIT 1), 1, '#3b82f6', FALSE),
+          ($1::uuid, 'In Progress', (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 2, '#0ea5e9', FALSE),
+          ($1::uuid, 'In Review', (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 3, '#8b5cf6', FALSE),
+          ($1::uuid, 'QA', (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 4, '#f59e0b', FALSE),
+          ($1::uuid, 'Blocked', (SELECT id FROM sys_task_status_categories WHERE is_doing IS TRUE LIMIT 1), 5, '#ef4444', FALSE),
+          ($1::uuid, 'Done', (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE LIMIT 1), 6, '#10b981', FALSE),
+          ($1::uuid, 'Closed', (SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE LIMIT 1), 7, '#059669', TRUE),
+          ($1::uuid, 'Cancelled', (SELECT id FROM sys_task_status_categories WHERE is_cancelled IS TRUE LIMIT 1), 8, '#6b7280', FALSE)
         ON CONFLICT DO NOTHING
         RETURNING id, name
         `,
@@ -193,6 +218,10 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
              tds.category_id,
              stsc.description,
              stsc.is_done,
+             stsc.is_doing,
+             stsc.is_todo,
+             stsc.is_cancelled,
+             tds.is_closed,
              tds.sort_order,
              FALSE AS is_default
       FROM team_default_task_statuses tds
@@ -207,11 +236,11 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
   private static async fetchSystemDefaultStatuses() {
     const valuesSql = SYSTEM_DEFAULT_STATUSES.map(
       status =>
-        `('${status.id}'::uuid, '${status.name}', '${status.categoryFlag}', '${status.color_code}', ${status.sort_order})`
+        `('${status.id}'::uuid, '${status.name}', '${status.categoryFlag}', '${status.color_code}', ${status.sort_order}, ${status.is_closed})`
     ).join(",\n          ");
 
     const q = `
-      WITH defaults (id, name, category_flag, color_code, sort_order) AS (
+      WITH defaults (id, name, category_flag, color_code, sort_order, is_closed) AS (
         VALUES
           ${valuesSql}
       )
@@ -225,6 +254,10 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
              stsc.id AS category_id,
              stsc.description,
              stsc.is_done,
+             stsc.is_doing,
+             stsc.is_todo,
+             stsc.is_cancelled,
+             d.is_closed,
              d.sort_order,
              TRUE AS is_default
       FROM defaults d
@@ -232,6 +265,7 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
                ON (d.category_flag = 'todo' AND stsc.is_todo IS TRUE)
                OR (d.category_flag = 'doing' AND stsc.is_doing IS TRUE)
                OR (d.category_flag = 'done' AND stsc.is_done IS TRUE)
+               OR (d.category_flag = 'cancelled' AND stsc.is_cancelled IS TRUE)
       ORDER BY d.sort_order;
     `;
     const result = await db.query(q);
@@ -297,13 +331,19 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
       const insertResult = await client.query(
         `
         WITH inserted AS (
-          INSERT INTO team_default_task_statuses (team_id, name, category_id, sort_order, color_code)
+          INSERT INTO team_default_task_statuses (team_id, name, category_id, sort_order, color_code, is_closed)
           VALUES (
             $1::uuid,
             $2,
             $3::uuid,
             COALESCE((SELECT MAX(sort_order) + 1 FROM team_default_task_statuses WHERE team_id = $1::uuid), 0),
-            $4
+            $4,
+            CASE
+              WHEN $5::boolean IS TRUE AND EXISTS (
+                SELECT 1 FROM sys_task_status_categories WHERE id = $3::uuid AND is_done IS TRUE
+              ) THEN TRUE
+              ELSE FALSE
+            END
           )
           RETURNING *
         )
@@ -317,12 +357,16 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
                i.category_id,
                stsc.description,
                stsc.is_done,
+               stsc.is_doing,
+               stsc.is_todo,
+               stsc.is_cancelled,
+               i.is_closed,
                i.sort_order,
                FALSE AS is_default
         FROM inserted i
                INNER JOIN sys_task_status_categories stsc ON i.category_id = stsc.id;
         `,
-        [teamId, nameCheck.value, categoryId, colorCheck.value]
+        [teamId, nameCheck.value, categoryId, colorCheck.value, Boolean(req.body?.is_closed)]
       );
 
       return { duplicate: false as const, row: insertResult.rows[0] };
@@ -474,7 +518,11 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
       const targetStatusId = idByCategory.get(statusId.toLowerCase()) ?? statusId;
 
       const currentRes = await client.query(
-        "SELECT category_id FROM team_default_task_statuses WHERE id = $1::uuid AND team_id = $2::uuid LIMIT 1",
+        `SELECT tds.category_id, COALESCE(stsc.is_cancelled, FALSE) AS is_cancelled
+         FROM team_default_task_statuses tds
+         INNER JOIN sys_task_status_categories stsc ON stsc.id = tds.category_id
+         WHERE tds.id = $1::uuid AND tds.team_id = $2::uuid
+         LIMIT 1`,
         [targetStatusId, teamId]
       );
       if (currentRes.rows.length === 0) {
@@ -482,7 +530,8 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
       }
 
       const currentCategoryId = currentRes.rows[0].category_id;
-      if (currentCategoryId !== categoryId) {
+      const currentIsCancelled = Boolean(currentRes.rows[0].is_cancelled);
+      if (currentCategoryId !== categoryId && !currentIsCancelled) {
         const countRes = await client.query(
           "SELECT COUNT(*)::int AS count FROM team_default_task_statuses WHERE team_id = $1::uuid AND category_id = $2::uuid",
           [teamId, currentCategoryId]
@@ -492,11 +541,22 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
         }
       }
 
+      const isClosedArg = typeof req.body?.is_closed === "boolean" ? req.body.is_closed : null;
       const result = await client.query(
         `
         WITH updated AS (
           UPDATE team_default_task_statuses
           SET category_id = $3::uuid,
+              is_closed = CASE
+                            WHEN $4::boolean IS TRUE AND EXISTS (
+                              SELECT 1 FROM sys_task_status_categories WHERE id = $3::uuid AND is_done IS TRUE
+                            ) THEN TRUE
+                            WHEN $4::boolean IS FALSE THEN FALSE
+                            WHEN EXISTS (
+                              SELECT 1 FROM sys_task_status_categories WHERE id = $3::uuid AND is_done IS TRUE
+                            ) THEN team_default_task_statuses.is_closed
+                            ELSE FALSE
+                          END,
               updated_at = CURRENT_TIMESTAMP
           WHERE id = $1::uuid
             AND team_id = $2::uuid
@@ -505,12 +565,14 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
         SELECT u.id,
                u.name,
                u.category_id,
+               u.is_closed,
+               c.is_cancelled,
                COALESCE(u.color_code, c.color_code) AS color_code,
                COALESCE(u.color_code, c.color_code_dark, c.color_code) AS color_code_dark
         FROM updated u
                INNER JOIN sys_task_status_categories c ON c.id = u.category_id;
         `,
-        [targetStatusId, teamId, categoryId]
+        [targetStatusId, teamId, categoryId, isClosedArg]
       );
 
       return { status: "ok" as const, row: result.rows[0] };
@@ -598,7 +660,11 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
       const targetStatusId = idByCategory.get(statusId.toLowerCase()) ?? statusId;
 
       const currentRes = await client.query(
-        "SELECT category_id FROM team_default_task_statuses WHERE id = $1::uuid AND team_id = $2::uuid LIMIT 1",
+        `SELECT tds.category_id, COALESCE(stsc.is_cancelled, FALSE) AS is_cancelled
+         FROM team_default_task_statuses tds
+         INNER JOIN sys_task_status_categories stsc ON stsc.id = tds.category_id
+         WHERE tds.id = $1::uuid AND tds.team_id = $2::uuid
+         LIMIT 1`,
         [targetStatusId, teamId]
       );
       if (currentRes.rows.length === 0) {
@@ -606,12 +672,15 @@ export default class TeamDefaultStatusesController extends WorklenzControllerBas
       }
 
       const categoryId = currentRes.rows[0].category_id;
-      const countRes = await client.query(
-        "SELECT COUNT(*)::int AS count FROM team_default_task_statuses WHERE team_id = $1::uuid AND category_id = $2::uuid",
-        [teamId, categoryId]
-      );
-      if ((countRes.rows[0]?.count ?? 0) < 2) {
-        return { status: "min_category" as const };
+      const isCancelledCategory = Boolean(currentRes.rows[0].is_cancelled);
+      if (!isCancelledCategory) {
+        const countRes = await client.query(
+          "SELECT COUNT(*)::int AS count FROM team_default_task_statuses WHERE team_id = $1::uuid AND category_id = $2::uuid",
+          [teamId, categoryId]
+        );
+        if ((countRes.rows[0]?.count ?? 0) < 2) {
+          return { status: "min_category" as const };
+        }
       }
 
       await client.query(

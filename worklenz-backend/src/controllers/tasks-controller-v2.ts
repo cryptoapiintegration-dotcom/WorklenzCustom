@@ -624,10 +624,40 @@ export default class TasksControllerV2 extends TasksControllerBase {
       }
     }
 
+    // include_closed=true returns closed & cancelled tasks; by default hide them
+    // (leaving Done in the active acceptance loop). Explicit status filters or
+    // archived/history queries also bypass this default exclusion.
+    const includeClosed =
+      options.include_closed === "true" ||
+      Boolean(options.statuses) ||
+      options.archived === "true" ||
+      options.include_archived === "true";
+
+    const closedCancelledFilter = includeClosed
+      ? ""
+      : `NOT EXISTS (
+          SELECT 1
+          FROM task_statuses ts_ic
+          INNER JOIN sys_task_status_categories stsc_ic ON stsc_ic.id = ts_ic.category_id
+          WHERE ts_ic.id = t.status_id
+            AND (ts_ic.is_closed IS TRUE OR stsc_ic.is_cancelled IS TRUE)
+        )`;
+
+    const subtaskClosedCancelledFilter = includeClosed
+      ? ""
+      : `NOT EXISTS (
+          SELECT 1
+          FROM task_statuses ts_ic
+          INNER JOIN sys_task_status_categories stsc_ic ON stsc_ic.id = ts_ic.category_id
+          WHERE ts_ic.id = subtask.status_id
+            AND (ts_ic.is_closed IS TRUE OR stsc_ic.is_cancelled IS TRUE)
+        )`;
+
     const filters = [
       projectIdFilter,
       subTasksFilter,
       archivedFilter,
+      closedCancelledFilter,
       isSubTasks ? "1 = 1" : filterByAssignee,
       statusesResult.clause,
       priorityResult.clause,
@@ -647,6 +677,9 @@ export default class TasksControllerV2 extends TasksControllerBase {
 
     // Always filter by archived status for subtasks
     subtaskFilters.push(archivedFilter);
+    if (subtaskClosedCancelledFilter) {
+      subtaskFilters.push(subtaskClosedCancelledFilter);
+    }
 
     // Apply status filter to subtasks if present
     if (statusesResult.clause) {
@@ -1047,7 +1080,13 @@ export default class TasksControllerV2 extends TasksControllerBase {
              COALESCE(ts.color_code, stsc.color_code)                       AS status_color,
              COALESCE(ts.color_code, stsc.color_code_dark, stsc.color_code) AS status_color_dark,
              CASE WHEN stsc.id IS NULL THEN '{}'::JSON
-                  ELSE JSON_BUILD_OBJECT('is_done', stsc.is_done, 'is_doing', stsc.is_doing, 'is_todo', stsc.is_todo)
+                  ELSE JSON_BUILD_OBJECT(
+                    'is_done', stsc.is_done,
+                    'is_doing', stsc.is_doing,
+                    'is_todo', stsc.is_todo,
+                    'is_cancelled', stsc.is_cancelled,
+                    'is_closed', COALESCE(ts.is_closed, FALSE)
+                  )
              END AS status_category,
 
              COALESCE(cma.comments_count, 0) AS comments_count,
@@ -1122,21 +1161,21 @@ export default class TasksControllerV2 extends TasksControllerBase {
     let params: any[] = [];
     switch (groupBy) {
       case GroupBy.STATUS:
-        if (categoryOrder && categoryOrder.length === 3) {
+        if (categoryOrder && categoryOrder.length >= 3) {
           // NFR-1: category_rank derived from status metadata, not task scan
           q = `
-            SELECT id,
-                   name,
-                  COALESCE(task_statuses.color_code,
-                     (SELECT color_code FROM sys_task_status_categories WHERE id = task_statuses.category_id)
-                   ) AS color_code,
-                   COALESCE(task_statuses.color_code,
-                     (SELECT color_code_dark FROM sys_task_status_categories WHERE id = task_statuses.category_id),
-                     (SELECT color_code FROM sys_task_status_categories WHERE id = task_statuses.category_id)
-                   ) AS color_code_dark,
-                   category_id
-                   category_id
+            SELECT task_statuses.id,
+                   task_statuses.name,
+                  COALESCE(task_statuses.color_code, stsc.color_code) AS color_code,
+                   COALESCE(task_statuses.color_code, stsc.color_code_dark, stsc.color_code) AS color_code_dark,
+                   task_statuses.category_id,
+                   task_statuses.is_closed,
+                   stsc.is_todo,
+                   stsc.is_doing,
+                   stsc.is_done,
+                   stsc.is_cancelled
             FROM task_statuses
+            INNER JOIN sys_task_status_categories stsc ON stsc.id = task_statuses.category_id
             WHERE project_id = $1
             -- NFR-1: category_rank derived from status metadata, not task scan
             ORDER BY array_position($2::uuid[], category_id),
@@ -1145,18 +1184,18 @@ export default class TasksControllerV2 extends TasksControllerBase {
           params = [projectId, categoryOrder];
         } else {
           q = `
-            SELECT id,
-                   name,
-                  COALESCE(task_statuses.color_code,
-                     (SELECT color_code FROM sys_task_status_categories WHERE id = task_statuses.category_id)
-                   ) AS color_code,
-                   COALESCE(task_statuses.color_code,
-                     (SELECT color_code_dark FROM sys_task_status_categories WHERE id = task_statuses.category_id),
-                     (SELECT color_code FROM sys_task_status_categories WHERE id = task_statuses.category_id)
-                   ) AS color_code_dark,
-                   category_id
-                   category_id
+            SELECT task_statuses.id,
+                   task_statuses.name,
+                  COALESCE(task_statuses.color_code, stsc.color_code) AS color_code,
+                   COALESCE(task_statuses.color_code, stsc.color_code_dark, stsc.color_code) AS color_code_dark,
+                   task_statuses.category_id,
+                   task_statuses.is_closed,
+                   stsc.is_todo,
+                   stsc.is_doing,
+                   stsc.is_done,
+                   stsc.is_cancelled
             FROM task_statuses
+            INNER JOIN sys_task_status_categories stsc ON stsc.id = task_statuses.category_id
             WHERE project_id = $1
             ORDER BY sort_order;
           `;
@@ -1916,7 +1955,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
                   FROM task_statuses ts
                   WHERE t.project_id = ts.project_id
                     AND ts.category_id IN (
-                        SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE
+                        SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE OR is_cancelled IS TRUE
                     )
               )
         ) THEN FALSE -- If there are incomplete dependent tasks, do not continue (FALSE)
@@ -1947,7 +1986,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
                 FROM task_statuses ts
                 WHERE dep_task.project_id = ts.project_id
                   AND ts.category_id IN (
-                      SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE
+                      SELECT id FROM sys_task_status_categories WHERE is_done IS TRUE OR is_cancelled IS TRUE
                   )
             )
         ) THEN FALSE -- If there are incomplete subtask dependencies at any level, do not continue (FALSE)

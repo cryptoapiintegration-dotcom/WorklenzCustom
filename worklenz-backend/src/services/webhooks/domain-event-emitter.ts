@@ -1,7 +1,7 @@
 import db from "../../config/db";
 import { IWorkLenzRequest } from "../../interfaces/worklenz-request";
 import { log_error } from "../../shared/utils";
-import { IWebhookActor, WebhookEventType } from "./webhook-events";
+import { WEBHOOK_EVENTS, IWebhookActor, WebhookEventType } from "./webhook-events";
 import { WebhookService } from "./webhook.service";
 
 export interface IDomainEventInput {
@@ -106,15 +106,81 @@ export class DomainEventEmitter {
     }
   }
 
+  public static async resolveStatusMetadata(statusId: string): Promise<{
+    status_name: string | null;
+    is_todo: boolean;
+    is_doing: boolean;
+    is_done: boolean;
+    is_cancelled: boolean;
+    is_closed: boolean;
+  } | null> {
+    if (!statusId) return null;
+    try {
+      const result = await db.query(
+        `SELECT ts.name AS status_name,
+                stsc.is_todo,
+                stsc.is_doing,
+                stsc.is_done,
+                stsc.is_cancelled,
+                COALESCE(ts.is_closed, FALSE) AS is_closed
+         FROM task_statuses ts
+         INNER JOIN sys_task_status_categories stsc ON stsc.id = ts.category_id
+         WHERE ts.id = $1::UUID
+         LIMIT 1`,
+        [statusId],
+      );
+      const row = result?.rows?.[0];
+      if (!row) return null;
+      return {
+        status_name: row.status_name ?? null,
+        is_todo: Boolean(row.is_todo),
+        is_doing: Boolean(row.is_doing),
+        is_done: Boolean(row.is_done),
+        is_cancelled: Boolean(row.is_cancelled),
+        is_closed: Boolean(row.is_closed),
+      };
+    } catch (error) {
+      log_error(error);
+      return null;
+    }
+  }
+
   public static async emit(input: IDomainEventInput): Promise<string[]> {
     try {
       if (!input.teamId) return [];
+      let data = input.data;
+      if (
+        input.eventType === WEBHOOK_EVENTS.TASK_STATUS_CHANGED &&
+        typeof input.data?.status_id === "string" &&
+        input.data.status_id &&
+        input.data.status_category === undefined
+      ) {
+        const meta = await DomainEventEmitter.resolveStatusMetadata(input.data.status_id);
+        if (meta) {
+          data = {
+            ...input.data,
+            status_name: input.data.status_name ?? meta.status_name,
+            is_todo: input.data.is_todo ?? meta.is_todo,
+            is_doing: input.data.is_doing ?? meta.is_doing,
+            is_done: input.data.is_done ?? meta.is_done,
+            is_cancelled: input.data.is_cancelled ?? meta.is_cancelled,
+            is_closed: input.data.is_closed ?? meta.is_closed,
+            status_category: {
+              is_todo: meta.is_todo,
+              is_doing: meta.is_doing,
+              is_done: meta.is_done,
+              is_cancelled: meta.is_cancelled,
+              is_closed: meta.is_closed,
+            },
+          };
+        }
+      }
       return await WebhookService.enqueueEvent({
         teamId: input.teamId,
         projectId: input.projectId ?? null,
         eventType: input.eventType,
         actor: input.actor ?? null,
-        data: input.data,
+        data,
         changes: input.changes ?? null,
       });
     } catch (error) {

@@ -21,6 +21,13 @@ interface ITaskItem {
   phase_name?: string | null;
   is_complete?: boolean;
   done?: boolean;
+  status_category?: {
+    is_todo?: boolean;
+    is_doing?: boolean;
+    is_done?: boolean;
+    is_cancelled?: boolean;
+    is_closed?: boolean;
+  };
   sub_tasks_count?: number;
   names?: Array<{ name?: string }>;
 }
@@ -34,6 +41,11 @@ interface ITaskGroup {
 interface IStatus {
   id: string;
   name: string;
+  is_todo?: boolean;
+  is_doing?: boolean;
+  is_done?: boolean;
+  is_cancelled?: boolean;
+  is_closed?: boolean;
 }
 
 export const listProjectTasks = defineTool({
@@ -48,6 +60,7 @@ export const listProjectTasks = defineTool({
     status: z.string().max(100).optional().describe("Filter by status name (case-insensitive), e.g. 'In Progress'."),
     phase_id: z.string().uuid().optional().describe("Filter by phase or sprint UUID (from list_phases)."),
     search: z.string().max(100).optional().describe("Optional text to match in the task name."),
+    include_closed: z.boolean().optional().describe("Include Closed and Cancelled tasks (default false)."),
     limit: z.number().int().min(1).max(MAX_LIMIT).optional().describe("Maximum tasks to return (default 25, max 50)."),
   },
   run: async ({ api }, args) => {
@@ -58,6 +71,7 @@ export const listProjectTasks = defineTool({
     const statuses = await api.get<IStatus[]>("/api/v1/statuses", { project: projectId });
     const statusList = Array.isArray(statuses) ? statuses : [];
     const statusById = new Map(statusList.map((s) => [s.id, s.name]));
+    const statusMetaById = new Map(statusList.map((s) => [s.id, s]));
 
     if (args.status) {
       const match = statusList.find((s) => s.name.toLowerCase() === args.status!.trim().toLowerCase());
@@ -74,6 +88,7 @@ export const listProjectTasks = defineTool({
       search: args.search?.trim() || undefined,
       statuses: statusIds,
       phases: args.phase_id ? assertUuid(args.phase_id, "phase_id") : undefined,
+      include_closed: args.include_closed ? "true" : undefined,
     };
 
     const groups = await api.get<ITaskGroup[]>(`/api/v1/tasks/list/v2/${projectId}`, query);
@@ -88,6 +103,7 @@ export const listProjectTasks = defineTool({
         if (!task?.id || seen.has(task.id)) continue;
         seen.add(task.id);
         if (flattened.length >= limit) break;
+        const statusMeta = task.status ? statusMetaById.get(task.status) : undefined;
         flattened.push({
           id: task.id,
           name: truncateText(task.name, 200),
@@ -98,6 +114,8 @@ export const listProjectTasks = defineTool({
           phase_name: task.phase_name ?? null,
           due_date: task.end_date ?? null,
           done: Boolean(task.is_complete ?? task.done),
+          is_cancelled: Boolean(task.status_category?.is_cancelled ?? statusMeta?.is_cancelled),
+          is_closed: Boolean(task.status_category?.is_closed ?? statusMeta?.is_closed),
           sub_tasks_count: Number(task.sub_tasks_count ?? 0),
           assignees: (task.names ?? []).map((n) => n.name).filter(Boolean),
           link: `${baseUrl}/worklenz/projects/${projectId}?task=${task.id}`,

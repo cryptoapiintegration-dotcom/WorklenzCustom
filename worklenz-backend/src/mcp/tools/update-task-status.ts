@@ -7,6 +7,11 @@ interface IStatus {
   id: string;
   name: string;
   category_name: string | null;
+  is_todo?: boolean;
+  is_doing?: boolean;
+  is_done?: boolean;
+  is_cancelled?: boolean;
+  is_closed?: boolean;
 }
 
 export const updateTaskStatus = defineTool({
@@ -54,6 +59,11 @@ export const updateTaskStatus = defineTool({
         task_id,
         new_status: target.name,
         new_status_id: target.id,
+        is_todo: Boolean(target.is_todo),
+        is_doing: Boolean(target.is_doing),
+        is_done: Boolean(target.is_done),
+        is_cancelled: Boolean(target.is_cancelled),
+        is_closed: Boolean(target.is_closed),
       },
       targetIds: [task_id],
     };

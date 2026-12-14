@@ -14,7 +14,11 @@ interface IStatus {
   id: string;
   name: string;
   category_name: string | null;
+  is_todo?: boolean;
+  is_doing?: boolean;
   is_done: boolean;
+  is_cancelled?: boolean;
+  is_closed?: boolean;
 }
 
 interface IPriority {
@@ -33,15 +37,41 @@ const resolveStatus = async (
   projectId: string,
   statusIdArg?: string,
   statusNameArg?: string
-): Promise<{ id: string | null; name: string | null }> => {
+): Promise<{
+  id: string | null;
+  name: string | null;
+  is_todo: boolean;
+  is_doing: boolean;
+  is_done: boolean;
+  is_cancelled: boolean;
+  is_closed: boolean;
+}> => {
   const statuses = await api.get<IStatus[]>("/api/v1/statuses", { project: projectId });
   const list = Array.isArray(statuses) ? statuses : [];
   if (!list.length) {
     if (statusIdArg || statusNameArg) {
       throw new ToolInputError("No statuses found for this project.");
     }
-    return { id: null, name: null };
+    return {
+      id: null,
+      name: null,
+      is_todo: false,
+      is_doing: false,
+      is_done: false,
+      is_cancelled: false,
+      is_closed: false,
+    };
   }
+
+  const formatMatch = (s: IStatus) => ({
+    id: s.id,
+    name: s.name,
+    is_todo: Boolean(s.is_todo),
+    is_doing: Boolean(s.is_doing),
+    is_done: Boolean(s.is_done),
+    is_cancelled: Boolean(s.is_cancelled),
+    is_closed: Boolean(s.is_closed),
+  });
 
   if (statusIdArg) {
     const byId = list.find((s) => s.id === statusIdArg);
@@ -50,7 +80,7 @@ const resolveStatus = async (
         `Unknown status_id "${statusIdArg}". Valid statuses: ${list.map((s) => s.name).join(", ")}.`
       );
     }
-    return { id: byId.id, name: byId.name };
+    return formatMatch(byId);
   }
   if (statusNameArg) {
     const byName = list.find((s) => s.name.toLowerCase() === statusNameArg.trim().toLowerCase());
@@ -59,15 +89,15 @@ const resolveStatus = async (
         `Unknown status "${statusNameArg}". Valid statuses: ${list.map((s) => s.name).join(", ")}.`
       );
     }
-    return { id: byName.id, name: byName.name };
+    return formatMatch(byName);
   }
 
   // The list starts with the "Doing" category, so the first open status is not a to-do one.
   const todo = list.find((s) => s.category_name?.replace(/\s+/g, "").toLowerCase() === "todo");
-  if (todo) return { id: todo.id, name: todo.name };
-  const firstNonDone = list.find((s) => !s.is_done);
-  const chosen = firstNonDone ?? list[0];
-  return { id: chosen.id, name: chosen.name };
+  if (todo) return formatMatch(todo);
+  const firstOpen = list.find((s) => !s.is_done && !s.is_cancelled) ?? list.find((s) => !s.is_done);
+  const chosen = firstOpen ?? list[0];
+  return formatMatch(chosen);
 };
 
 const resolvePriorityId = async (api: IApiClient, name: string): Promise<string> => {
@@ -176,6 +206,11 @@ export const createTask = defineTool({
         task_key: task.task_key ?? null,
         status: resolvedStatus.name,
         status_id: statusId ?? null,
+        is_todo: resolvedStatus.is_todo,
+        is_doing: resolvedStatus.is_doing,
+        is_done: resolvedStatus.is_done,
+        is_cancelled: resolvedStatus.is_cancelled,
+        is_closed: resolvedStatus.is_closed,
         phase_id: args.phase_id ?? null,
         parent_task_id: args.parent_task_id ?? null,
         link: `${baseUrl}/worklenz/projects/${projectId}?task=${task.id}`,

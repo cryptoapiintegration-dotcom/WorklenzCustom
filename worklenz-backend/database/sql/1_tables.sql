@@ -146,7 +146,8 @@ CREATE TABLE IF NOT EXISTS cpt_task_statuses (
     template_id UUID                               NOT NULL,
     team_id     UUID                               NOT NULL,
     category_id UUID                               NOT NULL,
-    sort_order  INTEGER DEFAULT 0                  NOT NULL
+    sort_order  INTEGER DEFAULT 0                  NOT NULL,
+    is_closed   BOOLEAN DEFAULT FALSE              NOT NULL
 );
 
 ALTER TABLE cpt_task_statuses
@@ -984,10 +985,11 @@ ALTER TABLE pt_project_templates
         UNIQUE (key);
 
 CREATE TABLE IF NOT EXISTS pt_statuses (
-    id          UUID DEFAULT uuid_generate_v4() NOT NULL,
-    name        TEXT                            NOT NULL,
-    template_id UUID                            NOT NULL,
-    category_id UUID                            NOT NULL
+    id          UUID    DEFAULT uuid_generate_v4() NOT NULL,
+    name        TEXT                               NOT NULL,
+    template_id UUID                               NOT NULL,
+    category_id UUID                               NOT NULL,
+    is_closed   BOOLEAN DEFAULT FALSE              NOT NULL
 );
 
 ALTER TABLE pt_statuses
@@ -1028,7 +1030,8 @@ CREATE TABLE IF NOT EXISTS pt_task_statuses (
     template_id UUID                               NOT NULL,
     team_id     UUID                               NOT NULL,
     category_id UUID                               NOT NULL,
-    sort_order  INTEGER DEFAULT 0                  NOT NULL
+    sort_order  INTEGER DEFAULT 0                  NOT NULL,
+    is_closed   BOOLEAN DEFAULT FALSE              NOT NULL
 );
 
 ALTER TABLE pt_task_statuses
@@ -1172,6 +1175,7 @@ CREATE TABLE IF NOT EXISTS sys_task_status_categories (
     is_todo         BOOLEAN DEFAULT FALSE              NOT NULL,
     is_doing        BOOLEAN DEFAULT FALSE              NOT NULL,
     is_done         BOOLEAN DEFAULT FALSE              NOT NULL,
+    is_cancelled    BOOLEAN DEFAULT FALSE              NOT NULL,
     description     TEXT,
     color_code_dark WL_HEX_COLOR
 );
@@ -1374,7 +1378,8 @@ CREATE TABLE IF NOT EXISTS task_statuses (
     team_id     UUID                               NOT NULL,
     category_id UUID                               NOT NULL,
     sort_order  INTEGER DEFAULT 0                  NOT NULL,
-    color_code  TEXT    DEFAULT NULL
+    color_code  TEXT    DEFAULT NULL,
+    is_closed   BOOLEAN DEFAULT FALSE              NOT NULL
 );
 
 ALTER TABLE task_statuses
