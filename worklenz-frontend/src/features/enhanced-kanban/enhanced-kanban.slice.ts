@@ -73,6 +73,7 @@ interface EnhancedKanbanState {
   // Core state
   search: string | null;
   archived: boolean;
+  includeClosed: boolean;
   groupBy: IGroupBy;
   projectId: string | null;
   isSubtasksInclude: boolean;
@@ -132,6 +133,7 @@ interface EnhancedKanbanState {
 const initialState: EnhancedKanbanState = {
   search: null,
   archived: false,
+  includeClosed: false,
   groupBy: getCurrentGroup(),
   projectId: null,
   isSubtasksInclude: false,
@@ -316,6 +318,9 @@ const transformV3GroupToTaskListGroup = (group: V3ApiGroup, projectId: string): 
   color_code: group.color,
   color_code_dark: group.color_code_dark || group.color,
   category_id: group.category_id || undefined,
+  is_closed: Boolean((group as { is_closed?: boolean }).is_closed),
+  is_cancelled: Boolean((group as { is_cancelled?: boolean }).is_cancelled),
+  is_done: Boolean((group as { is_done?: boolean }).is_done),
   start_date: group.start_date || undefined,
   end_date: group.end_date || undefined,
   tasks: group.tasks.map((task: V3ApiTask) => transformV3TaskToProjectTask(task, projectId)),
@@ -344,6 +349,7 @@ export const fetchEnhancedKanbanGroups = createAsyncThunk(
       const config: ITaskListConfigV2 = {
         id: projectId,
         archived: enhancedKanbanReducer.archived,
+        include_closed: enhancedKanbanReducer.includeClosed || undefined,
         group: enhancedKanbanReducer.groupBy,
         field: enhancedKanbanReducer.fields
           .map(field => `${field.key} ${field.sort_order}`)
@@ -746,6 +752,12 @@ const enhancedKanbanSlice = createSlice({
 
     setArchived: (state, action: PayloadAction<boolean>) => {
       state.archived = action.payload;
+    },
+    setIncludeClosed: (state, action: PayloadAction<boolean>) => {
+      state.includeClosed = action.payload;
+    },
+    toggleIncludeClosed: state => {
+      state.includeClosed = !state.includeClosed;
     },
 
     setVirtualizedRendering: (state, action: PayloadAction<boolean>) => {
@@ -1595,6 +1607,8 @@ export const {
   updateKanbanTaskCounts,
   setSearch,
   setArchived,
+  setIncludeClosed,
+  toggleIncludeClosed,
   setVirtualizedRendering,
   setDragState,
   selectTask,

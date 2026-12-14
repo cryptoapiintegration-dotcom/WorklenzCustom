@@ -30,6 +30,8 @@ export interface ITaskListConfigV2 {
   archived?: boolean;
   /** When true, list returns both archived and non-archived tasks (Sprints history). */
   include_archived?: boolean;
+  /** When true, list includes tasks in Closed or Cancelled statuses. */
+  include_closed?: boolean;
   count?: boolean;
   parent_task?: string;
   group?: string;

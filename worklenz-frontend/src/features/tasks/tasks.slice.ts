@@ -54,6 +54,7 @@ interface IPersistedFilters {
   labels: string[];
   search: string | null;
   archived: boolean;
+  includeClosed: boolean;
 }
 
 // Utility to get per-project localStorage key for filters
@@ -83,6 +84,7 @@ export const saveFiltersToLocalStorage = (
     labels: string[];
     search: string | null;
     archived: boolean;
+  includeClosed: boolean;
   },
   projectId?: string | null
 ): void => {
@@ -119,6 +121,7 @@ export const clearFiltersFromLocalStorage = (projectId?: string | null): void =>
 export interface ITaskState {
   search: string | null;
   archived: boolean;
+  includeClosed: boolean;
   groupBy: IGroupBy;
   isSubtasksInclude: boolean;
   fields: ITaskListSortableColumn[];
@@ -160,6 +163,7 @@ export interface ITaskState {
 const initialState: ITaskState = {
   search: null,
   archived: false,
+  includeClosed: false,
   groupBy: getCurrentGroup().value as IGroupBy,
   isSubtasksInclude: false,
   fields: [],
@@ -244,6 +248,7 @@ export const fetchTaskGroups = createAsyncThunk(
       const config: ITaskListConfigV2 = {
         id: projectId,
         archived: taskReducer.archived,
+        include_closed: taskReducer.includeClosed || undefined,
         group: taskReducer.groupBy,
         field: taskReducer.fields.map(field => `${field.key} ${field.sort_order}`).join(','),
         order: '',
@@ -314,6 +319,7 @@ export const fetchSubTasks = createAsyncThunk(
     const config: ITaskListConfigV2 = {
       id: projectId,
       archived: taskReducer.archived,
+      include_closed: taskReducer.includeClosed || undefined,
       group: taskReducer.groupBy,
       field: taskReducer.fields.map(field => `${field.key} ${field.sort_order}`).join(','),
       order: '',
@@ -562,6 +568,12 @@ const taskSlice = createSlice({
   reducers: {
     toggleArchived: state => {
       state.archived = !state.archived;
+    },
+    toggleIncludeClosed: state => {
+      state.includeClosed = !state.includeClosed;
+    },
+    setIncludeClosed: (state, action: PayloadAction<boolean>) => {
+      state.includeClosed = action.payload;
     },
 
     setGroup: (state, action: PayloadAction<IGroupBy>) => {
@@ -1489,6 +1501,8 @@ export const {
   updateTaskAssignees,
   updateTaskLabel,
   toggleArchived,
+  toggleIncludeClosed,
+  setIncludeClosed,
   setMembers,
   setLabels,
   addMissingLabelsToFilter,

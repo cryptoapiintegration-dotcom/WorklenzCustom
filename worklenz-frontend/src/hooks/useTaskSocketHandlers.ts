@@ -348,9 +348,9 @@ export const useTaskSocketHandlers = () => {
         return;
       }
 
-      // Suppress PROJECT_UPDATES_AVAILABLE for Done status changes — if phase
+      // Suppress PROJECT_UPDATES_AVAILABLE for non-closed Done status changes — if phase
       // auto-advance fires, its PROJECT_UPDATES_AVAILABLE must not cause a reload
-      if (response.statusCategory?.is_done) {
+      if (response.statusCategory?.is_done && !response.statusCategory?.is_closed) {
         suppressProjectUpdateRef.current = true;
         setTimeout(() => { suppressProjectUpdateRef.current = false; }, 3000);
       }
@@ -369,12 +369,14 @@ export const useTaskSocketHandlers = () => {
       const currentGrouping = state.taskManagement.grouping;
 
       // Determine the new status value based on status category
-      let newStatusValue: 'todo' | 'doing' | 'done' = 'todo';
+      let newStatusValue: 'todo' | 'doing' | 'done' | 'cancelled' = 'todo';
       if (response.statusCategory) {
         if (response.statusCategory.is_done) {
           newStatusValue = 'done';
         } else if (response.statusCategory.is_doing) {
           newStatusValue = 'doing';
+        } else if (response.statusCategory.is_cancelled) {
+          newStatusValue = 'cancelled';
         } else {
           newStatusValue = 'todo';
         }

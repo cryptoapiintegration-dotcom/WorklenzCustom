@@ -150,5 +150,10 @@
   "selectReplacementStatus": "Status in derselben Kategorie auswählen",
   "done": "Fertig",
   "cannotDeleteStatus": "Status kann nicht gelöscht werden",
-  "cannotDeleteStatusMessage": "Dieser Status kann nicht gelöscht werden, da die Kategorie '{{categoryName}}' leer bleiben würde. Jede Kategorie muss mindestens einen Status haben."
+  "cannotDeleteStatusMessage": "Dieser Status kann nicht gelöscht werden, da die Kategorie '{{categoryName}}' leer bleiben würde. Jede Kategorie muss mindestens einen Status haben.",
+  "showClosedCancelledText": "Abgeschlossene & Stornierte anzeigen",
+  "closedBadge": "Geschlossen",
+  "closedStatusTooltip": "Endgültiger Status „Geschlossen“ (in aktiven Ansichten standardmäßig ausgeblendet)",
+  "markAsClosedAria": "{{name}} als geschlossen markieren",
+  "markAsClosedStatus": "Als endgültigen Status „Geschlossen“ markieren (in aktiven Ansichten standardmäßig ausgeblendet)"
 }

@@ -36,5 +36,8 @@
   "reorderError": "Falha ao reordenar os status.",
   "resetError": "Falha ao restaurar os status padrão.",
   "errorTitle": "Não foi possível carregar os status padrão",
-  "emptyCategories": "Nenhuma categoria de status disponível."
+  "emptyCategories": "Nenhuma categoria de status disponível.",
+  "closedBadge": "Fechado",
+  "closedStatusTooltip": "Status terminal fechado (oculto por padrão nas visualizações ativas)",
+  "markAsClosedAria": "Marcar {{name}} como fechado"
 }

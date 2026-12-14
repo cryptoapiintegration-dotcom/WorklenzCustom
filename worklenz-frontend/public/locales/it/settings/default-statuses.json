@@ -36,5 +36,8 @@
   "reorderError": "Impossibile riordinare gli stati.",
   "resetError": "Impossibile ripristinare gli stati predefiniti.",
   "errorTitle": "Impossibile caricare gli stati predefiniti",
-  "emptyCategories": "Nessuna categoria di stato disponibile."
+  "emptyCategories": "Nessuna categoria di stato disponibile.",
+  "closedBadge": "Chiuso",
+  "closedStatusTooltip": "Stato terminale chiuso (nascosto per impostazione predefinita nelle viste attive)",
+  "markAsClosedAria": "Contrassegna {{name}} come chiuso"
 }

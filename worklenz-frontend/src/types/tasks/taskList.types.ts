@@ -20,6 +20,7 @@ export interface ITaskListConfigV2 {
   priorities?: string | null;
   phases?: string | null;
   archived?: boolean;
+  include_closed?: boolean;
   count?: boolean;
   parent_task?: string;
   group?: string;
@@ -38,6 +39,9 @@ export interface ITaskListGroup {
   color_code_dark: string;
   category_id?: string;
   old_category_id?: string;
+  is_closed?: boolean;
+  is_cancelled?: boolean;
+  is_done?: boolean;
   todo_progress?: number;
   doing_progress?: number;
   done_progress?: number;

@@ -12,6 +12,7 @@ import {
   fetchLabelsByProject,
   fetchTaskAssignees,
   toggleArchived,
+  toggleIncludeClosed,
 } from '@/features/tasks/tasks.slice';
 import { getTeamMembers } from '@/features/team-members/team-members.slice';
 import useTabSearchParam from '@/hooks/useTabSearchParam';
@@ -52,6 +53,7 @@ const TaskListFilters: React.FC<TaskListFiltersProps> = ({ position }) => {
   const priorities = useAppSelector(state => state.priorityReducer.priorities);
   const projectId = useAppSelector(state => state.projectReducer.projectId);
   const archived = useAppSelector(state => state.taskReducer.archived);
+  const includeClosed = useAppSelector(state => state.taskReducer.includeClosed);
   const statusCategoryOrder = useAppSelector(selectEffectiveStatusCategoryOrder);
   const [statuses, setStatusList] = useState<ITaskStatus[]>([]);
   const [phases, setPhaseList] = useState<ITaskPhase[]>([]);
@@ -62,6 +64,7 @@ const TaskListFilters: React.FC<TaskListFiltersProps> = ({ position }) => {
 
 
   const handleShowArchivedChange = () => dispatch(toggleArchived());
+  const handleShowClosedCancelledChange = () => dispatch(toggleIncludeClosed());
 
   // Optimized filter data loading - staggered and non-blocking
   useEffect(() => {
@@ -144,6 +147,17 @@ const TaskListFilters: React.FC<TaskListFiltersProps> = ({ position }) => {
             >
               <Checkbox checked={archived} />
               <Typography.Text>{t('showArchivedText')}</Typography.Text>
+            </Flex>
+            <Flex
+              gap={4}
+              align="center"
+              style={{ cursor: 'pointer' }}
+              onClick={handleShowClosedCancelledChange}
+            >
+              <Checkbox checked={includeClosed} />
+              <Typography.Text>
+                {t('showClosedCancelledText', { defaultValue: 'Show Closed & Cancelled' })}
+              </Typography.Text>
             </Flex>
             {/* show fields dropdown  */}
             <ShowFieldsFilterDropdown />

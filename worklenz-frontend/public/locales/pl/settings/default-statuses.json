@@ -36,5 +36,8 @@
   "reorderError": "Nie udało się zmienić kolejności statusów.",
   "resetError": "Nie udało się przywrócić domyślnych statusów.",
   "errorTitle": "Nie można wczytać domyślnych statusów",
-  "emptyCategories": "Brak dostępnych kategorii statusów."
+  "emptyCategories": "Brak dostępnych kategorii statusów.",
+  "closedBadge": "Zamknięte",
+  "closedStatusTooltip": "Końcowy status zamknięty (domyślnie ukryty w aktywnych widokach)",
+  "markAsClosedAria": "Oznacz {{name}} jako zamknięty"
 }

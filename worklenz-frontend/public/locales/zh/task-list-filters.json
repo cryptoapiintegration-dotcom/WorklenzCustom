@@ -150,5 +150,10 @@
   "selectReplacementStatus": "选择同一类别中的状态",
   "done": "完成",
   "cannotDeleteStatus": "无法删除状态",
-  "cannotDeleteStatusMessage": "无法删除此状态，因为这会使'{{categoryName}}'类别为空。每个类别必须至少有一个状态。"
+  "cannotDeleteStatusMessage": "无法删除此状态，因为这会使'{{categoryName}}'类别为空。每个类别必须至少有一个状态。",
+  "showClosedCancelledText": "显示已关闭和已取消",
+  "closedBadge": "已关闭",
+  "closedStatusTooltip": "终态已关闭状态（在活动视图中默认隐藏）",
+  "markAsClosedAria": "将 {{name}} 标记为已关闭",
+  "markAsClosedStatus": "标记为终态已关闭状态（在活动视图中默认隐藏）"
 }

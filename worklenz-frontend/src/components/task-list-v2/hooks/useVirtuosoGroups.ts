@@ -28,6 +28,8 @@ interface UseVirtuosoGroupsOptions {
   statusCategoryOrder?: StatusCategoryOrder;
   sortField?: string | null;
   sortOrder?: 'ASC' | 'DESC';
+  includeClosed?: boolean;
+  hasExplicitStatusFilter?: boolean;
 }
 
 const EMPTY_STATUSES: ITaskStatus[] = [];
@@ -49,17 +51,34 @@ export const useVirtuosoGroups = ({
   statusCategoryOrder = EMPTY_CATEGORY_ORDER,
   sortField,
   sortOrder = 'ASC',
+  includeClosed = false,
+  hasExplicitStatusFilter = false,
 }: UseVirtuosoGroupsOptions) =>
   useMemo(() => {
     let currentTaskIndex = 0;
     const taskLookup = new Map(allTasks.map((task, index) => [task.id, { task, index }]));
 
-    // Keep every configured status group, including empty ones, so users can add
+    const statusById = new Map(statuses.map(s => [s.id, s]));
+    const visibleGroups =
+      currentGrouping === 'status' && !includeClosed && !hasExplicitStatusFilter
+        ? groups.filter(group => {
+            const statusId = group.id.replace(/^status-/, '');
+            const status = statusById.get(group.id) ?? statusById.get(statusId);
+            const isTerminal =
+              Boolean((group as { is_closed?: boolean }).is_closed) ||
+              Boolean((group as { is_cancelled?: boolean }).is_cancelled) ||
+              Boolean(status?.is_closed) ||
+              Boolean(status?.is_cancelled);
+            return !isTerminal;
+          })
+        : groups;
+
+    // Keep every remaining status group, including empty ones, so users can add
     // tasks into statuses that do not yet have any work.
     const categoryOrderedGroups =
       currentGrouping === 'status'
-        ? sortStatusGroupsByCategory(groups, statuses, statusCategoryOrder)
-        : groups;
+        ? sortStatusGroupsByCategory(visibleGroups, statuses, statusCategoryOrder)
+        : visibleGroups;
 
     // Software backlog chrome: keep Backlog (Unmapped) only when requested (Backlog tab).
     // Active-sprint views reuse this layout without the Backlog section.
@@ -185,6 +204,8 @@ export const useVirtuosoGroups = ({
     statusCategoryOrder,
     sortField,
     sortOrder,
+    includeClosed,
+    hasExplicitStatusFilter,
   ]);
 
 export type VirtuosoGroupItem = ReturnType<typeof useVirtuosoGroups>[number];

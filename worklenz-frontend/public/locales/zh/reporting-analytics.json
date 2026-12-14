@@ -560,5 +560,6 @@
   "scheduleNameTooLong": "名称最多 {{max}} 个字符",
   "scheduleNamePlaceholder": "例如：每周工时报告",
   "scheduleFormatsRequired": "请至少选择一种格式",
-  "scheduleFormatsPlaceholder": "选择一种或多种格式"
+  "scheduleFormatsPlaceholder": "选择一种或多种格式",
+  "cfdCategoryCancelled": "已取消"
 }

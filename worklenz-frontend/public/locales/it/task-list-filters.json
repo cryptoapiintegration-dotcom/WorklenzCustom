@@ -150,5 +150,10 @@
   "selectReplacementStatus": "Seleziona uno stato nella stessa categoria",
   "done": "Fatto",
   "cannotDeleteStatus": "Impossibile eliminare lo stato",
-  "cannotDeleteStatusMessage": "Impossibile eliminare questo stato perché lascerebbe vuota la categoria '{{categoryName}}'. Ogni categoria deve avere almeno uno stato."
+  "cannotDeleteStatusMessage": "Impossibile eliminare questo stato perché lascerebbe vuota la categoria '{{categoryName}}'. Ogni categoria deve avere almeno uno stato.",
+  "showClosedCancelledText": "Mostra chiuse e annullate",
+  "closedBadge": "Chiuso",
+  "closedStatusTooltip": "Stato terminale chiuso (nascosto per impostazione predefinita nelle viste attive)",
+  "markAsClosedAria": "Contrassegna {{name}} come chiuso",
+  "markAsClosedStatus": "Contrassegna come stato terminale Chiuso (nascosto per impostazione predefinita nelle viste attive)"
 }

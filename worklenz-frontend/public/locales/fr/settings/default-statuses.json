@@ -36,5 +36,8 @@
   "reorderError": "Échec de la réorganisation des statuts.",
   "resetError": "Échec de la réinitialisation des statuts par défaut.",
   "errorTitle": "Impossible de charger les statuts par défaut",
-  "emptyCategories": "Aucune catégorie de statut disponible."
+  "emptyCategories": "Aucune catégorie de statut disponible.",
+  "closedBadge": "Fermé",
+  "closedStatusTooltip": "Statut terminal fermé (masqué par défaut dans les vues actives)",
+  "markAsClosedAria": "Marquer {{name}} comme fermé"
 }

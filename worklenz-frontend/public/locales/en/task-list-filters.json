@@ -150,5 +150,10 @@
   "groupBySelected": "{{label}}: {{value}}",
   "selectedCount": "{{label}}: {{count}} selected",
   "searchBacklog": "Search backlog issues...",
-  "more": "More"
+  "more": "More",
+  "showClosedCancelledText": "Show Closed & Cancelled",
+  "closedBadge": "Closed",
+  "closedStatusTooltip": "Terminal closed status (hidden by default in active views)",
+  "markAsClosedAria": "Mark {{name}} as closed",
+  "markAsClosedStatus": "Mark as terminal Closed status (hidden by default in active views)"
 }

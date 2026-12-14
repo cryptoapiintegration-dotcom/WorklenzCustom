@@ -163,4 +163,28 @@ describe('status category order', () => {
       sortTasksByStatusCategory(tasks, statuses, ['todo', 'doing', 'done']).map(t => t.id)
     ).toEqual(['task-1', 'task-2']);
   });
+
+  it('supports 4-element category order including cancelled', () => {
+    const fourCatStatuses = [
+      { id: 'todo-1', category_id: 'todo' },
+      { id: 'doing-1', category_id: 'doing' },
+      { id: 'done-1', category_id: 'done', is_done: true },
+      { id: 'cancelled-1', category_id: 'cancelled', is_cancelled: true },
+    ];
+    const fourCatGroups: TaskGroup[] = [
+      { id: 'cancelled-1', title: 'Cancelled', taskIds: [], type: 'status' },
+      { id: 'todo-1', title: 'To Do', taskIds: [], type: 'status' },
+      { id: 'done-1', title: 'Done', taskIds: [], type: 'status' },
+      { id: 'doing-1', title: 'Doing', taskIds: [], type: 'status' },
+    ];
+
+    expect(
+      sortStatusGroupsByCategory(fourCatGroups, fourCatStatuses, [
+        'doing',
+        'todo',
+        'done',
+        'cancelled',
+      ]).map(g => g.id)
+    ).toEqual(['doing-1', 'todo-1', 'done-1', 'cancelled-1']);
+  });
 });

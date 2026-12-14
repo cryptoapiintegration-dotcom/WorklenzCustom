@@ -143,6 +143,8 @@ export interface TaskManagementState {
   archived: boolean;
   /** When true, task list fetches include archived tasks (Sprints tab history). */
   includeArchived: boolean;
+  /** When true, task list fetches include tasks in Closed or Cancelled statuses. */
+  includeClosed: boolean;
   loadingSubtasks: Record<string, boolean>; // Track loading state for individual tasks
   loadingColumns: boolean;
   columns: ITaskListColumn[];

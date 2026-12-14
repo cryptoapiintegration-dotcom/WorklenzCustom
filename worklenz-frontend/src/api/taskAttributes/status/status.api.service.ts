@@ -63,13 +63,17 @@ export const statusApiService = {
   updateStatusCategory: async (
     statusId: string,
     categoryId: string,
-    currentProjectId: string
+    currentProjectId: string,
+    isClosed?: boolean
   ): Promise<IServerResponse<ITaskStatus>> => {
     const q = toQueryString({ current_project_id: currentProjectId });
 
     const response = await apiClient.put<IServerResponse<ITaskStatus>>(
       `${rootUrl}/category/${statusId}${q}`,
-      { category_id: categoryId }
+      {
+        category_id: categoryId,
+        ...(typeof isClosed === 'boolean' ? { is_closed: isClosed } : {}),
+      }
     );
     return response.data;
   },

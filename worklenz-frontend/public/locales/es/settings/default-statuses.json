@@ -36,5 +36,8 @@
   "reorderError": "Error al reordenar los estados.",
   "resetError": "Error al restablecer los estados predeterminados.",
   "errorTitle": "No se pudieron cargar los estados predeterminados",
-  "emptyCategories": "No hay categorías de estado disponibles."
+  "emptyCategories": "No hay categorías de estado disponibles.",
+  "closedBadge": "Cerrada",
+  "closedStatusTooltip": "Estado terminal cerrado (oculto por defecto en las vistas activas)",
+  "markAsClosedAria": "Marcar {{name}} como cerrada"
 }

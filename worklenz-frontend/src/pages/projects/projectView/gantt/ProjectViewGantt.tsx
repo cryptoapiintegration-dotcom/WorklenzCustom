@@ -274,7 +274,8 @@ const ProjectViewGantt: React.FC = React.memo(() => {
             : [
                 { id: 'todo', name: 'Todo', color_code: '#94A3B8' },
                 { id: 'doing', name: 'Doing', color_code: '#3B82F6' },
-                { id: 'done', name: 'Done', color_code: '#10B981' }
+                { id: 'done', name: 'Done', color_code: '#10B981' },
+                { id: 'cancelled', name: 'Cancelled', color_code: '#6B7280' }
               ];
           
           const transformedStatusTasks = transformToGanttTasksByStatus(

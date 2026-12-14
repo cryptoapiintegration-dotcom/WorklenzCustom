@@ -150,5 +150,10 @@
   "selectReplacementStatus": "Seleccione un estado en la misma categoría",
   "done": "Listo",
   "cannotDeleteStatus": "No se puede eliminar el estado",
-  "cannotDeleteStatusMessage": "No se puede eliminar este estado porque dejaría vacía la categoría '{{categoryName}}'. Cada categoría debe tener al menos un estado."
+  "cannotDeleteStatusMessage": "No se puede eliminar este estado porque dejaría vacía la categoría '{{categoryName}}'. Cada categoría debe tener al menos un estado.",
+  "showClosedCancelledText": "Mostrar cerradas y canceladas",
+  "closedBadge": "Cerrada",
+  "closedStatusTooltip": "Estado terminal cerrado (oculto por defecto en las vistas activas)",
+  "markAsClosedAria": "Marcar {{name}} como cerrada",
+  "markAsClosedStatus": "Marcar como estado terminal Cerrada (oculto por defecto en las vistas activas)"
 }

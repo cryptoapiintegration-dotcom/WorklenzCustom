@@ -560,5 +560,6 @@
   "scheduleNameTooLong": "Emri duhet të jetë maksimumi {{max}} karaktere",
   "scheduleNamePlaceholder": "p.sh. Raport javor i kohës",
   "scheduleFormatsRequired": "Zgjidh të paktën një format",
-  "scheduleFormatsPlaceholder": "Zgjidh një ose më shumë formate"
+  "scheduleFormatsPlaceholder": "Zgjidh një ose më shumë formate",
+  "cfdCategoryCancelled": "Anuluar"
 }

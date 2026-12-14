@@ -10,7 +10,11 @@ export interface ITaskStatus {
   category_id?: string;
   category_name?: string;
   category_color_code?: string;
+  is_todo?: boolean;
+  is_doing?: boolean;
   is_done?: boolean;
+  is_cancelled?: boolean;
+  is_closed?: boolean;
   team_id?: string;
   default_status?: boolean;
   date_created?: string;

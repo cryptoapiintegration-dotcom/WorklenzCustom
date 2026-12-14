@@ -150,5 +150,10 @@
   "selectReplacementStatus": "Zgjidhni një status në të njëjtën kategori",
   "done": "U krye",
   "cannotDeleteStatus": "Statusi nuk mund të fshihet",
-  "cannotDeleteStatusMessage": "Ky status nuk mund të fshihet sepse do të linte kategorinë '{{categoryName}}' bosh. Çdo kategori duhet të ketë të paktën një status."
+  "cannotDeleteStatusMessage": "Ky status nuk mund të fshihet sepse do të linte kategorinë '{{categoryName}}' bosh. Çdo kategori duhet të ketë të paktën një status.",
+  "showClosedCancelledText": "Shfaq të mbyllurat dhe të anuluara",
+  "closedBadge": "Mbyllur",
+  "closedStatusTooltip": "Status përfundimtar i mbyllur (i fshehur si parazgjedhje në pamjet aktive)",
+  "markAsClosedAria": "Shëno {{name}} si të mbyllur",
+  "markAsClosedStatus": "Shëno si status përfundimtar i mbyllur (i fshehur si parazgjedhje në pamjet aktive)"
 }

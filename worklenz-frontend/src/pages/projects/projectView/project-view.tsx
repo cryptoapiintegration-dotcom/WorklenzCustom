@@ -240,7 +240,7 @@ const ProjectView = React.memo(() => {
       if (
         payload?.project_id !== projectId ||
         !Array.isArray(payload.category_order) ||
-        payload.category_order.length !== 3 ||
+        (payload.category_order.length !== 3 && payload.category_order.length !== 4) ||
         !payload.category_order.every(categoryId => typeof categoryId === 'string')
       ) {
         return;

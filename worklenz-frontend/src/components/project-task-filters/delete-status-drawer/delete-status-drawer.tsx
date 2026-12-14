@@ -24,7 +24,7 @@ import { statusApiService } from '@/api/taskAttributes/status/status.api.service
 import { phasesApiService } from '@/api/taskAttributes/phases/phases.api.service';
 import logger from '@/utils/errorLogger';
 import { fetchEnhancedKanbanGroups } from '@/features/enhanced-kanban/enhanced-kanban.slice';
-import { findSameCategoryStatuses } from '@/utils/status-delete-same-category';
+import { findReplacementStatusesForDelete } from '@/utils/status-delete-same-category';
 const { Title, Text } = Typography;
 
 const DeleteStatusDrawer: React.FC = () => {
@@ -91,9 +91,17 @@ const DeleteStatusDrawer: React.FC = () => {
       setDeletingStatus(false);
     }
   };
-  // Only allow moving tasks to another status in the SAME category
-  const sameCategoryStatuses = selectedForDelete?.id
-    ? findSameCategoryStatuses(status, selectedForDelete.id, selectedForDelete.category_id)
+  const isCancelledCategory = Boolean(
+    statusCategories.find(c => c.id === selectedForDelete?.category_id)?.is_cancelled
+  );
+  // Only allow moving tasks to another status in the SAME category (except Cancelled, which allows 0+ statuses)
+  const replacementStatuses = selectedForDelete?.id
+    ? findReplacementStatusesForDelete(
+        status,
+        selectedForDelete.id,
+        selectedForDelete.category_id,
+        isCancelledCategory
+      )
     : [];
 
   useEffect(() => {
@@ -101,13 +109,8 @@ const DeleteStatusDrawer: React.FC = () => {
       setCurrentStatus('');
       return;
     }
-    const firstSameCategory = status.find(
-      item =>
-        item.id !== selectedForDelete.id &&
-        item.category_id === selectedForDelete.category_id
-    );
-    setCurrentStatus(firstSameCategory?.id || '');
-  }, [isDelteStatusDrawerOpen, selectedForDelete, status]);
+    setCurrentStatus(replacementStatuses[0]?.id || '');
+  }, [isDelteStatusDrawerOpen, selectedForDelete, replacementStatuses]);
 
   return (
     <Drawer
@@ -141,7 +144,7 @@ const DeleteStatusDrawer: React.FC = () => {
           placeholder={t('selectReplacementStatus', {
             defaultValue: 'Select a status in the same category',
           })}
-          options={sameCategoryStatuses.map(item => ({
+          options={replacementStatuses.map(item => ({
             key: item.id,
             value: item.id,
             name: item.name,
@@ -155,7 +158,7 @@ const DeleteStatusDrawer: React.FC = () => {
           type="primary"
           block
           loading={deletingStatus}
-          disabled={deletingStatus || !currentStatus || sameCategoryStatuses.length === 0}
+          disabled={deletingStatus || !currentStatus || replacementStatuses.length === 0}
           onClick={moveAndDelete}
           style={{ marginTop: 16 }}
         >
