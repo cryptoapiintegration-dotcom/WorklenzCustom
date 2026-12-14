@@ -77,6 +77,7 @@ import surveyApiRouter from "./survey-api-router";
 import billingApiRouter from "../../routes/apis/billing-api-router";
 import planTrialApiRouter from "../../routes/apis/plan-trial-api-router";
 import taskDependenciesApiRouter from "./task-dependencies-api-router";
+import taskChecklistsApiRouter from "./task-checklists-api-router";
 
 import taskRecurringApiRouter from "./task-recurring-api-router";
 import teamFilesApiRouter from "./team-files-api-router";
@@ -207,6 +208,7 @@ api.get(
 api.use("/billing", billingApiRouter);
 api.use("/plan-trials", planTrialApiRouter);
 api.use("/task-dependencies", taskDependenciesApiRouter);
+api.use("/task-checklists", taskChecklistsApiRouter);
 
 api.use("/task-recurring", taskRecurringApiRouter);
 api.use("/team-files", teamFilesApiRouter);

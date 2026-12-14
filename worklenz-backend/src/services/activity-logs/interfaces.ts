@@ -37,6 +37,8 @@ export enum IActivityLogAttributeTypes {
   PHASE = "phase",
   PROGRESS = "progress",
   WEIGHT = "weight",
+  CHECKLIST = "checklist",
+  CHECKLIST_ITEM = "checklist_item",
 }
 
 export enum IActivityLogChangeType {
