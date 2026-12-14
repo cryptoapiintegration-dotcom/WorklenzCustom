@@ -1,15 +1,25 @@
 import { randomUUID } from "crypto";
 import dns from "dns";
 import axios from "axios";
+import { Pool } from "pg";
 import db from "../config/db";
 import { WebhookService } from "../services/webhooks/webhook.service";
 import { WebhookDeliveryWorker, WEBHOOK_MAX_ATTEMPTS } from "../services/webhooks/webhook-delivery-worker";
 import { WEBHOOK_EVENTS } from "../services/webhooks/webhook-events";
 
-const integration = process.env.TEST_SECURITY_DATABASE_URL && process.env.DB_HOST ? describe : describe.skip;
+interface Migration {
+  up(pgm: { sql(statement: string): void }): void;
+  down(pgm: { sql(statement: string): void }): void;
+}
+
+const migration: Migration = require("../../database/pg-migrations/1797100000000_create_webhooks");
+const integration = process.env.TEST_SECURITY_DATABASE_URL ? describe : describe.skip;
 
 integration("WebhookService & WebhookDeliveryWorker PG integration", () => {
+  const schema = `webhooks_svc_test_${randomUUID().replace(/-/g, "")}`;
   const prevEncKey = process.env.ENCRYPTION_KEY;
+  let admin: Pool;
+  let pool: Pool;
   let orgId: string;
   let userId: string;
   let team1Id: string;
@@ -17,38 +27,44 @@ integration("WebhookService & WebhookDeliveryWorker PG integration", () => {
   let project1Id: string;
   let project2Id: string;
   let lookupSpy: jest.SpyInstance;
+  let dbQuerySpy: jest.SpyInstance;
 
   beforeAll(async () => {
     process.env.ENCRYPTION_KEY = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
-    const tzRes = await db.query(`SELECT id FROM timezones LIMIT 1`);
-    const timezoneId = tzRes.rows[0]?.id ?? randomUUID();
-    const statusRes = await db.query(`SELECT id FROM sys_project_statuses LIMIT 1`);
-    const projectStatusId = statusRes.rows[0]?.id ?? randomUUID();
+    admin = new Pool({ connectionString: process.env.TEST_SECURITY_DATABASE_URL });
+    await admin.query(`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`);
+    await admin.query(`CREATE SCHEMA ${schema}`);
+    pool = new Pool({
+      connectionString: process.env.TEST_SECURITY_DATABASE_URL,
+      options: `-c search_path=${schema},public`,
+      max: 10,
+    });
 
-    userId = (await db.query(
-      `INSERT INTO users (name, email, password, timezone_id) VALUES ('WH Test', $1, 'hash', $2) RETURNING id`,
-      [`wh-int-${Date.now()}@example.com`, timezoneId],
+    await pool.query(`
+      CREATE TABLE organizations (id UUID PRIMARY KEY DEFAULT uuid_generate_v4());
+      CREATE TABLE teams (id UUID PRIMARY KEY DEFAULT uuid_generate_v4());
+      CREATE TABLE projects (id UUID PRIMARY KEY DEFAULT uuid_generate_v4(), name TEXT, team_id UUID NOT NULL);
+      CREATE TABLE users (id UUID PRIMARY KEY DEFAULT uuid_generate_v4());
+    `);
+
+    const statements: string[] = [];
+    migration.up({ sql: statement => { statements.push(statement); } });
+    for (const sql of statements) {
+      await pool.query(sql);
+    }
+
+    orgId = (await pool.query("INSERT INTO organizations DEFAULT VALUES RETURNING id")).rows[0].id;
+    userId = (await pool.query("INSERT INTO users DEFAULT VALUES RETURNING id")).rows[0].id;
+    team1Id = (await pool.query("INSERT INTO teams DEFAULT VALUES RETURNING id")).rows[0].id;
+    team2Id = (await pool.query("INSERT INTO teams DEFAULT VALUES RETURNING id")).rows[0].id;
+    project1Id = (await pool.query(
+      "INSERT INTO projects (name, team_id) VALUES ('Proj 1', $1) RETURNING id",
+      [team1Id],
     )).rows[0].id;
-    orgId = (await db.query(
-      `INSERT INTO organizations (organization_name, user_id) VALUES ('WH Org', $1) RETURNING id`,
-      [userId],
-    )).rows[0].id;
-    team1Id = (await db.query(
-      `INSERT INTO teams (name, organization_id, user_id) VALUES ('WH Team 1', $1, $2) RETURNING id`,
-      [orgId, userId],
-    )).rows[0].id;
-    team2Id = (await db.query(
-      `INSERT INTO teams (name, organization_id, user_id) VALUES ('WH Team 2', $1, $2) RETURNING id`,
-      [orgId, userId],
-    )).rows[0].id;
-    project1Id = (await db.query(
-      `INSERT INTO projects (name, key, team_id, owner_id, status_id) VALUES ('Proj 1', 'WHP1', $1, $2, $3) RETURNING id`,
-      [team1Id, userId, projectStatusId],
-    )).rows[0].id;
-    project2Id = (await db.query(
-      `INSERT INTO projects (name, key, team_id, owner_id, status_id) VALUES ('Proj 2', 'WHP2', $1, $2, $3) RETURNING id`,
-      [team2Id, userId, projectStatusId],
+    project2Id = (await pool.query(
+      "INSERT INTO projects (name, team_id) VALUES ('Proj 2', $1) RETURNING id",
+      [team2Id],
     )).rows[0].id;
   });
 
@@ -56,9 +72,13 @@ integration("WebhookService & WebhookDeliveryWorker PG integration", () => {
     lookupSpy = jest.spyOn(dns.promises, "lookup").mockResolvedValue([
       { address: "93.184.216.34", family: 4 },
     ] as never);
+    dbQuerySpy = jest.spyOn(db, "query").mockImplementation(
+      ((text: string, params?: unknown[]) => pool.query(text, params)) as never,
+    );
   });
 
   afterEach(() => {
+    dbQuerySpy?.mockRestore();
     lookupSpy?.mockRestore();
   });
 
@@ -66,13 +86,11 @@ integration("WebhookService & WebhookDeliveryWorker PG integration", () => {
     if (prevEncKey === undefined) delete process.env.ENCRYPTION_KEY;
     else process.env.ENCRYPTION_KEY = prevEncKey;
 
-    if (team1Id && team2Id) {
-      await db.query(`DELETE FROM webhooks WHERE team_id IN ($1, $2)`, [team1Id, team2Id]).catch(() => undefined);
-      await db.query(`DELETE FROM projects WHERE id IN ($1, $2)`, [project1Id, project2Id]).catch(() => undefined);
-      await db.query(`DELETE FROM teams WHERE id IN ($1, $2)`, [team1Id, team2Id]).catch(() => undefined);
+    if (pool) await pool.end();
+    if (admin) {
+      await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+      await admin.end();
     }
-    if (orgId) await db.query(`DELETE FROM organizations WHERE id = $1`, [orgId]).catch(() => undefined);
-    if (userId) await db.query(`DELETE FROM users WHERE id = $1`, [userId]).catch(() => undefined);
   });
 
   it("enforces team isolation (IDOR), foreign project_id rejection, and hides secret in GET", async () => {
@@ -128,19 +146,19 @@ integration("WebhookService & WebhookDeliveryWorker PG integration", () => {
     });
 
     // 1. recoverStale: max attempts & webhook.ping -> failed; regular -> pending
-    const staleRegular = (await db.query(
+    const staleRegular = (await pool.query(
       `INSERT INTO webhook_deliveries (webhook_id, event_id, event_type, payload, status, attempts, updated_at)
        VALUES ($1, uuid_generate_v4(), 'task.created', '{}'::jsonb, 'processing', 1, NOW() - INTERVAL '20 minutes')
        RETURNING id`,
       [hook.id],
     )).rows[0].id;
-    const staleMax = (await db.query(
+    const staleMax = (await pool.query(
       `INSERT INTO webhook_deliveries (webhook_id, event_id, event_type, payload, status, attempts, updated_at)
        VALUES ($1, uuid_generate_v4(), 'task.created', '{}'::jsonb, 'processing', $2, NOW() - INTERVAL '20 minutes')
        RETURNING id`,
       [hook.id, WEBHOOK_MAX_ATTEMPTS],
     )).rows[0].id;
-    const stalePing = (await db.query(
+    const stalePing = (await pool.query(
       `INSERT INTO webhook_deliveries (webhook_id, event_id, event_type, payload, status, attempts, updated_at)
        VALUES ($1, uuid_generate_v4(), 'webhook.ping', '{}'::jsonb, 'processing', 1, NOW() - INTERVAL '20 minutes')
        RETURNING id`,
@@ -150,7 +168,7 @@ integration("WebhookService & WebhookDeliveryWorker PG integration", () => {
     const worker = new WebhookDeliveryWorker();
     await worker.recoverStale();
 
-    const statuses = await db.query(
+    const statuses = await pool.query(
       `SELECT id, status FROM webhook_deliveries WHERE id IN ($1, $2, $3)`,
       [staleRegular, staleMax, stalePing],
     );
@@ -159,7 +177,7 @@ integration("WebhookService & WebhookDeliveryWorker PG integration", () => {
     expect(byId[staleMax]).toBe("failed");
     expect(byId[stalePing]).toBe("failed");
 
-    // 2. NUL byte in response & 3xx redirect
+    // 2. NUL byte in payload/response & 3xx redirect
     const postSpy = jest.spyOn(axios, "post")
       .mockResolvedValueOnce({ status: 302, data: "redirect\0body" } as never);
     const claimed = await worker.claim();
@@ -167,7 +185,7 @@ integration("WebhookService & WebhookDeliveryWorker PG integration", () => {
     if (claimed) {
       await worker.processDelivery(claimed);
     }
-    const after302 = (await db.query(
+    const after302 = (await pool.query(
       `SELECT status, response_status, response_body_excerpt FROM webhook_deliveries WHERE id = $1`,
       [staleRegular],
     )).rows[0];

@@ -171,6 +171,27 @@ describe("Webhook events normalization & enqueueEvent", () => {
     expect(payload.event_id).toMatch(/^[0-9a-f-]{36}$/i);
     expect(payload.timestamp).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
   });
+
+  it("strips NUL bytes from payload strings before JSON.stringify in enqueueEvent", async () => {
+    const querySpy = jest.spyOn(db, "query").mockResolvedValue({
+      rows: [{ id: "11111111-1111-4111-8111-111111111111" }],
+    } as never);
+
+    await WebhookService.enqueueEvent({
+      teamId: "22222222-2222-4222-8222-222222222222",
+      eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+      actor: { user_id: "u1", team_member_id: "tm1", name: "Al\0ice" },
+      data: { name: "Task\0Name", nested: ["a\0b"] },
+      changes: { name: { old: "Old\0", new: "New\0" } },
+    });
+
+    const serialized = String(querySpy.mock.calls[0]?.[1]?.[2]);
+    expect(serialized).not.toContain("\\u0000");
+    const parsed = JSON.parse(serialized);
+    expect(parsed.actor.name).toBe("Alice");
+    expect(parsed.data).toEqual({ name: "TaskName", nested: ["ab"] });
+    expect(parsed.changes).toEqual({ name: { old: "Old", new: "New" } });
+  });
 });
 
 describe("WebhookDeliveryWorker & deliverWebhookRequest", () => {

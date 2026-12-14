@@ -70,6 +70,23 @@ export interface IUpdateWebhookInput {
   isActive?: boolean;
 }
 
+function stripNulFromJson<T>(value: T): T {
+  if (typeof value === "string") {
+    return value.replace(/\0/g, "") as unknown as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map(item => stripNulFromJson(item)) as unknown as T;
+  }
+  if (value !== null && typeof value === "object") {
+    const cleaned: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      cleaned[k.replace(/\0/g, "")] = stripNulFromJson(v);
+    }
+    return cleaned as T;
+  }
+  return value;
+}
+
 export function normalizeWebhookEvents(events: unknown): string[] {
   if (!Array.isArray(events) || events.length === 0) {
     throw createHttpError(400, "At least one webhook event is required");
@@ -114,7 +131,7 @@ export class WebhookService {
    * Ставит событие в outbox-очередь для всех активных подписок команды (и проекта, если задан).
    */
   public static async enqueueEvent(input: IEnqueueWebhookEventInput): Promise<string[]> {
-    const payload: IWebhookPayload = {
+    const payload: IWebhookPayload = stripNulFromJson({
       event_id: crypto.randomUUID(),
       event_type: input.eventType,
       timestamp: new Date().toISOString(),
@@ -123,7 +140,7 @@ export class WebhookService {
       actor: input.actor ?? null,
       data: input.data,
       changes: input.changes ?? null,
-    };
+    });
 
     const result = await db.query(
       `INSERT INTO webhook_deliveries (
@@ -458,7 +475,7 @@ export class WebhookService {
     }
 
     const eventId = crypto.randomUUID();
-    const payload: IWebhookPayload = {
+    const payload: IWebhookPayload = stripNulFromJson({
       event_id: eventId,
       event_type: WEBHOOK_EVENTS.WEBHOOK_PING,
       timestamp: new Date().toISOString(),
@@ -470,7 +487,7 @@ export class WebhookService {
         zen: "Worklenz webhook ping",
       },
       changes: null,
-    };
+    });
 
     const insertRes = await db.query(
       `INSERT INTO webhook_deliveries (
