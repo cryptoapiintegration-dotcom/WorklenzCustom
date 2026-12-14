@@ -97,6 +97,7 @@ jobs:
           DB_USER: postgres
           DB_PASSWORD: password
           WORKLENZ_DEPLOYMENT_MODE: self_hosted
+          ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
           AUDIT_LOG_DB_TESTS: "true"
           TEST_SECURITY_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_test
           TEST_TEAM_GUARD_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/team_guard_test_ci
