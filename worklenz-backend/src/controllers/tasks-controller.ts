@@ -420,16 +420,21 @@ export default class TasksController extends TasksControllerBase {
 
     const q = `SELECT update_task($1) AS task;`;
     const { expected_updated_at: expectedUpdatedAt, expected_assignees: expectedAssignees, ...body } = req.body;
-    const prevTaskRes = await db.query(
-      `SELECT t.id, t.name, t.description, t.status_id, t.priority_id, t.phase_id,
-              t.start_date, t.end_date, t.project_id, p.team_id
-       FROM tasks t
-       INNER JOIN projects p ON p.id = t.project_id
-       WHERE t.id = $1::UUID
-       LIMIT 1`,
-      [req.params.id],
-    );
-    const prevTask = prevTaskRes.rows[0] ?? null;
+    let prevTask: any = null;
+    try {
+      const prevTaskRes = await db.query(
+        `SELECT t.id, t.name, t.description, t.status_id, t.priority_id, t.phase_id,
+                t.start_date, t.end_date, t.project_id, p.team_id
+         FROM tasks t
+         INNER JOIN projects p ON p.id = t.project_id
+         WHERE t.id = $1::UUID
+         LIMIT 1`,
+        [req.params.id],
+      );
+      prevTask = prevTaskRes?.rows?.[0] ?? null;
+    } catch {
+      prevTask = null;
+    }
     let rows: any[];
 
     if (typeof expectedUpdatedAt === "string") {
