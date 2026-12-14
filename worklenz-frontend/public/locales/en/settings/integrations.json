@@ -26,5 +26,9 @@
   "googleCalendar": {
     "title": "Google Calendar",
     "description": "Sync your tasks and deadlines with Google Calendar to manage your schedule, set reminders, and never miss important project milestones."
+  },
+  "webhooks": {
+    "title": "Webhooks",
+    "description": "Subscribe external systems to real-time workspace and project events with signed HTTP deliveries and service API tokens."
   }
 }

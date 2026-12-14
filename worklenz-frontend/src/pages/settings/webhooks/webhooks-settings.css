@@ -1,0 +1,117 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Worklenz DESIGN.md · states: 4 · contrast: pass · v2.0.0 */
+/* Critique: locked DESIGN.md system overrides theme deal; app-screen table density requires horizontal table scroll wrapper so page never overflows at 320px. */
+/* Waived: none */
+
+:root {
+  --wh-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --wh-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --wh-radius-control: 6px;
+  --wh-radius-surface: 8px;
+  --wh-focus-color: #1890ff;
+  --wh-dur-micro: 150ms;
+}
+
+.webhooks-settings-page {
+  font-family: var(--wh-font-sans);
+  max-width: 1200px;
+  width: 100%;
+  min-width: 0;
+}
+
+.webhooks-settings-page .webhooks-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.webhooks-settings-page .webhooks-header-text {
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.webhooks-settings-page .webhooks-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.webhooks-settings-page .webhooks-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.webhooks-settings-page .webhooks-table-wrap {
+  width: 100%;
+  min-width: 0;
+  border-radius: var(--wh-radius-surface);
+}
+
+.webhooks-settings-page .webhooks-mono {
+  font-family: var(--wh-font-mono);
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.webhooks-settings-page .webhooks-event-group {
+  margin-bottom: 12px;
+}
+
+.webhooks-settings-page .webhooks-event-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.webhooks-settings-page button:focus-visible,
+.webhooks-settings-page a:focus-visible,
+.webhooks-settings-page input:focus-visible,
+.webhooks-settings-page [tabindex]:focus-visible {
+  outline: 2px solid var(--wh-focus-color);
+  outline-offset: 2px;
+}
+
+.webhooks-settings-page button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.webhooks-settings-page button:disabled,
+.webhooks-settings-page [aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.webhooks-settings-page .ant-btn {
+  transition:
+    background-color var(--wh-dur-micro) ease,
+    border-color var(--wh-dur-micro) ease,
+    color var(--wh-dur-micro) ease,
+    opacity var(--wh-dur-micro) ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .webhooks-settings-page .ant-btn,
+  .webhooks-settings-page * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 576px) {
+  .webhooks-settings-page .webhooks-header-actions {
+    width: 100%;
+  }
+
+  .webhooks-settings-page .webhooks-toolbar .ant-select {
+    width: 100% !important;
+  }
+}

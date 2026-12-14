@@ -59,5 +59,7 @@
   "mobile-app": "Mobile App",
   "mobile-app-search": "ios android handy mobil herunterladen qr code app store google play",
   "ai-assistants": "KI-Assistenten",
-  "ai-assistants-search": "mcp claude cursor chatgpt ki assistenten verbundene apps oauth tokens"
+  "ai-assistants-search": "mcp claude cursor chatgpt ki assistenten verbundene apps oauth tokens",
+  "webhooks": "Webhooks-Verwaltung",
+  "webhooks-search": "webhooks hmac api zustellungen service token connector"
 }

@@ -59,5 +59,7 @@
   "mobile-app": "App mobile",
   "mobile-app-search": "ios android telefono mobile download codice qr app store google play",
   "ai-assistants": "Assistenti AI",
-  "ai-assistants-search": "mcp claude cursor chatgpt assistenti ai app connesse oauth token"
+  "ai-assistants-search": "mcp claude cursor chatgpt assistenti ai app connesse oauth token",
+  "webhooks": "Gestione Webhook",
+  "webhooks-search": "webhooks hmac api consegne token servizio connettore"
 }
