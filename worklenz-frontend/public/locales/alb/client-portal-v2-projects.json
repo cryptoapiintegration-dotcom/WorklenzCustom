@@ -260,7 +260,8 @@
     "clientStatus": {
       "done": "Përfunduar",
       "inProgress": "Në progres",
-      "notStarted": "Nuk ka filluar"
+      "notStarted": "Nuk ka filluar",
+      "cancelled": "Anuluar"
     },
     "columns": {
       "assignee": "I ngarkuari",
@@ -310,7 +311,8 @@
     "status": {
       "done": "Përfunduar",
       "inProgress": "Në progres",
-      "todo": "Për të bërë"
+      "todo": "Për të bërë",
+      "cancelled": "Anuluar"
     },
     "tableLabel": "Detyrat",
     "visibilityFailed": "Dukshmëria nuk mund të ndryshohej."

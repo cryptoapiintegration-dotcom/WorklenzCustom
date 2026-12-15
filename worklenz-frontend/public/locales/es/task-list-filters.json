@@ -155,5 +155,6 @@
   "closedBadge": "Cerrada",
   "closedStatusTooltip": "Estado terminal cerrado (oculto por defecto en las vistas activas)",
   "markAsClosedAria": "Marcar {{name}} como cerrada",
-  "markAsClosedStatus": "Marcar como estado terminal Cerrada (oculto por defecto en las vistas activas)"
+  "markAsClosedStatus": "Marcar como estado terminal Cerrada (oculto por defecto en las vistas activas)",
+  "closedStatusUpdateFailed": "Error al actualizar el estado cerrado"
 }

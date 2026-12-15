@@ -260,7 +260,8 @@
     "clientStatus": {
       "done": "Gotowe",
       "inProgress": "W toku",
-      "notStarted": "Nie rozpoczęte"
+      "notStarted": "Nie rozpoczęte",
+      "cancelled": "Anulowano"
     },
     "columns": {
       "assignee": "Osoba przypisana",
@@ -310,7 +311,8 @@
     "status": {
       "done": "Gotowe",
       "inProgress": "W toku",
-      "todo": "Zrobić"
+      "todo": "Zrobić",
+      "cancelled": "Anulowano"
     },
     "tableLabel": "Zadania",
     "visibilityFailed": "Nie można było zmienić widoczności."

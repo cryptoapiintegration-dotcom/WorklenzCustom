@@ -504,6 +504,7 @@ export const fetchBoardSubTasks = createAsyncThunk(
         labels: selectedLabels,
         priorities: selectedPriorities,
         parent_task: parentTaskIdForQuery || taskId,
+        include_closed: state.enhancedKanbanReducer.includeClosed || undefined,
       };
 
       const response = await tasksApiService.getTaskListV3(config);

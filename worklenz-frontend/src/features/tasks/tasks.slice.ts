@@ -54,7 +54,6 @@ interface IPersistedFilters {
   labels: string[];
   search: string | null;
   archived: boolean;
-  includeClosed: boolean;
 }
 
 // Utility to get per-project localStorage key for filters
@@ -84,7 +83,6 @@ export const saveFiltersToLocalStorage = (
     labels: string[];
     search: string | null;
     archived: boolean;
-  includeClosed: boolean;
   },
   projectId?: string | null
 ): void => {
@@ -1253,7 +1251,6 @@ const taskSlice = createSlice({
           labels: state.labels.filter(l => l.selected).map(l => l.id || ''),
           search: state.search,
           archived: state.archived,
-          includeClosed: state.includeClosed,
         },
         state.projectId
       );

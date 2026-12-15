@@ -21,11 +21,13 @@ export const useTaskStatusLabels = (): TaskStatusLabels => {
         todo: t('tasks.status.todo', { defaultValue: 'To do' }),
         in_progress: t('tasks.status.inProgress', { defaultValue: 'In progress' }),
         done: t('tasks.status.done', { defaultValue: 'Done' }),
+        cancelled: t('tasks.status.cancelled', { defaultValue: 'Cancelled' }),
       },
       client: {
         todo: t('tasks.clientStatus.notStarted', { defaultValue: 'Not started' }),
         in_progress: t('tasks.clientStatus.inProgress', { defaultValue: 'In progress' }),
         done: t('tasks.clientStatus.done', { defaultValue: 'Done' }),
+        cancelled: t('tasks.clientStatus.cancelled', { defaultValue: 'Cancelled' }),
       },
     }),
     [t]

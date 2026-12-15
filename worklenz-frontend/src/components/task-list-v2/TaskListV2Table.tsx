@@ -130,7 +130,11 @@ const TaskListV2Section: React.FC<TaskListV2SectionProps> = ({ isGuest = false }
   const statusCategoryOrder = useAppSelector(selectEffectiveStatusCategoryOrder);
   const statuses = useAppSelector(state => state.taskStatusReducer.status);
   const includeClosed = useAppSelector(state => state.taskManagement.includeClosed);
-  const hasExplicitStatusFilter = useAppSelector(state => state.taskReducer.statuses.length > 0);
+  const selectedStatuses = useAppSelector(state => state.taskReducer.statuses);
+  const selectedStatusIds = useMemo(
+    () => selectedStatuses.map(s => s.id).filter((id): id is string => Boolean(id)),
+    [selectedStatuses]
+  );
   const sortField = useAppSelector(state => state.taskManagement.sortField);
   const sortOrder = useAppSelector(state => state.taskManagement.sortOrder);
   const persistedCollapsedGroups = useAppSelector(selectCollapsedGroups);
@@ -402,7 +406,7 @@ const TaskListV2Section: React.FC<TaskListV2SectionProps> = ({ isGuest = false }
     sortField,
     sortOrder,
     includeClosed,
-    hasExplicitStatusFilter,
+    selectedStatusIds,
   });
 
   const virtuosoGroupCounts = useMemo(() => {

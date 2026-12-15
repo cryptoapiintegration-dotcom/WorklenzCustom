@@ -260,7 +260,8 @@
     "clientStatus": {
       "done": "Terminé",
       "inProgress": "En cours",
-      "notStarted": "Pas commencé"
+      "notStarted": "Pas commencé",
+      "cancelled": "Annulé"
     },
     "columns": {
       "assignee": "Cessionnaire",
@@ -310,7 +311,8 @@
     "status": {
       "done": "Terminé",
       "inProgress": "En cours",
-      "todo": "Faire"
+      "todo": "Faire",
+      "cancelled": "Annulé"
     },
     "tableLabel": "Tâches",
     "visibilityFailed": "La visibilité n'a pas pu être modifiée."

@@ -155,5 +155,6 @@
   "closedBadge": "Zamknięte",
   "closedStatusTooltip": "Końcowy status zamknięty (domyślnie ukryty w aktywnych widokach)",
   "markAsClosedAria": "Oznacz {{name}} jako zamknięty",
-  "markAsClosedStatus": "Oznacz jako końcowy status Zamknięte (domyślnie ukryty w aktywnych widokach)"
+  "markAsClosedStatus": "Oznacz jako końcowy status Zamknięte (domyślnie ukryty w aktywnych widokach)",
+  "closedStatusUpdateFailed": "Nie udało się zaktualizować statusu zamkniętego"
 }

@@ -155,5 +155,6 @@
   "closedBadge": "Mbyllur",
   "closedStatusTooltip": "Status përfundimtar i mbyllur (i fshehur si parazgjedhje në pamjet aktive)",
   "markAsClosedAria": "Shëno {{name}} si të mbyllur",
-  "markAsClosedStatus": "Shëno si status përfundimtar i mbyllur (i fshehur si parazgjedhje në pamjet aktive)"
+  "markAsClosedStatus": "Shëno si status përfundimtar i mbyllur (i fshehur si parazgjedhje në pamjet aktive)",
+  "closedStatusUpdateFailed": "Përditësimi i statusit të mbyllur dështoi"
 }

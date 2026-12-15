@@ -155,5 +155,6 @@
   "closedBadge": "Geschlossen",
   "closedStatusTooltip": "Endgültiger Status „Geschlossen“ (in aktiven Ansichten standardmäßig ausgeblendet)",
   "markAsClosedAria": "{{name}} als geschlossen markieren",
-  "markAsClosedStatus": "Als endgültigen Status „Geschlossen“ markieren (in aktiven Ansichten standardmäßig ausgeblendet)"
+  "markAsClosedStatus": "Als endgültigen Status „Geschlossen“ markieren (in aktiven Ansichten standardmäßig ausgeblendet)",
+  "closedStatusUpdateFailed": "Aktualisierung des geschlossenen Status fehlgeschlagen"
 }

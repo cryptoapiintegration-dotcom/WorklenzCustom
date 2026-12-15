@@ -174,7 +174,7 @@ export interface CompleteMilestoneRequest {
 // ─── Tasks ──────────────────────────────────────────────────────────────────
 
 /** What the portal shows for an internal task status. */
-export type ClientTaskStatus = 'not_started' | 'in_progress' | 'done';
+export type ClientTaskStatus = 'not_started' | 'in_progress' | 'done' | 'cancelled';
 
 export interface PortalTask {
   id: string;
@@ -182,7 +182,7 @@ export interface PortalTask {
   key: string;
   project_id: string;
   title: string;
-  status: 'todo' | 'in_progress' | 'done';
+  status: 'todo' | 'in_progress' | 'done' | 'cancelled';
   due_date: string | null;
   assignee: StaffRef | null;
   visibility: PortalVisibility;

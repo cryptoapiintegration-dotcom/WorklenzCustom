@@ -155,5 +155,6 @@
   "closedBadge": "Closed",
   "closedStatusTooltip": "Terminal closed status (hidden by default in active views)",
   "markAsClosedAria": "Mark {{name}} as closed",
-  "markAsClosedStatus": "Mark as terminal Closed status (hidden by default in active views)"
+  "markAsClosedStatus": "Mark as terminal Closed status (hidden by default in active views)",
+  "closedStatusUpdateFailed": "Failed to update closed status"
 }

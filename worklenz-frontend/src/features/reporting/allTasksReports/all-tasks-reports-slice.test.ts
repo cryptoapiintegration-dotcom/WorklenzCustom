@@ -321,4 +321,44 @@ describe('allTasksReportsSlice task date and estimation updates', () => {
     expect(staleResponse.stats.overdueTasks).toBe(1);
     expect(staleResponse.needsRefresh).toBe(true);
   });
+
+  it('clears overdue fields and does not mark cancelled tasks overdue on status or due date socket updates', () => {
+    const overdueTask = {
+      ...baseTask,
+      report_date: dayjs().format('YYYY-MM-DD'),
+      end_date: dayjs().subtract(3, 'day').format('YYYY-MM-DD'),
+      is_completed: false,
+      is_overdue: true,
+      overdue_days: '3',
+    };
+    const initial = withTask(overdueTask);
+    initial.stats = { ...initial.stats, overdueTasks: 1 };
+
+    const cancelledState = reducer(
+      initial,
+      updateTaskStatus({
+        id: 'task-1',
+        status_id: 'status-cancelled',
+        status_name: 'Cancelled',
+        statusCategory: { is_done: false, is_cancelled: true },
+      })
+    );
+
+    expect(cancelledState.tasksList[0].is_overdue).toBe(false);
+    expect(cancelledState.tasksList[0].overdue_days).toBeNull();
+    expect(cancelledState.groupedTasks[0].tasks[0].is_overdue).toBe(false);
+    expect(cancelledState.stats.overdueTasks).toBe(0);
+
+    const afterDueDateUpdate = reducer(
+      cancelledState,
+      updateTaskDueDate({
+        id: 'task-1',
+        end_date: dayjs().subtract(10, 'day').format('YYYY-MM-DD'),
+      })
+    );
+
+    expect(afterDueDateUpdate.tasksList[0].is_overdue).toBe(false);
+    expect(afterDueDateUpdate.tasksList[0].overdue_days).toBeNull();
+    expect(afterDueDateUpdate.stats.overdueTasks).toBe(0);
+  });
 });

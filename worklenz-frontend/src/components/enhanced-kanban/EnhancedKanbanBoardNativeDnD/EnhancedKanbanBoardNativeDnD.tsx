@@ -80,10 +80,13 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
     (state: RootState) => state.enhancedKanbanReducer
   );
   const visibleTaskGroups = useMemo(() => {
-    if (groupBy !== 'status' || includeClosed || selectedKanbanStatuses.length > 0) {
+    if (groupBy !== 'status' || includeClosed) {
       return taskGroups;
     }
     const statusById = new Map(projectStatuses.map(s => [s.id, s]));
+    const selectedStatusIds = new Set(
+      selectedKanbanStatuses.map(s => s.id).filter((id): id is string => Boolean(id))
+    );
     return taskGroups.filter(group => {
       const status = statusById.get(group.id);
       const isTerminal =
@@ -91,9 +94,10 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
         Boolean(group.is_cancelled) ||
         Boolean(status?.is_closed) ||
         Boolean(status?.is_cancelled);
-      return !isTerminal;
+      if (!isTerminal) return true;
+      return selectedStatusIds.has(group.id);
     });
-  }, [groupBy, includeClosed, selectedKanbanStatuses.length, projectStatuses, taskGroups]);
+  }, [groupBy, includeClosed, selectedKanbanStatuses, projectStatuses, taskGroups]);
   const loadedProjectId = useAppSelector(selectKanbanLoadedProjectId);
   const statusCategoryOrder = useAppSelector(selectEffectiveStatusCategoryOrder);
   const categoryOrderKey = statusCategoryOrder.join(',');

@@ -532,6 +532,7 @@ export const fetchSubTasks = createAsyncThunk(
         labels: selectedLabels,
         priorities: selectedPriorities,
         parent_task: parentTaskIdForQuery || taskId,
+        include_closed: state.taskManagement.includeClosed || undefined,
       };
 
       const response = await tasksApiService.getTaskListV3(config);

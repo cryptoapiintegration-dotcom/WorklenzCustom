@@ -260,7 +260,8 @@
     "clientStatus": {
       "done": "已完成",
       "inProgress": "进行中",
-      "notStarted": "未开始"
+      "notStarted": "未开始",
+      "cancelled": "已取消"
     },
     "columns": {
       "assignee": "受让人",
@@ -310,7 +311,8 @@
     "status": {
       "done": "已完成",
       "inProgress": "进行中",
-      "todo": "要做的事"
+      "todo": "要做的事",
+      "cancelled": "已取消"
     },
     "tableLabel": "任务",
     "visibilityFailed": "可见性无法更改。"

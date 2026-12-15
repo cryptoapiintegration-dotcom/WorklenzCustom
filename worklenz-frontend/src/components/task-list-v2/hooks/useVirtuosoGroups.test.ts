@@ -146,4 +146,43 @@ describe('development category ordering with virtualized groups', () => {
       'add-task-medium-0',
     ]);
   });
+
+  it('hides terminal status groups when includeClosed is false unless that terminal status ID is selected', () => {
+    const allStatuses = [
+      ...statuses,
+      { id: 'closed', name: 'Closed', category_id: 'done-category', is_closed: true },
+      { id: 'cancelled', name: 'Cancelled', category_id: 'done-category', is_cancelled: true },
+    ];
+    const groups: TaskGroup[] = [
+      { id: 'todo', title: 'Todo', taskIds: [] },
+      { id: 'closed', title: 'Closed', taskIds: [] },
+      { id: 'cancelled', title: 'Cancelled', taskIds: [] },
+    ];
+
+    const { result: nonTerminalFilter } = renderHook(() =>
+      useVirtuosoGroups({
+        ...baseOptions,
+        statuses: allStatuses,
+        groups,
+        allTasks: [],
+        currentGrouping: 'status',
+        includeClosed: false,
+        selectedStatusIds: ['todo'],
+      })
+    );
+    expect(nonTerminalFilter.current.map(g => g.id)).toEqual(['todo']);
+
+    const { result: terminalFilter } = renderHook(() =>
+      useVirtuosoGroups({
+        ...baseOptions,
+        statuses: allStatuses,
+        groups,
+        allTasks: [],
+        currentGrouping: 'status',
+        includeClosed: false,
+        selectedStatusIds: ['closed'],
+      })
+    );
+    expect(terminalFilter.current.map(g => g.id)).toEqual(['todo', 'closed']);
+  });
 });
