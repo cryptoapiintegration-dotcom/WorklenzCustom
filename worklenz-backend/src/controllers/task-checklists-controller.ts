@@ -1021,6 +1021,15 @@ export default class TaskChecklistsController extends WorklenzControllerBase {
     const client = await db.pool.connect();
     try {
       await client.query("BEGIN");
+      const checklistLockRes = await client.query(
+        `SELECT id FROM task_checklists WHERE id = $1 LIMIT 1 FOR UPDATE`,
+        [checklistId]
+      );
+      if (!checklistLockRes.rowCount) {
+        await client.query("ROLLBACK");
+        return res.status(404).send(new ServerResponse(false, null, "Checklist not found"));
+      }
+
       const allRes = await client.query(
         `SELECT id
          FROM task_checklist_items

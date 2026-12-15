@@ -565,6 +565,42 @@ describe("TaskChecklistsController & Checklist Subsystems", () => {
       expect(client.release).toHaveBeenCalledTimes(1);
     });
 
+    it("reorderItems locks parent task_checklists FOR UPDATE before locking task_checklist_items", async () => {
+      mockedDb.query.mockResolvedValueOnce({
+        rows: [{ id: CHECKLIST_ID, task_id: TASK_ID }],
+      });
+      const client = {
+        query: jest
+          .fn()
+          .mockResolvedValueOnce({ rows: [] }) // BEGIN
+          .mockResolvedValueOnce({ rowCount: 1, rows: [{ id: CHECKLIST_ID }] }) // checklist FOR UPDATE
+          .mockResolvedValueOnce({
+            rowCount: 2,
+            rows: [{ id: ITEM_ID }, { id: ITEM_ID_2 }],
+          }) // items FOR UPDATE
+          .mockResolvedValue({ rows: [] }),
+        release: jest.fn(),
+      };
+      mockedDb.pool.connect.mockResolvedValueOnce(client);
+
+      const req: any = {
+        params: { checklistId: CHECKLIST_ID },
+        body: { item_ids: [ITEM_ID_2, ITEM_ID], parent_item_id: null },
+        user: { id: USER_ID, team_id: TEAM_ID },
+      };
+      const res = createMockRes();
+      await TaskChecklistsController.reorderItems(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(client.query).toHaveBeenCalledWith("BEGIN");
+      expect(client.query.mock.calls[1][0]).toContain("FROM task_checklists WHERE id = $1");
+      expect(client.query.mock.calls[1][0]).toContain("FOR UPDATE");
+      expect(client.query.mock.calls[2][0]).toContain("FROM task_checklist_items");
+      expect(client.query.mock.calls[2][0]).toContain("FOR UPDATE");
+      expect(client.query).toHaveBeenCalledWith("COMMIT");
+      expect(client.release).toHaveBeenCalledTimes(1);
+    });
+
     it("POST /api/v1/task-checklists and PUT /api/v1/task-checklists/reorder return 400 on invalid task_id", async () => {
       const app = express();
       app.use(express.json());
