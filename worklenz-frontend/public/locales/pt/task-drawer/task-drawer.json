@@ -316,7 +316,7 @@
       "assignee": "responsável",
       "archive": "arquivo",
       "project": "projeto",
-      "checklist": "checklist",
+      "checklist": "lista de verificação",
       "checklistItem": "item da checklist"
     },
     "historyLockedBoundary": "O histórico de atividade está limitado aos últimos 90 dias neste plano",

@@ -316,7 +316,7 @@
       "assignee": "assegnatario",
       "archive": "archivio",
       "project": "progetto",
-      "checklist": "checklist",
+      "checklist": "lista di controllo",
       "checklistItem": "elemento della checklist"
     },
     "historyLockedBoundary": "La cronologia delle attività è limitata agli ultimi 90 giorni in questo piano",
