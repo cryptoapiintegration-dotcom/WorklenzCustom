@@ -155,5 +155,6 @@
   "closedBadge": "Fermé",
   "closedStatusTooltip": "Statut terminal fermé (masqué par défaut dans les vues actives)",
   "markAsClosedAria": "Marquer {{name}} comme fermé",
-  "markAsClosedStatus": "Marquer comme statut terminal Fermé (masqué par défaut dans les vues actives)"
+  "markAsClosedStatus": "Marquer comme statut terminal Fermé (masqué par défaut dans les vues actives)",
+  "closedStatusUpdateFailed": "Échec de la mise à jour du statut fermé"
 }

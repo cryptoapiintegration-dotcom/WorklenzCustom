@@ -155,5 +155,6 @@
   "closedBadge": "Chiuso",
   "closedStatusTooltip": "Stato terminale chiuso (nascosto per impostazione predefinita nelle viste attive)",
   "markAsClosedAria": "Contrassegna {{name}} come chiuso",
-  "markAsClosedStatus": "Contrassegna come stato terminale Chiuso (nascosto per impostazione predefinita nelle viste attive)"
+  "markAsClosedStatus": "Contrassegna come stato terminale Chiuso (nascosto per impostazione predefinita nelle viste attive)",
+  "closedStatusUpdateFailed": "Impossibile aggiornare lo stato chiuso"
 }

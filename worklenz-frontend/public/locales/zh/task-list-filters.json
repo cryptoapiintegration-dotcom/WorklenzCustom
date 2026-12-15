@@ -155,5 +155,6 @@
   "closedBadge": "已关闭",
   "closedStatusTooltip": "终态已关闭状态（在活动视图中默认隐藏）",
   "markAsClosedAria": "将 {{name}} 标记为已关闭",
-  "markAsClosedStatus": "标记为终态已关闭状态（在活动视图中默认隐藏）"
+  "markAsClosedStatus": "标记为终态已关闭状态（在活动视图中默认隐藏）",
+  "closedStatusUpdateFailed": "更新已关闭状态失败"
 }

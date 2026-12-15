@@ -29,11 +29,12 @@ interface UseVirtuosoGroupsOptions {
   sortField?: string | null;
   sortOrder?: 'ASC' | 'DESC';
   includeClosed?: boolean;
-  hasExplicitStatusFilter?: boolean;
+  selectedStatusIds?: string[];
 }
 
 const EMPTY_STATUSES: ITaskStatus[] = [];
 const EMPTY_CATEGORY_ORDER: StatusCategoryOrder = [];
+const EMPTY_STATUS_IDS: string[] = [];
 
 export const useVirtuosoGroups = ({
   groups,
@@ -52,15 +53,16 @@ export const useVirtuosoGroups = ({
   sortField,
   sortOrder = 'ASC',
   includeClosed = false,
-  hasExplicitStatusFilter = false,
+  selectedStatusIds = EMPTY_STATUS_IDS,
 }: UseVirtuosoGroupsOptions) =>
   useMemo(() => {
     let currentTaskIndex = 0;
     const taskLookup = new Map(allTasks.map((task, index) => [task.id, { task, index }]));
 
     const statusById = new Map(statuses.map(s => [s.id, s]));
+    const selectedStatusIdSet = new Set(selectedStatusIds);
     const visibleGroups =
-      currentGrouping === 'status' && !includeClosed && !hasExplicitStatusFilter
+      currentGrouping === 'status' && !includeClosed
         ? groups.filter(group => {
             const statusId = group.id.replace(/^status-/, '');
             const status = statusById.get(group.id) ?? statusById.get(statusId);
@@ -69,7 +71,8 @@ export const useVirtuosoGroups = ({
               Boolean((group as { is_cancelled?: boolean }).is_cancelled) ||
               Boolean(status?.is_closed) ||
               Boolean(status?.is_cancelled);
-            return !isTerminal;
+            if (!isTerminal) return true;
+            return selectedStatusIdSet.has(group.id) || selectedStatusIdSet.has(statusId);
           })
         : groups;
 
@@ -205,7 +208,7 @@ export const useVirtuosoGroups = ({
     sortField,
     sortOrder,
     includeClosed,
-    hasExplicitStatusFilter,
+    selectedStatusIds,
   ]);
 
 export type VirtuosoGroupItem = ReturnType<typeof useVirtuosoGroups>[number];

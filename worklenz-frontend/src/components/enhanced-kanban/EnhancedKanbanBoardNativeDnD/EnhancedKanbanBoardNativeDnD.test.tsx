@@ -138,4 +138,108 @@ describe('EnhancedKanbanBoardNativeDnD', () => {
     expect(screen.queryByTestId('kanban-group-st-closed')).not.toBeInTheDocument();
     expect(screen.queryByTestId('kanban-group-st-cancelled')).not.toBeInTheDocument();
   });
+
+  it('hides terminal columns when a non-terminal status filter is active, and shows only explicitly selected terminal columns', () => {
+    const storeWithOpenFilter = configureStore({
+      reducer: {
+        enhancedKanbanReducer: (
+          state = {
+            ...initialKanbanState,
+            projectId: 'proj-1',
+            loadedProjectId: 'proj-1',
+            groupBy: 'status',
+            includeClosed: false,
+            statuses: [{ id: 'st-open', name: 'Open' }],
+            taskGroups: [
+              { id: 'st-open', name: 'Open', tasks: [] },
+              { id: 'st-done', name: 'Done', tasks: [] },
+              { id: 'st-closed', name: 'Closed', is_closed: true, tasks: [] },
+              { id: 'st-cancelled', name: 'Cancelled', is_cancelled: true, tasks: [] },
+            ],
+            loadingGroups: false,
+            error: null,
+          },
+          action
+        ) => enhancedKanbanReducer(state, action),
+        taskStatusReducer: (
+          state = {
+            status: [
+              { id: 'st-open', name: 'Open', category_id: 'cat-todo' },
+              { id: 'st-done', name: 'Done', category_id: 'cat-done', is_closed: false },
+              { id: 'st-closed', name: 'Closed', category_id: 'cat-done', is_closed: true },
+              { id: 'st-cancelled', name: 'Cancelled', category_id: 'cat-cancelled', is_cancelled: true },
+            ],
+            statusCategories: [{ id: 'cat-todo', name: 'To Do' }],
+          }
+        ) => state,
+        phaseReducer: (state = { phaseList: [] }) => state,
+        themeReducer: (state = { mode: 'light' }) => state,
+        projectReducer: (
+          state = {
+            project: { id: 'proj-1', project_type: 'general', status_category_order: [] },
+          }
+        ) => state,
+      },
+    });
+
+    const { unmount } = render(
+      <Provider store={storeWithOpenFilter}>
+        <EnhancedKanbanBoardNativeDnD projectId="proj-1" />
+      </Provider>
+    );
+
+    expect(screen.getByTestId('kanban-group-st-open')).toBeInTheDocument();
+    expect(screen.queryByTestId('kanban-group-st-closed')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('kanban-group-st-cancelled')).not.toBeInTheDocument();
+    unmount();
+
+    const storeWithClosedFilter = configureStore({
+      reducer: {
+        enhancedKanbanReducer: (
+          state = {
+            ...initialKanbanState,
+            projectId: 'proj-1',
+            loadedProjectId: 'proj-1',
+            groupBy: 'status',
+            includeClosed: false,
+            statuses: [{ id: 'st-closed', name: 'Closed' }],
+            taskGroups: [
+              { id: 'st-open', name: 'Open', tasks: [] },
+              { id: 'st-closed', name: 'Closed', is_closed: true, tasks: [] },
+              { id: 'st-cancelled', name: 'Cancelled', is_cancelled: true, tasks: [] },
+            ],
+            loadingGroups: false,
+            error: null,
+          },
+          action
+        ) => enhancedKanbanReducer(state, action),
+        taskStatusReducer: (
+          state = {
+            status: [
+              { id: 'st-open', name: 'Open', category_id: 'cat-todo' },
+              { id: 'st-closed', name: 'Closed', category_id: 'cat-done', is_closed: true },
+              { id: 'st-cancelled', name: 'Cancelled', category_id: 'cat-cancelled', is_cancelled: true },
+            ],
+            statusCategories: [{ id: 'cat-todo', name: 'To Do' }],
+          }
+        ) => state,
+        phaseReducer: (state = { phaseList: [] }) => state,
+        themeReducer: (state = { mode: 'light' }) => state,
+        projectReducer: (
+          state = {
+            project: { id: 'proj-1', project_type: 'general', status_category_order: [] },
+          }
+        ) => state,
+      },
+    });
+
+    render(
+      <Provider store={storeWithClosedFilter}>
+        <EnhancedKanbanBoardNativeDnD projectId="proj-1" />
+      </Provider>
+    );
+
+    expect(screen.getByTestId('kanban-group-st-closed')).toBeInTheDocument();
+    expect(screen.queryByTestId('kanban-group-st-cancelled')).not.toBeInTheDocument();
+  });
 });

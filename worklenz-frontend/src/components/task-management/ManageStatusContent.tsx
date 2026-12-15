@@ -1162,25 +1162,46 @@ const ManageStatusContent: React.FC<ManageStatusContentProps> = ({ projectId, di
       if (disabled || !finalProjectId) return;
       const currentStatus = localStatuses.find(s => s.id === id) as IKanbanTaskStatus | undefined;
       if (!currentStatus?.category_id) return;
+      const prevIsClosed = currentStatus.is_closed;
       try {
         setLocalStatuses(prev =>
           prev.map(s => (s.id === id ? { ...s, is_closed: isClosed } : s))
         );
-        await statusApiService.updateStatusCategory(
+        const res = await statusApiService.updateStatusCategory(
           id,
           currentStatus.category_id,
           finalProjectId,
           isClosed
         );
+        if (!res.done) {
+          setLocalStatuses(prev =>
+            prev.map(s => (s.id === id ? { ...s, is_closed: prevIsClosed } : s))
+          );
+          message.error(
+            res.message ||
+              t('closedStatusUpdateFailed', {
+                defaultValue: 'Failed to update closed status',
+              })
+          );
+          return;
+        }
         dispatch(fetchStatuses(finalProjectId));
         dispatch(fetchTasksV3(finalProjectId));
         dispatch(fetchEnhancedKanbanGroups(finalProjectId));
       } catch (error) {
         console.error('Error updating closed status flag:', error);
+        setLocalStatuses(prev =>
+          prev.map(s => (s.id === id ? { ...s, is_closed: prevIsClosed } : s))
+        );
+        message.error(
+          t('closedStatusUpdateFailed', {
+            defaultValue: 'Failed to update closed status',
+          })
+        );
         dispatch(fetchStatuses(finalProjectId));
       }
     },
-    [disabled, finalProjectId, localStatuses, dispatch]
+    [disabled, finalProjectId, localStatuses, dispatch, t]
   );
 
   const handleColorChange = useCallback(

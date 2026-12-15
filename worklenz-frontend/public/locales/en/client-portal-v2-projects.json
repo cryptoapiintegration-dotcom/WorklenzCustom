@@ -255,7 +255,8 @@
     "clientStatus": {
       "done": "Done",
       "inProgress": "In progress",
-      "notStarted": "Not started"
+      "notStarted": "Not started",
+      "cancelled": "Cancelled"
     },
     "columns": {
       "assignee": "Assignee",
@@ -305,7 +306,8 @@
     "status": {
       "done": "Done",
       "inProgress": "In progress",
-      "todo": "To do"
+      "todo": "To do",
+      "cancelled": "Cancelled"
     },
     "tableLabel": "Tasks",
     "visibilityFailed": "The visibility could not be changed."

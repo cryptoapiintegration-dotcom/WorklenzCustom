@@ -255,7 +255,8 @@
     "clientStatus": {
       "done": "Fatto",
       "inProgress": "In corso",
-      "notStarted": "Non iniziato"
+      "notStarted": "Non iniziato",
+      "cancelled": "Annullato"
     },
     "columns": {
       "assignee": "Assegnatario",
@@ -305,7 +306,8 @@
     "status": {
       "done": "Fatto",
       "inProgress": "In corso",
-      "todo": "Da fare"
+      "todo": "Da fare",
+      "cancelled": "Annullato"
     },
     "tableLabel": "Compiti",
     "visibilityFailed": "Non è stato possibile modificare la visibilità."

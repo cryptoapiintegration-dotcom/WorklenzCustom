@@ -260,7 +260,8 @@
     "clientStatus": {
       "done": "Erledigt",
       "inProgress": "In Bearbeitung",
-      "notStarted": "Nicht gestartet"
+      "notStarted": "Nicht gestartet",
+      "cancelled": "Abgebrochen"
     },
     "columns": {
       "assignee": "Bevollmächtigter",
@@ -310,7 +311,8 @@
     "status": {
       "done": "Erledigt",
       "inProgress": "In Bearbeitung",
-      "todo": "Zu tun"
+      "todo": "Zu tun",
+      "cancelled": "Abgebrochen"
     },
     "tableLabel": "Aufgaben",
     "visibilityFailed": "Die Sichtbarkeit konnte nicht geändert werden."

@@ -352,6 +352,7 @@ const ProjectModal = ({ contactId, project, onClose }: { contactId: string; proj
                               not_started: t('status.notStarted', { defaultValue: 'Not started' }),
                               in_progress: t('status.inProgress', { defaultValue: 'In progress' }),
                               done: t('status.done', { defaultValue: 'Done' }),
+                              cancelled: t('status.cancelled', { defaultValue: 'Cancelled' }),
                             }[row.status]}
                           </Tag>
                         ),

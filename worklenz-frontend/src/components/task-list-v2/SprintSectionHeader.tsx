@@ -147,11 +147,16 @@ export const SprintSectionHeader = ({
 
   const sprintStats = useMemo(() => {
     const doneStatusIds = new Set(statusList.filter(s => s.is_done).map(s => s.id));
+    const cancelledStatusIds = new Set(statusList.filter(s => s.is_cancelled).map(s => s.id));
     const tasksById = new Map(allTasks.map(task => [task.id, task]));
     return taskIds.reduce(
       (stats, taskId) => {
         const task = tasksById.get(taskId);
         if (!task) return stats;
+        if (cancelledStatusIds.has(task.status)) {
+          stats.cancelled += 1;
+          return stats;
+        }
         const points = task.story_points ?? 0;
         const isDone = doneStatusIds.has(task.status);
         stats.totalPoints += points;
@@ -162,7 +167,7 @@ export const SprintSectionHeader = ({
         if (!task.assignees?.length) stats.unassigned += 1;
         return stats;
       },
-      { done: 0, unassigned: 0, totalPoints: 0, donePoints: 0 }
+      { done: 0, cancelled: 0, unassigned: 0, totalPoints: 0, donePoints: 0 }
     );
   }, [allTasks, statusList, taskIds]);
 
@@ -193,7 +198,10 @@ export const SprintSectionHeader = ({
 
   const handleCompleteSprint = () => {
     if (!sprint) return;
-    sprintActions.completeSprint(sprint.id, taskIds.length - sprintStats.done);
+    sprintActions.completeSprint(
+      sprint.id,
+      Math.max(0, taskIds.length - sprintStats.done - sprintStats.cancelled)
+    );
   };
 
   const sprintMenu: MenuProps = {

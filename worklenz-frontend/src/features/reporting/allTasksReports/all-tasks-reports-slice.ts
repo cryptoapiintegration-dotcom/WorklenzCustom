@@ -166,7 +166,7 @@ const getSelectedTeamIds = (state: AllTasksReportsState): string[] => {
 const updateTaskOverdueFields = (task: IProjectTask) => {
   const reportDate = dayjs(task.report_date || undefined).startOf('day');
   const overdueDays =
-    task.end_date && !task.is_completed
+    task.end_date && !task.is_completed && !task.status_category?.is_cancelled
       ? reportDate.diff(dayjs(task.end_date).startOf('day'), 'day')
       : 0;
   task.is_overdue = overdueDays > 0;

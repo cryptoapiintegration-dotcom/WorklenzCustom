@@ -48,7 +48,7 @@ export interface ClientTaskView {
   key: string;
   title: string;
   description: string;
-  status: 'not_started' | 'in_progress' | 'done';
+  status: 'not_started' | 'in_progress' | 'done' | 'cancelled';
   due_date: string | null;
   attachments: Array<{ id: string; name: string; version: number }>;
 }
