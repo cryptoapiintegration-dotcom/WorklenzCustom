@@ -11,7 +11,9 @@ integration("Cancelled/Closed PostgreSQL integration tests (PR 1)", () => {
   let userId: string;
   let teamId: string;
   let teamMemberId: string;
+  let projectMemberId: string;
   let projectId: string;
+  let priorityId: string;
   let todoStatusId: string;
   let doingStatusId: string;
   let doneStatusId: string;
@@ -97,6 +99,21 @@ integration("Cancelled/Closed PostgreSQL integration tests (PR 1)", () => {
     );
     projectId = projRes.rows[0].res.id;
 
+    const prioRes = await pool.query(`SELECT id FROM task_priorities LIMIT 1`);
+    priorityId = prioRes.rows[0]?.id;
+    if (!priorityId) {
+      throw new Error("No task_priorities row found in test database");
+    }
+
+    const pmRes = await pool.query(
+      `SELECT id FROM project_members WHERE project_id = $1 AND team_member_id = $2 LIMIT 1`,
+      [projectId, teamMemberId]
+    );
+    projectMemberId = pmRes.rows[0]?.id;
+    if (!projectMemberId) {
+      throw new Error("No project_member row found for test project");
+    }
+
     const stRes = await pool.query(
       `SELECT ts.id, ts.name, ts.is_closed, stsc.is_todo, stsc.is_doing, stsc.is_done, stsc.is_cancelled
        FROM task_statuses ts
@@ -132,10 +149,10 @@ integration("Cancelled/Closed PostgreSQL integration tests (PR 1)", () => {
 
   const insertTask = async (name: string, statusId: string, opts?: { parentId?: string; endDate?: string }) => {
     const res = await pool.query(
-      `INSERT INTO tasks (name, project_id, reporter_id, status_id, parent_task_id, end_date)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO tasks (name, priority_id, project_id, reporter_id, status_id, parent_task_id, end_date)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING id`,
-      [name, projectId, userId, statusId, opts?.parentId ?? null, opts?.endDate ?? null]
+      [name, priorityId, projectId, userId, statusId, opts?.parentId ?? null, opts?.endDate ?? null]
     );
     return res.rows[0].id as string;
   };
@@ -307,11 +324,11 @@ integration("Cancelled/Closed PostgreSQL integration tests (PR 1)", () => {
     const pastDate = "2020-01-01T00:00:00.000Z";
     const tCancelled = await insertTask("Analytics Cancelled", cancelledStatusId, { endDate: pastDate });
     const tClosed = await insertTask("Analytics Closed", closedStatusId, { endDate: pastDate });
-    await pool.query(`INSERT INTO tasks_assignees (task_id, team_member_id) VALUES ($1, $2), ($3, $2)`, [
-      tCancelled,
-      teamMemberId,
-      tClosed,
-    ]);
+    await pool.query(
+      `INSERT INTO tasks_assignees (task_id, project_member_id, team_member_id, assigned_by)
+       VALUES ($1, $2, $3, $4), ($5, $2, $3, $4)`,
+      [tCancelled, projectMemberId, teamMemberId, userId, tClosed]
+    );
 
     const overview = (await pool.query(`SELECT get_project_overview_data($1, FALSE) AS res`, [projectId])).rows[0].res;
     expect(overview.overdue_count).toBe(0);
