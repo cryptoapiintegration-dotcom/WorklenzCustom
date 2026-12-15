@@ -67,7 +67,8 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
     : FREE_ATTACHMENT_SIZE_LIMIT_MB;
   const attachmentSizeLimitBytes = attachmentSizeLimitMb * 1024 * 1024;
 
-  const { projectId } = useAppSelector(state => state.projectReducer);
+  const { projectId, project } = useAppSelector(state => state.projectReducer);
+  const canEditTasks = project?.task_role_permissions?.edit_tasks !== false;
   const isSoftwareProject = useAppSelector(state =>
     isSoftwareProjectType(state.projectReducer.project?.project_type)
   );
@@ -106,12 +107,15 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
   const [expandedCustomFieldsByTask, setExpandedCustomFieldsByTask] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    if ((taskFormViewModel?.task?.checklist_items_count ?? 0) > 0) {
+    if (
+      (taskFormViewModel?.task?.checklists_count ?? 0) > 0 ||
+      (taskFormViewModel?.task?.checklist_items_count ?? 0) > 0
+    ) {
       setCollapseActiveKeys(previousKeys =>
         previousKeys.includes('checklists') ? previousKeys : [...previousKeys, 'checklists']
       );
     }
-  }, [taskFormViewModel?.task?.checklist_items_count]);
+  }, [taskFormViewModel?.task?.checklists_count, taskFormViewModel?.task?.checklist_items_count]);
 
   useEffect(() => {
     if (!targetCommentId) return;
@@ -555,7 +559,7 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
       children: (
         <TaskChecklistsSection
           taskId={selectedTaskId || ''}
-          isReadOnly={Boolean(isGuest) || !canCreateTask}
+          isReadOnly={Boolean(isGuest) || !canEditTasks}
           t={t}
         />
       ),

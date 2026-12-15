@@ -337,8 +337,9 @@ export default class TaskChecklistsController extends WorklenzControllerBase {
         logType: IActivityLogChangeType.UPDATE,
         i18nKey: LOG_I18N_KEYS.TASK_CHECKLIST_UPDATED,
         i18nParams: { checklistName: updated.name },
-        oldValue: existing.name,
-        newValue: updated.name,
+        ...(existing.name !== updated.name
+          ? { oldValue: existing.name, newValue: updated.name }
+          : { newValue: `${updated.name} (#${updated.sort_order + 1})` }),
       });
 
       await DomainEventEmitter.emit({
@@ -432,21 +433,25 @@ export default class TaskChecklistsController extends WorklenzControllerBase {
       return res.status(400).send(new ServerResponse(false, null, "checklist_ids must not contain duplicates"));
     }
 
-    const existingRes = await db.query(
-      `SELECT id FROM task_checklists WHERE task_id = $1 AND id = ANY($2::UUID[])`,
-      [task_id, checklist_ids]
-    );
-    if (existingRes.rowCount !== checklist_ids.length) {
-      return res.status(400).send(new ServerResponse(false, null, "All checklists must belong to the specified task"));
-    }
-
     const client = await db.pool.connect();
     try {
       await client.query("BEGIN");
-      for (let i = 0; i < checklist_ids.length; i += 1) {
+      const allRes = await client.query(
+        `SELECT id FROM task_checklists WHERE task_id = $1 ORDER BY sort_order ASC, created_at ASC FOR UPDATE`,
+        [task_id]
+      );
+      const allIds = (allRes.rows as Array<{ id: string }>).map((r) => r.id);
+      const existingSet = new Set(allIds);
+      if (checklist_ids.some((id) => !existingSet.has(id))) {
+        await client.query("ROLLBACK");
+        return res.status(400).send(new ServerResponse(false, null, "All checklists must belong to the specified task"));
+      }
+      const providedSet = new Set(checklist_ids);
+      const finalOrder = [...checklist_ids, ...allIds.filter((id) => !providedSet.has(id))];
+      for (let i = 0; i < finalOrder.length; i += 1) {
         await client.query(
           `UPDATE task_checklists SET sort_order = $1, updated_at = NOW() WHERE id = $2 AND task_id = $3`,
-          [i, checklist_ids[i], task_id]
+          [i, finalOrder[i], task_id]
         );
       }
       await client.query(`UPDATE tasks SET updated_at = NOW() WHERE id = $1`, [task_id]);
@@ -473,6 +478,7 @@ export default class TaskChecklistsController extends WorklenzControllerBase {
         logType: IActivityLogChangeType.UPDATE,
         i18nKey: LOG_I18N_KEYS.TASK_CHECKLIST_UPDATED,
         i18nParams: { reordered: true },
+        newValue: `${checklist_ids.length} checklists reordered`,
       });
 
       await DomainEventEmitter.emit({
@@ -517,92 +523,140 @@ export default class TaskChecklistsController extends WorklenzControllerBase {
       return res.status(400).send(new ServerResponse(false, null, "Invalid sort_order"));
     }
 
-    const checklistRes = await db.query(
-      `SELECT id, task_id FROM task_checklists WHERE id = $1 LIMIT 1`,
-      [checklistId]
-    );
-    const checklist = checklistRes.rows[0];
-    if (!checklist) {
-      return res.status(404).send(new ServerResponse(false, null, "Checklist not found"));
+    if (parent_item_id !== undefined && parent_item_id !== null && !isValidUuid(parent_item_id)) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid parent_item_id"));
     }
 
-    const taskId = checklist.task_id as string;
-    const taskContext = await DomainEventEmitter.resolveTaskContext(taskId);
-    if (!taskContext) {
-      return res.status(404).send(new ServerResponse(false, null, "Task not found"));
+    if (assignee_id !== undefined && assignee_id !== null && !isValidUuid(assignee_id)) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid assignee_id"));
     }
 
+    const client = await db.pool.connect();
+    let taskId: string;
+    let taskContext: Awaited<ReturnType<typeof DomainEventEmitter.resolveTaskContext>>;
     let normalizedParentId: string | null = null;
-    if (parent_item_id !== undefined && parent_item_id !== null) {
-      if (!isValidUuid(parent_item_id)) {
-        return res.status(400).send(new ServerResponse(false, null, "Invalid parent_item_id"));
-      }
-      const parentRes = await db.query(
-        `SELECT id, checklist_id, parent_item_id FROM task_checklist_items WHERE id = $1 LIMIT 1`,
-        [parent_item_id]
-      );
-      const parentItem = parentRes.rows[0];
-      if (!parentItem || parentItem.checklist_id !== checklistId) {
-        return res.status(400).send(new ServerResponse(false, null, "Parent item does not belong to this checklist"));
-      }
-      if (parentItem.parent_item_id !== null) {
-        return res.status(400).send(new ServerResponse(false, null, "Checklist items support only 1 level of nesting"));
-      }
-      normalizedParentId = parent_item_id;
-    }
-
     let normalizedAssigneeId: string | null = null;
-    if (assignee_id !== undefined && assignee_id !== null) {
-      if (!isValidUuid(assignee_id)) {
-        return res.status(400).send(new ServerResponse(false, null, "Invalid assignee_id"));
-      }
-      const isMember = await TaskChecklistsController.isProjectMember(
-        assignee_id,
-        taskContext.project_id,
-        taskContext.team_id
+    let nextSortOrder: number;
+    let createdItem: IChecklistItemRow | null = null;
+    let createdId: string;
+
+    try {
+      await client.query("BEGIN");
+
+      const checklistRes = await client.query(
+        `SELECT id, task_id FROM task_checklists WHERE id = $1 LIMIT 1 FOR UPDATE`,
+        [checklistId]
       );
-      if (!isMember) {
-        return res.status(400).send(new ServerResponse(false, null, "Assignee must be a member of the project"));
+      const checklist = checklistRes.rows[0];
+      if (!checklist) {
+        await client.query("ROLLBACK");
+        return res.status(404).send(new ServerResponse(false, null, "Checklist not found"));
       }
-      normalizedAssigneeId = assignee_id;
+
+      taskId = checklist.task_id as string;
+      taskContext = await DomainEventEmitter.resolveTaskContext(taskId);
+      if (!taskContext) {
+        await client.query("ROLLBACK");
+        return res.status(404).send(new ServerResponse(false, null, "Task not found"));
+      }
+
+      if (parent_item_id !== undefined && parent_item_id !== null) {
+        const parentRes = await client.query(
+          `SELECT id, checklist_id, parent_item_id FROM task_checklist_items WHERE id = $1 LIMIT 1 FOR UPDATE`,
+          [parent_item_id]
+        );
+        const parentItem = parentRes.rows[0];
+        if (!parentItem || parentItem.checklist_id !== checklistId) {
+          await client.query("ROLLBACK");
+          return res.status(400).send(new ServerResponse(false, null, "Parent item does not belong to this checklist"));
+        }
+        if (parentItem.parent_item_id !== null) {
+          await client.query("ROLLBACK");
+          return res.status(400).send(new ServerResponse(false, null, "Checklist items support only 1 level of nesting"));
+        }
+        normalizedParentId = parent_item_id;
+      }
+
+      if (assignee_id !== undefined && assignee_id !== null) {
+        const isMember = await TaskChecklistsController.isProjectMember(
+          assignee_id,
+          taskContext.project_id,
+          taskContext.team_id
+        );
+        if (!isMember) {
+          await client.query("ROLLBACK");
+          return res.status(400).send(new ServerResponse(false, null, "Assignee must be a member of the project"));
+        }
+        normalizedAssigneeId = assignee_id;
+      }
+
+      nextSortOrder =
+        sort_order !== undefined
+          ? sort_order
+          : Number(
+              (
+                await client.query(
+                  `SELECT COALESCE(MAX(sort_order), -1) + 1 AS next_order
+                   FROM task_checklist_items
+                   WHERE checklist_id = $1 AND parent_item_id IS NOT DISTINCT FROM $2`,
+                  [checklistId, normalizedParentId]
+                )
+              ).rows[0]?.next_order ?? 0
+            );
+
+      const insertRes = await client.query(
+        `INSERT INTO task_checklist_items
+           (checklist_id, task_id, parent_item_id, title, resolved, assignee_id, sort_order, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         RETURNING id`,
+        [
+          checklistId,
+          taskId,
+          normalizedParentId,
+          trimmedTitle,
+          resolved ?? false,
+          normalizedAssigneeId,
+          nextSortOrder,
+          userId,
+        ]
+      );
+      createdId = insertRes.rows[0].id;
+
+      await client.query(`UPDATE tasks SET updated_at = NOW() WHERE id = $1`, [taskId]);
+
+      const itemRes = await client.query(
+        `SELECT i.id,
+                i.checklist_id,
+                i.task_id,
+                i.parent_item_id,
+                i.title,
+                i.resolved,
+                i.assignee_id,
+                u.name AS assignee_name,
+                u.avatar_url AS assignee_avatar_url,
+                i.sort_order,
+                i.created_by,
+                i.created_at,
+                i.updated_at
+         FROM task_checklist_items i
+         LEFT JOIN users u ON u.id = i.assignee_id
+         WHERE i.id = $1
+         LIMIT 1`,
+        [createdId]
+      );
+      createdItem = itemRes.rows[0] ?? null;
+
+      await client.query("COMMIT");
+    } catch (error) {
+      try {
+        await client.query("ROLLBACK");
+      } catch {
+        // ignore rollback error
+      }
+      throw error;
+    } finally {
+      client.release();
     }
-
-    const nextSortOrder =
-      sort_order !== undefined
-        ? sort_order
-        : Number(
-            (
-              await db.query(
-                `SELECT COALESCE(MAX(sort_order), -1) + 1 AS next_order
-                 FROM task_checklist_items
-                 WHERE checklist_id = $1 AND parent_item_id IS NOT DISTINCT FROM $2`,
-                [checklistId, normalizedParentId]
-              )
-            ).rows[0]?.next_order ?? 0
-          );
-
-    const insertRes = await db.query(
-      `INSERT INTO task_checklist_items
-         (checklist_id, task_id, parent_item_id, title, resolved, assignee_id, sort_order, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-       RETURNING id`,
-      [
-        checklistId,
-        taskId,
-        normalizedParentId,
-        trimmedTitle,
-        resolved ?? false,
-        normalizedAssigneeId,
-        nextSortOrder,
-        userId,
-      ]
-    );
-
-    const createdItem = await TaskChecklistsController.getTaskChecklistItemWithAssignee(
-      insertRes.rows[0].id
-    );
-
-    await TaskChecklistsController.touchTaskUpdatedAt(taskId);
 
     await ActivityLoggingService.logTaskActivity({
       taskId,
@@ -624,7 +678,7 @@ export default class TaskChecklistsController extends WorklenzControllerBase {
       data: {
         task_id: taskId,
         checklist_id: checklistId,
-        item_id: createdItem?.id ?? insertRes.rows[0].id,
+        item_id: createdItem?.id ?? createdId,
         parent_item_id: normalizedParentId,
         title: trimmedTitle,
         resolved: resolved ?? false,
@@ -649,18 +703,6 @@ export default class TaskChecklistsController extends WorklenzControllerBase {
       return res.status(400).send(new ServerResponse(false, null, "Invalid checklist item ID"));
     }
 
-    const existingRes = await db.query(
-      `SELECT id, checklist_id, task_id, parent_item_id, title, resolved, assignee_id, sort_order
-       FROM task_checklist_items
-       WHERE id = $1
-       LIMIT 1`,
-      [itemId]
-    );
-    const existing = existingRes.rows[0];
-    if (!existing) {
-      return res.status(404).send(new ServerResponse(false, null, "Checklist item not found"));
-    }
-
     if (
       title === undefined &&
       resolved === undefined &&
@@ -671,103 +713,163 @@ export default class TaskChecklistsController extends WorklenzControllerBase {
       return res.status(400).send(new ServerResponse(false, null, "No fields to update"));
     }
 
-    const taskContext = await DomainEventEmitter.resolveTaskContext(existing.task_id);
-    if (!taskContext) {
-      return res.status(404).send(new ServerResponse(false, null, "Task not found"));
+    if (title !== undefined && (typeof title !== "string" || !title.trim())) {
+      return res.status(400).send(new ServerResponse(false, null, "Checklist item title cannot be empty"));
     }
 
-    let nextTitle = existing.title;
-    if (title !== undefined) {
-      const trimmed = typeof title === "string" ? title.trim() : "";
-      if (!trimmed) {
-        return res.status(400).send(new ServerResponse(false, null, "Checklist item title cannot be empty"));
+    if (resolved !== undefined && typeof resolved !== "boolean") {
+      return res.status(400).send(new ServerResponse(false, null, "resolved must be a boolean"));
+    }
+
+    if (sort_order !== undefined && (!Number.isInteger(sort_order) || sort_order < 0)) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid sort_order"));
+    }
+
+    if (assignee_id !== undefined && assignee_id !== null && !isValidUuid(assignee_id)) {
+      return res.status(400).send(new ServerResponse(false, null, "Invalid assignee_id"));
+    }
+
+    if (parent_item_id !== undefined && parent_item_id !== null) {
+      if (!isValidUuid(parent_item_id)) {
+        return res.status(400).send(new ServerResponse(false, null, "Invalid parent_item_id"));
       }
-      nextTitle = trimmed;
-    }
-
-    let nextResolved = existing.resolved;
-    if (resolved !== undefined) {
-      if (typeof resolved !== "boolean") {
-        return res.status(400).send(new ServerResponse(false, null, "resolved must be a boolean"));
-      }
-      nextResolved = resolved;
-    }
-
-    let nextSortOrder = existing.sort_order;
-    if (sort_order !== undefined) {
-      if (!Number.isInteger(sort_order) || sort_order < 0) {
-        return res.status(400).send(new ServerResponse(false, null, "Invalid sort_order"));
-      }
-      nextSortOrder = sort_order;
-    }
-
-    let nextAssigneeId: string | null = existing.assignee_id;
-    if (assignee_id !== undefined) {
-      if (assignee_id === null) {
-        nextAssigneeId = null;
-      } else {
-        if (!isValidUuid(assignee_id)) {
-          return res.status(400).send(new ServerResponse(false, null, "Invalid assignee_id"));
-        }
-        const isMember = await TaskChecklistsController.isProjectMember(
-          assignee_id,
-          taskContext.project_id,
-          taskContext.team_id
-        );
-        if (!isMember) {
-          return res.status(400).send(new ServerResponse(false, null, "Assignee must be a member of the project"));
-        }
-        nextAssigneeId = assignee_id;
+      if (parent_item_id === itemId) {
+        return res.status(400).send(new ServerResponse(false, null, "Checklist item cannot be its own parent"));
       }
     }
 
-    let nextParentItemId: string | null = existing.parent_item_id;
-    if (parent_item_id !== undefined) {
-      if (parent_item_id === null) {
-        nextParentItemId = null;
-      } else {
-        if (!isValidUuid(parent_item_id)) {
-          return res.status(400).send(new ServerResponse(false, null, "Invalid parent_item_id"));
-        }
-        if (parent_item_id === itemId) {
-          return res.status(400).send(new ServerResponse(false, null, "Checklist item cannot be its own parent"));
-        }
-        const parentRes = await db.query(
-          `SELECT id, checklist_id, parent_item_id FROM task_checklist_items WHERE id = $1 LIMIT 1`,
-          [parent_item_id]
-        );
-        const parentItem = parentRes.rows[0];
-        if (!parentItem || parentItem.checklist_id !== existing.checklist_id) {
-          return res.status(400).send(new ServerResponse(false, null, "Parent item does not belong to this checklist"));
-        }
-        if (parentItem.parent_item_id !== null) {
-          return res.status(400).send(new ServerResponse(false, null, "Checklist items support only 1 level of nesting"));
-        }
-        const childrenRes = await db.query(
-          `SELECT 1 FROM task_checklist_items WHERE parent_item_id = $1 LIMIT 1`,
-          [itemId]
-        );
-        if (childrenRes.rowCount && childrenRes.rowCount > 0) {
-          return res.status(400).send(new ServerResponse(false, null, "Cannot nest an item that already has child items"));
-        }
-        nextParentItemId = parent_item_id;
+    const client = await db.pool.connect();
+    let existing: IChecklistItemRow;
+    let taskContext: Awaited<ReturnType<typeof DomainEventEmitter.resolveTaskContext>>;
+    let nextTitle: string;
+    let nextResolved: boolean;
+    let nextSortOrder: number;
+    let nextAssigneeId: string | null;
+    let nextParentItemId: string | null;
+    let updatedItem: IChecklistItemRow | null = null;
+
+    try {
+      await client.query("BEGIN");
+
+      const existingRes = await client.query(
+        `SELECT id, checklist_id, task_id, parent_item_id, title, resolved, assignee_id, sort_order
+         FROM task_checklist_items
+         WHERE id = $1
+         LIMIT 1
+         FOR UPDATE`,
+        [itemId]
+      );
+      existing = existingRes.rows[0];
+      if (!existing) {
+        await client.query("ROLLBACK");
+        return res.status(404).send(new ServerResponse(false, null, "Checklist item not found"));
       }
+
+      taskContext = await DomainEventEmitter.resolveTaskContext(existing.task_id);
+      if (!taskContext) {
+        await client.query("ROLLBACK");
+        return res.status(404).send(new ServerResponse(false, null, "Task not found"));
+      }
+
+      nextTitle = title !== undefined ? title.trim() : existing.title;
+      nextResolved = resolved !== undefined ? resolved : existing.resolved;
+      nextSortOrder = sort_order !== undefined ? sort_order : existing.sort_order;
+
+      nextAssigneeId = existing.assignee_id;
+      if (assignee_id !== undefined) {
+        if (assignee_id === null) {
+          nextAssigneeId = null;
+        } else {
+          const isMember = await TaskChecklistsController.isProjectMember(
+            assignee_id,
+            taskContext.project_id,
+            taskContext.team_id
+          );
+          if (!isMember) {
+            await client.query("ROLLBACK");
+            return res.status(400).send(new ServerResponse(false, null, "Assignee must be a member of the project"));
+          }
+          nextAssigneeId = assignee_id;
+        }
+      }
+
+      nextParentItemId = existing.parent_item_id;
+      if (parent_item_id !== undefined) {
+        if (parent_item_id === null) {
+          nextParentItemId = null;
+        } else {
+          const parentRes = await client.query(
+            `SELECT id, checklist_id, parent_item_id FROM task_checklist_items WHERE id = $1 LIMIT 1 FOR UPDATE`,
+            [parent_item_id]
+          );
+          const parentItem = parentRes.rows[0];
+          if (!parentItem || parentItem.checklist_id !== existing.checklist_id) {
+            await client.query("ROLLBACK");
+            return res.status(400).send(new ServerResponse(false, null, "Parent item does not belong to this checklist"));
+          }
+          if (parentItem.parent_item_id !== null) {
+            await client.query("ROLLBACK");
+            return res.status(400).send(new ServerResponse(false, null, "Checklist items support only 1 level of nesting"));
+          }
+          const childrenRes = await client.query(
+            `SELECT 1 FROM task_checklist_items WHERE parent_item_id = $1 LIMIT 1 FOR UPDATE`,
+            [itemId]
+          );
+          if (childrenRes.rowCount && childrenRes.rowCount > 0) {
+            await client.query("ROLLBACK");
+            return res.status(400).send(new ServerResponse(false, null, "Cannot nest an item that already has child items"));
+          }
+          nextParentItemId = parent_item_id;
+        }
+      }
+
+      await client.query(
+        `UPDATE task_checklist_items
+         SET title = $2,
+             resolved = $3,
+             assignee_id = $4,
+             sort_order = $5,
+             parent_item_id = $6,
+             updated_at = NOW()
+         WHERE id = $1`,
+        [itemId, nextTitle, nextResolved, nextAssigneeId, nextSortOrder, nextParentItemId]
+      );
+
+      await client.query(`UPDATE tasks SET updated_at = NOW() WHERE id = $1`, [existing.task_id]);
+
+      const updatedRes = await client.query(
+        `SELECT i.id,
+                i.checklist_id,
+                i.task_id,
+                i.parent_item_id,
+                i.title,
+                i.resolved,
+                i.assignee_id,
+                u.name AS assignee_name,
+                u.avatar_url AS assignee_avatar_url,
+                i.sort_order,
+                i.created_by,
+                i.created_at,
+                i.updated_at
+         FROM task_checklist_items i
+         LEFT JOIN users u ON u.id = i.assignee_id
+         WHERE i.id = $1
+         LIMIT 1`,
+        [itemId]
+      );
+      updatedItem = updatedRes.rows[0] ?? null;
+
+      await client.query("COMMIT");
+    } catch (error) {
+      try {
+        await client.query("ROLLBACK");
+      } catch {
+        // ignore rollback error
+      }
+      throw error;
+    } finally {
+      client.release();
     }
-
-    await db.query(
-      `UPDATE task_checklist_items
-       SET title = $2,
-           resolved = $3,
-           assignee_id = $4,
-           sort_order = $5,
-           parent_item_id = $6,
-           updated_at = NOW()
-       WHERE id = $1`,
-      [itemId, nextTitle, nextResolved, nextAssigneeId, nextSortOrder, nextParentItemId]
-    );
-
-    const updatedItem = await TaskChecklistsController.getTaskChecklistItemWithAssignee(itemId);
-    await TaskChecklistsController.touchTaskUpdatedAt(existing.task_id);
 
     const changes: Record<string, { old: unknown; new: unknown }> = {};
     if (existing.title !== nextTitle) changes.title = { old: existing.title, new: nextTitle };
@@ -776,6 +878,22 @@ export default class TaskChecklistsController extends WorklenzControllerBase {
     if (existing.sort_order !== nextSortOrder) changes.sort_order = { old: existing.sort_order, new: nextSortOrder };
     if (existing.parent_item_id !== nextParentItemId) {
       changes.parent_item_id = { old: existing.parent_item_id, new: nextParentItemId };
+    }
+
+    let activityOldValue: string | undefined;
+    let activityNewValue: string | undefined;
+    if (existing.title !== nextTitle) {
+      activityOldValue = existing.title;
+      activityNewValue = nextTitle;
+    } else if (existing.resolved !== nextResolved) {
+      activityOldValue = `${nextTitle}: ${existing.resolved ? "Completed" : "Open"}`;
+      activityNewValue = `${nextTitle}: ${nextResolved ? "Completed" : "Open"}`;
+    } else if (existing.assignee_id !== nextAssigneeId) {
+      activityNewValue = nextAssigneeId
+        ? `${nextTitle} (assigned to ${updatedItem?.assignee_name || nextAssigneeId})`
+        : `${nextTitle} (unassigned)`;
+    } else {
+      activityNewValue = `${nextTitle} (updated)`;
     }
 
     await ActivityLoggingService.logTaskActivity({
@@ -787,8 +905,8 @@ export default class TaskChecklistsController extends WorklenzControllerBase {
       logType: IActivityLogChangeType.UPDATE,
       i18nKey: LOG_I18N_KEYS.TASK_CHECKLIST_ITEM_UPDATED,
       i18nParams: { itemTitle: nextTitle, resolved: nextResolved },
-      oldValue: String(existing.resolved !== nextResolved ? existing.resolved : existing.title),
-      newValue: String(existing.resolved !== nextResolved ? nextResolved : nextTitle),
+      oldValue: activityOldValue,
+      newValue: activityNewValue,
     });
 
     await DomainEventEmitter.emit({
@@ -905,27 +1023,32 @@ export default class TaskChecklistsController extends WorklenzControllerBase {
       return res.status(404).send(new ServerResponse(false, null, "Checklist not found"));
     }
 
-    const existingRes = await db.query(
-      `SELECT id
-       FROM task_checklist_items
-       WHERE checklist_id = $1
-         AND parent_item_id IS NOT DISTINCT FROM $2
-         AND id = ANY($3::UUID[])`,
-      [checklistId, normalizedParentId, item_ids]
-    );
-    if (existingRes.rowCount !== item_ids.length) {
-      return res.status(400).send(new ServerResponse(false, null, "All items must belong to the specified checklist and parent"));
-    }
-
     const client = await db.pool.connect();
     try {
       await client.query("BEGIN");
-      for (let i = 0; i < item_ids.length; i += 1) {
+      const allRes = await client.query(
+        `SELECT id
+         FROM task_checklist_items
+         WHERE checklist_id = $1
+           AND parent_item_id IS NOT DISTINCT FROM $2
+         ORDER BY sort_order ASC, created_at ASC
+         FOR UPDATE`,
+        [checklistId, normalizedParentId]
+      );
+      const allIds = (allRes.rows as Array<{ id: string }>).map((r) => r.id);
+      const existingSet = new Set(allIds);
+      if (item_ids.some((id) => !existingSet.has(id))) {
+        await client.query("ROLLBACK");
+        return res.status(400).send(new ServerResponse(false, null, "All items must belong to the specified checklist and parent"));
+      }
+      const providedSet = new Set(item_ids);
+      const finalOrder = [...item_ids, ...allIds.filter((id) => !providedSet.has(id))];
+      for (let i = 0; i < finalOrder.length; i += 1) {
         await client.query(
           `UPDATE task_checklist_items
            SET sort_order = $1, updated_at = NOW()
            WHERE id = $2 AND checklist_id = $3`,
-          [i, item_ids[i], checklistId]
+          [i, finalOrder[i], checklistId]
         );
       }
       await client.query(`UPDATE tasks SET updated_at = NOW() WHERE id = $1`, [checklist.task_id]);
@@ -952,6 +1075,7 @@ export default class TaskChecklistsController extends WorklenzControllerBase {
         logType: IActivityLogChangeType.UPDATE,
         i18nKey: LOG_I18N_KEYS.TASK_CHECKLIST_ITEM_UPDATED,
         i18nParams: { reordered: true },
+        newValue: `${item_ids.length} items reordered`,
       });
 
       await DomainEventEmitter.emit({

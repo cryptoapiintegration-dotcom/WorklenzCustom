@@ -537,6 +537,8 @@ export const fetchBoardSubTasks = createAsyncThunk(
         show_sub_tasks: task.show_sub_tasks || task.has_filtered_children || false,
         sub_tasks: [],
         sub_tasks_loading: false,
+        checklist_items_count: Number(task.checklist_items_count || 0),
+        checklist_resolved_count: Number(task.checklist_resolved_count || 0),
         parent_task_container_id: task.parent_task_container_id || undefined,
         is_parent_container: !!task.is_parent_container,
         parent_task_not_archived: !!task.parent_task_not_archived,
@@ -723,6 +725,15 @@ const enhancedKanbanSlice = createSlice({
       }>
     ) => {
       const { taskId, counts } = action.payload;
+      const cachedTask = state.taskCache[taskId];
+      if (cachedTask) {
+        if (counts.checklist_items_count !== undefined) {
+          cachedTask.checklist_items_count = counts.checklist_items_count;
+        }
+        if (counts.checklist_resolved_count !== undefined) {
+          cachedTask.checklist_resolved_count = counts.checklist_resolved_count;
+        }
+      }
       const applyCounts = (t: IProjectTask): boolean => {
         if (t.id === taskId) {
           if (counts.checklist_items_count !== undefined) {

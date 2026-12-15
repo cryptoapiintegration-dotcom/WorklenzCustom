@@ -315,7 +315,9 @@
       "timeLog": "Zeiteintrag",
       "assignee": "Zugewiesener",
       "archive": "Archiv",
-      "project": "Projekt"
+      "project": "Projekt",
+      "checklist": "Checkliste",
+      "checklistItem": "Checklistenpunkt"
     },
     "historyLockedBoundary": "Aktivitätsverlauf ist in diesem Plan auf die letzten 90 Tage begrenzt",
     "historyLockedTitle": "Aktivitätsverlauf gesperrt",

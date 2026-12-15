@@ -411,6 +411,10 @@ const TaskDrawerActivityLog = ({ refreshTrigger = 0, isActive = true }: TaskDraw
         return t('taskActivityLogTab.attributes.project', { defaultValue: 'project' });
       case 'archive':
         return t('taskActivityLogTab.attributes.archive', { defaultValue: 'archive' });
+      case 'checklist':
+        return t('taskActivityLogTab.attributes.checklist', { defaultValue: 'checklist' });
+      case 'checklist_item':
+        return t('taskActivityLogTab.attributes.checklistItem', { defaultValue: 'checklist item' });
       default:
         return rawAttribute;
     }

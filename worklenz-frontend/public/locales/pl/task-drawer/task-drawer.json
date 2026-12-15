@@ -315,7 +315,9 @@
       "timeLog": "dziennik czasu",
       "assignee": "osobę przypisaną",
       "archive": "archiwum",
-      "project": "projekt"
+      "project": "projekt",
+      "checklist": "lista kontrolna",
+      "checklistItem": "element listy kontrolnej"
     },
     "historyLockedBoundary": "Historia aktywności jest ograniczona do ostatnich 90 dni w tym planie",
     "historyLockedTitle": "Historia aktywności zablokowana",

@@ -101,6 +101,9 @@ export interface ITask {
   has_subscribers?: boolean;
   comments_count?: number;
   attachments_count?: number;
+  checklists_count?: number;
+  checklist_items_count?: number;
+  checklist_resolved_count?: number;
 }
 
 export interface IProjectMemberViewModel extends IProjectMember {

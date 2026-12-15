@@ -315,7 +315,9 @@
       "timeLog": "registro del tempo",
       "assignee": "assegnatario",
       "archive": "archivio",
-      "project": "progetto"
+      "project": "progetto",
+      "checklist": "checklist",
+      "checklistItem": "elemento della checklist"
     },
     "historyLockedBoundary": "La cronologia delle attività è limitata agli ultimi 90 giorni in questo piano",
     "historyLockedTitle": "Cronologia attività bloccata",
