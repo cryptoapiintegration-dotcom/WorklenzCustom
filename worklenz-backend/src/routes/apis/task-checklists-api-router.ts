@@ -18,9 +18,21 @@ import safeControllerFunction from "../../shared/safe-controller-function";
 
 const taskChecklistsApiRouter = express.Router();
 
+const validateTaskIdBody = (
+  req: IWorkLenzRequest,
+  res: IWorkLenzResponse,
+  next: NextFunction
+) => {
+  if (!isValidUuid(req.body?.task_id)) {
+    return res.status(400).send(new ServerResponse(false, null, "Invalid task ID"));
+  }
+  return next();
+};
+
 // Статичные пути должны идти до параметризованных :id / :taskId
 taskChecklistsApiRouter.post(
   "/",
+  validateTaskIdBody,
   verifyTaskAccess("body", "task_id"),
   verifyNonGuestTaskAccess("body", "task_id", PROJECT_ROLE_PERMISSIONS.EDIT_TASKS),
   verifyTaskRolePermission("body", "task_id", PROJECT_ROLE_PERMISSIONS.EDIT_TASKS),
@@ -29,6 +41,7 @@ taskChecklistsApiRouter.post(
 
 taskChecklistsApiRouter.put(
   "/reorder",
+  validateTaskIdBody,
   verifyTaskAccess("body", "task_id"),
   verifyNonGuestTaskAccess("body", "task_id", PROJECT_ROLE_PERMISSIONS.EDIT_TASKS),
   verifyTaskRolePermission("body", "task_id", PROJECT_ROLE_PERMISSIONS.EDIT_TASKS),

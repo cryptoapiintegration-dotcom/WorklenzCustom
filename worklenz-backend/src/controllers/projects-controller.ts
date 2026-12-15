@@ -826,6 +826,7 @@ export default class ProjectsController extends WorklenzControllerBase {
       WITH filtered_members AS (
         SELECT project_members.id,
                team_member_id,
+               CASE WHEN tm.active IS TRUE AND tm.user_id IS NOT NULL THEN tm.user_id ELSE NULL END AS user_id,
                (SELECT name FROM team_member_info_view WHERE team_member_info_view.team_member_id = tm.id) AS name,
                (SELECT email FROM team_member_info_view WHERE team_member_info_view.team_member_id = tm.id) AS email,
                u.avatar_url,

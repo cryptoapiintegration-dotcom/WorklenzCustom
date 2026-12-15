@@ -315,7 +315,9 @@
       "timeLog": "journal de temps",
       "assignee": "assigné",
       "archive": "archiver",
-      "project": "projet"
+      "project": "projet",
+      "checklist": "liste de contrôle",
+      "checklistItem": "élément de la liste"
     },
     "historyLockedBoundary": "L'historique des activités est limité aux 90 derniers jours sur ce forfait",
     "historyLockedTitle": "Historique d'activité verrouillé",

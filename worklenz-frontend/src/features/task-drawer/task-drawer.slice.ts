@@ -514,6 +514,31 @@ const taskDrawerSlice = createSlice({
         state.taskFormViewModel.statuses = action.payload;
       }
     },
+    updateTaskDrawerChecklistCounts: (
+      state,
+      action: PayloadAction<{
+        taskId: string;
+        counts: {
+          checklists_count?: number;
+          checklist_items_count?: number;
+          checklist_resolved_count?: number;
+        };
+      }>
+    ) => {
+      const task = state.taskFormViewModel?.task;
+      if (!task || task.id !== action.payload.taskId) return;
+      const { checklists_count, checklist_items_count, checklist_resolved_count } =
+        action.payload.counts;
+      if (checklists_count !== undefined) {
+        task.checklists_count = checklists_count;
+      }
+      if (checklist_items_count !== undefined) {
+        task.checklist_items_count = checklist_items_count;
+      }
+      if (checklist_resolved_count !== undefined) {
+        task.checklist_resolved_count = checklist_resolved_count;
+      }
+    },
     resetTaskDrawer: state => {
       return initialState;
     },
@@ -634,6 +659,7 @@ export const {
   navigateToPreviousTask,
   syncNavigationIndex,
   setTaskDrawerStatuses,
+  updateTaskDrawerChecklistCounts,
   resetTaskDrawer,
 } = taskDrawerSlice.actions;
 export default taskDrawerSlice.reducer;

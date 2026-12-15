@@ -315,7 +315,9 @@
       "timeLog": "time log",
       "assignee": "assignee",
       "archive": "archive",
-      "project": "project"
+      "project": "project",
+      "checklist": "checklist",
+      "checklistItem": "checklist item"
     },
     "historyLockedBoundary": "Activity history is limited to the last 90 days on this plan",
     "historyLockedTitle": "Activity History Locked",

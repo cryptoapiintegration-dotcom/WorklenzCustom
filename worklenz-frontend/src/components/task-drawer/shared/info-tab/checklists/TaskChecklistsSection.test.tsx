@@ -15,10 +15,10 @@ const mockState = vi.hoisted(() => ({
   deleteChecklistItem: vi.fn(),
   reorderChecklistItems: vi.fn(),
   queryResult: {
-    data: [] as ITaskChecklist[],
+    currentData: [] as ITaskChecklist[] | undefined,
     isLoading: false,
+    isFetching: false,
     isError: false,
-    isSuccess: true,
   },
 }));
 
@@ -31,8 +31,9 @@ vi.mock('@/hooks/useAppSelector', () => ({
     selector({
       projectMemberReducer: {
         membersList: [
-          { id: 'u1', user_id: 'u1', name: 'Alice' },
-          { id: 'u2', user_id: 'u2', name: 'Bob' },
+          { id: 'pm-1', team_member_id: 'tm-1', user_id: 'u1', name: 'Alice' },
+          { id: 'pm-2', team_member_id: 'tm-2', user_id: 'u2', name: 'Bob' },
+          { id: 'pm-3', team_member_id: 'tm-3', user_id: null, name: 'Pending Invite' },
         ],
       },
       taskDrawerReducer: {
@@ -138,10 +139,10 @@ describe('TaskChecklistsSection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockState.queryResult = {
-      data: [],
+      currentData: [],
       isLoading: false,
+      isFetching: false,
       isError: false,
-      isSuccess: true,
     };
     mockState.createChecklist.mockResolvedValue({});
     mockState.updateChecklist.mockResolvedValue({});
@@ -153,13 +154,35 @@ describe('TaskChecklistsSection', () => {
   });
 
   it('renders loading skeleton while fetching', () => {
-    mockState.queryResult = { data: [], isLoading: true, isError: false, isSuccess: false };
+    mockState.queryResult = {
+      currentData: undefined,
+      isLoading: true,
+      isFetching: true,
+      isError: false,
+    };
     const { container } = render(<TaskChecklistsSection taskId="task-1" t={mockT} />);
     expect(container.querySelector('.ant-skeleton')).toBeInTheDocument();
   });
 
+  it('renders skeleton and skips Redux sync while switching tasks with undefined currentData', () => {
+    mockState.queryResult = {
+      currentData: undefined,
+      isLoading: false,
+      isFetching: true,
+      isError: false,
+    };
+    const { container } = render(<TaskChecklistsSection taskId="task-2" t={mockT} />);
+    expect(container.querySelector('.ant-skeleton')).toBeInTheDocument();
+    expect(mockState.dispatch).not.toHaveBeenCalled();
+  });
+
   it('renders error alert and retries on click', () => {
-    mockState.queryResult = { data: [], isLoading: false, isError: true, isSuccess: false };
+    mockState.queryResult = {
+      currentData: [],
+      isLoading: false,
+      isFetching: false,
+      isError: true,
+    };
     render(<TaskChecklistsSection taskId="task-1" t={mockT} />);
     expect(screen.getByText('Could not load checklists')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -187,10 +210,10 @@ describe('TaskChecklistsSection', () => {
 
   it('renders checklists, sub-items, counters, and syncs counts to Redux', () => {
     mockState.queryResult = {
-      data: sampleChecklists,
+      currentData: sampleChecklists,
       isLoading: false,
+      isFetching: false,
       isError: false,
-      isSuccess: true,
     };
 
     render(<TaskChecklistsSection taskId="task-1" t={mockT} />);
@@ -219,14 +242,27 @@ describe('TaskChecklistsSection', () => {
         },
       })
     );
+    expect(mockState.dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'taskDrawer/updateTaskDrawerChecklistCounts',
+        payload: {
+          taskId: 'task-1',
+          counts: {
+            checklists_count: 1,
+            checklist_items_count: 3,
+            checklist_resolved_count: 1,
+          },
+        },
+      })
+    );
   });
 
   it('toggles item resolved state and adds top-level item on Enter', async () => {
     mockState.queryResult = {
-      data: sampleChecklists,
+      currentData: sampleChecklists,
       isLoading: false,
+      isFetching: false,
       isError: false,
-      isSuccess: true,
     };
 
     render(<TaskChecklistsSection taskId="task-1" t={mockT} />);
@@ -257,10 +293,10 @@ describe('TaskChecklistsSection', () => {
 
   it('adds a sub-item under a top-level item and deletes an item', async () => {
     mockState.queryResult = {
-      data: sampleChecklists,
+      currentData: sampleChecklists,
       isLoading: false,
+      isFetching: false,
       isError: false,
-      isSuccess: true,
     };
 
     render(<TaskChecklistsSection taskId="task-1" t={mockT} />);
@@ -294,10 +330,10 @@ describe('TaskChecklistsSection', () => {
 
   it('disables mutations and hides edit controls in read-only mode', () => {
     mockState.queryResult = {
-      data: sampleChecklists,
+      currentData: sampleChecklists,
       isLoading: false,
+      isFetching: false,
       isError: false,
-      isSuccess: true,
     };
 
     render(<TaskChecklistsSection taskId="task-1" isReadOnly={true} t={mockT} />);
@@ -306,5 +342,38 @@ describe('TaskChecklistsSection', () => {
     expect(screen.queryByPlaceholderText('Add an item and press Enter...')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Add checklist/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete item' })).not.toBeInTheDocument();
+  });
+
+  it('shows fallback assignee_name for removed member and cancels inline edit on Escape without saving', async () => {
+    const withRemovedAssignee: ITaskChecklist[] = [
+      {
+        ...sampleChecklists[0],
+        items: [
+          {
+            ...sampleChecklists[0].items![0],
+            assignee_id: 'u-removed',
+            assignee_name: 'Removed User',
+            sub_items: [],
+          },
+        ],
+      },
+    ];
+    mockState.queryResult = {
+      currentData: withRemovedAssignee,
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+    };
+
+    render(<TaskChecklistsSection taskId="task-1" t={mockT} />);
+    expect(screen.getByText('Removed User')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit item' }));
+    const editInput = screen.getByDisplayValue('Run smoke tests');
+    fireEvent.change(editInput, { target: { value: 'Changed title' } });
+    fireEvent.keyDown(editInput, { key: 'Escape', code: 'Escape' });
+    fireEvent.blur(editInput);
+
+    expect(mockState.updateChecklistItem).not.toHaveBeenCalled();
   });
 });

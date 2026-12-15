@@ -56,6 +56,7 @@ import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { updateTaskCounts } from '@/features/task-management/task-management.slice';
 import { updateKanbanTaskCounts } from '@/features/enhanced-kanban/enhanced-kanban.slice';
+import { updateTaskDrawerChecklistCounts } from '@/features/task-drawer/task-drawer.slice';
 import { IChecklistItem, ITaskChecklist } from '@/types/tasks/task-checklist.types';
 import logger from '@/utils/errorLogger';
 import './task-checklists.css';
@@ -90,8 +91,7 @@ export const TaskChecklistsSection: React.FC<TaskChecklistsSectionProps> = ({
     const options: ChecklistMemberOption[] = [];
 
     for (const member of source) {
-      const userId =
-        ('user_id' in member && member.user_id) || ('id' in member && member.id) || '';
+      const userId = 'user_id' in member ? member.user_id : undefined;
       if (!userId || seen.has(userId)) continue;
       seen.add(userId);
       options.push({
@@ -104,14 +104,16 @@ export const TaskChecklistsSection: React.FC<TaskChecklistsSectionProps> = ({
   }, [membersList, drawerMembers]);
 
   const {
-    data: checklists = [],
+    currentData,
     isLoading,
+    isFetching,
     isError,
-    isSuccess,
     refetch,
   } = useGetTaskChecklistsQuery(taskId, {
     skip: !taskId,
   });
+
+  const checklists = useMemo(() => currentData ?? [], [currentData]);
 
   const [createChecklist, { isLoading: isCreatingChecklist }] = useCreateChecklistMutation();
   const [updateChecklist] = useUpdateChecklistMutation();
@@ -126,9 +128,15 @@ export const TaskChecklistsSection: React.FC<TaskChecklistsSectionProps> = ({
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
   const newChecklistInputRef = useRef<InputRef>(null);
 
-  // Sync aggregated checklist counts to task list & kanban Redux stores
   useEffect(() => {
-    if (!taskId || !isSuccess) return;
+    setCollapsedIds({});
+    setIsAddingChecklist(false);
+    setNewChecklistName('');
+  }, [taskId]);
+
+  // Sync aggregated checklist counts to task list, kanban & drawer Redux stores
+  useEffect(() => {
+    if (!taskId || currentData === undefined) return;
     const totalItems = checklists.reduce(
       (sum, checklist) => sum + (checklist.items_count ?? 0),
       0
@@ -155,7 +163,17 @@ export const TaskChecklistsSection: React.FC<TaskChecklistsSectionProps> = ({
         },
       })
     );
-  }, [taskId, isSuccess, checklists, dispatch]);
+    dispatch(
+      updateTaskDrawerChecklistCounts({
+        taskId,
+        counts: {
+          checklists_count: checklists.length,
+          checklist_items_count: totalItems,
+          checklist_resolved_count: resolvedItems,
+        },
+      })
+    );
+  }, [taskId, currentData, checklists, dispatch]);
 
   useEffect(() => {
     if (isAddingChecklist) {
@@ -197,7 +215,7 @@ export const TaskChecklistsSection: React.FC<TaskChecklistsSectionProps> = ({
     return null;
   }
 
-  if (isLoading) {
+  if (isLoading || (isFetching && currentData === undefined)) {
     return <Skeleton active paragraph={{ rows: 3 }} />;
   }
 
@@ -445,6 +463,8 @@ const ChecklistBlock: React.FC<ChecklistBlockProps> = ({
   const [addingSubItemParentId, setAddingSubItemParentId] = useState<string | null>(null);
   const [newSubItemTitle, setNewSubItemTitle] = useState('');
   const nameInputRef = useRef<InputRef>(null);
+  const nameCancelledRef = useRef(false);
+  const nameSavingRef = useRef(false);
 
   useEffect(() => {
     setDraftName(checklist.name);
@@ -452,6 +472,8 @@ const ChecklistBlock: React.FC<ChecklistBlockProps> = ({
 
   useEffect(() => {
     if (isEditingName) {
+      nameCancelledRef.current = false;
+      nameSavingRef.current = false;
       nameInputRef.current?.focus();
     }
   }, [isEditingName]);
@@ -468,13 +490,23 @@ const ChecklistBlock: React.FC<ChecklistBlockProps> = ({
   const percent = totalCount > 0 ? Math.round((resolvedCount / totalCount) * 100) : 0;
 
   const handleSaveName = async () => {
-    const trimmed = draftName.trim();
-    setIsEditingName(false);
-    if (!trimmed || trimmed === checklist.name) {
-      setDraftName(checklist.name);
+    if (nameCancelledRef.current) {
+      nameCancelledRef.current = false;
       return;
     }
-    await onRename(trimmed);
+    if (nameSavingRef.current) return;
+    nameSavingRef.current = true;
+    try {
+      const trimmed = draftName.trim();
+      setIsEditingName(false);
+      if (!trimmed || trimmed === checklist.name) {
+        setDraftName(checklist.name);
+        return;
+      }
+      await onRename(trimmed);
+    } finally {
+      nameSavingRef.current = false;
+    }
   };
 
   const handleAddTopItem = async () => {
@@ -553,6 +585,7 @@ const ChecklistBlock: React.FC<ChecklistBlockProps> = ({
               onBlur={handleSaveName}
               onKeyDown={e => {
                 if (e.key === 'Escape') {
+                  nameCancelledRef.current = true;
                   setDraftName(checklist.name);
                   setIsEditingName(false);
                 }
@@ -735,6 +768,10 @@ const ChecklistItemWithSubItems: React.FC<ChecklistItemWithSubItemsProps> = ({
   t,
 }) => {
   const { token } = theme.useToken();
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: item.id,
+    disabled: isReadOnly,
+  });
   const subItems = item.sub_items ?? [];
   const subSensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
@@ -755,13 +792,23 @@ const ChecklistItemWithSubItems: React.FC<ChecklistItemWithSubItemsProps> = ({
     void onReorderSubItems(reordered);
   };
 
+  const containerStyle: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.6 : 1,
+    borderRadius: token.borderRadiusSM,
+    backgroundColor: isDragging ? token.colorFillAlter : 'transparent',
+  };
+
   return (
-    <Flex vertical gap={2}>
-      <SortableChecklistItemRow
+    <Flex ref={setNodeRef} style={containerStyle} vertical gap={2}>
+      <ChecklistItemRow
         item={item}
         isReadOnly={isReadOnly}
         isSubItem={false}
         memberOptions={memberOptions}
+        dragAttributes={attributes}
+        dragListeners={listeners}
         onToggleResolved={resolved => onUpdateItem(item.id, { resolved })}
         onRename={title => onUpdateItem(item.id, { title })}
         onChangeAssignee={assigneeId => onUpdateItem(item.id, { assignee_id: assigneeId })}
@@ -784,11 +831,10 @@ const ChecklistItemWithSubItems: React.FC<ChecklistItemWithSubItemsProps> = ({
             >
               <Flex vertical gap={2}>
                 {subItems.map(subItem => (
-                  <SortableChecklistItemRow
+                  <SortableSubItemRow
                     key={subItem.id}
                     item={subItem}
                     isReadOnly={isReadOnly}
-                    isSubItem={true}
                     memberOptions={memberOptions}
                     onToggleResolved={resolved => onUpdateItem(subItem.id, { resolved })}
                     onRename={title => onUpdateItem(subItem.id, { title })}
@@ -834,11 +880,53 @@ const ChecklistItemWithSubItems: React.FC<ChecklistItemWithSubItemsProps> = ({
   );
 };
 
-interface SortableChecklistItemRowProps {
+interface SortableSubItemRowProps {
+  item: IChecklistItem;
+  isReadOnly: boolean;
+  memberOptions: ChecklistMemberOption[];
+  onToggleResolved: (resolved: boolean) => Promise<void>;
+  onRename: (title: string) => Promise<void>;
+  onChangeAssignee: (assigneeId: string | null) => Promise<void>;
+  onDelete: () => Promise<void>;
+  t: TFunction;
+}
+
+const SortableSubItemRow: React.FC<SortableSubItemRowProps> = props => {
+  const { token } = theme.useToken();
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: props.item.id,
+    disabled: props.isReadOnly,
+  });
+
+  const rowStyle: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.6 : 1,
+    borderRadius: token.borderRadiusSM,
+    backgroundColor: isDragging ? token.colorFillAlter : 'transparent',
+  };
+
+  return (
+    <ChecklistItemRow
+      {...props}
+      isSubItem={true}
+      rowRef={setNodeRef}
+      rowStyle={rowStyle}
+      dragAttributes={attributes}
+      dragListeners={listeners}
+    />
+  );
+};
+
+interface ChecklistItemRowProps {
   item: IChecklistItem;
   isReadOnly: boolean;
   isSubItem: boolean;
   memberOptions: ChecklistMemberOption[];
+  rowRef?: (node: HTMLElement | null) => void;
+  rowStyle?: React.CSSProperties;
+  dragAttributes?: ReturnType<typeof useSortable>['attributes'];
+  dragListeners?: ReturnType<typeof useSortable>['listeners'];
   onToggleResolved: (resolved: boolean) => Promise<void>;
   onRename: (title: string) => Promise<void>;
   onChangeAssignee: (assigneeId: string | null) => Promise<void>;
@@ -847,11 +935,15 @@ interface SortableChecklistItemRowProps {
   t: TFunction;
 }
 
-const SortableChecklistItemRow: React.FC<SortableChecklistItemRowProps> = ({
+const ChecklistItemRow: React.FC<ChecklistItemRowProps> = ({
   item,
   isReadOnly,
   isSubItem,
   memberOptions,
+  rowRef,
+  rowStyle,
+  dragAttributes,
+  dragListeners,
   onToggleResolved,
   onRename,
   onChangeAssignee,
@@ -860,14 +952,11 @@ const SortableChecklistItemRow: React.FC<SortableChecklistItemRowProps> = ({
   t,
 }) => {
   const { token } = theme.useToken();
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: item.id,
-    disabled: isReadOnly,
-  });
-
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [draftTitle, setDraftTitle] = useState(item.title);
   const inputRef = useRef<InputRef>(null);
+  const titleCancelledRef = useRef(false);
+  const titleSavingRef = useRef(false);
 
   useEffect(() => {
     setDraftTitle(item.title);
@@ -875,18 +964,30 @@ const SortableChecklistItemRow: React.FC<SortableChecklistItemRowProps> = ({
 
   useEffect(() => {
     if (isEditingTitle) {
+      titleCancelledRef.current = false;
+      titleSavingRef.current = false;
       inputRef.current?.focus();
     }
   }, [isEditingTitle]);
 
   const handleSaveTitle = async () => {
-    const trimmed = draftTitle.trim();
-    setIsEditingTitle(false);
-    if (!trimmed || trimmed === item.title) {
-      setDraftTitle(item.title);
+    if (titleCancelledRef.current) {
+      titleCancelledRef.current = false;
       return;
     }
-    await onRename(trimmed);
+    if (titleSavingRef.current) return;
+    titleSavingRef.current = true;
+    try {
+      const trimmed = draftTitle.trim();
+      setIsEditingTitle(false);
+      if (!trimmed || trimmed === item.title) {
+        setDraftTitle(item.title);
+        return;
+      }
+      await onRename(trimmed);
+    } finally {
+      titleSavingRef.current = false;
+    }
   };
 
   const selectedMember = useMemo(
@@ -894,20 +995,31 @@ const SortableChecklistItemRow: React.FC<SortableChecklistItemRowProps> = ({
     [memberOptions, item.assignee_id]
   );
 
-  const rowStyle: React.CSSProperties = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    opacity: isDragging ? 0.6 : 1,
+  const selectOptions = useMemo(() => {
+    const base = memberOptions.map(member => ({
+      value: member.userId,
+      label: member.name,
+    }));
+    if (item.assignee_id && !selectedMember) {
+      base.unshift({
+        value: item.assignee_id,
+        label: item.assignee_name || item.assignee_id,
+      });
+    }
+    return base;
+  }, [memberOptions, item.assignee_id, item.assignee_name, selectedMember]);
+
+  const mergedStyle: React.CSSProperties = {
     borderRadius: token.borderRadiusSM,
     padding: '4px 6px',
-    backgroundColor: isDragging ? token.colorFillAlter : 'transparent',
     minWidth: 0,
+    ...rowStyle,
   };
 
   return (
     <Flex
-      ref={setNodeRef}
-      style={rowStyle}
+      ref={rowRef}
+      style={mergedStyle}
       align="center"
       justify="space-between"
       gap={6}
@@ -931,8 +1043,8 @@ const SortableChecklistItemRow: React.FC<SortableChecklistItemRowProps> = ({
               display: 'inline-flex',
               alignItems: 'center',
             }}
-            {...attributes}
-            {...listeners}
+            {...dragAttributes}
+            {...dragListeners}
           >
             <HolderOutlined style={{ fontSize: 12 }} />
           </button>
@@ -955,6 +1067,7 @@ const SortableChecklistItemRow: React.FC<SortableChecklistItemRowProps> = ({
             onBlur={handleSaveTitle}
             onKeyDown={e => {
               if (e.key === 'Escape') {
+                titleCancelledRef.current = true;
                 setDraftTitle(item.title);
                 setIsEditingTitle(false);
               }
@@ -1005,10 +1118,7 @@ const SortableChecklistItemRow: React.FC<SortableChecklistItemRowProps> = ({
             })}
             value={item.assignee_id ?? undefined}
             onChange={value => void onChangeAssignee(value ?? null)}
-            options={memberOptions.map(member => ({
-              value: member.userId,
-              label: member.name,
-            }))}
+            options={selectOptions}
             suffixIcon={<UserOutlined />}
             aria-label={t('taskInfoTab.checklists.actions.assignMember', {
               defaultValue: 'Assign checklist item',
