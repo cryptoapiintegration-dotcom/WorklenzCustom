@@ -74,15 +74,24 @@ integration("Cancelled/Closed PostgreSQL integration tests (PR 1)", () => {
     doneCategoryId = catsRes.rows.find((r) => r.is_done)?.id;
     cancelledCategoryId = catsRes.rows.find((r) => r.is_cancelled)?.id;
 
+    const projectStatusRes = await pool.query(`SELECT id FROM sys_project_statuses LIMIT 1`);
+    const projectStatusId = projectStatusRes.rows[0]?.id;
+    if (!projectStatusId) {
+      throw new Error("No sys_project_statuses row found in test database");
+    }
+
     const projRes = await pool.query(
       `SELECT create_project($1::json) AS res`,
       [
         JSON.stringify({
           name: `PG Cancel Proj ${randomUUID().slice(0, 8)}`,
           key: `PG${Math.floor(100 + Math.random() * 900)}`,
+          color_code: "#70a6f3",
+          status_id: projectStatusId,
           user_id: userId,
           team_id: teamId,
           project_type: "general",
+          project_created_log: "@user created project",
         }),
       ]
     );
