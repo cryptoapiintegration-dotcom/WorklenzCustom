@@ -42,9 +42,9 @@ export default class ProjectEpicsController extends WorklenzControllerBase {
     FROM project_epics pe
     LEFT JOIN team_member_info_view tmiv ON tmiv.team_member_id = pe.owner_id
     LEFT JOIN LATERAL (
-      SELECT COUNT(*) AS issue_count,
+      SELECT COUNT(*) FILTER (WHERE stsc.is_cancelled IS NOT TRUE) AS issue_count,
              COUNT(*) FILTER (WHERE stsc.is_done IS TRUE) AS done_issue_count,
-             SUM(t.story_points) AS total_points,
+             SUM(t.story_points) FILTER (WHERE stsc.is_cancelled IS NOT TRUE) AS total_points,
              SUM(t.story_points) FILTER (WHERE stsc.is_done IS TRUE) AS done_points
       FROM tasks t
       LEFT JOIN task_statuses ts ON ts.id = t.status_id

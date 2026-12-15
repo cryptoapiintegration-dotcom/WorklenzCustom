@@ -75,6 +75,9 @@ export interface IProjectTemplateStatus {
     
     /** Sort order for displaying statuses */
     sort_order?: string;
+
+    /** Whether the status represents a closed terminal state */
+    is_closed?: boolean;
 }
 
 /**

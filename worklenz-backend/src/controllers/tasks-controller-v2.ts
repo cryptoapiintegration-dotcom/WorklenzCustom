@@ -1374,7 +1374,9 @@ export default class TasksControllerV2 extends TasksControllerBase {
       (t) => t.status_category?.is_done
     ).length;
 
-    const total = group.tasks.length;
+    const total = group.tasks.filter(
+      (t) => !t.status_category?.is_cancelled
+    ).length;
 
     group.todo_progress = +this.calculateTaskCompleteRatio(todoCount, total);
     group.doing_progress = +this.calculateTaskCompleteRatio(doingCount, total);
@@ -2920,7 +2922,10 @@ export default class TasksControllerV2 extends TasksControllerBase {
             return originalTask?.status_category?.is_done;
           }).length;
 
-          const total = group.tasks.length;
+          const total = group.tasks.filter((task: any) => {
+            const originalTask = tasks.find((t) => t.id === task.id);
+            return !originalTask?.status_category?.is_cancelled;
+          }).length;
 
           // Calculate progress percentages
           group.todo_progress =
@@ -2976,7 +2981,10 @@ export default class TasksControllerV2 extends TasksControllerBase {
           return originalTask?.status_category?.is_done;
         }).length;
 
-        const total = unmappedTasks.length;
+        const total = unmappedTasks.filter((task: any) => {
+          const originalTask = tasks.find((t) => t.id === task.id);
+          return !originalTask?.status_category?.is_cancelled;
+        }).length;
 
         unmappedGroup.todo_progress =
           total > 0 ? +((todoCount / total) * 100).toFixed(0) : 0;
@@ -3124,7 +3132,9 @@ export default class TasksControllerV2 extends TasksControllerBase {
 
     for (const group of groups) {
       group.tasks.sort((a: any, b: any) => a.order - b.order);
-      const total = group.tasks.length;
+      const total = group.tasks.filter(
+        (task: any) => !rawTaskById.get(task.id)?.status_category?.is_cancelled
+      ).length;
       const countByCategory = (category: "is_todo" | "is_doing" | "is_done") =>
         group.tasks.filter((task: any) => rawTaskById.get(task.id)?.status_category?.[category]).length;
       group.todo_progress = total > 0 ? +((countByCategory("is_todo") / total) * 100).toFixed(0) : 0;
@@ -3243,7 +3253,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
           END) as avg_progress,
           MAX(updated_at) as last_updated
         FROM tasks
-        WHERE project_id = $1 AND archived IS FALSE
+        WHERE project_id = $1 AND archived IS FALSE AND is_cancelled(status_id, project_id) IS NOT TRUE
       `,
         [req.params.id]
       );

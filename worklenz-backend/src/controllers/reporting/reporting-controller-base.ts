@@ -289,7 +289,7 @@ export default abstract class ReportingControllerBase extends ReportingControlle
               )), '[]'::JSON) FROM tasks_assignees ta WHERE ta.task_id = t.id) AS assignees,
               (SELECT ROUND(
                 CASE 
-                  WHEN (SELECT COUNT(*) FROM tasks WHERE parent_task_id = t.id) > 0 
+                  WHEN (SELECT COUNT(*) FROM tasks WHERE parent_task_id = t.id AND status_id NOT IN (SELECT id FROM task_statuses WHERE category_id = (SELECT id FROM sys_task_status_categories WHERE is_cancelled = true))) > 0 
                   THEN (SELECT COUNT(*)::FLOAT FROM tasks WHERE parent_task_id = t.id AND status_id IN (SELECT id FROM task_statuses WHERE category_id = (SELECT id FROM sys_task_status_categories WHERE is_done = true))) / NULLIF((SELECT COUNT(*) FROM tasks WHERE parent_task_id = t.id AND status_id NOT IN (SELECT id FROM task_statuses WHERE category_id = (SELECT id FROM sys_task_status_categories WHERE is_cancelled = true))), 0) * 100
                   ELSE CASE WHEN t.status_id IN (SELECT id FROM task_statuses WHERE category_id = (SELECT id FROM sys_task_status_categories WHERE is_done = true)) THEN 100 ELSE 0 END
                 END

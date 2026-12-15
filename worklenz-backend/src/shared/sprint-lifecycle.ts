@@ -48,7 +48,10 @@ export async function startSprintRecord(
        SELECT COALESCE(SUM(t.story_points), 0)::FLOAT AS points, COUNT(*)::INT AS issue_count
        FROM task_phase tp
        INNER JOIN tasks t ON t.id = tp.task_id AND t.archived IS FALSE
+       LEFT JOIN task_statuses ts ON ts.id = t.status_id
+       LEFT JOIN sys_task_status_categories cat ON cat.id = ts.category_id
        WHERE tp.phase_id = $1
+         AND COALESCE(cat.is_cancelled, FALSE) IS FALSE
      ) scope
      WHERE id = $1
        AND project_id = $2

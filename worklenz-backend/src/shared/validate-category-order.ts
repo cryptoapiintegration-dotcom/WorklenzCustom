@@ -29,11 +29,14 @@ export async function validateCategoryOrder(order: unknown): Promise<CategoryOrd
   }
   // Verify all IDs exist in sys_task_status_categories
   const result = await db.query(
-    'SELECT id FROM sys_task_status_categories WHERE id = ANY($1::uuid[])',
+    'SELECT id, COALESCE(is_cancelled, FALSE) AS is_cancelled FROM sys_task_status_categories WHERE id = ANY($1::uuid[])',
     [order]
   );
   if (result.rows.length !== order.length) {
     return { valid: false, error: 'category_order contains unknown category IDs' };
+  }
+  if (order.length === 3 && result.rows.some((row) => row.is_cancelled)) {
+    return { valid: false, error: '3-element category_order must contain todo, doing, and done without cancelled' };
   }
   return { valid: true };
 }

@@ -495,7 +495,9 @@ export default class ReportingProjectsController extends ReportingProjectsBase {
         FROM tasks t
         INNER JOIN filtered_projects fp ON fp.id = t.project_id
         INNER JOIN task_statuses ts ON t.status_id = ts.id
+        INNER JOIN sys_task_status_categories stsc ON ts.category_id = stsc.id
         WHERE t.archived IS FALSE
+          AND stsc.is_cancelled IS NOT TRUE
         GROUP BY t.project_id
       ),
       total_projects AS (
