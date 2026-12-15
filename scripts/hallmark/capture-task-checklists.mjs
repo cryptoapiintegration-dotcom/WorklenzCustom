@@ -183,16 +183,18 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
 const store = configureStore({
   reducer: {
     [taskChecklistsApi.reducerPath]: taskChecklistsApi.reducer,
-    projectMemberReducer: (
+    projectMemberReducer: (state = { membersList: [] }) => state,
+    taskDrawerReducer: (
       state = {
-        membersList: [
-          { id: 'pm-1', team_member_id: 'tm-1', user_id: 'u1', name: 'Alice Chen' },
-          { id: 'pm-2', team_member_id: 'tm-2', user_id: 'u2', name: 'Bob Rivera' },
-          { id: 'pm-3', team_member_id: 'tm-3', user_id: null, name: 'Pending Invite' },
-        ],
+        taskFormViewModel: {
+          team_members: [
+            { id: 'tm-1', user_id: 'u1', name: 'Alice Chen' },
+            { id: 'tm-2', user_id: 'u2', name: 'Bob Rivera' },
+            { id: 'tm-3', user_id: null, name: 'Pending Invite' },
+          ],
+        },
       }
     ) => state,
-    taskDrawerReducer: (state = { taskFormViewModel: { team_members: [] } }) => state,
   },
   middleware: getDefaultMiddleware => getDefaultMiddleware().concat(taskChecklistsApi.middleware),
 });

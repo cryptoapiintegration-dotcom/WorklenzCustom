@@ -30,15 +30,15 @@ vi.mock('@/hooks/useAppSelector', () => ({
   useAppSelector: (selector: (state: unknown) => unknown) =>
     selector({
       projectMemberReducer: {
-        membersList: [
-          { id: 'pm-1', team_member_id: 'tm-1', user_id: 'u1', name: 'Alice' },
-          { id: 'pm-2', team_member_id: 'tm-2', user_id: 'u2', name: 'Bob' },
-          { id: 'pm-3', team_member_id: 'tm-3', user_id: null, name: 'Pending Invite' },
-        ],
+        membersList: [],
       },
       taskDrawerReducer: {
         taskFormViewModel: {
-          team_members: [],
+          team_members: [
+            { id: 'tm-1', user_id: 'u1', name: 'Alice' },
+            { id: 'tm-2', user_id: 'u2', name: 'Bob' },
+            { id: 'tm-3', user_id: null, name: 'Pending Invite' },
+          ],
         },
       },
     }),
@@ -375,5 +375,34 @@ describe('TaskChecklistsSection', () => {
     fireEvent.blur(editInput);
 
     expect(mockState.updateChecklistItem).not.toHaveBeenCalled();
+  });
+
+  it('selects assignee from taskFormViewModel.team_members, sends user_id (not team_members.id), and filters user_id: null', async () => {
+    mockState.queryResult = {
+      currentData: sampleChecklists,
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+    };
+
+    render(<TaskChecklistsSection taskId="task-1" t={mockT} />);
+
+    const assigneeSelects = screen.getAllByRole('combobox', { name: 'Assign checklist item' });
+    fireEvent.mouseDown(assigneeSelects[2]);
+
+    await waitFor(() => {
+      expect(screen.getByText('Bob')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Pending Invite')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Bob'));
+
+    await waitFor(() => {
+      expect(mockState.updateChecklistItem).toHaveBeenCalledWith({
+        item_id: 'item-2',
+        task_id: 'task-1',
+        assignee_id: 'u2',
+      });
+    });
   });
 });
