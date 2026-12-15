@@ -357,6 +357,7 @@ describe("TaskChecklistsController & Checklist Subsystems", () => {
     });
 
     it("createItem rejects 2-level nesting", async () => {
+      mockedDb.query.mockResolvedValueOnce({ rows: [{ task_id: TASK_ID }] });
       const client = {
         query: jest
           .fn()
@@ -384,17 +385,10 @@ describe("TaskChecklistsController & Checklist Subsystems", () => {
       expect(mockedEmit).not.toHaveBeenCalled();
     });
 
-    it("createItem rejects assignee who is not a project member", async () => {
-      const client = {
-        query: jest
-          .fn()
-          .mockResolvedValueOnce({ rows: [] }) // BEGIN
-          .mockResolvedValueOnce({ rows: [{ id: CHECKLIST_ID, task_id: TASK_ID }] })
-          .mockResolvedValueOnce({ rows: [] }), // ROLLBACK
-        release: jest.fn(),
-      };
-      mockedDb.pool.connect.mockResolvedValueOnce(client);
-      mockedDb.query.mockResolvedValueOnce({ rowCount: 0, rows: [] });
+    it("createItem rejects assignee who is not a project member before acquiring a pool connection", async () => {
+      mockedDb.query
+        .mockResolvedValueOnce({ rows: [{ task_id: TASK_ID }] })
+        .mockResolvedValueOnce({ rowCount: 0, rows: [] });
 
       const req: any = {
         params: { checklistId: CHECKLIST_ID },
@@ -405,15 +399,70 @@ describe("TaskChecklistsController & Checklist Subsystems", () => {
       await TaskChecklistsController.createItem(req, res);
 
       expect(res.status).toHaveBeenCalledWith(400);
-      expect(client.query).toHaveBeenCalledWith("ROLLBACK");
-      expect(client.release).toHaveBeenCalledTimes(1);
+      expect(mockedDb.pool.connect).not.toHaveBeenCalled();
     });
 
-    it("updateItem emits changes and logs readable resolved activity", async () => {
+    it("createItem allows Team Lead assignee without explicit project_members row and resolves context before connect", async () => {
+      mockedDb.query
+        .mockResolvedValueOnce({ rows: [{ task_id: TASK_ID }] })
+        .mockResolvedValueOnce({
+          rowCount: 1,
+          rows: [{ owner: false, admin_role: false, is_team_lead: true }],
+        });
+      mockedUserHasProjectAccessInTeam.mockResolvedValueOnce(false);
+
       const client = {
         query: jest
           .fn()
           .mockResolvedValueOnce({ rows: [] }) // BEGIN
+          .mockResolvedValueOnce({ rows: [{ id: CHECKLIST_ID, task_id: TASK_ID }] }) // checklist FOR UPDATE
+          .mockResolvedValueOnce({ rows: [{ next_order: 0 }] }) // next_order
+          .mockResolvedValueOnce({ rows: [{ id: ITEM_ID }] }) // INSERT RETURNING id
+          .mockResolvedValueOnce({ rows: [] }) // UPDATE tasks
+          .mockResolvedValueOnce({
+            rows: [
+              {
+                id: ITEM_ID,
+                checklist_id: CHECKLIST_ID,
+                task_id: TASK_ID,
+                parent_item_id: null,
+                title: "Team Lead item",
+                resolved: false,
+                assignee_id: ASSIGNEE_ID,
+                assignee_name: "Lead",
+                sort_order: 0,
+              },
+            ],
+          })
+          .mockResolvedValueOnce({ rows: [] }), // COMMIT
+        release: jest.fn(),
+      };
+      mockedDb.pool.connect.mockResolvedValueOnce(client);
+
+      const req: any = {
+        params: { checklistId: CHECKLIST_ID },
+        body: { title: "Team Lead item", assignee_id: ASSIGNEE_ID },
+        user: { id: USER_ID, team_id: TEAM_ID },
+      };
+      const res = createMockRes();
+      await TaskChecklistsController.createItem(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(201);
+      expect(mockedDb.query.mock.calls[1][0]).toContain("LOWER(r.name) = 'team lead'");
+      expect(mockedUserHasProjectAccessInTeam).not.toHaveBeenCalled();
+      expect(mockedResolveTaskContext).toHaveBeenCalledTimes(1);
+      expect(client.release).toHaveBeenCalledTimes(1);
+    });
+
+    it("updateItem locks parent checklist FOR UPDATE before item row and emits changes", async () => {
+      mockedDb.query.mockResolvedValueOnce({
+        rows: [{ id: ITEM_ID, checklist_id: CHECKLIST_ID, task_id: TASK_ID }],
+      });
+      const client = {
+        query: jest
+          .fn()
+          .mockResolvedValueOnce({ rows: [] }) // BEGIN
+          .mockResolvedValueOnce({ rowCount: 1, rows: [{ id: CHECKLIST_ID }] }) // checklist FOR UPDATE
           .mockResolvedValueOnce({
             rows: [
               {
@@ -458,6 +507,9 @@ describe("TaskChecklistsController & Checklist Subsystems", () => {
       await TaskChecklistsController.updateItem(req, res);
 
       expect(res.status).toHaveBeenCalledWith(200);
+      expect(client.query.mock.calls[1][0]).toContain("FROM task_checklists WHERE id = $1");
+      expect(client.query.mock.calls[1][0]).toContain("FOR UPDATE");
+      expect(client.query.mock.calls[2][0]).toContain("FROM task_checklist_items");
       expect(mockedLogTaskActivity).toHaveBeenCalledWith(
         expect.objectContaining({
           oldValue: "Check API: Open",
@@ -509,6 +561,42 @@ describe("TaskChecklistsController & Checklist Subsystems", () => {
         expect.stringContaining("UPDATE task_checklists SET sort_order"),
         [2, CHECKLIST_ID_3, TASK_ID]
       );
+      expect(client.query).toHaveBeenCalledWith("COMMIT");
+      expect(client.release).toHaveBeenCalledTimes(1);
+    });
+
+    it("reorderItems locks parent task_checklists FOR UPDATE before locking task_checklist_items", async () => {
+      mockedDb.query.mockResolvedValueOnce({
+        rows: [{ id: CHECKLIST_ID, task_id: TASK_ID }],
+      });
+      const client = {
+        query: jest
+          .fn()
+          .mockResolvedValueOnce({ rows: [] }) // BEGIN
+          .mockResolvedValueOnce({ rowCount: 1, rows: [{ id: CHECKLIST_ID }] }) // checklist FOR UPDATE
+          .mockResolvedValueOnce({
+            rowCount: 2,
+            rows: [{ id: ITEM_ID }, { id: ITEM_ID_2 }],
+          }) // items FOR UPDATE
+          .mockResolvedValue({ rows: [] }),
+        release: jest.fn(),
+      };
+      mockedDb.pool.connect.mockResolvedValueOnce(client);
+
+      const req: any = {
+        params: { checklistId: CHECKLIST_ID },
+        body: { item_ids: [ITEM_ID_2, ITEM_ID], parent_item_id: null },
+        user: { id: USER_ID, team_id: TEAM_ID },
+      };
+      const res = createMockRes();
+      await TaskChecklistsController.reorderItems(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(client.query).toHaveBeenCalledWith("BEGIN");
+      expect(client.query.mock.calls[1][0]).toContain("FROM task_checklists WHERE id = $1");
+      expect(client.query.mock.calls[1][0]).toContain("FOR UPDATE");
+      expect(client.query.mock.calls[2][0]).toContain("FROM task_checklist_items");
+      expect(client.query.mock.calls[2][0]).toContain("FOR UPDATE");
       expect(client.query).toHaveBeenCalledWith("COMMIT");
       expect(client.release).toHaveBeenCalledTimes(1);
     });
