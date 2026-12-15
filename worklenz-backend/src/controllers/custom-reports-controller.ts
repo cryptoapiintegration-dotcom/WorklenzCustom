@@ -94,7 +94,7 @@ const TASK_METRIC_SQL: Record<"count" | "points" | "cycle" | "blocked" | "time",
   cycle: `PERCENTILE_CONT(0.5) WITHIN GROUP (
             ORDER BY GREATEST(EXTRACT(EPOCH FROM (t.completed_at - st.started_at)) / 86400, 0)
           ) FILTER (WHERE cat.is_done IS TRUE AND t.completed_at IS NOT NULL)`,
-  blocked: "(COUNT(DISTINCT t.id) FILTER (WHERE t.is_blocked IS TRUE AND cat.is_done IS NOT TRUE))::FLOAT",
+  blocked: "(COUNT(DISTINCT t.id) FILTER (WHERE t.is_blocked IS TRUE AND cat.is_done IS NOT TRUE AND cat.is_cancelled IS NOT TRUE))::FLOAT",
   time: "(COALESCE(SUM(twl.time_spent), 0) / 3600.0)::FLOAT",
 };
 
@@ -335,7 +335,7 @@ export default class CustomReportsController extends WorklenzControllerBase {
        LEFT JOIN LATERAL (
          SELECT COUNT(*) FILTER (WHERE cat.is_done IS TRUE) AS done_count,
                 COALESCE(SUM(t.story_points) FILTER (WHERE cat.is_done IS TRUE), 0) AS done_points,
-                COALESCE(SUM(t.story_points), 0) AS total_points
+                COALESCE(SUM(t.story_points) FILTER (WHERE cat.is_cancelled IS NOT TRUE), 0) AS total_points
          FROM (${buildSprintScopeTasksFrom("pp.id")}) t
          LEFT JOIN task_statuses ts ON ts.id = t.status_id
          LEFT JOIN sys_task_status_categories cat ON cat.id = ts.category_id
@@ -351,7 +351,7 @@ export default class CustomReportsController extends WorklenzControllerBase {
   private static async runReleaseReport(projectId: string, metric: ReportMetric): Promise<IReportRow[]> {
     const metricSql = metric === "points"
       ? "COALESCE(SUM(t.story_points) FILTER (WHERE cat.is_done IS TRUE), 0)"
-      : "COUNT(t.id)";
+      : "COUNT(t.id) FILTER (WHERE cat.is_cancelled IS NOT TRUE)";
     const result = await db.query(
       `SELECT r.id::TEXT AS key, r.name AS label, NULL::TEXT AS color, (${metricSql})::FLOAT AS value
        FROM project_releases r

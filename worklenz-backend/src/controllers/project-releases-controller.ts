@@ -41,15 +41,16 @@ export default class ProjectReleasesController extends WorklenzControllerBase {
            COALESCE(stats.done_points, 0)::FLOAT AS done_points
     FROM project_releases pr
     LEFT JOIN LATERAL (
-      SELECT COUNT(*) AS issue_count,
+      SELECT COUNT(*) FILTER (WHERE stsc.is_cancelled IS NOT TRUE) AS issue_count,
              COUNT(*) FILTER (WHERE stsc.is_done IS TRUE) AS done_issue_count,
              COUNT(*) FILTER (
                WHERE t.issue_type = 'bug'
                  AND tp.value >= ${CRITICAL_PRIORITY_VALUE}
                  AND stsc.is_done IS NOT TRUE
+                 AND stsc.is_cancelled IS NOT TRUE
              ) AS open_critical_bug_count,
-             COUNT(*) FILTER (WHERE t.is_blocked IS TRUE AND stsc.is_done IS NOT TRUE) AS blocked_count,
-             SUM(t.story_points) AS total_points,
+             COUNT(*) FILTER (WHERE t.is_blocked IS TRUE AND stsc.is_done IS NOT TRUE AND stsc.is_cancelled IS NOT TRUE) AS blocked_count,
+             SUM(t.story_points) FILTER (WHERE stsc.is_cancelled IS NOT TRUE) AS total_points,
              SUM(t.story_points) FILTER (WHERE stsc.is_done IS TRUE) AS done_points
       FROM tasks t
       LEFT JOIN task_statuses ts ON ts.id = t.status_id

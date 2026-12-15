@@ -36,7 +36,7 @@ BEGIN
               WHERE id = (SELECT category_id FROM task_statuses WHERE id = NEW.status_id)
                 AND is_done IS TRUE)
     THEN
-        NEW.completed_at = CURRENT_TIMESTAMP;
+        NEW.completed_at = COALESCE(OLD.completed_at, CURRENT_TIMESTAMP);
     ELSE
         NEW.completed_at = NULL;
     END IF;
@@ -169,7 +169,11 @@ BEGIN
     IF (EXISTS(SELECT 1
                FROM sys_task_status_categories
                WHERE id = (SELECT category_id FROM task_statuses WHERE id = NEW.status_id)
-                 AND is_done IS TRUE))
+                 AND is_done IS TRUE)
+        AND NOT EXISTS(SELECT 1
+                       FROM sys_task_status_categories
+                       WHERE id = (SELECT category_id FROM task_statuses WHERE id = OLD.status_id)
+                         AND is_done IS TRUE))
     THEN
         PERFORM pg_notify('db_task_status_changed', NEW.id::TEXT);
     END IF;
@@ -185,3 +189,67 @@ CREATE OR REPLACE TRIGGER tasks_task_subscriber_notify_done
     WHEN (OLD.status_id IS DISTINCT FROM NEW.status_id)
 EXECUTE FUNCTION tasks_task_subscriber_notify_done_trigger();
 -- Task status change trigger
+
+-- Enforce is_closed = TRUE => category.is_done = TRUE
+CREATE OR REPLACE FUNCTION validate_status_is_closed_category_fn() RETURNS TRIGGER AS
+$$
+BEGIN
+    IF NEW.is_closed IS TRUE THEN
+        IF NOT EXISTS (
+            SELECT 1
+            FROM sys_task_status_categories
+            WHERE id = NEW.category_id
+              AND is_done IS TRUE
+        ) THEN
+            RAISE EXCEPTION 'ERROR_IS_CLOSED_REQUIRES_DONE_CATEGORY';
+        END IF;
+    END IF;
+    RETURN NEW;
+END
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_validate_status_is_closed_category ON task_statuses;
+CREATE TRIGGER trg_validate_status_is_closed_category
+    BEFORE INSERT OR UPDATE OF is_closed, category_id
+    ON task_statuses
+    FOR EACH ROW
+    WHEN (NEW.is_closed IS TRUE)
+EXECUTE FUNCTION validate_status_is_closed_category_fn();
+
+DROP TRIGGER IF EXISTS trg_validate_status_is_closed_category ON cpt_task_statuses;
+CREATE TRIGGER trg_validate_status_is_closed_category
+    BEFORE INSERT OR UPDATE OF is_closed, category_id
+    ON cpt_task_statuses
+    FOR EACH ROW
+    WHEN (NEW.is_closed IS TRUE)
+EXECUTE FUNCTION validate_status_is_closed_category_fn();
+
+DROP TRIGGER IF EXISTS trg_validate_status_is_closed_category ON pt_statuses;
+CREATE TRIGGER trg_validate_status_is_closed_category
+    BEFORE INSERT OR UPDATE OF is_closed, category_id
+    ON pt_statuses
+    FOR EACH ROW
+    WHEN (NEW.is_closed IS TRUE)
+EXECUTE FUNCTION validate_status_is_closed_category_fn();
+
+DROP TRIGGER IF EXISTS trg_validate_status_is_closed_category ON pt_task_statuses;
+CREATE TRIGGER trg_validate_status_is_closed_category
+    BEFORE INSERT OR UPDATE OF is_closed, category_id
+    ON pt_task_statuses
+    FOR EACH ROW
+    WHEN (NEW.is_closed IS TRUE)
+EXECUTE FUNCTION validate_status_is_closed_category_fn();
+
+DO $$
+BEGIN
+    IF to_regclass('public.team_default_task_statuses') IS NOT NULL THEN
+        DROP TRIGGER IF EXISTS trg_validate_status_is_closed_category ON team_default_task_statuses;
+        CREATE TRIGGER trg_validate_status_is_closed_category
+            BEFORE INSERT OR UPDATE OF is_closed, category_id
+            ON team_default_task_statuses
+            FOR EACH ROW
+            WHEN (NEW.is_closed IS TRUE)
+        EXECUTE FUNCTION validate_status_is_closed_category_fn();
+    END IF;
+END
+$$;

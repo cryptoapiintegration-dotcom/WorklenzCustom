@@ -130,11 +130,21 @@ export default abstract class ProjectTemplatesControllerBase extends WorklenzCon
     template_id: string,
   ) {
     for await (const status of body) {
-      const { name, category_name, category_id } = status;
+      const { name, category_name, is_closed } = status;
 
-      const q = `INSERT INTO pt_statuses(name, template_id, category_id)
-                    VALUES ($1, $2, (SELECT id FROM sys_task_status_categories WHERE sys_task_status_categories.name = $3));`;
-      await db.query(q, [name, template_id, category_name]);
+      const q = `INSERT INTO pt_statuses(name, template_id, category_id, is_closed)
+                    VALUES (
+                      $1,
+                      $2,
+                      (SELECT id FROM sys_task_status_categories WHERE sys_task_status_categories.name = $3),
+                      CASE
+                        WHEN $4::boolean IS TRUE AND EXISTS (
+                          SELECT 1 FROM sys_task_status_categories WHERE name = $3 AND is_done IS TRUE
+                        ) THEN TRUE
+                        ELSE FALSE
+                      END
+                    );`;
+      await db.query(q, [name, template_id, category_name, Boolean(is_closed)]);
     }
   }
 
@@ -211,6 +221,7 @@ export default abstract class ProjectTemplatesControllerBase extends WorklenzCon
                 (SELECT COALESCE(ARRAY_TO_JSON(ARRAY_AGG(ROW_TO_JSON(rec))), '[]'::JSON)
                     FROM (SELECT name,
                                 category_id,
+                                is_closed,
                                 (SELECT color_code
                                 FROM sys_task_status_categories
                                 WHERE sys_task_status_categories.id = pt_statuses.category_id)
@@ -281,6 +292,7 @@ export default abstract class ProjectTemplatesControllerBase extends WorklenzCon
                             FROM (SELECT name,
                                         category_id,
                                         sort_order,
+                                        is_closed,
                                         (SELECT color_code
                                         FROM sys_task_status_categories
                                         WHERE sys_task_status_categories.id = cpts.category_id)
@@ -1305,13 +1317,15 @@ export default abstract class ProjectTemplatesControllerBase extends WorklenzCon
         // Use status.sort_order if available, otherwise use index to maintain order
         const sortOrder = status.sort_order !== undefined ? status.sort_order : index;
         
-        const q = `INSERT INTO task_statuses(name, project_id, team_id, category_id, sort_order) VALUES($1, $2, $3, $4, $5);`;
+        const q = `INSERT INTO task_statuses(name, project_id, team_id, category_id, sort_order, is_closed)
+                   VALUES($1, $2, $3, $4, $5, CASE WHEN $6::boolean IS TRUE AND EXISTS (SELECT 1 FROM sys_task_status_categories WHERE id = $4 AND is_done IS TRUE) THEN TRUE ELSE FALSE END);`;
         await db.query(q, [
           status.name,
           project_id,
           team_id,
           status.category_id,
           sortOrder,
+          Boolean(status.is_closed),
         ]);
         
         index++;
@@ -1604,7 +1618,7 @@ export default abstract class ProjectTemplatesControllerBase extends WorklenzCon
 
   @HandleExceptions()
   protected static async getProjectStatus(project_id: string) {
-    const q = `SELECT name, category_id, sort_order FROM task_statuses WHERE project_id = $1;`;
+    const q = `SELECT name, category_id, sort_order, is_closed FROM task_statuses WHERE project_id = $1;`;
     const result = await db.query(q, [project_id]);
     return result.rows;
   }
@@ -1812,11 +1826,11 @@ export default abstract class ProjectTemplatesControllerBase extends WorklenzCon
     team_id: string,
   ) {
     for await (const status of body) {
-      const { name, category_id, sort_order } = status;
+      const { name, category_id, sort_order, is_closed } = status;
 
-      const q = `INSERT INTO cpt_task_statuses(name, template_id, team_id, category_id, sort_order)
-                    VALUES ($1, $2, $3, $4, $5);`;
-      await db.query(q, [name, template_id, team_id, category_id, sort_order]);
+      const q = `INSERT INTO cpt_task_statuses(name, template_id, team_id, category_id, sort_order, is_closed)
+                    VALUES ($1, $2, $3, $4, $5, CASE WHEN $6::boolean IS TRUE AND EXISTS (SELECT 1 FROM sys_task_status_categories WHERE id = $4 AND is_done IS TRUE) THEN TRUE ELSE FALSE END);`;
+      await db.query(q, [name, template_id, team_id, category_id, sort_order, Boolean(is_closed)]);
     }
   }
 
@@ -2718,6 +2732,7 @@ export default abstract class ProjectTemplatesControllerBase extends WorklenzCon
     if (!Array.isArray(statuses)) return [];
     return statuses.map((status, index) => ({
       ...status,
+      is_closed: Boolean(status.is_closed),
       sort_order:
         status.sort_order !== undefined && status.sort_order !== null
           ? status.sort_order

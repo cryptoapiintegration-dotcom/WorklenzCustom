@@ -3960,8 +3960,13 @@ DECLARE
     _total_tasks      FLOAT = 0;
     _ratio            FLOAT = 0;
 BEGIN
-    -- Count total sub-tasks
-    SELECT COUNT(*) FROM tasks WHERE parent_task_id = _task_id AND archived IS FALSE INTO _sub_tasks_count;
+    -- Count total non-cancelled sub-tasks
+    SELECT COUNT(*)
+    FROM tasks
+    WHERE parent_task_id = _task_id
+      AND archived IS FALSE
+      AND is_cancelled(status_id, project_id) IS NOT TRUE
+    INTO _sub_tasks_count;
 
     -- If no sub-tasks, this task's ratio is based on its own done status (leaf task)
     IF _sub_tasks_count = 0 THEN
@@ -4779,7 +4784,7 @@ BEGIN
         UPDATE tasks 
         SET status_id = _status_id,
             completed_at = CASE 
-                WHEN _is_new_status_done THEN CURRENT_TIMESTAMP 
+                WHEN _is_new_status_done THEN COALESCE(completed_at, CURRENT_TIMESTAMP)
                 ELSE NULL 
             END
         WHERE id = _task_id;
@@ -6145,7 +6150,7 @@ BEGIN
          FROM sys_task_status_categories
          WHERE id = (SELECT category_id FROM task_statuses WHERE id = NEW.status_id)) IS TRUE)
     THEN
-        NEW.completed_at = CURRENT_TIMESTAMP;
+        NEW.completed_at = COALESCE(OLD.completed_at, CURRENT_TIMESTAMP);
     ELSE
         NEW.completed_at = NULL;
     END IF;
@@ -6163,7 +6168,11 @@ BEGIN
     IF (EXISTS(SELECT 1
                FROM sys_task_status_categories
                WHERE id = (SELECT category_id FROM task_statuses WHERE id = NEW.status_id)
-                 AND is_done IS TRUE))
+                 AND is_done IS TRUE)
+        AND NOT EXISTS(SELECT 1
+                       FROM sys_task_status_categories
+                       WHERE id = (SELECT category_id FROM task_statuses WHERE id = OLD.status_id)
+                         AND is_done IS TRUE))
     THEN
         PERFORM pg_notify('db_task_status_changed', NEW.id::TEXT);
     END IF;

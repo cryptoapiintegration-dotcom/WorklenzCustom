@@ -70,7 +70,7 @@ export default class ReportingAllTasksController extends ReportingControllerBase
       values.push(...params);
     }
 
-    // Status filter (by category: todo, doing, done)
+    // Status filter (by category: todo, doing, done, cancelled)
     if (body.statuses && body.statuses.length > 0) {
       const statusConditions: string[] = [];
       if (body.statuses.includes("todo")) {
@@ -81,6 +81,9 @@ export default class ReportingAllTasksController extends ReportingControllerBase
       }
       if (body.statuses.includes("done")) {
         statusConditions.push(`is_completed(t.status_id, t.project_id)`);
+      }
+      if (body.statuses.includes("cancelled")) {
+        statusConditions.push(`is_cancelled(t.status_id, t.project_id)`);
       }
       if (statusConditions.length > 0) {
         clauses.push(`(${statusConditions.join(" OR ")})`);
