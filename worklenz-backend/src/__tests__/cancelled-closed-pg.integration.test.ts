@@ -30,12 +30,18 @@ integration("Cancelled/Closed PostgreSQL integration tests (PR 1)", () => {
       password: process.env.DB_PASSWORD,
     });
 
+    const tzRes = await pool.query(`SELECT id FROM timezones LIMIT 1`);
+    const timezoneId = tzRes.rows[0]?.id;
+    if (!timezoneId) {
+      throw new Error("No timezone row found in test database");
+    }
+
     const email = `pg-cancel-test-${randomUUID()}@example.com`;
     const userRes = await pool.query(
-      `INSERT INTO users (name, email, password, setup_completed)
-       VALUES ('PG Test User', $1, 'hash', TRUE)
+      `INSERT INTO users (name, email, password, setup_completed, timezone_id)
+       VALUES ('PG Test User', $1, 'hash', TRUE, $2)
        RETURNING id`,
-      [email]
+      [email, timezoneId]
     );
     userId = userRes.rows[0].id;
 
