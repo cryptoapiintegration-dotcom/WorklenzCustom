@@ -669,7 +669,8 @@
   color: #ff7875;
 }
 
-.rich-comment-rendered pre code {
+.rich-comment-rendered pre code,
+.theme-dark .rich-comment-rendered pre code {
   background: transparent;
   color: inherit;
   padding: 0;
@@ -766,12 +767,8 @@
 
 .rich-comment-rendered hr {
   border: 0;
-  border-top: 1px solid #e8e8e8;
+  border-top: 1px solid var(--rce-border-secondary, currentColor);
   margin: 8px 0;
-}
-
-.theme-dark .rich-comment-rendered hr {
-  border-top-color: #3a3a3a;
 }
 
 .rich-comment-rendered table {
@@ -785,7 +782,7 @@
 
 .rich-comment-rendered th,
 .rich-comment-rendered td {
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--rce-border, currentColor);
   padding: 4px 8px;
   text-align: left;
   vertical-align: top;
@@ -793,14 +790,14 @@
 
 .rich-comment-rendered th {
   font-weight: 600;
-  background-color: rgba(0, 0, 0, 0.03);
+  background-color: var(--rce-table-header-bg, transparent);
 }
 
-.theme-dark .rich-comment-rendered th,
-.theme-dark .rich-comment-rendered td {
-  border-color: #434343;
-}
-
-.theme-dark .rich-comment-rendered th {
-  background-color: rgba(255, 255, 255, 0.06);
+@media (prefers-reduced-motion: reduce) {
+  .comment-hover-bar,
+  .quick-emoji,
+  .reaction,
+  .comment-link {
+    transition: none;
+  }
 }

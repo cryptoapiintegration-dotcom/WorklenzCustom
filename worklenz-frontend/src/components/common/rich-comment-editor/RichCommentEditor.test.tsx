@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Editor } from '@tiptap/core';
+import StarterKit from '@tiptap/starter-kit';
+import { TaskList, TaskItem } from './extensions/task-list';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -225,5 +228,42 @@ describe('RichCommentEditor', () => {
       expect(lastCall?.html).toContain('<h2>Pasted</h2>');
       expect(lastCall?.html).toContain('data-type="taskList"');
     });
+  });
+
+  it('converts live "- [ ] " and "- [x] " shortcuts inside a bullet list into taskItem checklists', () => {
+    const getFirstParagraphEnd = (editorInstance: Editor) => {
+      let targetPos = 0;
+      editorInstance.state.doc.descendants((node, pos) => {
+        if (!targetPos && node.type.name === 'paragraph') {
+          targetPos = pos + 1 + node.content.size;
+          return false;
+        }
+        return true;
+      });
+      return targetPos;
+    };
+
+    const editor = new Editor({
+      extensions: [StarterKit, TaskList, TaskItem],
+      content: '<ul><li><p>[ ]</p></li></ul>',
+    });
+
+    const endPos = getFirstParagraphEnd(editor);
+    editor.commands.setTextSelection(endPos);
+    editor.view.someProp('handleTextInput', fn => fn(editor.view, endPos, endPos, ' '));
+
+    expect(editor.getHTML()).toContain('data-type="taskList"');
+    expect(editor.getHTML()).toContain('data-type="taskItem"');
+    expect(editor.getHTML()).toContain('data-checked="false"');
+
+    editor.commands.setContent('<ul><li><p>[x]</p></li></ul>');
+    const checkedPos = getFirstParagraphEnd(editor);
+    editor.commands.setTextSelection(checkedPos);
+    editor.view.someProp('handleTextInput', fn => fn(editor.view, checkedPos, checkedPos, ' '));
+
+    expect(editor.getHTML()).toContain('data-type="taskList"');
+    expect(editor.getHTML()).toContain('data-checked="true"');
+
+    editor.destroy();
   });
 });
