@@ -152,13 +152,19 @@ const extractMentions = (editor: Editor, options: MentionMemberOption[]): Mentio
  * @param props - Configuration and event handler properties for the editor
  * @returns The rendered rich comment editor element
  */
-const extractMentionsFromMarkdown = (
-  markdown: string,
+const extractMentionsFromHtml = (
+  html: string,
   options: MentionMemberOption[]
 ): MentionMemberOption[] => {
-  if (!markdown || options.length === 0) return [];
-  const lower = markdown.toLowerCase();
-  return options.filter(opt => opt.name && lower.includes(`@${opt.name.toLowerCase()}`));
+  if (!html || options.length === 0 || typeof document === 'undefined') return [];
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  const ids = new Set<string>();
+  tpl.content.querySelectorAll('span[data-type="mention"][data-id]').forEach(el => {
+    const id = el.getAttribute('data-id');
+    if (id) ids.add(id);
+  });
+  return options.filter(opt => ids.has(opt.id));
 };
 
 const toPlainTextFromHtml = (html: string): string => {
@@ -477,7 +483,7 @@ export const RichCommentEditor = ({
     onChangeRef.current?.({
       html: nextHtml,
       text: toPlainTextFromHtml(nextHtml),
-      mentions: extractMentionsFromMarkdown(nextMd, optionsRef.current),
+      mentions: extractMentionsFromHtml(nextHtml, optionsRef.current),
     });
   };
 

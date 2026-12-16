@@ -177,6 +177,30 @@ describe('RichCommentEditor', () => {
     expect(await screen.findByRole('button', { name: 'Bold' })).toBeInTheDocument();
   });
 
+  it('extracts mentions from generated HTML in Markdown mode without false positives in code or links', async () => {
+    const onChange = vi.fn();
+    render(
+      <RichCommentEditor
+        value=""
+        onChange={onChange}
+        mentionOptions={sampleMembers}
+        ariaLabel="Task comment"
+      />
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Markdown' }));
+    const textarea = await screen.findByRole('textbox', { name: 'Task comment' });
+
+    fireEvent.change(textarea, {
+      target: { value: 'Ignore `@Bob Jones` and [link](https://example.com/@Bob%20Jones), ping @Alice Smith' },
+    });
+
+    await waitFor(() => {
+      const lastCall = onChange.mock.calls.at(-1)?.[0];
+      expect(lastCall?.mentions).toEqual([{ id: 'u-1', name: 'Alice Smith' }]);
+    });
+  });
+
   it('converts pasted plain-text Markdown in Visual mode but leaves plain text untouched', async () => {
     const onChange = vi.fn();
     render(
