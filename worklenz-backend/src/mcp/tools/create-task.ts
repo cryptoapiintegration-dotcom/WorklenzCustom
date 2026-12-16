@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { getBaseUrl } from "../../cron_jobs/helpers";
 import { IApiClient } from "../api-client";
+import { markdownToSafeHtml } from "../../shared/markdown";
 import {
   assertIsoDate,
   assertMembersInProject,
   assertPhaseInProject,
   assertUuid,
-  markdownToDescriptionHtml,
 } from "./helpers";
 import { defineTool, idempotencyKeySchema, ToolInputError } from "./types";
 
@@ -181,7 +181,7 @@ export const createTask = defineTool({
       : undefined;
 
     const body: Record<string, unknown> = { project_id: projectId, name };
-    if (args.description) body.description = markdownToDescriptionHtml(args.description);
+    if (args.description) body.description = markdownToSafeHtml(args.description, "description");
     if (statusId) body.status_id = statusId;
     if (priorityId) body.priority_id = priorityId;
     if (args.phase_id) body.phase_id = args.phase_id;

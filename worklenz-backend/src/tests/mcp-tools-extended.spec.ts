@@ -4,6 +4,8 @@ jest.mock("../shared/utils", () => ({
   log_error: jest.fn(),
   isLocalServer: () => false,
   htmlToPlainText: (s: string | null) => (s ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim(),
+  sanitizeRichTextDescription: (s: string | null) => s ?? "",
+  sanitizeCommentContent: (s: string) => s,
 }));
 
 import { createProject } from "../mcp/tools/create-project";

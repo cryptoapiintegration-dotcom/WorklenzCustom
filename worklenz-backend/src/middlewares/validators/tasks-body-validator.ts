@@ -3,6 +3,7 @@ import {NextFunction} from "express";
 import {IWorkLenzRequest} from "../../interfaces/worklenz-request";
 import {IWorkLenzResponse} from "../../interfaces/worklenz-response";
 import {ServerResponse} from "../../models/server-response";
+import {markdownToSafeHtml} from "../../shared/markdown";
 import {getRandomColorCode, sanitizePlainText, sanitizeRichTextDescription, toMinutes, toRound} from "../../shared/utils";
 
 export default function (req: IWorkLenzRequest, res: IWorkLenzResponse, next: NextFunction): IWorkLenzResponse | void {
@@ -38,10 +39,17 @@ export default function (req: IWorkLenzRequest, res: IWorkLenzResponse, next: Ne
 
   req.body.labels = labelsJson;
 
+  const format = req.body.format;
+  if (format !== undefined && format !== "html" && format !== "markdown")
+    return res.status(200).send(new ServerResponse(false, null, "Invalid format"));
+
   if (req.body.description) {
-    if (req.body.description.length > 4000)
+    if (typeof req.body.description !== "string" || req.body.description.length > 4000)
       return res.status(200).send(new ServerResponse(false, null, "Task description length exceeded!"));
-    req.body.description = sanitizeRichTextDescription(req.body.description);
+    req.body.description =
+      format === "markdown"
+        ? markdownToSafeHtml(req.body.description, "description")
+        : sanitizeRichTextDescription(req.body.description);
   }
 
   if (req.body.name.length > 100)
