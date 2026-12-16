@@ -147,12 +147,15 @@ integration("Cancelled/Closed PostgreSQL integration tests (PR 1)", () => {
     }
   });
 
+  let nextSortOrder = 1;
+
   const insertTask = async (name: string, statusId: string, opts?: { parentId?: string; endDate?: string }) => {
+    const sortOrder = nextSortOrder++;
     const res = await pool.query(
-      `INSERT INTO tasks (name, priority_id, project_id, reporter_id, status_id, parent_task_id, end_date)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO tasks (name, priority_id, project_id, reporter_id, status_id, parent_task_id, end_date, sort_order)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING id`,
-      [name, priorityId, projectId, userId, statusId, opts?.parentId ?? null, opts?.endDate ?? null]
+      [name, priorityId, projectId, userId, statusId, opts?.parentId ?? null, opts?.endDate ?? null, sortOrder]
     );
     return res.rows[0].id as string;
   };
