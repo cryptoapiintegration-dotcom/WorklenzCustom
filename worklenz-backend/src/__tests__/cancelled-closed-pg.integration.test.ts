@@ -128,6 +128,10 @@ integration("Cancelled/Closed PostgreSQL integration tests (PR 1)", () => {
     cancelledStatusId = stRes.rows.find((r) => r.is_cancelled)?.id;
   });
 
+  beforeEach(async () => {
+    await pool.query(`DELETE FROM tasks WHERE project_id = $1`, [projectId]);
+  });
+
   afterAll(async () => {
     if (pool) {
       if (projectId) {
