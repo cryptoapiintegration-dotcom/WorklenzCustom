@@ -1,4 +1,4 @@
-import { Node, mergeAttributes, wrappingInputRule } from '@tiptap/core';
+import { InputRule, Node, mergeAttributes } from '@tiptap/core';
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -88,9 +88,29 @@ export const TaskItem = Node.create({
       ['div', { class: 'rich-task-item-content' }, 0],
     ];
   },
-  /** Turns an empty bracket pair followed by a space into a checklist item. */
+  /** Преобразует `[ ] ` или `[x] ` (включая ввод после `- ` внутри bulletList) в чеклист. */
   addInputRules() {
-    return [wrappingInputRule({ find: /^\s*\[\s?\]\s$/, type: this.type })];
+    return [
+      new InputRule({
+        find: /^\s*\[([ xX]?)\]\s$/,
+        handler: ({ state, range, match, chain }) => {
+          const isChecked = (match[1] || '').toLowerCase() === 'x';
+          const $from = state.doc.resolve(range.from);
+
+          // Проверяем, что мы в начале параграфа (допускаем только пробелы перед [ ])
+          const textBefore = $from.parent.textBetween(0, $from.parentOffset, undefined, '\ufffc');
+          if (!/^\s*$/.test(textBefore.slice(0, Math.max(0, textBefore.length - (range.to - range.from))))) {
+            return null;
+          }
+
+          chain()
+            .deleteRange(range)
+            .toggleTaskList()
+            .updateAttributes(this.name, { checked: isChecked })
+            .run();
+        },
+      }),
+    ];
   },
   /** Splits items with Enter, indents with Tab, and outdents with Shift-Tab. */
   addKeyboardShortcuts() {

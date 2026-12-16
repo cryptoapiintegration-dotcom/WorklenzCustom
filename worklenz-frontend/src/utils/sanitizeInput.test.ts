@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { sanitizeCommentContent, stripHtmlTags } from './sanitizeInput';
+import { sanitizeCommentContent, sanitizeRichTextDescription, stripHtmlTags } from './sanitizeInput';
 
 describe('sanitizeCommentContent', () => {
   afterEach(() => {
@@ -120,6 +120,38 @@ describe('sanitizeCommentContent', () => {
     expect(output).not.toContain('evil-class');
     expect(output).not.toContain('unauthorized');
     expect(output).toContain('class="rich-blockquote"');
+  });
+
+  it('allows GFM headings, hr, and tables in comments', () => {
+    const input =
+      '<h1>H1</h1><h2>H2</h2><hr><table><thead><tr><th align="left">Col</th></tr></thead><tbody><tr><td colspan="1" rowspan="1">Val</td></tr></tbody></table>';
+    const output = sanitizeCommentContent(input);
+    expect(output).toContain('<h1>H1</h1>');
+    expect(output).toContain('<h2>H2</h2>');
+    expect(output).toContain('<hr>');
+    expect(output).toContain('<table>');
+    expect(output).toContain('<th align="left">Col</th>');
+    expect(output).toContain('<td colspan="1" rowspan="1">Val</td>');
+  });
+});
+
+describe('sanitizeRichTextDescription', () => {
+  it('allows GFM tags and strips style, script, and unsafe links', () => {
+    const input =
+      '<h3>Heading</h3><hr><table><tr><th>A</th></tr><tr><td>B</td></tr></table>' +
+      '<span style="color: red; position: fixed;">Styled</span>' +
+      '<script>alert(1)</script><a href="javascript:alert(1)">Bad</a><a href="https://worklenz.com">Good</a>';
+    const output = sanitizeRichTextDescription(input);
+
+    expect(output).toContain('<h3>Heading</h3>');
+    expect(output).toContain('<hr>');
+    expect(output).toContain('<table>');
+    expect(output).not.toContain('style=');
+    expect(output).not.toContain('<script>');
+    expect(output).not.toContain('javascript:');
+    expect(output).toContain('href="https://worklenz.com"');
+    expect(output).toContain('target="_blank"');
+    expect(output).toContain('rel="noopener noreferrer nofollow"');
   });
 });
 

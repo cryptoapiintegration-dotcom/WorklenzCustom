@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Editor } from '@tiptap/core';
+import StarterKit from '@tiptap/starter-kit';
+import { TaskList, TaskItem } from './extensions/task-list';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -124,5 +127,143 @@ describe('RichCommentEditor', () => {
     await waitFor(() => {
       expect(screen.getByText('@Alex Doe')).toBeInTheDocument();
     });
+  });
+
+  it('inserts a GFM table when Table button is clicked', async () => {
+    const onChange = vi.fn();
+    render(
+      <RichCommentEditor
+        value="<p>Intro</p>"
+        onChange={onChange}
+        mentionOptions={sampleMembers}
+        ariaLabel="Task comment"
+      />
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Table' }));
+
+    await waitFor(() => {
+      const lastCall = onChange.mock.calls.at(-1)?.[0];
+      expect(lastCall?.html).toContain('<table');
+      expect(lastCall?.html).toContain('<th>');
+    });
+  });
+
+  it('switches between Visual, Markdown, and Preview modes', async () => {
+    const onChange = vi.fn();
+    render(
+      <RichCommentEditor
+        value="<p>Hello <strong>world</strong></p>"
+        onChange={onChange}
+        mentionOptions={sampleMembers}
+        ariaLabel="Task comment"
+      />
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Markdown' }));
+
+    const textarea = await screen.findByRole('textbox', { name: 'Task comment' });
+    expect((textarea as HTMLTextAreaElement).value).toContain('Hello **world**');
+
+    fireEvent.change(textarea, { target: { value: '## Heading\n\n- [x] Done' } });
+
+    await waitFor(() => {
+      const lastCall = onChange.mock.calls.at(-1)?.[0];
+      expect(lastCall?.html).toContain('<h2>Heading</h2>');
+      expect(lastCall?.html).toContain('data-checked="true"');
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: /Preview/i }));
+    expect(screen.getByText('Heading').tagName).toBe('H2');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Visual' }));
+    expect(await screen.findByRole('button', { name: 'Bold' })).toBeInTheDocument();
+  });
+
+  it('extracts mentions from generated HTML in Markdown mode without false positives in code or links', async () => {
+    const onChange = vi.fn();
+    render(
+      <RichCommentEditor
+        value=""
+        onChange={onChange}
+        mentionOptions={sampleMembers}
+        ariaLabel="Task comment"
+      />
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Markdown' }));
+    const textarea = await screen.findByRole('textbox', { name: 'Task comment' });
+
+    fireEvent.change(textarea, {
+      target: { value: 'Ignore `@Bob Jones` and [link](https://example.com/@Bob%20Jones), ping @Alice Smith' },
+    });
+
+    await waitFor(() => {
+      const lastCall = onChange.mock.calls.at(-1)?.[0];
+      expect(lastCall?.mentions).toEqual([{ id: 'u-1', name: 'Alice Smith' }]);
+    });
+  });
+
+  it('converts pasted plain-text Markdown in Visual mode but leaves plain text untouched', async () => {
+    const onChange = vi.fn();
+    render(
+      <RichCommentEditor
+        value=""
+        onChange={onChange}
+        mentionOptions={sampleMembers}
+        ariaLabel="Task comment"
+      />
+    );
+
+    const textbox = await screen.findByRole('textbox', { name: 'Task comment' });
+
+    fireEvent.paste(textbox, {
+      clipboardData: {
+        getData: (type: string) => (type === 'text/plain' ? '## Pasted\n\n- [ ] Item' : ''),
+      },
+    });
+
+    await waitFor(() => {
+      const lastCall = onChange.mock.calls.at(-1)?.[0];
+      expect(lastCall?.html).toContain('<h2>Pasted</h2>');
+      expect(lastCall?.html).toContain('data-type="taskList"');
+    });
+  });
+
+  it('converts live "- [ ] " and "- [x] " shortcuts inside a bullet list into taskItem checklists', () => {
+    const getFirstParagraphEnd = (editorInstance: Editor) => {
+      let targetPos = 0;
+      editorInstance.state.doc.descendants((node, pos) => {
+        if (!targetPos && node.type.name === 'paragraph') {
+          targetPos = pos + 1 + node.content.size;
+          return false;
+        }
+        return true;
+      });
+      return targetPos;
+    };
+
+    const editor = new Editor({
+      extensions: [StarterKit, TaskList, TaskItem],
+      content: '<ul><li><p>[ ]</p></li></ul>',
+    });
+
+    const endPos = getFirstParagraphEnd(editor);
+    editor.commands.setTextSelection(endPos);
+    editor.view.someProp('handleTextInput', fn => fn(editor.view, endPos, endPos, ' '));
+
+    expect(editor.getHTML()).toContain('data-type="taskList"');
+    expect(editor.getHTML()).toContain('data-type="taskItem"');
+    expect(editor.getHTML()).toContain('data-checked="false"');
+
+    editor.commands.setContent('<ul><li><p>[x]</p></li></ul>');
+    const checkedPos = getFirstParagraphEnd(editor);
+    editor.commands.setTextSelection(checkedPos);
+    editor.view.someProp('handleTextInput', fn => fn(editor.view, checkedPos, checkedPos, ' '));
+
+    expect(editor.getHTML()).toContain('data-type="taskList"');
+    expect(editor.getHTML()).toContain('data-checked="true"');
+
+    editor.destroy();
   });
 });

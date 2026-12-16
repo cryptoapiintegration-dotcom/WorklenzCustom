@@ -30,7 +30,8 @@ import AttachmentsGrid from '../attachments/attachments-grid';
 import { TFunction } from 'i18next';
 import { formatDate } from '@/utils/dateUtils';
 import SingleAvatar from '@/components/common/single-avatar/single-avatar';
-import { sanitizeCommentContent, stripHtmlTags } from '@/utils/sanitizeInput';
+import { sanitizeCommentContent } from '@/utils/sanitizeInput';
+import { linkifyUrls } from './commentContentUtils';
 import { REACTION_CONFIGS } from '@/shared/reaction-config';
 import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
 import { hasBusinessFeatureAccess } from '@/utils/subscription-utils';
@@ -108,29 +109,6 @@ const processMentions = (content: string, knownNames?: string[]) => {
 };
 
 /**
- * Converts plain-text URLs in a string into safe, clickable anchor tags.
- */
-const linkifyUrls = (content: string): string => {
-  if (!content) return '';
-
-  const URL_REGEX = /(?<!href="|href=')(https?:\/\/[\w\-._~:/?#[\]@!$&'()*+,;=%]+)/gi;
-
-  return content.replace(URL_REGEX, rawUrl => {
-    const safeHref = rawUrl.replace(/"/g, '%22').replace(/'/g, '%27');
-    const label = rawUrl.replace(/^https?:\/\//, '');
-
-    return (
-      `<a ` +
-      `href="${safeHref}" ` +
-      `target="_blank" ` +
-      `rel="noopener noreferrer" ` +
-      `class="comment-link"` +
-      `>${label}</a>`
-    );
-  });
-};
-
-/**
  * Sanitizes and formats comment content for display, resolving mentions and links.
  *
  * @param content - Stored comment content string
@@ -149,33 +127,6 @@ const processContent = (content: string, knownNames?: string[]) => {
   processed = linkifyUrls(processed);
 
   return processed;
-};
-
-/**
- * Strips all HTML markup from stored comment content so the textarea shows
- * plain text ready for re-editing.
- * Handles both tight format <span class="mentions">@Name</span>
- * and the backend's space-padded format <span class="mentions"> @Name </span>.
- */
-const prepareContentForEditing = (content: string): string => {
-  if (!content) return '';
-
-  // The backend stores: `hello <span class="mentions"> @Name </span> world`
-  // That produces "hello  @Name   world" if we just strip tags (double spaces).
-  // Strategy:
-  //   1. Replace the span (including any surrounding whitespace that is part of
-  //      the span's padding) with a single "@Name" token.
-  //   2. Collapse any double-spaces that result from the span's internal padding
-  //      merging with the surrounding text spaces.
-  const withoutMentionSpans = content.replace(
-    /\s*<span class="mentions">\s*@([\w]+(?:\s+[\w]+)*)\s*<\/span>\s*/g,
-    ' @$1 '
-  );
-
-  const withRawUrls = withoutMentionSpans.replace(/<a[^>]*href="([^"]*)"[^>]*>[^<]*<\/a>/gi, '$1');
-
-  // Strip any remaining HTML tags, then trim leading/trailing whitespace
-  return stripHtmlTags(withRawUrls);
 };
 
 /**
@@ -502,11 +453,27 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
 
   // ─── Edit ─────────────────────────────────────────────────────────────────
 
-  /** Opens the inline editor with the comment's HTML and clears selected mentions. */
+  /** Opens the inline editor with the comment's HTML and preserves existing mentions. */
   const startEdit = (item: ITaskCommentViewModel) => {
     setEditingCommentId(item.id || null);
     setEditContent(item.raw_content ?? item.content ?? '');
-    setEditSelectedMembers([]);
+    const rawMentions = (
+      item as {
+        mentions?: Array<{
+          team_member_id?: string;
+          user_id?: string;
+          user_name?: string;
+          name?: string;
+        }>;
+      }
+    ).mentions;
+    const existingMentions = (rawMentions ?? [])
+      .map(m => ({
+        team_member_id: m.team_member_id || m.user_id || '',
+        name: m.user_name || m.name || '',
+      }))
+      .filter(m => m.team_member_id && m.name);
+    setEditSelectedMembers(existingMentions);
   };
 
   const cancelEdit = () => {

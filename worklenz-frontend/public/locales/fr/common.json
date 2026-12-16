@@ -178,5 +178,13 @@
   "sidebarUpgradeLabel": "AMÉLIORER",
   "sidebarUpgradeTooltip": "Changer de forfait",
   "sidebarTrialTooltip_one": "Il reste {{count}} jour d’essai",
-  "sidebarTrialTooltip_other": "Il reste {{count}} jours d’essai"
+  "sidebarTrialTooltip_other": "Il reste {{count}} jours d’essai",
+  "visualMode": "Visuel",
+  "markdownMode": "Mode Markdown",
+  "preview": "Aperçu",
+  "edit": "Modifier",
+  "table": "Tableau",
+  "editorMode": "Mode d'édition",
+  "markdownPlaceholder": "Rédigez en GFM Markdown...",
+  "emptyPreview": "Rien à prévisualiser"
 }

@@ -319,3 +319,153 @@ li[data-checked="true"] > div {
   text-align: right;
   color: var(--rce-text-tertiary, #8c8c8c);
 }
+
+/* Headings & HR */
+.rich-comment-content h1,
+.rich-comment-rendered h1 {
+  font-size: 1.35em;
+  font-weight: 600;
+  margin: 8px 0 4px;
+  line-height: 1.3;
+}
+
+.rich-comment-content h2,
+.rich-comment-rendered h2 {
+  font-size: 1.2em;
+  font-weight: 600;
+  margin: 8px 0 4px;
+  line-height: 1.3;
+}
+
+.rich-comment-content h3,
+.rich-comment-rendered h3 {
+  font-size: 1.08em;
+  font-weight: 600;
+  margin: 6px 0 4px;
+  line-height: 1.35;
+}
+
+.rich-comment-content h4,
+.rich-comment-content h5,
+.rich-comment-content h6,
+.rich-comment-rendered h4,
+.rich-comment-rendered h5,
+.rich-comment-rendered h6 {
+  font-size: 1em;
+  font-weight: 600;
+  margin: 6px 0 4px;
+  line-height: 1.4;
+}
+
+.rich-comment-content hr,
+.rich-comment-rendered hr {
+  border: 0;
+  border-top: 1px solid var(--rce-border-secondary);
+  margin: 8px 0;
+}
+
+/* Tables */
+.rich-comment-content table,
+.rich-comment-rendered table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 6px 0;
+  font-size: 12.5px;
+  overflow-x: auto;
+  display: block;
+}
+
+.rich-comment-content th,
+.rich-comment-content td,
+.rich-comment-rendered th,
+.rich-comment-rendered td {
+  border: 1px solid var(--rce-border);
+  padding: 4px 8px;
+  text-align: left;
+  vertical-align: top;
+  min-width: 60px;
+}
+
+.rich-comment-content th,
+.rich-comment-rendered th {
+  font-weight: 600;
+  background-color: var(--rce-table-header-bg);
+}
+
+/* Visual / Markdown mode switch & preview */
+.rich-comment-mode-switch {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background-color: var(--rce-hover-bg);
+}
+
+.rich-comment-mode-tab {
+  border: none;
+  background: transparent;
+  color: var(--rce-text-secondary);
+  font-size: 11px;
+  line-height: 1;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.rich-comment-mode-tab:hover:not(:disabled) {
+  color: var(--rce-text);
+}
+
+.rich-comment-mode-tab.is-active {
+  background-color: var(--rce-bg);
+  color: var(--rce-primary);
+  font-weight: 500;
+}
+
+.rich-comment-toolbar .rich-comment-mode-btn {
+  width: auto;
+  padding: 0 8px;
+  font-size: 12px;
+  gap: 4px;
+}
+
+.rich-comment-markdown-body {
+  padding: 0;
+  display: flex;
+}
+
+.rich-comment-markdown-textarea {
+  width: 100%;
+  min-height: var(--rce-min-height, 60px);
+  max-height: var(--rce-max-height, 220px);
+  padding: 8px 12px;
+  border: none;
+  outline: none;
+  resize: vertical;
+  background: transparent;
+  color: var(--rce-text);
+  font-family: monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+  box-sizing: border-box;
+}
+
+.rich-comment-markdown-textarea::placeholder {
+  color: var(--rce-placeholder);
+}
+
+.rich-comment-preview-empty {
+  color: var(--rce-placeholder);
+  font-size: 13px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rich-comment-editor-wrapper,
+  .rich-comment-color-btn,
+  .rich-comment-mode-tab {
+    transition: none;
+  }
+}
