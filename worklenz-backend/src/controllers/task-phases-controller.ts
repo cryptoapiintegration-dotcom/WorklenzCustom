@@ -132,12 +132,12 @@ export default class TaskPhasesController extends WorklenzControllerBase {
       -- high priority means task_priorities.value >= 2 (High, Critical).
       LEFT JOIN LATERAL (
         SELECT
-          COUNT(*)::INT AS issue_count,
+          COUNT(*) FILTER (WHERE stsc.is_cancelled IS NOT TRUE)::INT AS issue_count,
           COUNT(*) FILTER (WHERE stsc.is_done IS TRUE)::INT AS done_issue_count,
-          COALESCE(SUM(t.story_points), 0)::FLOAT AS total_points,
+          COALESCE(SUM(t.story_points) FILTER (WHERE stsc.is_cancelled IS NOT TRUE), 0)::FLOAT AS total_points,
           COALESCE(SUM(t.story_points) FILTER (WHERE stsc.is_done IS TRUE), 0)::FLOAT AS done_points,
-          COUNT(*) FILTER (WHERE LOWER(ts.name) = 'blocked')::INT AS blocked_issue_count,
-          COUNT(*) FILTER (WHERE tpr.value >= 2 AND stsc.is_done IS NOT TRUE)::INT AS high_priority_open_count
+          COUNT(*) FILTER (WHERE LOWER(ts.name) = 'blocked' AND stsc.is_cancelled IS NOT TRUE)::INT AS blocked_issue_count,
+          COUNT(*) FILTER (WHERE tpr.value >= 2 AND stsc.is_done IS NOT TRUE AND stsc.is_cancelled IS NOT TRUE)::INT AS high_priority_open_count
         FROM task_phase tp
         INNER JOIN tasks t ON t.id = tp.task_id AND t.archived IS FALSE
         LEFT JOIN task_statuses ts ON ts.id = t.status_id

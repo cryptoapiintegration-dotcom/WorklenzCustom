@@ -135,13 +135,15 @@ export default class TaskStatusesController extends WorklenzControllerBase {
     return res.status(200).send(new ServerResponse(true, data));
   }
 
-  private static async hasMoreCategories(statusId: string, projectId: string) {
+  private static async hasMoreCategories(statusId: string, projectId: string, targetCategoryId?: string | null) {
     if (!statusId || !projectId)
       return false;
 
     const q = `
       SELECT COUNT(*) AS count,
-             BOOL_OR(stsc.is_cancelled) AS is_cancelled
+             BOOL_OR(stsc.is_cancelled) AS is_cancelled,
+             (SELECT category_id FROM task_statuses WHERE id = $1 AND project_id = $2) AS current_category_id,
+             (SELECT is_todo FROM sys_task_status_categories WHERE id = (SELECT category_id FROM task_statuses WHERE id = $1 AND project_id = $2)) AS current_is_todo
       FROM task_statuses ts
       INNER JOIN sys_task_status_categories stsc ON stsc.id = ts.category_id
       WHERE ts.category_id = (SELECT category_id FROM task_statuses WHERE id = $1)
@@ -150,6 +152,12 @@ export default class TaskStatusesController extends WorklenzControllerBase {
 
     const result = await db.query(q, [statusId, projectId]);
     const [data] = result.rows;
+    if (data?.current_category_id) {
+      const unchanged = targetCategoryId
+        ? targetCategoryId === data.current_category_id
+        : Boolean(data.current_is_todo);
+      if (unchanged) return true;
+    }
     if (data?.is_cancelled) {
       return true;
     }
@@ -158,7 +166,7 @@ export default class TaskStatusesController extends WorklenzControllerBase {
 
   @HandleExceptions()
   public static async update(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
-    const hasMoreCategories = await TaskStatusesController.hasMoreCategories(req.params.id, req.body.project_id);
+    const hasMoreCategories = await TaskStatusesController.hasMoreCategories(req.params.id, req.body.project_id, req.body.category_id);
 
     if (!hasMoreCategories)
       return res.status(200).send(new ServerResponse(false, null, existsErrorMessage).withTitle("Status update failed!"));
@@ -219,7 +227,11 @@ export default class TaskStatusesController extends WorklenzControllerBase {
 
   @HandleExceptions()
   public static async updateCategory(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
-    const hasMoreCategories = await TaskStatusesController.hasMoreCategories(req.params.id, req.query.current_project_id as string);
+    const hasMoreCategories = await TaskStatusesController.hasMoreCategories(
+      req.params.id,
+      req.query.current_project_id as string,
+      req.body.category_id
+    );
 
     if (!hasMoreCategories)
       return res.status(200).send(new ServerResponse(false, null, existsErrorMessage).withTitle("Status category update failed!"));

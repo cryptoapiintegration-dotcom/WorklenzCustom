@@ -333,7 +333,8 @@ export default class SoftwareReportsController extends WorklenzControllerBase {
                  AND tal.created_at > $2::TIMESTAMPTZ) AS added_at
        FROM (${buildSprintScopeTasksFrom("$1::UUID")}) t
        LEFT JOIN task_statuses ts ON ts.id = t.status_id
-       LEFT JOIN sys_task_status_categories cat ON cat.id = ts.category_id;`,
+       LEFT JOIN sys_task_status_categories cat ON cat.id = ts.category_id
+       WHERE COALESCE(cat.is_cancelled, FALSE) IS FALSE;`,
       [sprint.id, startValue]
     );
 

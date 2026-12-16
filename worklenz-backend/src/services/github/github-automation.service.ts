@@ -279,6 +279,7 @@ export async function closeTaskForClosedIssue(taskId: string, repositoryId: stri
     const contextResult = await db.query(
       `SELECT t.id, t.project_id, t.parent_task_id, t.status_id, t.archived,
               COALESCE(c.is_done, FALSE) AS status_is_done,
+              COALESCE(c.is_cancelled, FALSE) AS status_is_cancelled,
               pr.settings, pr.linked_by
        FROM tasks t
        JOIN task_statuses s ON s.id = t.status_id
@@ -290,14 +291,14 @@ export async function closeTaskForClosedIssue(taskId: string, repositoryId: stri
     );
     const context: (ITaskContext & { settings: { status_map?: GithubStatusMap; import?: { close_on_issue_close?: boolean } } | null }) | undefined =
       contextResult.rows[0];
-    if (!context || context.archived || context.status_is_done) return;
+    if (!context || context.archived || context.status_is_done || context.status_is_cancelled) return;
     if (!context.settings?.import?.close_on_issue_close) return;
 
     const doneStatuses = await db.query(
       `SELECT s.id FROM task_statuses s
        JOIN sys_task_status_categories c ON c.id = s.category_id
        WHERE s.project_id = $1 AND c.is_done IS TRUE
-       ORDER BY s.sort_order`,
+       ORDER BY s.is_closed ASC, s.sort_order`,
       [context.project_id],
     );
     const doneIds: string[] = doneStatuses.rows.map(r => r.id);

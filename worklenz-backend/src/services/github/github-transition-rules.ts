@@ -69,8 +69,11 @@ export function resolveTargetStatus(input: ITransitionInput): string | null {
     if (EVENT_RANK[other] > EVENT_RANK[event] && statusMap[other] === currentStatusId) return null;
   }
 
-  // Do not reopen finished or cancelled issues unless the target is itself a done status.
-  if ((currentStatusIsDone || currentStatusIsCancelled) && !isDoneStatus(target)) return null;
+  // Never touch cancelled issues.
+  if (currentStatusIsCancelled) return null;
+
+  // Do not reopen finished issues unless the target is itself a done status.
+  if (currentStatusIsDone && !isDoneStatus(target)) return null;
 
   return target;
 }

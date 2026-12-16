@@ -1419,7 +1419,7 @@ export default class ReportingController extends WorklenzControllerBase {
                                                           (SELECT id
                                                            FROM task_statuses
                                                            WHERE category_id IN
-                                                                 (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE))) AS is_overdue
+                                                                 (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE AND is_cancelled IS FALSE))) AS is_overdue
 
                FROM tasks t
                       LEFT JOIN tasks_assignees ta
