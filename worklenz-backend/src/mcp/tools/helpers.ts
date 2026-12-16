@@ -1,5 +1,5 @@
-import { marked } from "marked";
 import { IApiClient } from "../api-client";
+import { markdownToSafeHtml } from "../../shared/markdown";
 import { ToolInputError } from "./types";
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -25,15 +25,10 @@ export const truncateText = (value: string | null | undefined, maxLength = 300):
 };
 
 /**
- * Converts Markdown (or plain text) to HTML for Worklenz's rich-text task description field.
- * The Express validator runs sanitizeRichTextDescription() on the result before saving.
+ * Converts Markdown (or plain text) to sanitized HTML for Worklenz's rich-text task description field.
  */
-export const markdownToDescriptionHtml = (markdown: string): string => {
-  const trimmed = markdown.trim();
-  if (!trimmed) return "";
-  const rendered = marked.parse(trimmed, { breaks: true, gfm: true });
-  return typeof rendered === "string" ? rendered.trim() : trimmed;
-};
+export const markdownToDescriptionHtml = (markdown: string): string =>
+  markdownToSafeHtml(markdown, "description");
 
 export interface IPhaseRecord {
   id: string;

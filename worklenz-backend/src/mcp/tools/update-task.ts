@@ -1,10 +1,10 @@
 import { z } from "zod";
+import { markdownToSafeHtml } from "../../shared/markdown";
 import {
   assertIsoDate,
   assertMembersInProjectRecords,
   assertPhaseInProject,
   assertUuid,
-  markdownToDescriptionHtml,
 } from "./helpers";
 import { defineTool, idempotencyKeySchema, ToolInputError } from "./types";
 
@@ -155,7 +155,7 @@ export const updateTask = defineTool({
         name: nextName,
         description:
           args.description !== undefined
-            ? markdownToDescriptionHtml(args.description)
+            ? markdownToSafeHtml(args.description, "description")
             : existing.description ?? "",
         status_id: statusId,
         priority_id: priorityId,

@@ -170,28 +170,59 @@ export function sanitize(value: string) {
   return sanitizeHtml(escapedString);
 }
 
-// Quill 2 emits both bullet and ordered lists as <ol>, distinguished only by
-// li[data-list="bullet|ordered"] (see description-editor.tsx's SANITIZE_CONFIG,
-// which allows the same attribute client-side). sanitize-html's default
-// allowedAttributes has no entry for `li`, so passing the default config here
-// would silently turn every bullet list into a numbered one on the next reload.
-//
-// Deliberately NOT allowing `style`: the configured Quill toolbar (header,
-// bold/italic/underline/strike, list, link, clean) has no control that emits
-// inline styles — alignment uses ql-align-* classes, already covered by
-// `class` — so there is nothing legitimate to preserve, only an open door for
-// a pasted or hand-crafted `style="position:fixed;..."` to overlay every
-// viewer's screen when the task is opened.
-const RICH_TEXT_SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
-  allowedAttributes: {
-    ...sanitizeHtml.defaults.allowedAttributes,
-    a: [...sanitizeHtml.defaults.allowedAttributes.a, "rel"],
-    "*": ["class", "data-list"],
-  },
+// Единый GFM allowlist для описаний задач и комментариев.
+// Важно: `style` не разрешается в описаниях (только валидированный `color` на `span` в комментариях),
+// а `a[href]` ограничивается http/https/mailto и относительными `/...` без `//`.
+const GFM_ALLOWED_TAGS = [
+  "h1", "h2", "h3", "h4", "h5", "h6",
+  "p", "br", "hr",
+  "strong", "b", "em", "i", "s", "del", "strike", "u",
+  "code", "pre", "blockquote",
+  "ul", "ol", "li",
+  "a",
+  "table", "thead", "tbody", "tr", "th", "td",
+  "span", "label", "input", "div",
+];
+
+const GFM_BASE_ALLOWED_ATTRIBUTES: sanitizeHtml.IOptions["allowedAttributes"] = {
+  a: ["href", "target", "rel", "class"],
+  ul: ["class", "data-type"],
+  ol: ["start"],
+  li: ["class", "data-list", "data-type", "data-checked"],
+  input: [
+    { name: "type", values: ["checkbox"] },
+    "checked",
+    "disabled",
+    "aria-label",
+  ],
+  label: [
+    { name: "contenteditable", values: ["false"] },
+  ],
+  span: ["class", "data-type", "data-id", "data-label", "data-color"],
+  th: ["colspan", "rowspan", "align"],
+  td: ["colspan", "rowspan", "align"],
+  code: ["class"],
+  pre: ["class"],
+  blockquote: ["class"],
+  div: ["class"],
 };
 
-/** Sanitizes a Quill-authored task/description HTML body while preserving the
- * markup the editor actually relies on (list type, alignment/color classes). */
+const RICH_TEXT_SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
+  allowedTags: GFM_ALLOWED_TAGS,
+  allowedAttributes: GFM_BASE_ALLOWED_ATTRIBUTES,
+  allowedSchemes: ["http", "https", "mailto"],
+  allowProtocolRelative: false,
+  transformTags: {
+    a: sanitizeHtml.simpleTransform("a", {
+      target: "_blank",
+      rel: "noopener noreferrer nofollow",
+    }),
+  },
+  disallowedTagsMode: "discard",
+  enforceHtmlBoundary: true,
+};
+
+/** Sanitizes a Quill-authored or Markdown-converted task/description HTML body. */
 export function sanitizeRichTextDescription(value: string | null): string {
   if (!value) return "";
   return sanitizeHtml(value, RICH_TEXT_SANITIZE_OPTIONS);
@@ -228,7 +259,9 @@ export function sanitizePortalRichText(value: string | null | undefined): string
 /** Flattens HTML to text. Set preserveWhitespace for plain-text fields whose line breaks must be retained. */
 export function htmlToPlainText(value: string | null, preserveWhitespace = false): string {
   if (!value) return "";
-  const spaced = preserveWhitespace ? value : value.replace(/<\/(p|li|h[1-6]|blockquote|pre)>|<br\s*\/?>/gi, " ");
+  const spaced = preserveWhitespace
+    ? value
+    : value.replace(/<\/(p|li|h[1-6]|blockquote|pre|div|tr|th|td)>|<(br|hr)\s*\/?>/gi, " ");
   const text = sanitizeHtml(spaced, { allowedTags: [], allowedAttributes: {} })
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
@@ -263,7 +296,7 @@ export function toActivityLogPlainText(
   maxLength = 200
 ): string | null {
   if (!content) return null;
-  const spaced = content.replace(/<\/(p|li|h[1-6]|blockquote|pre)>|<br\s*\/?>/gi, " ");
+  const spaced = content.replace(/<\/(p|li|h[1-6]|blockquote|pre|div|tr|th|td)>|<(br|hr)\s*\/?>/gi, " ");
   const plain = sanitizePlainText(spaced).replace(/\s+/g, " ").trim();
   if (!plain) return null;
   if (plain.length <= maxLength) return plain;
@@ -343,74 +376,48 @@ export function sanitizeSVG(svgContent: string): string {
  * @param content - The comment content to sanitize
  * @returns Sanitized HTML, or an empty string for empty input
  */
+const COMMENT_SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
+  allowedTags: GFM_ALLOWED_TAGS,
+  allowedAttributes: {
+    ...GFM_BASE_ALLOWED_ATTRIBUTES,
+    span: ["class", "style", "data-type", "data-id", "data-label", "data-color"],
+  },
+  allowedClasses: {
+    span: ["mention", "mentions"],
+    a: ["comment-link"],
+    blockquote: ["rich-blockquote"],
+    ul: ["rich-task-list"],
+    li: ["rich-task-item", "is-checked"],
+    div: ["rich-task-item-content"],
+    pre: ["rich-code-block"],
+    code: ["rich-code-block", /^language-[a-z0-9_-]+$/i],
+  },
+  allowedSchemes: ["http", "https", "mailto"],
+  allowProtocolRelative: false,
+  allowedStyles: {
+    "*": {
+      color: [
+        /^#(0x)?[0-9a-f]{3,8}$/i,
+        /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/i,
+        /^rgba\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*([\d.]+)\s*\)$/i,
+        /^hsl\(\s*(\d{1,3})\s*,\s*(\d{1,3}%)\s*,\s*(\d{1,3}%)\s*\)$/i,
+        /^[a-z]+$/i,
+      ],
+    },
+  },
+  transformTags: {
+    a: sanitizeHtml.simpleTransform("a", {
+      target: "_blank",
+      rel: "noopener noreferrer nofollow",
+    }),
+  },
+  disallowedTagsMode: "discard",
+  enforceHtmlBoundary: true,
+};
+
 export function sanitizeCommentContent(content: string): string {
   if (!content) return "";
-
-  // Use sanitize-html with safe rich-text configuration supporting:
-  // bold, italic, strikethrough, code/pre, blockquote, lists, checklist, links, and text colors.
-  return sanitizeHtml(content, {
-    allowedTags: [
-      'b', 'i', 'em', 'strong', 'p', 'br', 'span', 's', 'del', 'strike', 'u',
-      'code', 'pre', 'blockquote', 'ul', 'ol', 'li', 'a', 'label', 'input', 'div'
-    ],
-    allowedAttributes: {
-      'span': ['class', 'style', 'data-type', 'data-id', 'data-label', 'data-color'],
-      'a': ['href', 'target', 'rel', 'class'],
-      'blockquote': ['class'],
-      'ul': ['class', 'data-type'],
-      'ol': ['start'],
-      'li': ['class', 'data-type', 'data-checked'],
-      'input': [
-        {
-          name: 'type',
-          values: ['checkbox']
-        },
-        'checked',
-        'disabled',
-        'aria-label'
-      ],
-      'label': [
-        {
-          name: 'contenteditable',
-          values: ['false']
-        }
-      ],
-      'code': ['class'],
-      'pre': ['class'],
-      'div': ['class']
-    },
-    allowedClasses: {
-      'span': ['mention', 'mentions'],
-      'a': ['comment-link'],
-      'blockquote': ['rich-blockquote'],
-      'ul': ['rich-task-list'],
-      'li': ['rich-task-item', 'is-checked'],
-      'div': ['rich-task-item-content'],
-      'pre': ['rich-code-block'],
-      'code': ['rich-code-block']
-    },
-    allowedSchemes: ['http', 'https', 'mailto'],
-    allowProtocolRelative: false,
-    allowedStyles: {
-      '*': {
-        'color': [
-          /^#(0x)?[0-9a-f]{3,8}$/i,
-          /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/i,
-          /^rgba\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*([\d.]+)\s*\)$/i,
-          /^hsl\(\s*(\d{1,3})\s*,\s*(\d{1,3}%)\s*,\s*(\d{1,3}%)\s*\)$/i,
-          /^[a-z]+$/i
-        ]
-      }
-    },
-    transformTags: {
-      'a': sanitizeHtml.simpleTransform('a', {
-        target: '_blank',
-        rel: 'noopener noreferrer nofollow'
-      })
-    },
-    disallowedTagsMode: 'discard',
-    enforceHtmlBoundary: true
-  });
+  return sanitizeHtml(content, COMMENT_SANITIZE_OPTIONS);
 }
 
 export function escape(value: string) {

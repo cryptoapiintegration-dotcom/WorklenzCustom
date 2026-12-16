@@ -200,7 +200,8 @@ export default class TaskCommentsController extends WorklenzControllerBase {
       commentContent = this.replaceContent(commentContent, mentions);
       commentContent = sanitizeCommentContent(commentContent);
     } else {
-      restoredContentForEmail = sanitizeCommentContent(commentContent);
+      commentContent = sanitizeCommentContent(commentContent);
+      restoredContentForEmail = commentContent;
     }
 
     req.body.content = commentContent;
@@ -459,7 +460,8 @@ export default class TaskCommentsController extends WorklenzControllerBase {
       // Restore from original (unsanitized) content for email
       restoredContentForEmail = sanitizeCommentContent(restoredContentForEmail);
     } else {
-      restoredContentForEmail = sanitizeCommentContent(commentContent);
+      commentContent = sanitizeCommentContent(commentContent);
+      restoredContentForEmail = commentContent;
     }
 
     const client = await db.connect();

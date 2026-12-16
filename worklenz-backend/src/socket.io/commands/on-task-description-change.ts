@@ -42,12 +42,13 @@ export async function on_task_description_change(
       "description, (SELECT team_id FROM projects WHERE projects.id = tasks.project_id) AS team_id");
     taskTeamId = task_data?.team_id;
 
-    const description =
+    const rawDescription =
       (body.description || "")
         .replace(/(^([ ]*<p><br><\/p>)*)|((<p><br><\/p>)*[ ]*$)/gi, "")
         .trim() || null;
+    const description = rawDescription ? (sanitizeRichTextDescription(rawDescription) || null) : null;
 
-    await db.query(q, [body.task_id, sanitizeRichTextDescription(description)]);
+    await db.query(q, [body.task_id, description]);
 
     // Sync any URLs in the description into the project Links tab
     try {
