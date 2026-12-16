@@ -8,7 +8,6 @@ import {
   Popover,
   message,
   Typography,
-  theme,
 } from '@/shared/antd-imports';
 import { EditOutlined, DeleteOutlined, LinkOutlined } from '@ant-design/icons';
 import { Comment } from '@ant-design/compatible';
@@ -139,7 +138,6 @@ const processContent = (content: string, knownNames?: string[]) => {
  */
 const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFunction; isGuest?: boolean }) => {
   const [loading, setLoading] = useState(true);
-  const { token } = theme.useToken();
   const [comments, setComments] = useState<ITaskCommentViewModel[]>([]);
   const commentsViewRef = useRef<HTMLDivElement>(null);
   const auth = useAuthService();
@@ -614,17 +612,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
   const [isHistoryPopoverOpen, setIsHistoryPopoverOpen] = useState(false);
 
   return (
-    <div
-      className={`task-view-comments theme-${themeMode}`}
-      ref={commentsViewRef}
-      style={
-        {
-          '--rce-border': token.colorBorder,
-          '--rce-border-secondary': token.colorBorderSecondary,
-          '--rce-table-header-bg': token.colorFillAlter,
-        } as React.CSSProperties
-      }
-    >
+    <div className={`task-view-comments theme-${themeMode}`} ref={commentsViewRef}>
       <Skeleton loading={loading}>
         {visibleComments.length > 0 ? (
           <>
