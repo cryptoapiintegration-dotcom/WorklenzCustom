@@ -480,6 +480,12 @@ async function verifyEditAllNineLevels(context, projectUrl, projectId, chain1Ids
         expectedBaseSnippet
       );
       await page.waitForSelector('.ant-drawer-content .task-drawer-status-select', { timeout: 20000 });
+      await page.waitForFunction(
+        () =>
+          !document.querySelector('.ant-drawer-content .task-drawer-title-name .ant-skeleton') &&
+          !document.querySelector('.ant-drawer-content .ant-tabs-tabpane-active > .ant-skeleton'),
+        { timeout: 20000 }
+      );
 
       const beforeState = await page.evaluate(
         async ({ id, pid }) => {

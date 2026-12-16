@@ -125,7 +125,8 @@ const TaskDrawerTitleSection = ({ inputRef, t, canCreateTask = true }: Props) =>
   };
 
   // Show loading skeleton only if we're loading AND we don't have any task name (from drawer or entities)
-  const isLoadingTaskName = loadingTask && !drawerTaskName && !entityTaskName;
+  // and the user is not actively editing the title.
+  const isLoadingTaskName = !isEditing && loadingTask && !drawerTaskName && !entityTaskName;
 
   return (
     <div className="task-drawer-title-section">

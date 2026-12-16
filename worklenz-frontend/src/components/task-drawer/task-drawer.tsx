@@ -141,7 +141,7 @@ const TaskDrawer = () => {
         selectedTaskId !== lastDeletedTaskId &&
         (
           taskFormViewModel?.task?.id !== selectedTaskId ||
-          !taskFormViewModel?.task?.name
+          taskFormViewModel?.task?.name == null
         )
       ) {
         dispatch(
