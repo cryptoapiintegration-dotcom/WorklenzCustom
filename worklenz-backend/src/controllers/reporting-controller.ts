@@ -1348,8 +1348,12 @@ export default class ReportingController extends WorklenzControllerBase {
                        FROM tasks_assignees ta
                               LEFT JOIN tasks t ON ta.task_id = t.id
                        WHERE ta.team_member_id = pm.team_member_id
-                         AND t.project_id = p.id)::INT AS assigned_task_count,
-                      (SELECT COUNT(*) FROM tasks WHERE tasks.project_id = pm.project_id)::INT AS total_task_count,
+                         AND t.project_id = p.id
+                         AND is_cancelled(t.status_id, t.project_id) IS NOT TRUE)::INT AS assigned_task_count,
+                      (SELECT COUNT(*)
+                       FROM tasks
+                       WHERE tasks.project_id = pm.project_id
+                         AND is_cancelled(tasks.status_id, tasks.project_id) IS NOT TRUE)::INT AS total_task_count,
                       (SELECT COUNT(*)
                        FROM tasks
                               LEFT JOIN tasks_assignees ta ON tasks.id = ta.task_id
@@ -1369,7 +1373,7 @@ export default class ReportingController extends WorklenzControllerBase {
                              (SELECT id
                               FROM task_statuses
                               WHERE category_id IN
-                                    (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE)))::INT AS incompleted_tasks,
+                                    (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE AND is_cancelled IS FALSE)))::INT AS incompleted_tasks,
                       (SELECT COUNT(*)
                        FROM tasks
                               LEFT JOIN tasks_assignees ta ON tasks.id = ta.task_id
@@ -1380,7 +1384,7 @@ export default class ReportingController extends WorklenzControllerBase {
                              (SELECT id
                               FROM task_statuses
                               WHERE category_id IN
-                                    (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE)))::INT AS overdue_tasks
+                                    (SELECT id FROM sys_task_status_categories WHERE is_done IS FALSE AND is_cancelled IS FALSE)))::INT AS overdue_tasks
                FROM projects p
                       LEFT JOIN project_members pm ON p.id = pm.project_id
                WHERE pm.team_member_id = (SELECT id
