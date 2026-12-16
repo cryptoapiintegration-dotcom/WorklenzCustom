@@ -104,12 +104,23 @@ export default class PtTaskStatusesController extends WorklenzControllerBase {
     const q = `
       UPDATE cpt_task_statuses
       SET name = $2,
-          category_id = COALESCE($4, (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE))
+          category_id = COALESCE($4, (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE)),
+          is_closed = CASE
+                        WHEN COALESCE($5::boolean, cpt_task_statuses.is_closed) IS TRUE
+                          AND EXISTS (
+                            SELECT 1 FROM sys_task_status_categories
+                            WHERE id = COALESCE($4, (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE))
+                              AND is_done IS TRUE
+                          ) THEN TRUE
+                        ELSE FALSE
+                      END
       WHERE id = $1
         AND template_id = $3
-      RETURNING (SELECT color_code FROM sys_task_status_categories WHERE id = cpt_task_statuses.category_id);
+      RETURNING (SELECT color_code FROM sys_task_status_categories WHERE id = cpt_task_statuses.category_id),
+                cpt_task_statuses.is_closed;
     `;
-    const result = await db.query(q, [req.params.id, req.body.name, req.body.template_id, req.body.category_id]);
+    const isClosedArg = typeof req.body.is_closed === "boolean" ? req.body.is_closed : null;
+    const result = await db.query(q, [req.params.id, req.body.name, req.body.template_id, req.body.category_id, isClosedArg]);
     const [data] = result.rows;
     return res.status(200).send(new ServerResponse(true, data));
   }

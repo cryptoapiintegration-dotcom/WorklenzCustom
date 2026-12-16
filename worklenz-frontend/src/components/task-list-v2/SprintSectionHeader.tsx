@@ -260,7 +260,7 @@ export const SprintSectionHeader = ({
       >
         <ChevronRightIcon
           aria-hidden
-          className="h-3.5 w-3.5 shrink-0 transition-transform duration-200"
+          className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 motion-reduce:transition-none"
           style={{ transform: isCollapsed ? 'rotate(0deg)' : 'rotate(90deg)' }}
         />
 
@@ -335,7 +335,7 @@ export const SprintSectionHeader = ({
                 : t('sprintCompletedCount', {
                     defaultValue: '{{done}}/{{total}} completed',
                     done: sprintStats.done,
-                    total: taskIds.length,
+                    total: Math.max(0, taskIds.length - sprintStats.cancelled),
                   })}
             </span>
             <Tooltip

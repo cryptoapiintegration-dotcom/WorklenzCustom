@@ -21,7 +21,10 @@ jest.mock("../services/activity-logs/activity-logs.service", () => ({
 import { resolveTargetStatus } from "../services/github/github-transition-rules";
 import { closeTaskForClosedIssue } from "../services/github/github-automation.service";
 import TaskStatusesController from "../controllers/task-statuses-controller";
+import PtTaskStatusesController from "../controllers/project-templates/pt-task-statuses-controller";
+import ReportingController from "../controllers/reporting-controller";
 import ReportingAllTasksController from "../controllers/reporting/reporting-all-tasks-controller";
+import SoftwareReportsController from "../controllers/software-reports-controller";
 import TasksControllerV2 from "../controllers/tasks-controller-v2";
 import { startSprintRecord } from "../shared/sprint-lifecycle";
 import { validateCategoryOrder } from "../shared/validate-category-order";
@@ -267,6 +270,87 @@ describe("Cancelled/Closed backend fixes (PR 1)", () => {
 
       const result = await validateCategoryOrder([todoId, doingId, doneId]);
       expect(result.valid).toBe(true);
+    });
+  });
+
+  describe("Task 577: getMemberProjects, PtTaskStatusesController.update, reopened_count, and reporting-all-tasks status_category", () => {
+    it("ReportingController.getMemberProjects excludes cancelled tasks from counts", async () => {
+      mockDbQuery.mockResolvedValueOnce({
+        rows: [{ id: "p-1", name: "Proj", assigned_task_count: 2, total_task_count: 4 }],
+      });
+
+      const req: any = { query: { memberId: "m-1", teamId: "t-1" } };
+      const res = makeRes();
+
+      await ReportingController.getMemberProjects(req, res);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body.done).toBe(true);
+      const sql = mockDbQuery.mock.calls[0][0] as string;
+      expect(sql).toContain("AND is_cancelled(t.status_id, t.project_id) IS NOT TRUE)::INT AS assigned_task_count");
+      expect(sql).toContain("AND is_cancelled(tasks.status_id, tasks.project_id) IS NOT TRUE)::INT AS total_task_count");
+      expect(sql.match(/is_done IS FALSE AND is_cancelled IS FALSE/g)?.length).toBe(2);
+    });
+
+    it("PtTaskStatusesController.update resets is_closed via CASE when category is not is_done", async () => {
+      mockDbQuery
+        .mockResolvedValueOnce({ rows: [{ count: "2" }] })
+        .mockResolvedValueOnce({ rows: [{ color_code: "#64748b", is_closed: false }] });
+
+      const req: any = {
+        params: { id: "pt-st-1" },
+        body: { name: "Reopened", template_id: "tpl-1", category_id: "cat-todo", is_closed: true },
+      };
+      const res = makeRes();
+
+      await PtTaskStatusesController.update(req, res);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body.done).toBe(true);
+      const [updateSql, updateParams] = mockDbQuery.mock.calls[1];
+      expect(updateSql).toContain("is_closed = CASE");
+      expect(updateSql).toContain("AND is_done IS TRUE");
+      expect(updateSql).toContain("cpt_task_statuses.is_closed");
+      expect(updateParams).toEqual(["pt-st-1", "Reopened", "tpl-1", "cat-todo", true]);
+    });
+
+    it("SoftwareReportsController.getCycleTimeReport excludes cancelled transitions from reopened_count", async () => {
+      mockDbQuery
+        .mockResolvedValueOnce({ rows: [{ median_cycle_days: 0, avg_cycle_days: 0, sample_size: 0 }] })
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [{ reopened_count: 1 }] });
+
+      const req: any = {
+        query: { project_id: "00000000-0000-4000-8000-000000000001" },
+      };
+      const res = makeRes();
+
+      await SoftwareReportsController.getCycleTimeReport(req, res);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body.done).toBe(true);
+      const reopenedSql = mockDbQuery.mock.calls[3][0] as string;
+      expect(reopenedSql).toContain("AND new_cat.is_cancelled IS NOT TRUE");
+    });
+
+    it("ReportingAllTasksController.getTasksData selects status_category with is_cancelled", async () => {
+      mockDbQuery
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [{ total: "0" }] })
+        .mockResolvedValueOnce({ rows: [{}] });
+
+      const req: any = { user: { team_id: "team-1", id: "user-1" } };
+      await ReportingAllTasksController.getTasksData(req, {
+        index: 1,
+        size: 10,
+        sortField: "name",
+        sortOrder: "asc",
+      });
+
+      const tasksSql = mockDbQuery.mock.calls[0][0] as string;
+      expect(tasksSql).toContain("'is_cancelled', stc.is_cancelled");
+      expect(tasksSql).toContain("AS status_category");
     });
   });
 });

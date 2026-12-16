@@ -84,21 +84,23 @@ vi.mock('@/hooks/useProjectTabNavigation', () => ({
   useProjectTabNavigation: () => ({ goToProjectTab: vi.fn() }),
 }));
 
+let mockEntities: Record<string, { id: string; status: string; story_points?: number; assignees: string[] }> = {
+  't-todo': { id: 't-todo', status: 'st-todo', story_points: 5, assignees: [] },
+  't-done': { id: 't-done', status: 'st-done', story_points: 3, assignees: ['u1'] },
+  't-cancelled': {
+    id: 't-cancelled',
+    status: 'st-cancelled',
+    story_points: 8,
+    assignees: [],
+  },
+};
+
 vi.mock('@/hooks/useAppSelector', () => ({
   useAppSelector: (selector: (state: unknown) => unknown) =>
     selector({
       taskManagement: {
         ids: ['t-todo', 't-done', 't-cancelled'],
-        entities: {
-          't-todo': { id: 't-todo', status: 'st-todo', story_points: 5, assignees: [] },
-          't-done': { id: 't-done', status: 'st-done', story_points: 3, assignees: ['u1'] },
-          't-cancelled': {
-            id: 't-cancelled',
-            status: 'st-cancelled',
-            story_points: 8,
-            assignees: [],
-          },
-        },
+        entities: mockEntities,
       },
       taskStatusReducer: {
         status: [
@@ -118,6 +120,16 @@ import { SprintSectionHeader } from './SprintSectionHeader';
 describe('SprintSectionHeader Cancelled status exclusion', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockEntities = {
+      't-todo': { id: 't-todo', status: 'st-todo', story_points: 5, assignees: [] },
+      't-done': { id: 't-done', status: 'st-done', story_points: 3, assignees: ['u1'] },
+      't-cancelled': {
+        id: 't-cancelled',
+        status: 'st-cancelled',
+        story_points: 8,
+        assignees: [],
+      },
+    };
   });
 
   it('excludes Cancelled tasks from totalPoints and incomplete count on Complete sprint', () => {
@@ -138,5 +150,27 @@ describe('SprintSectionHeader Cancelled status exclusion', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Complete sprint' }));
     // Only t-todo (1 task) is incomplete; t-done and t-cancelled are excluded
     expect(mockCompleteSprint).toHaveBeenCalledWith('sprint-1', 1);
+  });
+
+  it('excludes Cancelled tasks from completed count when totalPoints is 0', () => {
+    mockEntities = {
+      't-todo': { id: 't-todo', status: 'st-todo', story_points: 0, assignees: [] },
+      't-done': { id: 't-done', status: 'st-done', story_points: 0, assignees: ['u1'] },
+      't-cancelled': { id: 't-cancelled', status: 'st-cancelled', story_points: 0, assignees: [] },
+    };
+
+    render(
+      <SprintSectionHeader
+        sprint={{ id: 'sprint-1', name: 'Sprint 1', sprint_status: 'active' }}
+        taskIds={['t-todo', 't-done', 't-cancelled']}
+        isCollapsed={false}
+        onToggle={vi.fn()}
+        projectId="proj-1"
+        canManage
+      />
+    );
+
+    // 1 done out of 2 active tasks (t-cancelled excluded)
+    expect(screen.getByText('1/2 completed')).toBeInTheDocument();
   });
 });

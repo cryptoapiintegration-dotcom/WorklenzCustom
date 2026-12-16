@@ -230,7 +230,8 @@ export default class SoftwareReportsController extends WorklenzControllerBase {
            AND tal.attribute_type = 'status'
            AND tal.created_at >= NOW() - INTERVAL '30 days'
            AND old_cat.is_done IS TRUE
-           AND new_cat.is_done IS NOT TRUE;`,
+           AND new_cat.is_done IS NOT TRUE
+           AND new_cat.is_cancelled IS NOT TRUE;`,
         [projectId]
       ),
     ]);
