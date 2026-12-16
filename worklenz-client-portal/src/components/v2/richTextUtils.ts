@@ -15,10 +15,21 @@ export const richTextToPlain = (value: string | null | undefined): string => {
 export const isRichTextEmpty = (value: string | null | undefined): boolean => richTextToPlain(value) === '';
 
 const ALLOWED_TAGS = [
-  'p', 'br', 'h1', 'h2', 'h3', 'strong', 'b', 'em', 'i', 'u', 's', 'ul', 'ol', 'li', 'a', 'blockquote', 'code', 'pre', 'span',
+  'p', 'br', 'hr',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'strong', 'b', 'em', 'i', 'u', 's', 'del', 'strike',
+  'ul', 'ol', 'li',
+  'a', 'blockquote', 'code', 'pre',
+  'table', 'thead', 'tbody', 'tr', 'th', 'td',
+  'span', 'label', 'input', 'div',
 ];
-const ALLOWED_ATTR = ['href', 'target', 'rel', 'class', 'data-type', 'data-id', 'data-label'];
-const HTML_PATTERN = /<\/?(?:p|br|h[1-3]|strong|b|em|i|u|s|ul|ol|li|a|blockquote|code|pre|span)\b[^>]*>/i;
+const ALLOWED_ATTR = [
+  'href', 'target', 'rel', 'class',
+  'start', 'data-type', 'data-id', 'data-label', 'data-checked',
+  'type', 'checked', 'disabled', 'aria-label', 'contenteditable',
+  'colspan', 'rowspan', 'align',
+];
+const HTML_PATTERN = /<\/?(?:p|br|hr|h[1-6]|strong|b|em|i|u|s|del|strike|ul|ol|li|a|blockquote|code|pre|table|thead|tbody|tr|th|td|span|div)\b[^>]*>/i;
 
 /** True when the body carries composer markup rather than being a plain-text message. */
 export const isRichHtml = (text: string): boolean => HTML_PATTERN.test(text);
@@ -28,5 +39,6 @@ export const sanitizeMessageHtml = (html: string): string =>
   DOMPurify.sanitize(html, {
     ALLOWED_TAGS,
     ALLOWED_ATTR,
-    ALLOWED_URI_REGEXP: /^(?:https?|mailto):/i,
+    ADD_URI_SAFE_ATTR: ['colspan', 'rowspan', 'align', 'start', 'type', 'checked', 'disabled', 'aria-label', 'contenteditable', 'target', 'rel'],
+    ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto):|\/(?![/\\]))/i,
   });

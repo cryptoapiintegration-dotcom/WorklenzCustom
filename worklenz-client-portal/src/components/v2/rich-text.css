@@ -46,6 +46,98 @@
   margin: 6px 0 4px;
 }
 
+.rich-message-content h4,
+.rich-message-content h5,
+.rich-message-content h6 {
+  font-size: 14px;
+  line-height: 1.35;
+  font-weight: 600;
+  margin: 6px 0 4px;
+}
+
+.rich-message-content hr {
+  border: 0;
+  border-top: 1px solid var(--rich-message-border, rgba(128, 128, 128, 0.25));
+  margin: 8px 0;
+}
+
+.rich-message-content del,
+.rich-message-content s {
+  text-decoration: line-through;
+}
+
+.rich-message-content code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(128, 128, 128, 0.14);
+}
+
+.rich-message-content pre {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.45;
+  padding: 8px 10px;
+  border-radius: 6px;
+  margin: 6px 0;
+  overflow-x: auto;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.rich-message-content pre code {
+  background: transparent;
+  padding: 0;
+}
+
+.rich-message-content table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 6px 0;
+  font-size: 12.5px;
+  overflow-x: auto;
+  display: block;
+}
+
+.rich-message-content th,
+.rich-message-content td {
+  border: 1px solid var(--rich-message-border, rgba(128, 128, 128, 0.3));
+  padding: 4px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.rich-message-content th {
+  font-weight: 600;
+  background: rgba(128, 128, 128, 0.08);
+}
+
+.rich-message-content ul[data-type='taskList'],
+.rich-message-content .rich-task-list {
+  list-style: none;
+  padding-left: 0;
+  margin: 4px 0 6px;
+}
+
+.rich-message-content li[data-type='taskItem'],
+.rich-message-content .rich-task-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 3px 0;
+}
+
+.rich-message-content li[data-type='taskItem'] > label {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.rich-message-content li[data-type='taskItem'][data-checked='true'] > div,
+.rich-message-content .rich-task-item.is-checked > div {
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+
 .rich-message-content ul,
 .rich-message-content ol,
 .rich-message-editor .ProseMirror ul,

@@ -178,5 +178,13 @@
   "sidebarUpgradeLabel": "UPGRADE",
   "sidebarUpgradeTooltip": "Upgrade your plan",
   "sidebarTrialTooltip_one": "{{count}} day left in your trial",
-  "sidebarTrialTooltip_other": "{{count}} days left in your trial"
+  "sidebarTrialTooltip_other": "{{count}} days left in your trial",
+  "visualMode": "Visual",
+  "markdownMode": "Markdown",
+  "preview": "Preview",
+  "edit": "Edit",
+  "table": "Table",
+  "editorMode": "Editor mode",
+  "markdownPlaceholder": "Write using GFM Markdown...",
+  "emptyPreview": "Nothing to preview"
 }

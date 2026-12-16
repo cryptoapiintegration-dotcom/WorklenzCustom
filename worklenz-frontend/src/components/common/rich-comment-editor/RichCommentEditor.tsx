@@ -11,16 +11,21 @@ import {
   UnorderedListOutlined,
   CheckSquareOutlined,
   FontColorsOutlined,
+  TableOutlined,
+  EyeOutlined,
+  EditOutlined,
 } from '@ant-design/icons';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import type { Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Link from '@tiptap/extension-link';
 import Mention from '@tiptap/extension-mention';
+import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table';
 import { Placeholder } from '@tiptap/extensions';
 import { Button, Input, Popover, Tooltip, theme } from '@/shared/antd-imports';
 import { TaskList, TaskItem } from './extensions/task-list';
 import { ColorMark } from './extensions/color';
+import { htmlToMarkdown, looksLikeMarkdown, markdownToHtml } from '@/utils/markdown';
 import './rich-comment-editor.css';
 
 export interface MentionMemberOption {
@@ -92,7 +97,10 @@ const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '
  * @param text - String to inspect for recognized rich-text tags
  * @returns True if a recognized tag is present
  */
-const isHtml = (text: string): boolean => /<\/?(?:p|br|h[1-6]|strong|b|em|i|u|s|del|strike|ul|ol|li|a|blockquote|code|pre|span|div)\b[^>]*>/i.test(text);
+const isHtml = (text: string): boolean =>
+  /<\/?(?:p|br|hr|h[1-6]|strong|b|em|i|u|s|del|strike|ul|ol|li|a|blockquote|code|pre|table|thead|tbody|tr|th|td|span|div)\b[^>]*>/i.test(
+    text
+  );
 
 /**
  * Preserves recognized HTML or wraps each escaped plain-text line in a paragraph.
@@ -144,6 +152,23 @@ const extractMentions = (editor: Editor, options: MentionMemberOption[]): Mentio
  * @param props - Configuration and event handler properties for the editor
  * @returns The rendered rich comment editor element
  */
+const extractMentionsFromMarkdown = (
+  markdown: string,
+  options: MentionMemberOption[]
+): MentionMemberOption[] => {
+  if (!markdown || options.length === 0) return [];
+  const lower = markdown.toLowerCase();
+  return options.filter(opt => opt.name && lower.includes(`@${opt.name.toLowerCase()}`));
+};
+
+const toPlainTextFromHtml = (html: string): string => {
+  if (!html) return '';
+  if (typeof document === 'undefined') return html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  return (tpl.content.textContent ?? '').replace(/\s+/g, ' ').trim();
+};
+
 export const RichCommentEditor = ({
   value = '',
   controlled = false,
@@ -167,12 +192,16 @@ export const RichCommentEditor = ({
   const { token } = theme.useToken();
   const [suggestion, setSuggestion] = useState<SuggestionState | null>(null);
   const [charCount, setCharCount] = useState<number>(0);
+  const [editorMode, setEditorMode] = useState<'visual' | 'markdown'>('visual');
+  const [markdownText, setMarkdownText] = useState<string>('');
+  const [isMarkdownPreview, setIsMarkdownPreview] = useState<boolean>(false);
   const lastEmittedRef = useRef<string>(value);
 
   const optionsRef = useRef(mentionOptions);
   const onChangeRef = useRef(onChange);
   const onSubmitRef = useRef(onSubmit);
   const suggestionRef = useRef<SuggestionState | null>(null);
+  const editorRef = useRef<Editor | null>(null);
 
   optionsRef.current = mentionOptions;
   onChangeRef.current = onChange;
@@ -187,12 +216,19 @@ export const RichCommentEditor = ({
   const extensions = useMemo(
     () => [
       StarterKit.configure({
-        heading: false,
+        heading: { levels: [1, 2, 3, 4, 5, 6] },
         link: false,
         codeBlock: { HTMLAttributes: { class: 'rich-code-block' } },
         blockquote: { HTMLAttributes: { class: 'rich-blockquote' } },
-        horizontalRule: false,
+        horizontalRule: {},
       }),
+      Table.configure({
+        resizable: false,
+        HTMLAttributes: { class: 'rich-table' },
+      }),
+      TableRow,
+      TableHeader,
+      TableCell,
       Link.configure({
         openOnClick: false,
         autolink: true,
@@ -327,6 +363,31 @@ export const RichCommentEditor = ({
         }
         return false;
       },
+      handlePaste: (_view, event) => {
+        const currentEditor = editorRef.current;
+        if (!currentEditor || !currentEditor.isEditable) return false;
+        if (currentEditor.isActive('codeBlock') || currentEditor.isActive('code')) {
+          return false;
+        }
+        const clipboard = event.clipboardData;
+        if (!clipboard) return false;
+        const html = clipboard.getData('text/html');
+        const plain = clipboard.getData('text/plain');
+        if (html && isHtml(html)) {
+          return false;
+        }
+        if (!plain || !looksLikeMarkdown(plain)) return false;
+
+        const convertedHtml = markdownToHtml(plain, {
+          target: 'comment',
+          mentionOptions: optionsRef.current,
+        });
+        if (!convertedHtml) return false;
+
+        event.preventDefault();
+        currentEditor.chain().focus().insertContent(convertedHtml).run();
+        return true;
+      },
     },
     onFocus,
     onBlur,
@@ -343,17 +404,26 @@ export const RichCommentEditor = ({
     },
   });
 
+  editorRef.current = editor;
+
   useEffect(() => {
     if (!editor || !controlled || value === lastEmittedRef.current) return;
     lastEmittedRef.current = value;
     editor.commands.setContent(toEditorHtml(value), { emitUpdate: false });
+    if (editorMode === 'markdown') {
+      setMarkdownText(htmlToMarkdown(value));
+    }
     setCharCount(value.length);
-  }, [editor, controlled, value]);
+  }, [editor, controlled, value, editorMode]);
 
   useEffect(() => {
     if (editor && value === '' && !editor.isEmpty) {
       editor.commands.clearContent();
       setCharCount(0);
+    }
+    if (value === '') {
+      setMarkdownText('');
+      setIsMarkdownPreview(false);
     }
   }, [editor, value]);
 
@@ -374,6 +444,51 @@ export const RichCommentEditor = ({
   }, [editor, placeholder]);
 
   const isDark = themeMode === 'dark';
+
+  const handleModeSwitch = (nextMode: 'visual' | 'markdown') => {
+    if (!editor || nextMode === editorMode) return;
+    if (nextMode === 'markdown') {
+      const currentHtml = editor.isEmpty ? '' : editor.getHTML();
+      setMarkdownText(htmlToMarkdown(currentHtml));
+      setIsMarkdownPreview(false);
+      setEditorMode('markdown');
+      return;
+    }
+
+    const nextHtml = markdownToHtml(markdownText, {
+      target: 'comment',
+      mentionOptions: optionsRef.current,
+    });
+    editor.commands.setContent(nextHtml, { emitUpdate: false });
+    lastEmittedRef.current = nextHtml;
+    setCharCount(nextHtml.length);
+    setIsMarkdownPreview(false);
+    setEditorMode('visual');
+  };
+
+  const handleMarkdownChange = (nextMd: string) => {
+    setMarkdownText(nextMd);
+    const nextHtml = markdownToHtml(nextMd, {
+      target: 'comment',
+      mentionOptions: optionsRef.current,
+    });
+    lastEmittedRef.current = nextHtml;
+    setCharCount(nextHtml.length);
+    onChangeRef.current?.({
+      html: nextHtml,
+      text: toPlainTextFromHtml(nextHtml),
+      mentions: extractMentionsFromMarkdown(nextMd, optionsRef.current),
+    });
+  };
+
+  const previewHtml = useMemo(() => {
+    if (editorMode !== 'markdown' || !isMarkdownPreview) return '';
+    return markdownToHtml(markdownText, {
+      target: 'comment',
+      mentionOptions: optionsRef.current,
+    });
+  }, [editorMode, isMarkdownPreview, markdownText]);
+
   const cssVars = {
     '--rce-bg': isDark ? token.colorBgContainer : '#ffffff',
     '--rce-text': isDark ? token.colorText : 'rgba(0, 0, 0, 0.88)',
@@ -396,6 +511,7 @@ export const RichCommentEditor = ({
     '--rce-menu-hover-bg': token.colorFillTertiary,
     '--rce-mention-bg': isDark ? 'rgba(24, 144, 255, 0.25)' : 'rgba(24, 144, 255, 0.12)',
     '--rce-mention-color': token.colorPrimary,
+    '--rce-table-header-bg': isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.03)',
     '--rce-min-height': `${minHeight}px`,
     '--rce-max-height': `${maxHeight}px`,
   } as CSSProperties;
@@ -405,10 +521,53 @@ export const RichCommentEditor = ({
       className={`rich-comment-editor-wrapper ${disabled ? 'is-disabled' : ''} ${className}`}
       style={{ ...cssVars, ...style }}
     >
-      {editor && <Toolbar editor={editor} disabled={disabled} />}
-      <div className="rich-comment-content">
-        <EditorContent editor={editor} />
-      </div>
+      {editor && (
+        <Toolbar
+          editor={editor}
+          disabled={disabled}
+          editorMode={editorMode}
+          isMarkdownPreview={isMarkdownPreview}
+          onModeChange={handleModeSwitch}
+          onTogglePreview={() => setIsMarkdownPreview(prev => !prev)}
+        />
+      )}
+      {editorMode === 'visual' ? (
+        <div className="rich-comment-content">
+          <EditorContent editor={editor} />
+        </div>
+      ) : isMarkdownPreview ? (
+        <div className="rich-comment-content rich-comment-markdown-preview">
+          {previewHtml ? (
+            <div className="rich-comment-rendered" dangerouslySetInnerHTML={{ __html: previewHtml }} />
+          ) : (
+            <span className="rich-comment-preview-empty">
+              {t('emptyPreview', { defaultValue: 'Nothing to preview' })}
+            </span>
+          )}
+        </div>
+      ) : (
+        <div className="rich-comment-content rich-comment-markdown-body">
+          <textarea
+            className="rich-comment-markdown-textarea"
+            value={markdownText}
+            disabled={disabled}
+            autoFocus={autoFocus}
+            aria-label={ariaLabel || t('commentInput', { defaultValue: 'Comment input' })}
+            placeholder={
+              placeholder || t('markdownPlaceholder', { defaultValue: 'Write using GFM Markdown...' })
+            }
+            onFocus={onFocus}
+            onBlur={onBlur}
+            onChange={e => handleMarkdownChange(e.target.value)}
+            onKeyDown={e => {
+              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                e.preventDefault();
+                onSubmitRef.current?.();
+              }
+            }}
+          />
+        </div>
+      )}
 
       {maxLength !== undefined && (
         <div
@@ -476,7 +635,21 @@ const QuoteGlyph = () => (
  * @param props - Editor instance and disabled state
  * @returns The toolbar element
  */
-const Toolbar = ({ editor, disabled }: { editor: Editor; disabled: boolean }) => {
+const Toolbar = ({
+  editor,
+  disabled,
+  editorMode,
+  isMarkdownPreview,
+  onModeChange,
+  onTogglePreview,
+}: {
+  editor: Editor;
+  disabled: boolean;
+  editorMode: 'visual' | 'markdown';
+  isMarkdownPreview: boolean;
+  onModeChange: (mode: 'visual' | 'markdown') => void;
+  onTogglePreview: () => void;
+}) => {
   const { t } = useTranslation('common');
 
   const active = useEditorState({
@@ -490,6 +663,7 @@ const Toolbar = ({ editor, disabled }: { editor: Editor; disabled: boolean }) =>
       taskList: current.isActive('taskList'),
       orderedList: current.isActive('orderedList'),
       bulletList: current.isActive('bulletList'),
+      table: current.isActive('table'),
       link: current.isActive('link'),
       textColor: current.getAttributes('textStyle').color || '',
     }),
@@ -513,79 +687,126 @@ const Toolbar = ({ editor, disabled }: { editor: Editor; disabled: boolean }) =>
 
   return (
     <div className="rich-comment-toolbar" role="toolbar" aria-label={t('formatting', { defaultValue: 'Formatting' })}>
-      {/* 1. Bold */}
-      {btn(
-        t('bold', { defaultValue: 'Bold' }),
-        active.bold,
-        () => editor.chain().focus().toggleBold().run(),
-        <BoldOutlined />
+      {editorMode === 'visual' ? (
+        <>
+          {/* 1. Bold */}
+          {btn(
+            t('bold', { defaultValue: 'Bold' }),
+            active.bold,
+            () => editor.chain().focus().toggleBold().run(),
+            <BoldOutlined />
+          )}
+
+          {/* 2. Italic */}
+          {btn(
+            t('italic', { defaultValue: 'Italic' }),
+            active.italic,
+            () => editor.chain().focus().toggleItalic().run(),
+            <ItalicOutlined />
+          )}
+
+          {/* 3. Strikethrough */}
+          {btn(
+            t('strikethrough', { defaultValue: 'Strikethrough' }),
+            active.strike,
+            () => editor.chain().focus().toggleStrike().run(),
+            <StrikethroughOutlined />
+          )}
+
+          <div className="rich-comment-toolbar-divider" />
+
+          {/* 4. Code Block */}
+          {btn(
+            t('codeBlock', { defaultValue: 'Code block' }),
+            active.codeBlock,
+            () => editor.chain().focus().toggleCodeBlock().run(),
+            <CodeOutlined />
+          )}
+
+          {/* 5. Quote Block */}
+          {btn(
+            t('quoteBlock', { defaultValue: 'Quote block' }),
+            active.blockquote,
+            () => editor.chain().focus().toggleBlockquote().run(),
+            <QuoteGlyph />
+          )}
+
+          {/* 6. Link */}
+          <LinkControl editor={editor} isActive={active.link} disabled={disabled} />
+
+          {/* 7. Type Color */}
+          <ColorControl editor={editor} currentColor={active.textColor} disabled={disabled} />
+
+          <div className="rich-comment-toolbar-divider" />
+
+          {/* 8. Checklist */}
+          {btn(
+            t('checklist', { defaultValue: 'Checklist' }),
+            active.taskList,
+            () => editor.chain().focus().toggleTaskList().run(),
+            <CheckSquareOutlined />
+          )}
+
+          {/* 9. Numbered List */}
+          {btn(
+            t('numberedList', { defaultValue: 'Numbered list' }),
+            active.orderedList,
+            () => editor.chain().focus().toggleOrderedList().run(),
+            <OrderedListOutlined />
+          )}
+
+          {/* 10. Unordered List */}
+          {btn(
+            t('unorderedList', { defaultValue: 'Bullet list' }),
+            active.bulletList,
+            () => editor.chain().focus().toggleBulletList().run(),
+            <UnorderedListOutlined />
+          )}
+
+          {/* 11. Table */}
+          {btn(
+            t('table', { defaultValue: 'Table' }),
+            active.table,
+            () => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+            <TableOutlined />
+          )}
+        </>
+      ) : (
+        <Button
+          type="text"
+          size="small"
+          disabled={disabled}
+          className={`rich-comment-mode-btn ${isMarkdownPreview ? 'is-active' : ''}`}
+          aria-pressed={isMarkdownPreview}
+          onClick={onTogglePreview}
+          icon={isMarkdownPreview ? <EditOutlined /> : <EyeOutlined />}
+        >
+          {isMarkdownPreview
+            ? t('edit', { defaultValue: 'Edit' })
+            : t('preview', { defaultValue: 'Preview' })}
+        </Button>
       )}
 
-      {/* 2. Italic */}
-      {btn(
-        t('italic', { defaultValue: 'Italic' }),
-        active.italic,
-        () => editor.chain().focus().toggleItalic().run(),
-        <ItalicOutlined />
-      )}
-
-      {/* 3. Strikethrough */}
-      {btn(
-        t('strikethrough', { defaultValue: 'Strikethrough' }),
-        active.strike,
-        () => editor.chain().focus().toggleStrike().run(),
-        <StrikethroughOutlined />
-      )}
-
-      <div className="rich-comment-toolbar-divider" />
-
-      {/* 4. Code Block */}
-      {btn(
-        t('codeBlock', { defaultValue: 'Code block' }),
-        active.codeBlock,
-        () => editor.chain().focus().toggleCodeBlock().run(),
-        <CodeOutlined />
-      )}
-
-      {/* 5. Quote Block */}
-      {btn(
-        t('quoteBlock', { defaultValue: 'Quote block' }),
-        active.blockquote,
-        () => editor.chain().focus().toggleBlockquote().run(),
-        <QuoteGlyph />
-      )}
-
-      {/* 6. Link */}
-      <LinkControl editor={editor} isActive={active.link} disabled={disabled} />
-
-      {/* 7. Type Color */}
-      <ColorControl editor={editor} currentColor={active.textColor} disabled={disabled} />
-
-      <div className="rich-comment-toolbar-divider" />
-
-      {/* 8. Checklist */}
-      {btn(
-        t('checklist', { defaultValue: 'Checklist' }),
-        active.taskList,
-        () => editor.chain().focus().toggleTaskList().run(),
-        <CheckSquareOutlined />
-      )}
-
-      {/* 9. Numbered List */}
-      {btn(
-        t('numberedList', { defaultValue: 'Numbered list' }),
-        active.orderedList,
-        () => editor.chain().focus().toggleOrderedList().run(),
-        <OrderedListOutlined />
-      )}
-
-      {/* 10. Unordered List */}
-      {btn(
-        t('unorderedList', { defaultValue: 'Bullet list' }),
-        active.bulletList,
-        () => editor.chain().focus().toggleBulletList().run(),
-        <UnorderedListOutlined />
-      )}
+      <div className="rich-comment-mode-switch" role="group" aria-label={t('editorMode', { defaultValue: 'Editor mode' })}>
+        <button
+          type="button"
+          disabled={disabled}
+          aria-pressed={editorMode === 'visual'}
+          className={`rich-comment-mode-tab ${editorMode === 'visual' ? 'is-active' : ''}`}
+          onClick={() => onModeChange('visual')}
+        >
+          {t('visualMode', { defaultValue: 'Visual' })}
+        </button>
+        <button
+          type="button"
+          disabled={disabled}
+          aria-pressed={editorMode === 'markdown'}
+          className={`rich-comment-mode-tab ${editorMode === 'markdown' ? 'is-active' : ''}`}
+          onClick={() => onModeChange('markdown')}
+        >
+          {t('markdownMode', { defaultValue: 'Markdown' })}
+        </button>
+      </div>
     </div>
   );
 };

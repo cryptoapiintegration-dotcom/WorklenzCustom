@@ -178,5 +178,13 @@
   "sidebarUpgradeLabel": "TARIFWECHSEL",
   "sidebarUpgradeTooltip": "Tarif upgraden",
   "sidebarTrialTooltip_one": "Noch {{count}} Tag in der Testphase",
-  "sidebarTrialTooltip_other": "Noch {{count}} Tage in der Testphase"
+  "sidebarTrialTooltip_other": "Noch {{count}} Tage in der Testphase",
+  "visualMode": "Visuell",
+  "markdownMode": "Markdown-Modus",
+  "preview": "Vorschau",
+  "edit": "Bearbeiten",
+  "table": "Tabelle",
+  "editorMode": "Editormodus",
+  "markdownPlaceholder": "Mit GFM Markdown schreiben...",
+  "emptyPreview": "Keine Vorschau verfügbar"
 }

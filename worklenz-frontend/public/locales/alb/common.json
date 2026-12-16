@@ -178,5 +178,13 @@
   "sidebarUpgradeLabel": "PËRMIRËSO",
   "sidebarUpgradeTooltip": "Përmirëso planin",
   "sidebarTrialTooltip_one": "Ka mbetur {{count}} ditë provë",
-  "sidebarTrialTooltip_other": "Kanë mbetur {{count}} ditë provë"
+  "sidebarTrialTooltip_other": "Kanë mbetur {{count}} ditë provë",
+  "visualMode": "Vizual",
+  "markdownMode": "Modaliteti Markdown",
+  "preview": "Parapamje",
+  "edit": "Ndrysho",
+  "table": "Tabelë",
+  "editorMode": "Modaliteti i redaktuesit",
+  "markdownPlaceholder": "Shkruaj duke përdorur GFM Markdown...",
+  "emptyPreview": "Asgjë për parapamje"
 }

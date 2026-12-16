@@ -733,3 +733,74 @@
 .rich-comment-rendered a:hover {
   text-decoration: underline;
 }
+
+.rich-comment-rendered h1 {
+  font-size: 1.35em;
+  font-weight: 600;
+  margin: 8px 0 4px;
+  line-height: 1.3;
+}
+
+.rich-comment-rendered h2 {
+  font-size: 1.2em;
+  font-weight: 600;
+  margin: 8px 0 4px;
+  line-height: 1.3;
+}
+
+.rich-comment-rendered h3 {
+  font-size: 1.08em;
+  font-weight: 600;
+  margin: 6px 0 4px;
+  line-height: 1.35;
+}
+
+.rich-comment-rendered h4,
+.rich-comment-rendered h5,
+.rich-comment-rendered h6 {
+  font-size: 1em;
+  font-weight: 600;
+  margin: 6px 0 4px;
+  line-height: 1.4;
+}
+
+.rich-comment-rendered hr {
+  border: 0;
+  border-top: 1px solid #e8e8e8;
+  margin: 8px 0;
+}
+
+.theme-dark .rich-comment-rendered hr {
+  border-top-color: #3a3a3a;
+}
+
+.rich-comment-rendered table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 6px 0;
+  font-size: 12.5px;
+  overflow-x: auto;
+  display: block;
+}
+
+.rich-comment-rendered th,
+.rich-comment-rendered td {
+  border: 1px solid #d9d9d9;
+  padding: 4px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.rich-comment-rendered th {
+  font-weight: 600;
+  background-color: rgba(0, 0, 0, 0.03);
+}
+
+.theme-dark .rich-comment-rendered th,
+.theme-dark .rich-comment-rendered td {
+  border-color: #434343;
+}
+
+.theme-dark .rich-comment-rendered th {
+  background-color: rgba(255, 255, 255, 0.06);
+}

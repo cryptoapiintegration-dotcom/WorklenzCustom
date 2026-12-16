@@ -182,5 +182,13 @@
   "sidebarTrialDays_few": "{{count}} dni",
   "sidebarTrialDays_many": "{{count}} dni",
   "sidebarTrialTooltip_few": "Pozostały {{count}} dni okresu próbnego",
-  "sidebarTrialTooltip_many": "Pozostało {{count}} dni okresu próbnego"
+  "sidebarTrialTooltip_many": "Pozostało {{count}} dni okresu próbnego",
+  "visualMode": "Wizualny",
+  "markdownMode": "Tryb Markdown",
+  "preview": "Podgląd",
+  "edit": "Edytuj",
+  "table": "Tabela",
+  "editorMode": "Tryb edytora",
+  "markdownPlaceholder": "Pisz w GFM Markdown...",
+  "emptyPreview": "Brak treści do podglądu"
 }

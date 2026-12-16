@@ -178,5 +178,13 @@
   "sidebarUpgradeLabel": "MELHORAR",
   "sidebarUpgradeTooltip": "Melhorar seu plano",
   "sidebarTrialTooltip_one": "Resta {{count}} dia de teste",
-  "sidebarTrialTooltip_other": "Restam {{count}} dias de teste"
+  "sidebarTrialTooltip_other": "Restam {{count}} dias de teste",
+  "visualMode": "Modo visual",
+  "markdownMode": "Modo Markdown",
+  "preview": "Pré-visualizar",
+  "edit": "Editar",
+  "table": "Tabela",
+  "editorMode": "Modo do editor",
+  "markdownPlaceholder": "Escreva usando GFM Markdown...",
+  "emptyPreview": "Nada para pré-visualizar"
 }

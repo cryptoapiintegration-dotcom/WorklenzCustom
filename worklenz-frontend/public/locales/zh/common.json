@@ -178,5 +178,13 @@
   "sidebarUpgradeLabel": "升级",
   "sidebarUpgradeTooltip": "升级方案",
   "sidebarTrialTooltip_one": "试用期还剩 {{count}} 天",
-  "sidebarTrialTooltip_other": "试用期还剩 {{count}} 天"
+  "sidebarTrialTooltip_other": "试用期还剩 {{count}} 天",
+  "visualMode": "可视化",
+  "markdownMode": "Markdown 模式",
+  "preview": "预览",
+  "edit": "编辑",
+  "table": "表格",
+  "editorMode": "编辑器模式",
+  "markdownPlaceholder": "使用 GFM Markdown 编写...",
+  "emptyPreview": "暂无预览内容"
 }

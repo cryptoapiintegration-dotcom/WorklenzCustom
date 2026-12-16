@@ -11,7 +11,19 @@ interface RichTextContentProps {
   style?: CSSProperties;
 }
 
-/** Makes links open safely and drops every class except the @mention chip's. */
+const SAFE_CLASSES = new Set([
+  'mention',
+  'mentions',
+  'rich-task-list',
+  'rich-task-item',
+  'is-checked',
+  'rich-task-item-content',
+  'rich-code-block',
+  'rich-blockquote',
+  'rich-table',
+]);
+
+/** Makes links open safely, enforces disabled checkboxes, and keeps only allowlisted classes. */
 const keepSafeLinks = (html: string): string => {
   const template = document.createElement('template');
   template.innerHTML = html;
@@ -19,8 +31,20 @@ const keepSafeLinks = (html: string): string => {
     link.setAttribute('target', '_blank');
     link.setAttribute('rel', 'noopener noreferrer nofollow');
   });
+  template.content.querySelectorAll('input').forEach(input => {
+    input.setAttribute('type', 'checkbox');
+    input.setAttribute('disabled', '');
+  });
   template.content.querySelectorAll('[class]').forEach(element => {
-    if (!(element.tagName === 'SPAN' && element.getAttribute('class') === 'mention')) element.removeAttribute('class');
+    const isCodeEl = element.tagName === 'CODE' || element.tagName === 'PRE';
+    const filtered = Array.from(element.classList).filter(
+      cls => SAFE_CLASSES.has(cls) || (isCodeEl && /^language-[a-z0-9_-]+$/i.test(cls))
+    );
+    if (filtered.length > 0) {
+      element.setAttribute('class', filtered.join(' '));
+    } else {
+      element.removeAttribute('class');
+    }
   });
   return template.innerHTML;
 };

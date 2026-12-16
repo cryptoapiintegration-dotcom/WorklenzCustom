@@ -94,8 +94,27 @@ export const sanitizeHtml = (input: string): string => {
 };
 
 const COMMENT_SANITIZE_MARKER = '__worklenzCommentSanitize';
+const DESCRIPTION_SANITIZE_MARKER = '__worklenzDescriptionSanitize';
 
 const SAFE_COLOR_REGEX = /^(?:#(?:[0-9a-f]{3,4}){1,2}|rgba?\([^)]+\)|hsla?\([^)]+\)|[a-z]+)$/i;
+
+const GFM_ALLOWED_TAGS = [
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'p', 'br', 'hr',
+  'strong', 'b', 'em', 'i', 's', 'del', 'strike', 'u',
+  'code', 'pre', 'blockquote',
+  'ul', 'ol', 'li',
+  'a',
+  'table', 'thead', 'tbody', 'tr', 'th', 'td',
+  'span', 'label', 'input', 'div',
+];
+
+const GFM_ALLOWED_ATTR = [
+  'class', 'href', 'target', 'rel',
+  'start', 'data-list', 'data-type', 'data-id', 'data-label', 'data-checked', 'data-color',
+  'type', 'checked', 'disabled', 'aria-label', 'contenteditable',
+  'colspan', 'rowspan', 'align',
+];
 
 const COMMENT_ALLOWED_CLASSES = new Set([
   'mention',
@@ -107,10 +126,12 @@ const COMMENT_ALLOWED_CLASSES = new Set([
   'rich-task-item-content',
   'rich-code-block',
   'rich-blockquote',
+  'rich-table',
 ]);
 
-interface CommentSanitizeConfig extends DOMPurify.Config {
+interface WorklenzSanitizeConfig extends DOMPurify.Config {
   [COMMENT_SANITIZE_MARKER]?: boolean;
+  [DESCRIPTION_SANITIZE_MARKER]?: boolean;
 }
 
 type PurifyHookFn = (node: Element, data: unknown, config: DOMPurify.Config) => void;
@@ -122,14 +143,9 @@ interface PurifyWithHooks {
 let commentHooksInstalled = false;
 
 /**
- * Registers comment-content transformations as a DOMPurify hook on the shared
- * instance. The hook checks the config marker, so it only affects comment
- * sanitization and leaves every other DOMPurify call site untouched.
- *
- * Running these transformations inside DOMPurify (on the DOM it parsed) means
- * they are enforced in every environment - including when no global `document`
- * exists - so unfiltered styles, classes, or input types can never survive on
- * the no-document fallback path.
+ * Registers GFM/comment-content transformations as a DOMPurify hook on the shared
+ * instance. The hook checks the config marker, so it only affects comment and
+ * rich-text description sanitization and leaves every other DOMPurify call site untouched.
  *
  * @param purify - The DOMPurify instance to register the hook on
  */
@@ -138,27 +154,34 @@ const installCommentSanitizeHooks = (purify: PurifyWithHooks): void => {
   commentHooksInstalled = true;
 
   purify.addHook('afterSanitizeAttributes', (node: Element, _data: unknown, config: DOMPurify.Config) => {
-    if (!config || (config as CommentSanitizeConfig)[COMMENT_SANITIZE_MARKER] !== true) return;
+    const typedConfig = config as WorklenzSanitizeConfig | undefined;
+    const isComment = typedConfig?.[COMMENT_SANITIZE_MARKER] === true;
+    const isDescription = typedConfig?.[DESCRIPTION_SANITIZE_MARKER] === true;
+    if (!isComment && !isDescription) return;
 
     const el = node as HTMLElement;
 
-    // Inline styles are reduced to a single validated color declaration so
-    // position/url()/expression() payloads can never survive.
+    // В комментариях разрешается только валидированное свойство color; в описаниях style запрещён.
     if (el.hasAttribute('style')) {
       const rawStyle = el.getAttribute('style') || '';
       el.removeAttribute('style');
-      const match = rawStyle.match(/(?:^|;)\s*color\s*:\s*([^;]+)/i);
-      if (match) {
-        const val = match[1].trim();
-        if (SAFE_COLOR_REGEX.test(val)) {
-          el.setAttribute('style', `color: ${val};`);
+      if (isComment) {
+        const match = rawStyle.match(/(?:^|;)\s*color\s*:\s*([^;]+)/i);
+        if (match) {
+          const val = match[1].trim();
+          if (SAFE_COLOR_REGEX.test(val)) {
+            el.setAttribute('style', `color: ${val};`);
+          }
         }
       }
     }
 
-    // Classes are restricted to the editor allowlist.
+    // Classes are restricted to the editor allowlist (plus language-* on code blocks).
     if (el.hasAttribute('class')) {
-      const filtered = Array.from(el.classList).filter(cls => COMMENT_ALLOWED_CLASSES.has(cls));
+      const isCodeEl = el.tagName === 'CODE' || el.tagName === 'PRE';
+      const filtered = Array.from(el.classList).filter(
+        cls => COMMENT_ALLOWED_CLASSES.has(cls) || (isCodeEl && /^language-[a-z0-9_-]+$/i.test(cls))
+      );
       if (filtered.length > 0) {
         el.setAttribute('class', filtered.join(' '));
       } else {
@@ -179,13 +202,8 @@ const installCommentSanitizeHooks = (purify: PurifyWithHooks): void => {
 };
 
 /**
- * Sanitizes comment HTML while retaining rich formatting, mentions, and checklists.
- * Link URLs must start with http:, https:, mailto:, or a single "/" (same-origin path).
- * Style attributes are reduced to validated color declarations, classes are
- * restricted to the editor allowlist, inputs are forced to checkboxes, and
- * anchors are set to target="_blank" with rel="noopener noreferrer nofollow".
- * These transformations run inside a DOMPurify hook, so they apply even when
- * no global `document` is available.
+ * Sanitizes comment HTML while retaining rich formatting, GFM tables, headings,
+ * horizontal rules, mentions, and checklists.
  *
  * @param input - The comment content to sanitize
  * @returns Sanitized comment HTML, or an empty string for empty input
@@ -197,15 +215,9 @@ export const sanitizeCommentContent = (input: string): string => {
   installCommentSanitizeHooks(purify as unknown as PurifyWithHooks);
 
   const options = {
-    ALLOWED_TAGS: [
-      'b', 'i', 'em', 'strong', 'p', 'br', 'span', 's', 'del', 'strike', 'u',
-      'code', 'pre', 'blockquote', 'ul', 'ol', 'li', 'a', 'label', 'input', 'div'
-    ],
-    ALLOWED_ATTR: [
-      'class', 'style', 'href', 'target', 'rel', 'data-type', 'data-id',
-      'data-label', 'data-checked', 'data-color', 'type', 'checked', 'disabled',
-      'aria-label', 'contenteditable'
-    ],
+    ALLOWED_TAGS: GFM_ALLOWED_TAGS,
+    ALLOWED_ATTR: [...GFM_ALLOWED_ATTR, 'style'],
+    ADD_URI_SAFE_ATTR: ['colspan', 'rowspan', 'align', 'start', 'type', 'checked', 'disabled', 'aria-label', 'contenteditable', 'target', 'rel'],
     // http(s), mailto, and same-origin absolute paths (/docs); rejects //host and /\host
     ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto):|\/(?![/\\]))/i,
     FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'button', 'link'],
@@ -223,7 +235,46 @@ export const sanitizeCommentContent = (input: string): string => {
     RETURN_DOM_FRAGMENT: false,
     RETURN_TRUSTED_TYPE: false,
     [COMMENT_SANITIZE_MARKER]: true,
-  } as CommentSanitizeConfig;
+  } as WorklenzSanitizeConfig;
+
+  return purify.sanitize(input, options);
+};
+
+/**
+ * Санитизирует HTML описания задачи по единому GFM allowlist (без inline style),
+ * синхронизированному с бэкендом.
+ *
+ * @param input - HTML описания задачи
+ * @returns Санитизированный HTML
+ */
+export const sanitizeRichTextDescription = (input: string): string => {
+  if (!input) return '';
+
+  const purify = getPurify();
+  installCommentSanitizeHooks(purify as unknown as PurifyWithHooks);
+
+  const options = {
+    ALLOWED_TAGS: GFM_ALLOWED_TAGS,
+    ALLOWED_ATTR: GFM_ALLOWED_ATTR,
+    ADD_URI_SAFE_ATTR: ['colspan', 'rowspan', 'align', 'start', 'type', 'checked', 'disabled', 'aria-label', 'contenteditable', 'target', 'rel'],
+    ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto):|\/(?![/\\]))/i,
+    FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'button', 'link'],
+    FORBID_ATTR: [
+      'onerror',
+      'onload',
+      'onclick',
+      'onmouseover',
+      'onfocus',
+      'onblur',
+      'src',
+      'style',
+    ],
+    KEEP_CONTENT: true,
+    RETURN_DOM: false,
+    RETURN_DOM_FRAGMENT: false,
+    RETURN_TRUSTED_TYPE: false,
+    [DESCRIPTION_SANITIZE_MARKER]: true,
+  } as WorklenzSanitizeConfig;
 
   return purify.sanitize(input, options);
 };

@@ -125,4 +125,81 @@ describe('RichCommentEditor', () => {
       expect(screen.getByText('@Alex Doe')).toBeInTheDocument();
     });
   });
+
+  it('inserts a GFM table when Table button is clicked', async () => {
+    const onChange = vi.fn();
+    render(
+      <RichCommentEditor
+        value="<p>Intro</p>"
+        onChange={onChange}
+        mentionOptions={sampleMembers}
+        ariaLabel="Task comment"
+      />
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Table' }));
+
+    await waitFor(() => {
+      const lastCall = onChange.mock.calls.at(-1)?.[0];
+      expect(lastCall?.html).toContain('<table');
+      expect(lastCall?.html).toContain('<th>');
+    });
+  });
+
+  it('switches between Visual, Markdown, and Preview modes', async () => {
+    const onChange = vi.fn();
+    render(
+      <RichCommentEditor
+        value="<p>Hello <strong>world</strong></p>"
+        onChange={onChange}
+        mentionOptions={sampleMembers}
+        ariaLabel="Task comment"
+      />
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Markdown' }));
+
+    const textarea = await screen.findByRole('textbox', { name: 'Task comment' });
+    expect((textarea as HTMLTextAreaElement).value).toContain('Hello **world**');
+
+    fireEvent.change(textarea, { target: { value: '## Heading\n\n- [x] Done' } });
+
+    await waitFor(() => {
+      const lastCall = onChange.mock.calls.at(-1)?.[0];
+      expect(lastCall?.html).toContain('<h2>Heading</h2>');
+      expect(lastCall?.html).toContain('data-checked="true"');
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: /Preview/i }));
+    expect(screen.getByText('Heading').tagName).toBe('H2');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Visual' }));
+    expect(await screen.findByRole('button', { name: 'Bold' })).toBeInTheDocument();
+  });
+
+  it('converts pasted plain-text Markdown in Visual mode but leaves plain text untouched', async () => {
+    const onChange = vi.fn();
+    render(
+      <RichCommentEditor
+        value=""
+        onChange={onChange}
+        mentionOptions={sampleMembers}
+        ariaLabel="Task comment"
+      />
+    );
+
+    const textbox = await screen.findByRole('textbox', { name: 'Task comment' });
+
+    fireEvent.paste(textbox, {
+      clipboardData: {
+        getData: (type: string) => (type === 'text/plain' ? '## Pasted\n\n- [ ] Item' : ''),
+      },
+    });
+
+    await waitFor(() => {
+      const lastCall = onChange.mock.calls.at(-1)?.[0];
+      expect(lastCall?.html).toContain('<h2>Pasted</h2>');
+      expect(lastCall?.html).toContain('data-type="taskList"');
+    });
+  });
 });
