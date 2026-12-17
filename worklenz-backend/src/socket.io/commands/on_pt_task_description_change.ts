@@ -2,13 +2,70 @@ import { Server, Socket } from "socket.io";
 import { getLoggedInUserIdFromSocket, log_error } from "../util";
 import db from "../../config/db";
 import { sanitizeRichTextDescription } from "../../shared/utils";
+import { MAX_TASK_DESCRIPTION_LENGTH } from "../../shared/task-input-validation";
 import { logUnauthorizedSocketAccess } from "../authorization";
 import { SocketEvents } from "../events";
 
-const EMPTY_PARAGRAPH_EDGE_REGEX = /(^(?:\s*<p>(?:<br\s*\/?>)?<\/p>)*)|((?:<p>(?:<br\s*\/?>)?<\/p>\s*)*$)/gi;
+function isEmptyParagraphContent(innerLower: string): boolean {
+    if (!innerLower) {
+        return true;
+    }
+    if (!innerLower.startsWith("<br") || !innerLower.endsWith(">")) {
+        return false;
+    }
+    let idx = 3;
+    while (idx < innerLower.length - 1 && /\s/.test(innerLower.charAt(idx))) {
+        idx++;
+    }
+    if (idx < innerLower.length - 1 && innerLower.charAt(idx) === "/") {
+        idx++;
+    }
+    while (idx < innerLower.length - 1 && /\s/.test(innerLower.charAt(idx))) {
+        idx++;
+    }
+    return idx === innerLower.length - 1;
+}
 
-function stripEmptyParagraphEdges(value: string): string {
-    return value.replace(EMPTY_PARAGRAPH_EDGE_REGEX, "").trim();
+export function stripEmptyParagraphEdges(value: string): string {
+    const lower = value.toLowerCase();
+    let start = 0;
+    let end = value.length;
+
+    while (start < end) {
+        while (start < end && /\s/.test(value.charAt(start))) {
+            start++;
+        }
+        if (!lower.startsWith("<p>", start)) {
+            break;
+        }
+        const closeIdx = lower.indexOf("</p>", start + 3);
+        if (closeIdx === -1 || closeIdx + 4 > end) {
+            break;
+        }
+        if (!isEmptyParagraphContent(lower.slice(start + 3, closeIdx))) {
+            break;
+        }
+        start = closeIdx + 4;
+    }
+
+    while (end > start) {
+        while (end > start && /\s/.test(value.charAt(end - 1))) {
+            end--;
+        }
+        if (end - start < 7 || !lower.endsWith("</p>", end)) {
+            break;
+        }
+        const openIdx = lower.lastIndexOf("<p>", end - 4);
+        if (openIdx < start) {
+            break;
+        }
+        if (!isEmptyParagraphContent(lower.slice(openIdx + 3, end - 4))) {
+            break;
+        }
+        end = openIdx;
+    }
+
+    return value.slice(start, end);
 }
 
 export async function on_pt_task_description_change(_io: Server, socket: Socket, data?: string) {
@@ -22,13 +79,25 @@ export async function on_pt_task_description_change(_io: Server, socket: Socket,
             return;
         }
 
-        const rawDescription = typeof body.description === "string"
-            ? stripEmptyParagraphEdges(body.description)
-            : "";
-        const sanitized = rawDescription
-            ? stripEmptyParagraphEdges(sanitizeRichTextDescription(rawDescription))
-            : "";
-        const description = sanitized || null;
+        if (body?.description !== null && typeof body?.description !== "string") {
+            return;
+        }
+
+        let description: string | null = null;
+        if (typeof body.description === "string") {
+            if (Array.from(body.description).length > MAX_TASK_DESCRIPTION_LENGTH) {
+                return;
+            }
+
+            const rawDescription = stripEmptyParagraphEdges(body.description);
+            const sanitized = rawDescription
+                ? stripEmptyParagraphEdges(sanitizeRichTextDescription(rawDescription))
+                : "";
+            if (Array.from(sanitized).length > MAX_TASK_DESCRIPTION_LENGTH) {
+                return;
+            }
+            description = sanitized || null;
+        }
 
         const q = `
             UPDATE cpt_tasks t
