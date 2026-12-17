@@ -236,7 +236,7 @@ li[data-checked="true"] > div {
 .rich-comment-rendered .mention,
 .rich-comment-rendered .mentions {
   display: inline;
-  padding: 1px 3px;
+  padding: 0;
   border-radius: 4px;
   font-weight: 500;
   background-color: var(--rce-mention-bg, rgba(24, 144, 255, 0.12));
@@ -368,10 +368,13 @@ li[data-checked="true"] > div {
 .rich-comment-rendered table {
   border-collapse: collapse;
   width: 100%;
+  max-width: 100%;
   margin: 6px 0;
   font-size: 12.5px;
   overflow-x: auto;
   display: block;
+  word-break: normal;
+  overflow-wrap: normal;
 }
 
 .rich-comment-content th,
@@ -382,7 +385,10 @@ li[data-checked="true"] > div {
   padding: 4px 8px;
   text-align: left;
   vertical-align: top;
-  min-width: 60px;
+  min-width: 96px;
+  word-break: normal;
+  overflow-wrap: normal;
+  white-space: nowrap;
 }
 
 .rich-comment-content th,

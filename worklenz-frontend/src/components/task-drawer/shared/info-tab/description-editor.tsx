@@ -798,7 +798,7 @@ const DescriptionEditor = ({
     setWordCount(extractWordCount(current));
     if (editor) {
       editor.commands.setContent(toEditorHtml(current), { emitUpdate: false });
-      editor.commands.focus('end');
+      editor.commands.focus('start');
     }
   };
 

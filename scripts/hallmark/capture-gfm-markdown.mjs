@@ -364,6 +364,14 @@ async function run() {
         '[data-testid="hallmark-description-edit-section"] .description-editor-toolbar',
         { timeout: 30000 }
       );
+      await page.evaluate(() => {
+        const surface = document.querySelector(
+          '[data-testid="hallmark-description-edit-section"] .description-editor-surface'
+        );
+        if (surface instanceof HTMLElement) {
+          surface.scrollTop = 0;
+        }
+      });
 
       for (const width of HALLMARK_WIDTHS) {
         await page.setViewport({ width, height: 900, deviceScaleFactor: 1 });

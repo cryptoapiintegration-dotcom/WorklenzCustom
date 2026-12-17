@@ -26,7 +26,7 @@
 .description-editor-shell .ProseMirror .mention,
 .description-editor-shell .ProseMirror .mentions {
   display: inline;
-  padding: 0 4px;
+  padding: 0;
   border-radius: 4px;
   font-weight: 500;
   background-color: var(--de-mention-bg);
@@ -497,10 +497,13 @@ ol.ql-nested-list {
 .description-editor-shell .ProseMirror table {
   border-collapse: collapse;
   width: 100%;
+  max-width: 100%;
   margin: 8px 0;
   font-size: 13px;
   overflow-x: auto;
   display: block;
+  word-break: normal;
+  overflow-wrap: normal;
 }
 
 .description-editor-shell .description-content th,
@@ -511,7 +514,10 @@ ol.ql-nested-list {
   padding: 8px;
   text-align: left;
   vertical-align: top;
-  min-width: 72px;
+  min-width: 96px;
+  word-break: normal;
+  overflow-wrap: normal;
+  white-space: nowrap;
 }
 
 .description-editor-shell .description-content th,
