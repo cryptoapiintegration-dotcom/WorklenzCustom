@@ -186,5 +186,10 @@
   "table": "表格",
   "editorMode": "编辑器模式",
   "markdownPlaceholder": "使用 GFM Markdown 编写...",
-  "emptyPreview": "暂无预览内容"
+  "emptyPreview": "暂无预览内容",
+  "heading2": "二级标题",
+  "heading3": "三级标题",
+  "horizontalRule": "分隔线",
+  "clearFormatting": "清除格式",
+  "remove": "移除"
 }

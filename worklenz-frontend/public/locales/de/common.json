@@ -186,5 +186,10 @@
   "table": "Tabelle",
   "editorMode": "Editormodus",
   "markdownPlaceholder": "Mit GFM Markdown schreiben...",
-  "emptyPreview": "Keine Vorschau verfügbar"
+  "emptyPreview": "Keine Vorschau verfügbar",
+  "heading2": "Überschrift 2",
+  "heading3": "Überschrift 3",
+  "horizontalRule": "Trennlinie",
+  "clearFormatting": "Formatierung löschen",
+  "remove": "Entfernen"
 }

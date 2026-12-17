@@ -1,15 +1,38 @@
-import React, { ComponentType, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import DOMPurify from 'dompurify';
+import React, { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  BoldOutlined,
+  ClearOutlined,
+  CodeOutlined,
+  EditOutlined,
+  EyeOutlined,
+  ItalicOutlined,
+  LinkOutlined,
+  MinusOutlined,
+  OrderedListOutlined,
+  CheckSquareOutlined,
+  StrikethroughOutlined,
+  TableOutlined,
+  UnorderedListOutlined,
+} from '@ant-design/icons';
+import { InputRule } from '@tiptap/core';
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
+import type { Editor } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import Link from '@tiptap/extension-link';
+import Mention from '@tiptap/extension-mention';
+import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table';
+import { Placeholder } from '@tiptap/extensions';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useSocket } from '@/socket/socketContext';
 import { SocketEvents } from '@/shared/socket-events';
-import { Button, message } from '@/shared/antd-imports';
+import { Button, Input, Popover, Tooltip, message, theme } from '@/shared/antd-imports';
 import logger from '@/utils/errorLogger';
 import { projectCommentsApiService } from '@/api/projects/comments/project-comments.api.service';
-import { createMentionEnterBinding } from './description-editor-keyboard';
-import { findMentionRanges, normalizeMentionText, removeActiveMentionQuery } from './mention-matching';
-import 'react-quill-new/dist/quill.snow.css';
+import { TaskList, TaskItem } from '@/components/common/rich-comment-editor/extensions/task-list';
+import { htmlToMarkdown, looksLikeMarkdown, markdownToHtml } from '@/utils/markdown';
+import { sanitizeRichTextDescription } from '@/utils/sanitizeInput';
+import { normalizeMentionText } from './mention-matching';
 import './description-editor.css';
 
 interface DescriptionChangeAck {
@@ -18,89 +41,23 @@ interface DescriptionChangeAck {
 }
 
 const SAVE_ACK_TIMEOUT_MS = 10000;
+const COLLAPSE_MAX_HEIGHT = 120;
+const MAX_MENTION_SUGGESTIONS = 8;
+const SAFE_URL_REGEX = /^(?:(?:https?|mailto):|\/(?![/\\]))/i;
 
 interface MentionMember {
   id: string;
   name: string;
 }
 
-interface QuillBounds {
-  left: number;
-  top: number;
-  bottom: number;
-}
-
-interface QuillEditorInstance {
-  root: HTMLDivElement;
-  getText: () => string;
-  getSelection: (focus?: boolean) => { index: number; length: number } | null;
-  getBounds: (index: number, length?: number) => QuillBounds | null;
-  getFormat: (index: number, length?: number) => Record<string, unknown>;
-  format: (name: string, value: unknown, source?: 'api' | 'user' | 'silent') => void;
-  formatText: (
-    index: number,
-    length: number,
-    format: string,
-    value: unknown,
-    source?: 'api' | 'user' | 'silent'
-  ) => void;
-  deleteText: (index: number, length: number, source?: 'api' | 'user' | 'silent') => void;
-  insertText: (
-    index: number,
-    text: string,
-    formats?: Record<string, unknown>,
-    source?: 'api' | 'user' | 'silent'
-  ) => void;
-  setSelection: (
-    index: number,
-    length?: number,
-    source?: 'api' | 'user' | 'silent'
-  ) => void;
-  focus: () => void;
-}
-
-interface QuillEditorHandle {
-  getEditor: () => QuillEditorInstance;
-}
-
-interface MentionQuery {
+interface MentionSuggestionState {
+  items: MentionMember[];
+  command: (attrs: { id: string; label: string }) => void;
+  rect: DOMRect | null;
+  selected: number;
   query: string;
-  start: number;
-  end: number;
-  top: number;
-  left: number;
 }
 
-const registerMentionFormat = (Quill: typeof import('react-quill-new').Quill) => {
-  const InlineBlot = Quill.import('blots/inline') as typeof import('quill/blots/inline').default;
-
-  class MentionBlot extends InlineBlot {
-    static blotName = 'mention';
-    static tagName = 'span';
-    static className = 'mentions';
-
-    static create(value: boolean) {
-      const node = super.create(value) as HTMLElement;
-      if (value) {
-        node.classList.add('mentions');
-      }
-      return node;
-    }
-
-    static formats(node: HTMLElement) {
-      return node.classList.contains('mentions') ? true : undefined;
-    }
-  }
-
-  Quill.register(MentionBlot, true);
-};
-
-const LazyQuillEditor = lazy(() =>
-  import('react-quill-new').then(module => {
-    registerMentionFormat(module.Quill);
-    return { default: module.default as unknown as ComponentType<any> };
-  })
-);
 interface DescriptionEditorProps {
   description: string | null;
   taskId: string;
@@ -109,48 +66,103 @@ interface DescriptionEditorProps {
   isGuest?: boolean;
 }
 
-const COLLAPSE_MAX_HEIGHT = 120;
+const isHtml = (text: string): boolean =>
+  /<\/?(?:p|br|hr|h[1-6]|strong|b|em|i|u|s|del|strike|ul|ol|li|a|blockquote|code|pre|table|thead|tbody|tr|th|td|span|div)\b[^>]*>/i.test(
+    text
+  );
 
-// Quill 2 emits both bullet and ordered lists as <ol>, distinguishing them with
-// li[data-list="bullet|ordered"]. Dropping data-list would render every bullet
-// list as a numbered one, so it has to survive sanitisation.
-//
-// `style` is deliberately absent: the configured toolbar (header, bold/italic/
-// underline/strike, list, link, clean) has no control that emits inline
-// styles — alignment uses ql-align-* classes, already covered by `class` — so
-// allowing it would only open a `style="position:fixed;..."` full-viewport
-// overlay for no benefit. Matches the backend's sanitizeRichTextDescription.
-const SANITIZE_CONFIG = {
-  ALLOWED_ATTR: ['href', 'target', 'rel', 'class', 'data-list'],
+const isEmptyDescription = (html: string): boolean => {
+  if (!html) return true;
+  const trimmed = html.trim();
+  if (!trimmed || trimmed === '<p><br></p>' || trimmed === '<p></p>') return true;
+  if (typeof document === 'undefined') return false;
+  const tpl = document.createElement('template');
+  tpl.innerHTML = trimmed;
+  const hasContentElements = Boolean(tpl.content.querySelector('hr, table, input, pre, blockquote'));
+  return !hasContentElements && (tpl.content.textContent ?? '').trim().length === 0;
 };
 
+/**
+ * Конвертирует устаревшую разметку списков Quill 2 (`<ol><li data-list="bullet|ordered">`)
+ * в стандартные `<ul>` и `<ol>`, чтобы TipTap и Turndown корректно распознавали тип списка.
+ */
+export const normalizeLegacyQuillHtml = (html: string): string => {
+  if (!html || !html.includes('data-list')) return html;
+  if (typeof document === 'undefined') return html;
 
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
 
-const applyMentionFormatting = (editor: QuillEditorInstance, members: MentionMember[]) => {
-  const text = editor.getText();
-  const ranges = findMentionRanges(text, members)
-    .slice()
-    .sort((a, b) => a.start - b.start);
-
-  if (editor.root.querySelector('.mentions')) {
-    let cursor = 0;
-    for (const { start, length } of ranges) {
-      if (start > cursor) {
-        editor.formatText(cursor, start - cursor, 'mention', false, 'silent');
+  const orderedLists = Array.from(tpl.content.querySelectorAll('ol'));
+  for (const ol of orderedLists) {
+    const children = Array.from(ol.children);
+    const hasBulletItem = children.some(
+      child => child.tagName === 'LI' && child.getAttribute('data-list') === 'bullet'
+    );
+    if (!hasBulletItem) {
+      for (const child of children) {
+        if (child.tagName === 'LI') child.removeAttribute('data-list');
       }
-      cursor = Math.max(cursor, start + length);
+      continue;
     }
-    if (text.length > cursor) {
-      editor.formatText(cursor, text.length - cursor, 'mention', false, 'silent');
+
+    const fragment = document.createDocumentFragment();
+    let currentTag: 'ul' | 'ol' | null = null;
+    let currentList: HTMLElement | null = null;
+
+    for (const child of children) {
+      if (child.tagName !== 'LI') {
+        fragment.appendChild(child);
+        currentTag = null;
+        currentList = null;
+        continue;
+      }
+
+      const listType = child.getAttribute('data-list') === 'bullet' ? 'ul' : 'ol';
+      child.removeAttribute('data-list');
+      if (currentTag !== listType || !currentList) {
+        currentTag = listType;
+        currentList = document.createElement(listType);
+        fragment.appendChild(currentList);
+      }
+      currentList.appendChild(child);
     }
+
+    ol.replaceWith(fragment);
   }
 
-  ranges.forEach(({ start, length }) => {
-    if (editor.getFormat(start, length).mention !== true) {
-      editor.formatText(start, length, 'mention', true, 'silent');
-    }
-  });
+  return tpl.innerHTML;
 };
+
+const toEditorHtml = (value: string): string => {
+  if (!value) return '';
+  if (isHtml(value)) return normalizeLegacyQuillHtml(value);
+  return markdownToHtml(value, { target: 'description' });
+};
+
+const MarkdownLink = Link.extend({
+  addInputRules() {
+    const parentRules = this.parent?.() ?? [];
+    return [
+      ...parentRules,
+      new InputRule({
+        find: /\[([^[\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+|\/[^\s)]*)\)$/,
+        handler: ({ state, range, match }) => {
+          const [, label, href] = match;
+          if (!label || !href || !SAFE_URL_REGEX.test(href)) return;
+          const mark = this.type.create({ href });
+          state.tr.replaceWith(range.from, range.to, state.schema.text(label, [mark]));
+        },
+      }),
+    ];
+  },
+});
+
+const QuoteGlyph = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M14.017 21v-7.391c0-5.704 3.731-9.57 8.983-10.609l.995 2.151c-2.432.917-3.995 3.638-3.995 5.849h4v10h-9.983zm-14.017 0v-7.391c0-5.704 3.748-9.57 9-10.609l.996 2.151c-2.433.917-3.996 3.638-3.996 5.849h3.983v10h-9.983z" />
+  </svg>
+);
 
 const DescriptionEditor = ({
   description,
@@ -160,6 +172,8 @@ const DescriptionEditor = ({
   isGuest = false,
 }: DescriptionEditorProps) => {
   const { t } = useTranslation('task-drawer/task-drawer');
+  const { t: tCommon } = useTranslation('common');
+  const { token } = theme.useToken();
   const { socket, connected } = useSocket();
   const themeMode = useAppSelector(state => state.themeReducer.mode);
   const isDarkMode = themeMode === 'dark';
@@ -170,31 +184,42 @@ const DescriptionEditor = ({
   const [wordCount, setWordCount] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [editorMode, setEditorMode] = useState<'visual' | 'markdown'>('visual');
+  const [markdownText, setMarkdownText] = useState('');
+  const [isMarkdownPreview, setIsMarkdownPreview] = useState(false);
+
   const wrapperRef = useRef<HTMLDivElement>(null);
-  const quillRef = useRef<QuillEditorHandle | null>(null);
   const previewContentRef = useRef<HTMLDivElement>(null);
   const [isExpanded, setIsExpanded] = useState(false);
   const [isLongContent, setIsLongContent] = useState(false);
+
   const [mentionMembers, setMentionMembers] = useState<MentionMember[]>([]);
   const [isLoadingMentionMembers, setIsLoadingMentionMembers] = useState(false);
   const [mentionMembersLoadFailed, setMentionMembersLoadFailed] = useState(false);
-  const [mentionMembersLoadedForProjectId, setMentionMembersLoadedForProjectId] = useState<
-    string | null
-  >(null);
-  const [mentionQuery, setMentionQuery] = useState<MentionQuery | null>(null);
-  const [selectedMentionIndex, setSelectedMentionIndex] = useState(0);
+  const [mentionSuggestion, setMentionSuggestion] = useState<MentionSuggestionState | null>(null);
+
   const mentionMembersCacheRef = useRef<{ projectId: string; members: MentionMember[] } | null>(null);
-  const mentionQueryRef = useRef(mentionQuery);
-  const filteredMentionMembersRef = useRef<MentionMember[]>([]);
-  const selectedMentionIndexRef = useRef(selectedMentionIndex);
-  const insertMentionRef = useRef<(member: MentionMember) => void>(() => undefined);
-  const pendingCaretRafRef = useRef<number | null>(null);
-  mentionQueryRef.current = mentionQuery;
-  selectedMentionIndexRef.current = selectedMentionIndex;
+  const mentionMembersRef = useRef<MentionMember[]>([]);
+  const mentionSuggestionRef = useRef<MentionSuggestionState | null>(null);
+  const editorRef = useRef<Editor | null>(null);
+  const isEditorOpenRef = useRef(isEditorOpen);
+  const contentRef = useRef(content);
+  const baselineRef = useRef(description || '');
+  const socketRef = useRef(socket);
+
+  mentionMembersRef.current = mentionMembers;
+  isEditorOpenRef.current = isEditorOpen;
+  contentRef.current = content;
+  socketRef.current = socket;
+
+  const updateMentionSuggestion = useCallback((next: MentionSuggestionState | null) => {
+    mentionSuggestionRef.current = next;
+    setMentionSuggestion(next);
+  }, []);
 
   useEffect(() => {
     if (!isEditorOpen || !projectId) {
-      setMentionQuery(null);
+      updateMentionSuggestion(null);
       return;
     }
 
@@ -202,7 +227,6 @@ const DescriptionEditor = ({
     if (cachedMembers?.projectId === projectId) {
       setMentionMembers(cachedMembers.members);
       setMentionMembersLoadFailed(false);
-      setMentionMembersLoadedForProjectId(projectId);
       setIsLoadingMentionMembers(false);
       return;
     }
@@ -210,7 +234,6 @@ const DescriptionEditor = ({
     let isCancelled = false;
     setMentionMembers([]);
     setMentionMembersLoadFailed(false);
-    setMentionMembersLoadedForProjectId(null);
     setIsLoadingMentionMembers(true);
 
     projectCommentsApiService
@@ -223,15 +246,11 @@ const DescriptionEditor = ({
         const members: MentionMember[] = [];
         (response.body || []).forEach(member => {
           if (member.id && member.name) {
-            members.push({
-              id: member.id,
-              name: member.name,
-            });
+            members.push({ id: member.id, name: member.name });
           }
         });
         mentionMembersCacheRef.current = { projectId, members };
         setMentionMembers(members);
-        setMentionMembersLoadedForProjectId(projectId);
       })
       .catch(error => {
         if (isCancelled) return;
@@ -245,54 +264,206 @@ const DescriptionEditor = ({
     return () => {
       isCancelled = true;
     };
-  }, [isEditorOpen, projectId]);
+  }, [isEditorOpen, projectId, updateMentionSuggestion]);
 
-  const canFormatMentions = Boolean(
-    projectId && mentionMembersLoadedForProjectId === projectId
+  const extractWordCount = useCallback((html: string) => {
+    if (!html) return 0;
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(html, 'text/html');
+    const text = doc.body.textContent?.trim() || '';
+    return text ? text.split(/\s+/).length : 0;
+  }, []);
+
+  const extensions = useMemo(
+    () => [
+      StarterKit.configure({
+        heading: { levels: [1, 2, 3, 4, 5, 6] },
+        link: false,
+        codeBlock: { HTMLAttributes: { class: 'rich-code-block' } },
+        blockquote: { HTMLAttributes: { class: 'rich-blockquote' } },
+        horizontalRule: {},
+      }),
+      Table.configure({
+        resizable: false,
+        HTMLAttributes: { class: 'rich-table' },
+      }),
+      TableRow,
+      TableHeader,
+      TableCell,
+      MarkdownLink.configure({
+        openOnClick: false,
+        autolink: true,
+        HTMLAttributes: {
+          rel: 'noopener noreferrer nofollow',
+          target: '_blank',
+          class: 'description-link',
+        },
+        validate: href => SAFE_URL_REGEX.test(href),
+      }),
+      TaskList,
+      TaskItem,
+      Placeholder.configure({
+        placeholder: t('taskInfoTab.description.placeholder', {
+          defaultValue: 'Add a more detailed description...',
+        }),
+      }),
+      Mention.extend({
+        parseHTML() {
+          return [
+            { tag: 'span[data-type="mention"]' },
+            {
+              tag: 'span.mentions',
+              getAttrs: node => {
+                const el = node as HTMLElement;
+                const text = (el.textContent || '').replace(/^@/, '').trim();
+                const matched = mentionMembersRef.current.find(
+                  m => m.name.toLowerCase() === text.toLowerCase()
+                );
+                return {
+                  id: matched?.id || el.getAttribute('data-id') || text,
+                  label: matched?.name || el.getAttribute('data-label') || text,
+                };
+              },
+            },
+            {
+              tag: 'span.mention',
+              getAttrs: node => {
+                const el = node as HTMLElement;
+                const text = (el.textContent || '').replace(/^@/, '').trim();
+                const matched = mentionMembersRef.current.find(
+                  m => m.name.toLowerCase() === text.toLowerCase()
+                );
+                return {
+                  id: matched?.id || el.getAttribute('data-id') || text,
+                  label: matched?.name || el.getAttribute('data-label') || text,
+                };
+              },
+            },
+          ];
+        },
+      }).configure({
+        HTMLAttributes: { class: 'mention' },
+        suggestion: {
+          char: '@',
+          items: ({ query }: { query: string }) => {
+            const normalizedQuery = normalizeMentionText(query.trim());
+            return mentionMembersRef.current
+              .filter(member => normalizeMentionText(member.name.trim()).includes(normalizedQuery))
+              .slice(0, MAX_MENTION_SUGGESTIONS);
+          },
+          render: () => ({
+            onStart: props => {
+              updateMentionSuggestion({
+                items: props.items as MentionMember[],
+                command: props.command,
+                rect: props.clientRect?.() ?? null,
+                selected: 0,
+                query: props.query,
+              });
+            },
+            onUpdate: props => {
+              const items = props.items as MentionMember[];
+              updateMentionSuggestion({
+                items,
+                command: props.command,
+                rect: props.clientRect?.() ?? null,
+                selected: Math.min(
+                  mentionSuggestionRef.current?.selected ?? 0,
+                  Math.max(items.length - 1, 0)
+                ),
+                query: props.query,
+              });
+            },
+            onKeyDown: ({ event }) => {
+              const current = mentionSuggestionRef.current;
+              if (!current) return false;
+              if (event.key === 'Escape') {
+                updateMentionSuggestion(null);
+                return true;
+              }
+              if (event.isComposing || event.keyCode === 229) return false;
+              if (current.items.length === 0) return false;
+              const count = current.items.length;
+              if (event.key === 'ArrowDown') {
+                updateMentionSuggestion({ ...current, selected: (current.selected + 1) % count });
+                return true;
+              }
+              if (event.key === 'ArrowUp') {
+                updateMentionSuggestion({
+                  ...current,
+                  selected: (current.selected - 1 + count) % count,
+                });
+                return true;
+              }
+              if (event.key === 'Enter' || event.key === 'Tab') {
+                const chosen = current.items[current.selected];
+                if (chosen) {
+                  current.command({ id: chosen.id, label: chosen.name });
+                  return true;
+                }
+              }
+              return false;
+            },
+            onExit: () => updateMentionSuggestion(null),
+          }),
+        },
+      }),
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
   );
 
-  useEffect(() => {
-    if (!isEditorOpen || !canFormatMentions) return;
-    const frame = requestAnimationFrame(() => {
-      const editor = quillRef.current?.getEditor();
-      if (editor) applyMentionFormatting(editor, mentionMembers);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [canFormatMentions, isEditorOpen, mentionMembers]);
+  const editor = useEditor({
+    extensions,
+    content: toEditorHtml(content),
+    editable: !isGuest,
+    editorProps: {
+      attributes: {
+        role: 'textbox',
+        'aria-multiline': 'true',
+        'aria-label': t('taskInfoTab.description.title', { defaultValue: 'Description' }),
+      },
+      handlePaste: (_view, event) => {
+        const currentEditor = editorRef.current;
+        if (!currentEditor || !currentEditor.isEditable) return false;
+        if (currentEditor.isActive('codeBlock') || currentEditor.isActive('code')) {
+          return false;
+        }
+        const clipboard = event.clipboardData;
+        if (!clipboard) return false;
+        const html = clipboard.getData('text/html');
+        const plain = clipboard.getData('text/plain');
+        if (html && isHtml(html)) {
+          return false;
+        }
+        if (!plain || !looksLikeMarkdown(plain)) return false;
 
-  // Mirrors of state used inside effect cleanups / callbacks that must see
-  // the latest value without re-subscribing (avoids stale closures).
-  const isEditorOpenRef = useRef(isEditorOpen);
-  useEffect(() => {
-    isEditorOpenRef.current = isEditorOpen;
-  }, [isEditorOpen]);
+        const convertedHtml = markdownToHtml(plain, {
+          target: 'description',
+          mentionOptions: mentionMembersRef.current,
+        });
+        if (!convertedHtml) return false;
 
-  const contentRef = useRef(content);
-  useEffect(() => {
-    contentRef.current = content;
-  }, [content]);
+        event.preventDefault();
+        currentEditor.chain().focus().insertContent(convertedHtml).run();
+        return true;
+      },
+    },
+    onUpdate: ({ editor: current }) => {
+      const html = current.isEmpty ? '' : current.getHTML();
+      const sanitized = sanitizeRichTextDescription(html);
+      setContent(sanitized);
+      setWordCount(extractWordCount(sanitized));
+    },
+  });
 
-  // Last known-persisted value for the task currently loaded into the editor.
-  // Only this — never the live `description` prop — decides whether there
-  // are unsaved edits, since the prop can change for reasons unrelated to
-  // this editor's draft (e.g. a collaborator's own edit arriving over the
-  // socket while this user is still typing).
-  const baselineRef = useRef(description || '');
+  editorRef.current = editor;
 
-  const socketRef = useRef(socket);
-  useEffect(() => {
-    socketRef.current = socket;
-  }, [socket]);
-
-  // Best-effort save used when we can no longer keep the editor open to wait
-  // for an ack: the task/parentTaskId being switched away from, or unmount.
-  // Fire-and-forget by necessity, but still reports failures instead of
-  // silently dropping the edit like the previous implementation did.
   const flushPendingSave = useCallback(
     (flushTaskId: string, flushParentTaskId: string | null, html: string) => {
       const activeSocket = socketRef.current;
       if (!flushTaskId || !activeSocket) return;
-      const sanitizedContent = DOMPurify.sanitize(html || '', SANITIZE_CONFIG);
+      const sanitizedContent = sanitizeRichTextDescription(html || '');
       activeSocket.emit(
         SocketEvents.TASK_DESCRIPTION_CHANGE.toString(),
         JSON.stringify({
@@ -313,11 +484,6 @@ const DescriptionEditor = ({
     []
   );
 
-  // Flush unsaved edits before switching away from this task (task changed
-  // while the editor was open) or on unmount. Runs as the cleanup of an
-  // effect scoped to [taskId, parentTaskId] so the closure captures the
-  // *previous* task's identifiers — exactly the ones the pending edit
-  // belongs to.
   useEffect(() => {
     return () => {
       if (isEditorOpenRef.current && contentRef.current !== baselineRef.current) {
@@ -331,45 +497,21 @@ const DescriptionEditor = ({
     const taskChanged = prevTaskIdRef.current !== taskId;
     prevTaskIdRef.current = taskId;
 
-    // While the editor is open on the *same* task, don't let an incoming
-    // `description` prop update (e.g. a real-time update echoed back from
-    // this same save, or another collaborator's change) clobber in-progress
-    // local edits. Switching tasks always resets, since the old task's
-    // unsaved edits were just flushed above.
     if (isEditorOpenRef.current && !taskChanged) return;
 
-    setContent(description || '');
-    baselineRef.current = description || '';
+    const nextDesc = description || '';
+    setContent(nextDesc);
+    baselineRef.current = nextDesc;
     setIsExpanded(false);
     setIsLongContent(false);
     setSaveError(null);
-    if (taskChanged) setIsEditorOpen(false);
+    if (taskChanged) {
+      setIsEditorOpen(false);
+      setEditorMode('visual');
+      setIsMarkdownPreview(false);
+      setMarkdownText('');
+    }
   }, [description, taskId]);
-
-  const modules = useMemo(
-    () => ({
-      toolbar: [
-        [{ header: [2, 3, false] }],
-        ['bold', 'italic', 'underline', 'strike'],
-        [{ list: 'ordered' }, { list: 'bullet' }],
-        ['link'],
-        ['clean'],
-      ],
-      clipboard: {
-        matchVisual: false,
-      },
-      keyboard: {
-        bindings: {
-          mentionEnter: createMentionEnterBinding(
-            () => Boolean(mentionQueryRef.current),
-            () => filteredMentionMembersRef.current[selectedMentionIndexRef.current],
-            member => insertMentionRef.current(member)
-          ),
-        },
-      },
-    }),
-    []
-  );
 
   useEffect(() => {
     if (!content || isEditorOpen) return;
@@ -381,33 +523,10 @@ const DescriptionEditor = ({
     return () => cancelAnimationFrame(raf);
   }, [content, isEditorOpen]);
 
-  // 'bullet' is not a registered format in Quill 2 — 'list' covers both the
-  // ordered and bulleted variants. Leaving it in makes Quill log an error for
-  // an unknown format on init.
-  const formats = useMemo(
-    () => ['header', 'bold', 'italic', 'underline', 'strike', 'list', 'link', 'mention'],
-    []
-  );
-
-  const extractWordCount = useCallback((html: string) => {
-    if (!html) return 0;
-
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(html, 'text/html');
-    const text = doc.body.textContent?.trim() || '';
-
-    return text ? text.split(/\s+/).length : 0;
-  }, []);
-
-  // Classifies a list element as ordered or bulleted. Quill 1 used <ul>/<ol>;
-  // Quill 2 emits <ol> for both and marks the items with data-list, so the tag
-  // alone is no longer enough. Descriptions saved before the Quill 2 upgrade
-  // still use the old markup, so both shapes have to be understood here.
   const isOrderedList = useCallback((el: Element) => {
     if (el.tagName.toLowerCase() === 'ul') return false;
     const firstItem = el.querySelector('li');
     const listType = firstItem?.getAttribute('data-list');
-    // Legacy <ol> from Quill 1 carries no data-list and is always ordered.
     return listType ? listType === 'ordered' : true;
   }, []);
 
@@ -418,22 +537,17 @@ const DescriptionEditor = ({
       const doc = parser.parseFromString(html, 'text/html');
       const children = Array.from(doc.body.children);
 
-      let olCounter = 0; // track consecutive ol group
-
+      let olCounter = 0;
       children.forEach((el, index) => {
         const tag = el.tagName.toLowerCase();
-
         if (tag !== 'ol' && tag !== 'ul') {
-          // any non-list element resets the counter
           olCounter = 0;
           return;
         }
-
         if (isOrderedList(el)) {
           olCounter++;
           (el as HTMLElement).setAttribute('start', String(olCounter));
         } else {
-          // Bulleted list: never numbered, and never breaks an ordered run.
           const prev = children[index - 1];
           if (prev && prev.tagName.toLowerCase() === 'ol' && isOrderedList(prev)) {
             el.classList.add('ql-nested-list');
@@ -446,16 +560,55 @@ const DescriptionEditor = ({
     [isOrderedList]
   );
 
-
   const processMentions = useCallback((html: string) => {
-    if (!html || html.includes('class="mentions"')) return html;
+    if (!html || html.includes('class="mentions"') || html.includes('class="mention"')) return html;
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(html, 'text/html');
+    const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+    const targets: Text[] = [];
+    let current = walker.nextNode();
+    while (current) {
+      if (
+        !current.parentElement?.closest('code, pre, a, span.mention, span.mentions, [data-type="mention"]') &&
+        current.nodeValue?.includes('@')
+      ) {
+        targets.push(current as Text);
+      }
+      current = walker.nextNode();
+    }
+
     const mentionRegex = /(^|[^\w.+-])@([\w-]+)/g;
-    return html.replace(mentionRegex, '$1<span class="mentions">@$2</span>');
+    for (const textNode of targets) {
+      const text = textNode.nodeValue || '';
+      mentionRegex.lastIndex = 0;
+      if (!mentionRegex.test(text)) continue;
+
+      mentionRegex.lastIndex = 0;
+      const frag = doc.createDocumentFragment();
+      let lastIndex = 0;
+      let match: RegExpExecArray | null;
+      while ((match = mentionRegex.exec(text)) !== null) {
+        const prefix = match[1];
+        const name = match[2];
+        const start = match.index + prefix.length;
+        if (start > lastIndex) {
+          frag.appendChild(doc.createTextNode(text.slice(lastIndex, start)));
+        }
+        const span = doc.createElement('span');
+        span.className = 'mentions';
+        span.textContent = `@${name}`;
+        frag.appendChild(span);
+        lastIndex = match.index + match[0].length;
+      }
+      if (lastIndex < text.length) {
+        frag.appendChild(doc.createTextNode(text.slice(lastIndex)));
+      }
+      textNode.parentNode?.replaceChild(frag, textNode);
+    }
+
+    return doc.body.innerHTML;
   }, []);
 
-  // Wrap bare http(s) URLs that appear as plain text in anchors so they render
-  // as clickable links. Walks text nodes only, so existing <a> tags and mention
-  // spans are left untouched. Display-only — does not change what is stored.
   const autoLinkUrls = useCallback((html: string) => {
     if (!html || !/https?:\/\//i.test(html)) return html;
     const parser = new DOMParser();
@@ -464,7 +617,9 @@ const DescriptionEditor = ({
     const targets: Text[] = [];
     let current: Node | null;
     while ((current = walker.nextNode())) {
-      if (current.parentElement?.closest('a')) continue; // already a link
+      if (current.parentElement?.closest('a, code, pre, span.mention, span.mentions, [data-type="mention"]')) {
+        continue;
+      }
       if (/https?:\/\//i.test(current.nodeValue || '')) targets.push(current as Text);
     }
     targets.forEach(textNode => {
@@ -481,7 +636,7 @@ const DescriptionEditor = ({
         const a = doc.createElement('a');
         a.setAttribute('href', url);
         a.setAttribute('target', '_blank');
-        a.setAttribute('rel', 'noopener noreferrer');
+        a.setAttribute('rel', 'noopener noreferrer nofollow');
         a.textContent = url;
         frag.appendChild(a);
         lastIndex = match.index + url.length;
@@ -496,11 +651,8 @@ const DescriptionEditor = ({
 
   const isDirty = content !== baselineRef.current;
 
-  // Sends whatever is currently in the draft. Always reads contentRef at
-  // call time rather than closing over a value, so a save queued behind
-  // another one picks up the latest edits instead of re-sending stale text.
   const runSingleSave = useCallback((): Promise<boolean> => {
-    const sanitizedContent = DOMPurify.sanitize(contentRef.current || '', SANITIZE_CONFIG);
+    const sanitizedContent = sanitizeRichTextDescription(contentRef.current || '');
     if (sanitizedContent === baselineRef.current) return Promise.resolve(true);
 
     if (!taskId || !socket || !connected) {
@@ -556,10 +708,6 @@ const DescriptionEditor = ({
     });
   }, [taskId, parentTaskId, socket, connected, t]);
 
-  // Serializes saves so two overlapping triggers (e.g. Save click followed
-  // by click-outside before the first ack lands) never emit concurrently —
-  // the second is queued behind the first and re-reads the draft when its
-  // turn comes, so it always sends the latest content rather than racing it.
   const saveQueueRef = useRef<Promise<boolean>>(Promise.resolve(true));
   const pendingSaveCountRef = useRef(0);
 
@@ -578,12 +726,12 @@ const DescriptionEditor = ({
     return run;
   }, [runSingleSave]);
 
-  // Only close once the draft that resolved is still the latest one — if
-  // more edits landed while this particular save was queued/in flight, a
-  // later queued save is already carrying them and will close when *it*
-  // catches up, so closing here would strand those newer edits mid-editor.
   const closeIfCaughtUp = useCallback((ok: boolean) => {
-    if (ok && contentRef.current === baselineRef.current) setIsEditorOpen(false);
+    if (ok && contentRef.current === baselineRef.current) {
+      setIsEditorOpen(false);
+      setEditorMode('visual');
+      setIsMarkdownPreview(false);
+    }
   }, []);
 
   const handleSaveClick = useCallback(() => {
@@ -591,27 +739,35 @@ const DescriptionEditor = ({
   }, [persist, closeIfCaughtUp]);
 
   const handleDiscardClick = useCallback(() => {
-    setContent(baselineRef.current);
+    const baseline = baselineRef.current;
+    setContent(baseline);
+    editor?.commands.setContent(toEditorHtml(baseline), { emitUpdate: false });
     setSaveError(null);
     setIsEditorOpen(false);
-  }, []);
+    setEditorMode('visual');
+    setIsMarkdownPreview(false);
+    setMarkdownText('');
+  }, [editor]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (!isEditorOpen || !wrapperRef.current) return;
+      const target = event.target as HTMLElement | null;
       const eventPath = event.composedPath();
       if (
         eventPath.includes(wrapperRef.current) ||
-        wrapperRef.current.contains(event.target as Node)
+        (target && wrapperRef.current.contains(target)) ||
+        target?.closest('.description-mention-suggestions') ||
+        target?.closest('.ant-popover')
       ) {
         return;
       }
       if (contentRef.current === baselineRef.current) {
         setIsEditorOpen(false);
+        setEditorMode('visual');
+        setIsMarkdownPreview(false);
         return;
       }
-      // Keep the editor open until the save is confirmed — closing early on
-      // a failed/dropped save is exactly what used to lose edits silently.
       void persist().then(closeIfCaughtUp);
     };
 
@@ -619,13 +775,11 @@ const DescriptionEditor = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isEditorOpen, persist, closeIfCaughtUp]);
 
-  // Escape discards the in-progress edit, mirroring the explicit Discard
-  // button rather than silently saving.
   useEffect(() => {
     if (!isEditorOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        if (mentionQueryRef.current) return;
+        if (mentionSuggestionRef.current) return;
         event.stopPropagation();
         handleDiscardClick();
       }
@@ -634,213 +788,167 @@ const DescriptionEditor = ({
     return () => document.removeEventListener('keydown', handleKeyDown, true);
   }, [isEditorOpen, handleDiscardClick]);
 
-  const filteredMentionMembers = useMemo(() => {
-    if (!mentionQuery) return [];
-
-    const query = normalizeMentionText(mentionQuery.query.trim());
-
-    return mentionMembers
-      .filter(member => {
-        const normalizedName = normalizeMentionText(member.name.trim());
-        return normalizedName.includes(query);
-      })
-      .slice(0, 8);
-  }, [mentionMembers, mentionQuery]);
-  filteredMentionMembersRef.current = filteredMentionMembers;
-  const shouldShowMentionSuggestions =
-    mentionQuery &&
-    (isLoadingMentionMembers ||
-      mentionMembersLoadFailed ||
-      filteredMentionMembers.length > 0 ||
-      !/\s/.test(mentionQuery.query));
-
-  const updateMentionQuery = useCallback((editor: QuillEditorInstance | null) => {
-    if (!editor) {
-      setMentionQuery(null);
-      return;
-    }
-
-    const selection = editor.getSelection();
-    if (!selection || selection.length > 0) {
-      setMentionQuery(null);
-      return;
-    }
-
-    const beforeCursor = editor.getText().slice(0, selection.index);
-    const match = /(^|[\s([{,:;.!?])@([^\n@]*)$/u.exec(beforeCursor);
-    if (!match) {
-      setMentionQuery(null);
-      return;
-    }
-
-    const start = match.index + match[1].length;
-    const bounds = editor.getBounds(selection.index);
-    const editorRect = editor.root.getBoundingClientRect();
-    const left = Math.max(8, editorRect.left + (bounds?.left || 0));
-    const caretTop = editorRect.top + (bounds?.bottom || 0);
-    const top =
-      typeof window !== 'undefined' && caretTop + 220 > window.innerHeight
-        ? Math.max(8, editorRect.top + (bounds?.top || 0) - 210)
-        : caretTop;
-
-    setSelectedMentionIndex(0);
-    setMentionQuery({
-      query: match[2],
-      start,
-      end: selection.index,
-      top,
-      left:
-        typeof window !== 'undefined'
-          ? Math.min(left, Math.max(8, window.innerWidth - 288))
-          : left,
-    });
-  }, []);
-
-  const insertMention = useCallback(
-    (member: MentionMember) => {
-      if (!mentionQuery || !quillRef.current) return;
-      const editor = quillRef.current.getEditor();
-      const mention = `@${member.name}`;
-      const start = mentionQuery.start;
-      const queryLength = mentionQuery.end - start;
-
-      editor.focus();
-
-      // Remove the typed @query
-      editor.deleteText(start, queryLength, 'user');
-
-      // Insert the mention
-      editor.insertText(start, mention, { mention: true }, 'user');
-
-      // Insert a normal space (without mention format)
-      const mentionEnd = start + mention.length;
-      editor.insertText(mentionEnd, ' ', {}, 'user');
-
-      //  Move caret after the space
-      const caretPos = mentionEnd + 1;
-      editor.setSelection(caretPos, 0, 'user');
-
-      //Force turn OFF the mention format at the caret
-      editor.format('mention', false, 'user');
-
-      if (pendingCaretRafRef.current !== null) {
-        cancelAnimationFrame(pendingCaretRafRef.current);
-      }
-      pendingCaretRafRef.current = requestAnimationFrame(() => {
-        pendingCaretRafRef.current = null;
-        if (typeof document !== 'undefined' && !editor.root.contains(document.activeElement)) {
-          return;
-        }
-        const currentSelection = editor.getSelection();
-        if (
-          currentSelection &&
-          currentSelection.index === caretPos &&
-          currentSelection.length === 0
-        ) {
-          editor.setSelection(caretPos, 0, 'silent');
-          editor.format('mention', false, 'silent');
-        }
-      });
-
-      setMentionQuery(null);
-    },
-    [mentionQuery]
-  );
-  insertMentionRef.current = insertMention;
-
-  const handleEditorKeyDown: React.KeyboardEventHandler<HTMLDivElement> = event => {
-    if (!mentionQuery) return;
-
-    if (event.key === 'ArrowDown' && filteredMentionMembers.length > 0) {
-      event.preventDefault();
-      setSelectedMentionIndex(index => (index + 1) % filteredMentionMembers.length);
-    } else if (event.key === 'ArrowUp' && filteredMentionMembers.length > 0) {
-      event.preventDefault();
-      setSelectedMentionIndex(
-        index => (index - 1 + filteredMentionMembers.length) % filteredMentionMembers.length
-      );
-    } else if (event.key === 'Escape') {
-      event.preventDefault();
-      setMentionQuery(null);
-    }
-  };
-
-  const handleEditorChange = (nextHtml: string) => {
-    if (pendingCaretRafRef.current !== null) {
-      cancelAnimationFrame(pendingCaretRafRef.current);
-      pendingCaretRafRef.current = null;
-    }
-    const editor = quillRef.current?.getEditor();
-    if (editor && canFormatMentions) applyMentionFormatting(editor, mentionMembers);
-    // Prefer live HTML after silent mention formatting so mention spans are
-    // included in the draft we persist. Safe because the editor is uncontrolled
-    // while open — this string is never pushed back through Quill's `value` prop.
-    const currentHtml = editor?.root.innerHTML || nextHtml;
-    const sanitizedContent = DOMPurify.sanitize(currentHtml, SANITIZE_CONFIG);
-    setContent(sanitizedContent);
-    setWordCount(extractWordCount(sanitizedContent));
-    updateMentionQuery(editor || null);
-  };
-
-  const handleEditorSelectionChange = () => {
-    const editor = quillRef.current?.getEditor();
-    if (editor) {
-      if (canFormatMentions) applyMentionFormatting(editor, mentionMembers);
-      const selection = editor.getSelection();
-      if (selection && selection.length === 0 && selection.index > 0) {
-        const prevChar = editor.getText().slice(selection.index - 1, selection.index);
-        if (/\s/.test(prevChar) && editor.getFormat(selection.index).mention) {
-          editor.format('mention', false, 'silent');
-        }
-      }
-    }
-    updateMentionQuery(editor || null);
-  };
-
   const handleOpenEditor = () => {
-    if (isGuest) return; // Prevent guests from editing description
+    if (isGuest) return;
+    const current = content || '';
     setIsEditorOpen(true);
+    setEditorMode('visual');
+    setIsMarkdownPreview(false);
     setSaveError(null);
-    setWordCount(extractWordCount(content || ''));
+    setWordCount(extractWordCount(current));
+    if (editor) {
+      editor.commands.setContent(toEditorHtml(current), { emitUpdate: false });
+      editor.commands.focus('end');
+    }
   };
+
+  const handleModeSwitch = (nextMode: 'visual' | 'markdown') => {
+    if (!editor || nextMode === editorMode) return;
+    if (nextMode === 'markdown') {
+      const currentHtml = editor.isEmpty ? '' : editor.getHTML();
+      setMarkdownText(htmlToMarkdown(normalizeLegacyQuillHtml(currentHtml)));
+      setIsMarkdownPreview(false);
+      setEditorMode('markdown');
+      return;
+    }
+
+    const nextHtml = markdownToHtml(markdownText, {
+      target: 'description',
+      mentionOptions: mentionMembersRef.current,
+    });
+    editor.commands.setContent(nextHtml, { emitUpdate: false });
+    setContent(nextHtml);
+    setWordCount(extractWordCount(nextHtml));
+    setIsMarkdownPreview(false);
+    setEditorMode('visual');
+  };
+
+  const handleMarkdownChange = (nextMd: string) => {
+    setMarkdownText(nextMd);
+    const nextHtml = markdownToHtml(nextMd, {
+      target: 'description',
+      mentionOptions: mentionMembersRef.current,
+    });
+    setContent(nextHtml);
+    setWordCount(extractWordCount(nextHtml));
+  };
+
+  const markdownPreviewHtml = useMemo(() => {
+    if (editorMode !== 'markdown' || !isMarkdownPreview) return '';
+    return markdownToHtml(markdownText, {
+      target: 'description',
+      mentionOptions: mentionMembersRef.current,
+    });
+  }, [editorMode, isMarkdownPreview, markdownText]);
 
   const handleToggleExpand = (event: React.MouseEvent) => {
     event.stopPropagation();
     setIsExpanded(prev => !prev);
   };
 
+  const cssVars = {
+    '--de-bg': token.colorBgContainer,
+    '--de-toolbar-bg': token.colorFillQuaternary,
+    '--de-text': token.colorText,
+    '--de-text-secondary': token.colorTextSecondary,
+    '--de-text-tertiary': token.colorTextTertiary,
+    '--de-border': token.colorBorder,
+    '--de-border-secondary': token.colorBorderSecondary,
+    '--de-focus-border': token.colorPrimary,
+    '--de-focus-ring': token.controlOutline,
+    '--de-primary': token.colorPrimary,
+    '--de-placeholder': token.colorTextPlaceholder,
+    '--de-hover-bg': token.colorFillTertiary,
+    '--de-active-bg': token.colorPrimaryBg,
+    '--de-code-bg': token.colorFillTertiary,
+    '--de-code-text': token.colorErrorText,
+    '--de-pre-bg': token.colorFillAlter,
+    '--de-pre-text': token.colorText,
+    '--de-menu-bg': token.colorBgElevated,
+    '--de-menu-border': token.colorBorderSecondary,
+    '--de-menu-hover-bg': token.colorFillTertiary,
+    '--de-mention-bg': token.colorPrimaryBg,
+    '--de-mention-color': token.colorPrimary,
+    '--de-table-header-bg': token.colorFillQuaternary,
+    '--de-error': token.colorError,
+  } as CSSProperties;
+
+  const shouldShowMentionMenu =
+    mentionSuggestion &&
+    (isLoadingMentionMembers ||
+      mentionMembersLoadFailed ||
+      mentionSuggestion.items.length > 0 ||
+      !/\s/.test(mentionSuggestion.query));
+
+  const mentionMenuPosition = useMemo(() => {
+    if (!mentionSuggestion?.rect) return { top: 48, left: 16 };
+    const rect = mentionSuggestion.rect;
+    const winHeight = typeof window !== 'undefined' ? window.innerHeight : 900;
+    const winWidth = typeof window !== 'undefined' ? window.innerWidth : 1280;
+    const left = Math.max(8, Math.min(rect.left, Math.max(8, winWidth - 288)));
+    const top =
+      rect.bottom + 220 > winHeight ? Math.max(8, rect.top - 210) : rect.bottom + 4;
+    return { top, left };
+  }, [mentionSuggestion]);
+
+  const sanitizedPreviewHtml = useMemo(() => {
+    if (!content) return '';
+    return sanitizeRichTextDescription(
+      processHTML(autoLinkUrls(processMentions(content)))
+    );
+  }, [content, processHTML, autoLinkUrls, processMentions]);
+
   const shellClass = `description-editor-shell ${isDarkMode ? 'is-dark' : 'is-light'}`;
 
   return (
-    <div ref={wrapperRef} className={shellClass}>
+    <div ref={wrapperRef} className={shellClass} style={cssVars}>
       {isEditorOpen ? (
         <div className="description-editor-active">
-          <Suspense
-            fallback={
-              <div className="description-editor-loading">
-                {t('description.loadingEditor', { defaultValue: 'Loading editor...' })}
+          <div className="description-editor-box">
+            {editor && (
+              <DescriptionToolbar
+                editor={editor}
+                disabled={isSaving}
+                editorMode={editorMode}
+                isMarkdownPreview={isMarkdownPreview}
+                onModeChange={handleModeSwitch}
+                onTogglePreview={() => setIsMarkdownPreview(prev => !prev)}
+              />
+            )}
+            {editorMode === 'visual' ? (
+              <div className="description-editor-surface">
+                <EditorContent editor={editor} />
               </div>
-            }
-          >
-            <LazyQuillEditor
-              ref={quillRef}
-              theme="snow"
-              // Uncontrolled while open: feeding sanitized/innerHTML back through
-              // `value` made react-quill-new call setEditorContents on every
-              // keystroke (it tracks getSemanticHTML() internally), which drops
-              // typed spaces. defaultValue seeds the editor on mount/reopen.
-              defaultValue={content}
-              preserveWhitespace
-              spellCheck={false}
-              autoCorrect="off"
-              onChange={handleEditorChange}
-              onChangeSelection={handleEditorSelectionChange}
-              onKeyDown={handleEditorKeyDown}
-              modules={modules}
-              formats={formats}
-            />
-          </Suspense>
-          {shouldShowMentionSuggestions && mentionQuery && (
+            ) : isMarkdownPreview ? (
+              <div className="description-editor-surface">
+                {markdownPreviewHtml ? (
+                  <div
+                    className="description-content"
+                    dangerouslySetInnerHTML={{ __html: markdownPreviewHtml }}
+                  />
+                ) : (
+                  <span className="description-editor-preview-empty">
+                    {tCommon('emptyPreview', { defaultValue: 'Nothing to preview' })}
+                  </span>
+                )}
+              </div>
+            ) : (
+              <div className="description-editor-surface description-editor-markdown-body">
+                <textarea
+                  className="description-editor-markdown-textarea"
+                  value={markdownText}
+                  disabled={isSaving}
+                  aria-label={t('taskInfoTab.description.title', { defaultValue: 'Description' })}
+                  placeholder={tCommon('markdownPlaceholder', {
+                    defaultValue: 'Write using GFM Markdown...',
+                  })}
+                  onChange={event => handleMarkdownChange(event.target.value)}
+                />
+              </div>
+            )}
+          </div>
+
+          {shouldShowMentionMenu && mentionSuggestion && (
             <div
               className={`description-mention-suggestions ${isDarkMode ? 'is-dark' : 'is-light'}`}
               role="listbox"
@@ -848,7 +956,7 @@ const DescriptionEditor = ({
                 defaultValue: 'Team member suggestions',
               })}
               data-testid="description-mention-suggestions"
-              style={{ top: mentionQuery.top, left: mentionQuery.left }}
+              style={{ top: mentionMenuPosition.top, left: mentionMenuPosition.left }}
             >
               {isLoadingMentionMembers ? (
                 <div className="description-mention-suggestion-message" role="status">
@@ -862,23 +970,23 @@ const DescriptionEditor = ({
                     defaultValue: 'Team members could not be loaded.',
                   })}
                 </div>
-              ) : filteredMentionMembers.length > 0 ? (
-                filteredMentionMembers.map((member, index) => (
+              ) : mentionSuggestion.items.length > 0 ? (
+                mentionSuggestion.items.map((member, index) => (
                   <button
                     key={member.id}
                     type="button"
                     role="option"
-                    aria-selected={index === selectedMentionIndex}
+                    aria-selected={index === mentionSuggestion.selected}
                     className={
-                      index === selectedMentionIndex
+                      index === mentionSuggestion.selected
                         ? 'description-mention-suggestion is-selected'
                         : 'description-mention-suggestion'
                     }
                     onMouseDown={event => {
                       event.preventDefault();
-                      insertMention(member);
+                      mentionSuggestion.command({ id: member.id, label: member.name });
                     }}
-                    onClick={() => insertMention(member)}
+                    onClick={() => mentionSuggestion.command({ id: member.id, label: member.name })}
                   >
                     {member.name}
                   </button>
@@ -892,6 +1000,7 @@ const DescriptionEditor = ({
               )}
             </div>
           )}
+
           <div className="description-editor-footer">
             <span>
               {t('description.wordCount', { defaultValue: '{{count}} words', count: wordCount })}
@@ -915,91 +1024,346 @@ const DescriptionEditor = ({
             </div>
           </div>
         </div>
-      ) : <div
-        className={`description-editor-preview ${isHovered ? 'is-hovered' : ''}`}
-        onClick={event => {
-          const target = event.target as HTMLElement;
-          if (target.tagName === 'A' || target.closest('a')) {
-            event.preventDefault();
-            event.stopPropagation();
-            const link = target.tagName === 'A' ? target : target.closest('a');
-            if (link) {
-              const href = (link as HTMLAnchorElement).href;
-              if (href) window.open(href, '_blank', 'noopener,noreferrer');
-            }
-            return;
-          }
-          handleOpenEditor();
-        }}
-        onMouseEnter={() => !isGuest && setIsHovered(true)}
-        onMouseLeave={() => setIsHovered(false)}
-        style={isGuest ? { cursor: 'default' } : undefined}
-      >
-        {(!content || content === '<p><br></p>') && (
-          <div className="description-placeholder">
-            {t('taskInfoTab.description.clickToAdd', {
-              defaultValue: 'Click to add description',
-            })}
-          </div>
-        )}
-
-        {/* Render actual content if exists */}
-        {content && (
-          <>
-            <div
-              ref={previewContentRef}
-              className="description-content"
-              // `content` is only ever sanitized on the write path (see
-              // handleEditorChange/persist below) — it is set
-              // directly from the server-provided `description` prop with no
-              // sanitization in between (line 45). That description can arrive
-              // from outside this editor entirely — the CSV/Jira/Monday
-              // importer writes task descriptions straight to the database via
-              // a service call that never passes through the sanitizing body
-              // validators. Sanitize right here, at the last point before it
-              // reaches the DOM, so it's correct regardless of how `content`
-              // got its value.
-              dangerouslySetInnerHTML={{
-                __html: DOMPurify.sanitize(
-                  processHTML(autoLinkUrls(processMentions(content))),
-                  SANITIZE_CONFIG
-                ),
-              }}
-              style={
-                isLongContent && !isExpanded
-                  ? {
-                    overflow: 'hidden',
-                    maxHeight: `${COLLAPSE_MAX_HEIGHT}px`,
-                    WebkitMaskImage: 'linear-gradient(to bottom, black 50%, transparent 100%)',
-                    maskImage: 'linear-gradient(to bottom, black 50%, transparent 100%)',
-                    pointerEvents: 'none',
-                  }
-                  : undefined
+      ) : (
+        <div
+          className={`description-editor-preview ${isHovered ? 'is-hovered' : ''}`}
+          onClick={event => {
+            const target = event.target as HTMLElement;
+            if (target.tagName === 'A' || target.closest('a')) {
+              event.preventDefault();
+              event.stopPropagation();
+              const link = target.tagName === 'A' ? target : target.closest('a');
+              if (link) {
+                const href = (link as HTMLAnchorElement).href;
+                if (href) window.open(href, '_blank', 'noopener,noreferrer');
               }
-            />
-            {isLongContent && (
-              <button
-                onClick={handleToggleExpand}
-                style={{
-                  marginTop: '4px',
-                  background: 'none',
-                  border: 'none',
-                  padding: 0,
-                  cursor: 'pointer',
-                  fontSize: '13px',
-                  fontWeight: 500,
-                  color: isDarkMode ? '#888888' : '#999999',
-                  display: 'block',
-                }}
-              >
-                {isExpanded ? t('taskInfoTab.description.showLess')
-                  : t('taskInfoTab.description.readMore')}
-              </button>
-            )}
-          </>
-        )}
-      </div>}
+              return;
+            }
+            handleOpenEditor();
+          }}
+          onMouseEnter={() => !isGuest && setIsHovered(true)}
+          onMouseLeave={() => setIsHovered(false)}
+          style={isGuest ? { cursor: 'default' } : undefined}
+        >
+          {isEmptyDescription(content) && (
+            <div className="description-placeholder">
+              {t('taskInfoTab.description.clickToAdd', {
+                defaultValue: 'Click to add description',
+              })}
+            </div>
+          )}
+
+          {!isEmptyDescription(content) && (
+            <>
+              <div
+                ref={previewContentRef}
+                className="description-content"
+                dangerouslySetInnerHTML={{ __html: sanitizedPreviewHtml }}
+                style={
+                  isLongContent && !isExpanded
+                    ? {
+                        overflow: 'hidden',
+                        maxHeight: `${COLLAPSE_MAX_HEIGHT}px`,
+                        WebkitMaskImage: 'linear-gradient(to bottom, black 50%, transparent 100%)',
+                        maskImage: 'linear-gradient(to bottom, black 50%, transparent 100%)',
+                        pointerEvents: 'none',
+                      }
+                    : undefined
+                }
+              />
+              {isLongContent && (
+                <button
+                  type="button"
+                  className="description-read-more-btn"
+                  onClick={handleToggleExpand}
+                >
+                  {isExpanded
+                    ? t('taskInfoTab.description.showLess', { defaultValue: 'Show less' })
+                    : t('taskInfoTab.description.readMore', { defaultValue: 'Read more' })}
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
     </div>
+  );
+};
+
+const DescriptionToolbar = ({
+  editor,
+  disabled,
+  editorMode,
+  isMarkdownPreview,
+  onModeChange,
+  onTogglePreview,
+}: {
+  editor: Editor;
+  disabled: boolean;
+  editorMode: 'visual' | 'markdown';
+  isMarkdownPreview: boolean;
+  onModeChange: (mode: 'visual' | 'markdown') => void;
+  onTogglePreview: () => void;
+}) => {
+  const { t } = useTranslation('common');
+
+  const active = useEditorState({
+    editor,
+    selector: ({ editor: current }) => ({
+      h2: current.isActive('heading', { level: 2 }),
+      h3: current.isActive('heading', { level: 3 }),
+      bold: current.isActive('bold'),
+      italic: current.isActive('italic'),
+      strike: current.isActive('strike'),
+      codeBlock: current.isActive('codeBlock'),
+      blockquote: current.isActive('blockquote'),
+      taskList: current.isActive('taskList'),
+      orderedList: current.isActive('orderedList'),
+      bulletList: current.isActive('bulletList'),
+      table: current.isActive('table'),
+      link: current.isActive('link'),
+    }),
+  });
+
+  const btn = (label: string, isActive: boolean, action: () => void, icon: ReactNode) => (
+    <Tooltip title={label} placement="top">
+      <Button
+        type="text"
+        size="small"
+        disabled={disabled}
+        aria-label={label}
+        className={isActive ? 'is-active' : ''}
+        onMouseDown={e => e.preventDefault()}
+        onClick={action}
+        icon={icon}
+      />
+    </Tooltip>
+  );
+
+  return (
+    <div
+      className="description-editor-toolbar"
+      role="toolbar"
+      aria-label={t('formatting', { defaultValue: 'Formatting' })}
+    >
+      {editorMode === 'visual' ? (
+        <>
+          {btn(
+            t('heading2', { defaultValue: 'Heading 2' }),
+            active.h2,
+            () => editor.chain().focus().toggleHeading({ level: 2 }).run(),
+            <span className="description-editor-heading-label">H2</span>
+          )}
+          {btn(
+            t('heading3', { defaultValue: 'Heading 3' }),
+            active.h3,
+            () => editor.chain().focus().toggleHeading({ level: 3 }).run(),
+            <span className="description-editor-heading-label">H3</span>
+          )}
+
+          <div className="description-editor-toolbar-divider" />
+
+          {btn(
+            t('bold', { defaultValue: 'Bold' }),
+            active.bold,
+            () => editor.chain().focus().toggleBold().run(),
+            <BoldOutlined />
+          )}
+          {btn(
+            t('italic', { defaultValue: 'Italic' }),
+            active.italic,
+            () => editor.chain().focus().toggleItalic().run(),
+            <ItalicOutlined />
+          )}
+          {btn(
+            t('strikethrough', { defaultValue: 'Strikethrough' }),
+            active.strike,
+            () => editor.chain().focus().toggleStrike().run(),
+            <StrikethroughOutlined />
+          )}
+
+          <div className="description-editor-toolbar-divider" />
+
+          {btn(
+            t('codeBlock', { defaultValue: 'Code block' }),
+            active.codeBlock,
+            () => editor.chain().focus().toggleCodeBlock().run(),
+            <CodeOutlined />
+          )}
+          {btn(
+            t('quoteBlock', { defaultValue: 'Quote block' }),
+            active.blockquote,
+            () => editor.chain().focus().toggleBlockquote().run(),
+            <QuoteGlyph />
+          )}
+          <DescriptionLinkControl editor={editor} isActive={active.link} disabled={disabled} />
+          {btn(
+            t('horizontalRule', { defaultValue: 'Divider' }),
+            false,
+            () => editor.chain().focus().setHorizontalRule().run(),
+            <MinusOutlined />
+          )}
+
+          <div className="description-editor-toolbar-divider" />
+
+          {btn(
+            t('checklist', { defaultValue: 'Checklist' }),
+            active.taskList,
+            () => editor.chain().focus().toggleTaskList().run(),
+            <CheckSquareOutlined />
+          )}
+          {btn(
+            t('numberedList', { defaultValue: 'Numbered list' }),
+            active.orderedList,
+            () => editor.chain().focus().toggleOrderedList().run(),
+            <OrderedListOutlined />
+          )}
+          {btn(
+            t('unorderedList', { defaultValue: 'Bullet list' }),
+            active.bulletList,
+            () => editor.chain().focus().toggleBulletList().run(),
+            <UnorderedListOutlined />
+          )}
+          {btn(
+            t('table', { defaultValue: 'Table' }),
+            active.table,
+            () => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+            <TableOutlined />
+          )}
+
+          <div className="description-editor-toolbar-divider" />
+
+          {btn(
+            t('clearFormatting', { defaultValue: 'Clear formatting' }),
+            false,
+            () => editor.chain().focus().unsetAllMarks().clearNodes().run(),
+            <ClearOutlined />
+          )}
+        </>
+      ) : (
+        <Button
+          type="text"
+          size="small"
+          disabled={disabled}
+          className={`description-editor-preview-btn ${isMarkdownPreview ? 'is-active' : ''}`}
+          aria-pressed={isMarkdownPreview}
+          onClick={onTogglePreview}
+          icon={isMarkdownPreview ? <EditOutlined /> : <EyeOutlined />}
+        >
+          {isMarkdownPreview
+            ? t('edit', { defaultValue: 'Edit' })
+            : t('preview', { defaultValue: 'Preview' })}
+        </Button>
+      )}
+
+      <div
+        className="description-editor-mode-switch"
+        role="group"
+        aria-label={t('editorMode', { defaultValue: 'Editor mode' })}
+      >
+        <button
+          type="button"
+          disabled={disabled}
+          aria-pressed={editorMode === 'visual'}
+          className={`description-editor-mode-tab ${editorMode === 'visual' ? 'is-active' : ''}`}
+          onClick={() => onModeChange('visual')}
+        >
+          {t('visualMode', { defaultValue: 'Visual' })}
+        </button>
+        <button
+          type="button"
+          disabled={disabled}
+          aria-pressed={editorMode === 'markdown'}
+          className={`description-editor-mode-tab ${editorMode === 'markdown' ? 'is-active' : ''}`}
+          onClick={() => onModeChange('markdown')}
+        >
+          {t('markdownMode', { defaultValue: 'Markdown' })}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+const DescriptionLinkControl = ({
+  editor,
+  isActive,
+  disabled,
+}: {
+  editor: Editor;
+  isActive: boolean;
+  disabled: boolean;
+}) => {
+  const { t } = useTranslation('common');
+  const [open, setOpen] = useState(false);
+  const [url, setUrl] = useState('');
+
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (next) {
+      const existing = editor.getAttributes('link').href || '';
+      setUrl(existing);
+    }
+  };
+
+  const applyLink = () => {
+    const trimmed = url.trim();
+    if (!trimmed) {
+      editor.chain().focus().extendMarkRange('link').unsetLink().run();
+    } else if (SAFE_URL_REGEX.test(trimmed)) {
+      editor.chain().focus().extendMarkRange('link').setLink({ href: trimmed }).run();
+    }
+    setOpen(false);
+  };
+
+  const content = (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: 240 }}>
+      <Input
+        size="small"
+        value={url}
+        onChange={e => setUrl(e.target.value)}
+        onPressEnter={applyLink}
+        placeholder={t('linkPlaceholder', { defaultValue: 'https://example.com' })}
+        aria-label={t('linkAddress', { defaultValue: 'Link URL' })}
+      />
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
+        {isActive && (
+          <Button
+            size="small"
+            onClick={() => {
+              editor.chain().focus().extendMarkRange('link').unsetLink().run();
+              setOpen(false);
+            }}
+          >
+            {t('remove', { defaultValue: 'Remove' })}
+          </Button>
+        )}
+        <Button size="small" type="primary" onClick={applyLink}>
+          {t('apply', { defaultValue: 'Apply' })}
+        </Button>
+      </div>
+    </div>
+  );
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={handleOpenChange}
+      trigger="click"
+      placement="top"
+      content={content}
+    >
+      <Tooltip title={t('link', { defaultValue: 'Link' })} placement="top">
+        <Button
+          type="text"
+          size="small"
+          disabled={disabled}
+          aria-label={t('link', { defaultValue: 'Link' })}
+          className={isActive ? 'is-active' : ''}
+          onMouseDown={e => e.preventDefault()}
+          icon={<LinkOutlined />}
+        />
+      </Tooltip>
+    </Popover>
   );
 };
 
