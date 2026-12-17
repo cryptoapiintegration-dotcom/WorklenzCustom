@@ -186,5 +186,10 @@
   "table": "Tableau",
   "editorMode": "Mode d'édition",
   "markdownPlaceholder": "Rédigez en GFM Markdown...",
-  "emptyPreview": "Rien à prévisualiser"
+  "emptyPreview": "Rien à prévisualiser",
+  "heading2": "Titre 2",
+  "heading3": "Titre 3",
+  "horizontalRule": "Séparateur",
+  "clearFormatting": "Effacer la mise en forme",
+  "remove": "Supprimer"
 }

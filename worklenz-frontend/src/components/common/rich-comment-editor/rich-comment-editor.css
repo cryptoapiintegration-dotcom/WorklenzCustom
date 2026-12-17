@@ -145,9 +145,8 @@
   border-left: 3px solid var(--rce-primary, #1890ff);
   margin: 6px 0;
   padding-left: 10px;
-  color: var(--rce-text-secondary, #595959);
+  color: var(--rce-text, #000000);
   font-style: italic;
-  opacity: 0.9;
 }
 
 /* Lists */
@@ -236,13 +235,13 @@ li[data-checked="true"] > div {
 .rich-comment-content .mention,
 .rich-comment-rendered .mention,
 .rich-comment-rendered .mentions {
-  display: inline-block;
-  padding: 0 4px;
+  display: inline;
+  padding: 0;
   border-radius: 4px;
   font-weight: 500;
   background-color: var(--rce-mention-bg, rgba(24, 144, 255, 0.12));
   color: var(--rce-mention-color, #1890ff);
-  margin-inline: 1px;
+  margin-inline: 0;
 }
 
 /* Color Palette Popover */
@@ -369,10 +368,13 @@ li[data-checked="true"] > div {
 .rich-comment-rendered table {
   border-collapse: collapse;
   width: 100%;
+  max-width: 100%;
   margin: 6px 0;
   font-size: 12.5px;
   overflow-x: auto;
   display: block;
+  word-break: normal;
+  overflow-wrap: normal;
 }
 
 .rich-comment-content th,
@@ -383,7 +385,10 @@ li[data-checked="true"] > div {
   padding: 4px 8px;
   text-align: left;
   vertical-align: top;
-  min-width: 60px;
+  min-width: 96px;
+  word-break: normal;
+  overflow-wrap: normal;
+  white-space: nowrap;
 }
 
 .rich-comment-content th,
@@ -421,8 +426,8 @@ li[data-checked="true"] > div {
 
 .rich-comment-mode-tab.is-active {
   background-color: var(--rce-bg);
-  color: var(--rce-primary);
-  font-weight: 500;
+  color: var(--rce-text);
+  font-weight: 600;
 }
 
 .rich-comment-toolbar .rich-comment-mode-btn {

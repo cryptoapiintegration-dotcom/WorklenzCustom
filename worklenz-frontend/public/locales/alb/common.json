@@ -186,5 +186,10 @@
   "table": "Tabelë",
   "editorMode": "Modaliteti i redaktuesit",
   "markdownPlaceholder": "Shkruaj duke përdorur GFM Markdown...",
-  "emptyPreview": "Asgjë për parapamje"
+  "emptyPreview": "Asgjë për parapamje",
+  "heading2": "Titulli 2",
+  "heading3": "Titulli 3",
+  "horizontalRule": "Ndarës",
+  "clearFormatting": "Pastro formatimin",
+  "remove": "Hiq"
 }

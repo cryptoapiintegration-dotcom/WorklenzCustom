@@ -190,5 +190,10 @@
   "table": "Tabela",
   "editorMode": "Tryb edytora",
   "markdownPlaceholder": "Pisz w GFM Markdown...",
-  "emptyPreview": "Brak treści do podglądu"
+  "emptyPreview": "Brak treści do podglądu",
+  "heading2": "Nagłówek 2",
+  "heading3": "Nagłówek 3",
+  "horizontalRule": "Linia pozioma",
+  "clearFormatting": "Wyczyść formatowanie",
+  "remove": "Usuń"
 }
