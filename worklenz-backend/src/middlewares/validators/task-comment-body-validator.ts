@@ -18,17 +18,27 @@ export default function (req: IWorkLenzRequest, res: IWorkLenzResponse, next: Ne
   if (format !== undefined && format !== "html" && format !== "markdown")
     return res.status(200).send(new ServerResponse(false, null, "Invalid format"));
   
-  if (content && typeof content === 'string') {
-    // Validate length before sanitization
-    if (content.length > 5000)
-      return res.status(200).send(new ServerResponse(false, null, "Message length exceeded"));
-    
-    // Sanitize content to prevent XSS attacks
-    // This allows safe HTML (mentions, links, GFM) while blocking dangerous content
-    req.body.content =
-      format === "markdown"
-        ? markdownToSafeHtml(content, "comment")
-        : sanitizeCommentContent(content);
+  if (content !== undefined && content !== null) {
+    if (typeof content !== "string") {
+      return res.status(200).send(new ServerResponse(false, null, "Invalid content"));
+    }
+
+    if (content) {
+      if (Array.from(content).length > 5000) {
+        return res.status(200).send(new ServerResponse(false, null, "Message length exceeded"));
+      }
+
+      const sanitized =
+        format === "markdown"
+          ? markdownToSafeHtml(content, "comment")
+          : sanitizeCommentContent(content);
+
+      if (Array.from(sanitized).length > 5000) {
+        return res.status(200).send(new ServerResponse(false, null, "Message length exceeded"));
+      }
+
+      req.body.content = sanitized;
+    }
   }
 
   req.body.mentions = Array.isArray(req.body.mentions)

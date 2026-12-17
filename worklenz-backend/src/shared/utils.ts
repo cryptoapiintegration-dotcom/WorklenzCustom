@@ -186,9 +186,14 @@ const GFM_ALLOWED_TAGS = [
 
 const GFM_BASE_ALLOWED_ATTRIBUTES: sanitizeHtml.IOptions["allowedAttributes"] = {
   a: ["href", "target", "rel", "class"],
-  ul: ["class", "data-type"],
+  ul: ["class", { name: "data-type", values: ["taskList"] }],
   ol: ["start"],
-  li: ["class", "data-list", "data-type", "data-checked"],
+  li: [
+    "class",
+    "data-list",
+    { name: "data-type", values: ["taskItem"] },
+    { name: "data-checked", values: ["true", "false"] },
+  ],
   input: [
     { name: "type", values: ["checkbox"] },
     "checked",
@@ -199,25 +204,85 @@ const GFM_BASE_ALLOWED_ATTRIBUTES: sanitizeHtml.IOptions["allowedAttributes"] = 
     { name: "contenteditable", values: ["false"] },
   ],
   span: ["class", "data-type", "data-id", "data-label", "data-color"],
-  th: ["colspan", "rowspan", "align"],
-  td: ["colspan", "rowspan", "align"],
+  table: ["class"],
+  th: ["colspan", "rowspan", { name: "align", values: ["left", "center", "right"] }],
+  td: ["colspan", "rowspan", { name: "align", values: ["left", "center", "right"] }],
   code: ["class"],
   pre: ["class"],
   blockquote: ["class"],
   div: ["class"],
 };
 
+const GFM_ALLOWED_CLASSES: sanitizeHtml.IOptions["allowedClasses"] = {
+  span: ["mention", "mentions"],
+  a: ["comment-link"],
+  blockquote: ["rich-blockquote"],
+  ul: ["rich-task-list"],
+  li: ["rich-task-item", "is-checked"],
+  div: ["rich-task-item-content"],
+  table: ["rich-table"],
+  pre: ["rich-code-block", /^language-[a-z0-9_-]+$/i],
+  code: ["rich-code-block", /^language-[a-z0-9_-]+$/i],
+};
+
+const SAFE_GFM_URL_RE = /^(?:(?:https?|mailto):|\/(?![/\\]))/i;
+const POSITIVE_INT_RE = /^[1-9]\d*$/;
+
+const sanitizeTableCellAttribs = (tagName: string, attribs: sanitizeHtml.Attributes) => {
+  const nextAttribs = { ...attribs };
+  if (nextAttribs.colspan !== undefined && !POSITIVE_INT_RE.test(nextAttribs.colspan)) {
+    delete nextAttribs.colspan;
+  }
+  if (nextAttribs.rowspan !== undefined && !POSITIVE_INT_RE.test(nextAttribs.rowspan)) {
+    delete nextAttribs.rowspan;
+  }
+  return { tagName, attribs: nextAttribs };
+};
+
+const GFM_TRANSFORM_TAGS: sanitizeHtml.IOptions["transformTags"] = {
+  a: (tagName, attribs) => {
+    const nextAttribs: sanitizeHtml.Attributes = {
+      ...attribs,
+      target: "_blank",
+      rel: "noopener noreferrer nofollow",
+    };
+    if (nextAttribs.href !== undefined && !SAFE_GFM_URL_RE.test(nextAttribs.href.trim())) {
+      delete nextAttribs.href;
+    }
+    return { tagName, attribs: nextAttribs };
+  },
+  input: (tagName, attribs) => {
+    // Оставляем не-checkbox input без подмены типа, чтобы exclusiveFilter удалил сам тег.
+    if (attribs.type !== "checkbox") {
+      return { tagName, attribs };
+    }
+    return {
+      tagName,
+      attribs: {
+        ...attribs,
+        type: "checkbox",
+        disabled: "",
+      },
+    };
+  },
+  label: sanitizeHtml.simpleTransform("label", {
+    contenteditable: "false",
+  }),
+  th: sanitizeTableCellAttribs,
+  td: sanitizeTableCellAttribs,
+};
+
+const gfmExclusiveFilter = (frame: sanitizeHtml.IFrame): boolean =>
+  frame.tag === "input" && frame.attribs.type !== "checkbox";
+
 const RICH_TEXT_SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   allowedTags: GFM_ALLOWED_TAGS,
   allowedAttributes: GFM_BASE_ALLOWED_ATTRIBUTES,
+  allowedClasses: GFM_ALLOWED_CLASSES,
   allowedSchemes: ["http", "https", "mailto"],
   allowProtocolRelative: false,
-  transformTags: {
-    a: sanitizeHtml.simpleTransform("a", {
-      target: "_blank",
-      rel: "noopener noreferrer nofollow",
-    }),
-  },
+  transformTags: GFM_TRANSFORM_TAGS,
+  exclusiveFilter: gfmExclusiveFilter,
   disallowedTagsMode: "discard",
   enforceHtmlBoundary: true,
 };
@@ -382,35 +447,23 @@ const COMMENT_SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
     ...GFM_BASE_ALLOWED_ATTRIBUTES,
     span: ["class", "style", "data-type", "data-id", "data-label", "data-color"],
   },
-  allowedClasses: {
-    span: ["mention", "mentions"],
-    a: ["comment-link"],
-    blockquote: ["rich-blockquote"],
-    ul: ["rich-task-list"],
-    li: ["rich-task-item", "is-checked"],
-    div: ["rich-task-item-content"],
-    pre: ["rich-code-block"],
-    code: ["rich-code-block", /^language-[a-z0-9_-]+$/i],
-  },
+  allowedClasses: GFM_ALLOWED_CLASSES,
   allowedSchemes: ["http", "https", "mailto"],
   allowProtocolRelative: false,
   allowedStyles: {
-    "*": {
+    span: {
       color: [
         /^#(0x)?[0-9a-f]{3,8}$/i,
         /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/i,
         /^rgba\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*([\d.]+)\s*\)$/i,
         /^hsl\(\s*(\d{1,3})\s*,\s*(\d{1,3}%)\s*,\s*(\d{1,3}%)\s*\)$/i,
+        /^hsla\(\s*(\d{1,3})\s*,\s*(\d{1,3}%)\s*,\s*(\d{1,3}%)\s*,\s*([\d.]+)\s*\)$/i,
         /^[a-z]+$/i,
       ],
     },
   },
-  transformTags: {
-    a: sanitizeHtml.simpleTransform("a", {
-      target: "_blank",
-      rel: "noopener noreferrer nofollow",
-    }),
-  },
+  transformTags: GFM_TRANSFORM_TAGS,
+  exclusiveFilter: gfmExclusiveFilter,
   disallowedTagsMode: "discard",
   enforceHtmlBoundary: true,
 };

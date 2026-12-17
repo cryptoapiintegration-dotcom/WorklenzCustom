@@ -328,7 +328,7 @@ describe("create_project, update_phase, delete_task, delete_phase, and markdown 
     expect(delPhase.data).toMatchObject({ deleted: true, phase_id: PH1 });
   });
 
-  it("converts markdown descriptions to HTML and returns status name on create_task", async () => {
+  it("forwards markdown descriptions with format=markdown and returns status name on create_task", async () => {
     const { api, ctx } = makeCtx();
     api.get.mockResolvedValue([{ id: S1, name: "To Do", category_name: "Todo", is_done: false }]);
     api.post.mockResolvedValue({ task: { id: T1, name: "Spec Task" }, assignees: [] });
@@ -340,7 +340,7 @@ describe("create_project, update_phase, delete_task, delete_phase, and markdown 
     } as never);
     expect(api.post).toHaveBeenCalledWith(
       "/api/v1/tasks",
-      expect.objectContaining({ description: expect.stringContaining("<strong>Bold</strong>") })
+      expect.objectContaining({ description: "**Bold** item", format: "markdown" })
     );
     expect(res.data).toMatchObject({ id: T1, status: "To Do", status_id: S1 });
   });
