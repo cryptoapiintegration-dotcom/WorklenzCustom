@@ -5,7 +5,11 @@ import { sanitizeDiscussionHtml, sanitizePortalRichText } from "../shared/utils"
 import { createQuickTaskRecord } from "../shared/create-quick-task-record";
 import { on_quick_task } from "../socket.io/commands/on-quick-task";
 import { on_pt_quick_task } from "../socket.io/commands/on_pt_quick_task";
-import { on_pt_task_description_change } from "../socket.io/commands/on_pt_task_description_change";
+import { on_pt_task_description_change, stripEmptyParagraphEdges } from "../socket.io/commands/on_pt_task_description_change";
+import {
+  MAX_TASK_DESCRIPTION_LENGTH,
+  validateAndSanitizeTaskDescription,
+} from "../shared/task-input-validation";
 import { SocketEvents } from "../socket.io/events";
 import {
   logUnauthorizedSocketAccess,
@@ -295,6 +299,113 @@ describe("on_pt_task_description_change security", () => {
     expect(emit).toHaveBeenCalledWith(SocketEvents.PT_TASK_DESCRIPTION_CHANGE.toString(), {
       id: "pt-task-1",
       description: null,
+    });
+  });
+
+  it("strips leading and trailing empty paragraphs in linear time without ReDoS", () => {
+    expect(
+      stripEmptyParagraphEdges(" <p></p><p><br></p><p><br/></p><p><br /></p><p>Body</p><p><br /></p> ")
+    ).toBe("<p>Body</p>");
+
+    const hugeInput = `a${"<p><br></p>".repeat(50000)}b`;
+    const start = Date.now();
+    const result = stripEmptyParagraphEdges(hugeInput);
+    const elapsedMs = Date.now() - start;
+
+    expect(result).toBe(hugeInput);
+    expect(elapsedMs).toBeLessThan(500);
+  });
+
+  it.each([undefined, 123, {}, [], true])(
+    "rejects non-string and non-null body.description (%p) without DB update or emit",
+    async (invalidDescription) => {
+      mockGetUserId.mockReturnValue("member-1");
+      const emit = jest.fn();
+
+      await on_pt_task_description_change(
+        {} as Server,
+        { emit } as unknown as Socket,
+        JSON.stringify({ task_id: "pt-task-1", description: invalidDescription })
+      );
+
+      expect(mockQuery).not.toHaveBeenCalled();
+      expect(emit).not.toHaveBeenCalled();
+    }
+  );
+
+  it("saves null and emits null when body.description is explicitly null", async () => {
+    mockGetUserId.mockReturnValue("member-1");
+    mockQuery.mockResolvedValueOnce({ rows: [{ description: null }] } as never);
+    const emit = jest.fn();
+
+    await on_pt_task_description_change(
+      {} as Server,
+      { emit } as unknown as Socket,
+      JSON.stringify({ task_id: "pt-task-1", description: null })
+    );
+
+    expect(mockQuery).toHaveBeenCalledTimes(1);
+    expect(mockQuery.mock.calls[0][1]).toEqual(["pt-task-1", null, "member-1"]);
+    expect(emit).toHaveBeenCalledWith(SocketEvents.PT_TASK_DESCRIPTION_CHANGE.toString(), {
+      id: "pt-task-1",
+      description: null,
+    });
+  });
+
+  it("rejects body.description exceeding MAX_TASK_DESCRIPTION_LENGTH before and after sanitization", async () => {
+    mockGetUserId.mockReturnValue("member-1");
+    const emit = jest.fn();
+
+    await on_pt_task_description_change(
+      {} as Server,
+      { emit } as unknown as Socket,
+      JSON.stringify({
+        task_id: "pt-task-1",
+        description: "a".repeat(MAX_TASK_DESCRIPTION_LENGTH + 1),
+      })
+    );
+
+    expect(mockQuery).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+
+    const expandsOnSanitize = "<b>".repeat(1300);
+    expect(Array.from(expandsOnSanitize).length).toBeLessThanOrEqual(MAX_TASK_DESCRIPTION_LENGTH);
+
+    await on_pt_task_description_change(
+      {} as Server,
+      { emit } as unknown as Socket,
+      JSON.stringify({
+        task_id: "pt-task-1",
+        description: expandsOnSanitize,
+      })
+    );
+
+    expect(mockQuery).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe("validateAndSanitizeTaskDescription length limits", () => {
+  it("rejects descriptions exceeding MAX_TASK_DESCRIPTION_LENGTH before and after render/sanitization", () => {
+    expect(
+      validateAndSanitizeTaskDescription("a".repeat(MAX_TASK_DESCRIPTION_LENGTH + 1), "html")
+    ).toEqual({
+      ok: false,
+      error: "Task description length exceeded!",
+    });
+
+    const expandingMarkdown = "- a\n".repeat(900);
+    expect(Array.from(expandingMarkdown).length).toBeLessThanOrEqual(MAX_TASK_DESCRIPTION_LENGTH);
+    expect(validateAndSanitizeTaskDescription(expandingMarkdown, "markdown")).toEqual({
+      ok: false,
+      error: "Task description length exceeded!",
+    });
+
+    const expandingHtml = "<b>".repeat(1300);
+    expect(Array.from(expandingHtml).length).toBeLessThanOrEqual(MAX_TASK_DESCRIPTION_LENGTH);
+    expect(validateAndSanitizeTaskDescription(expandingHtml, "html")).toEqual({
+      ok: false,
+      error: "Task description length exceeded!",
     });
   });
 });

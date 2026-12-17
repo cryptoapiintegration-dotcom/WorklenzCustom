@@ -23,7 +23,7 @@ export function validateAndSanitizeTaskDescription(
     return { ok: true, value: description };
   }
 
-  if (typeof description !== "string" || description.length > MAX_TASK_DESCRIPTION_LENGTH) {
+  if (typeof description !== "string" || Array.from(description).length > MAX_TASK_DESCRIPTION_LENGTH) {
     return { ok: false, error: "Task description length exceeded!" };
   }
 
@@ -35,6 +35,10 @@ export function validateAndSanitizeTaskDescription(
     format === "markdown"
       ? markdownToSafeHtml(description, "description")
       : sanitizeRichTextDescription(description);
+
+  if (Array.from(sanitized).length > MAX_TASK_DESCRIPTION_LENGTH) {
+    return { ok: false, error: "Task description length exceeded!" };
+  }
 
   return { ok: true, value: sanitized };
 }
