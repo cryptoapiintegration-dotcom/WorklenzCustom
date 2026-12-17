@@ -895,7 +895,7 @@ const DescriptionEditor = ({
   const sanitizedPreviewHtml = useMemo(() => {
     if (!content) return '';
     return sanitizeRichTextDescription(
-      processHTML(autoLinkUrls(processMentions(content)))
+      processHTML(autoLinkUrls(processMentions(toEditorHtml(content))))
     );
   }, [content, processHTML, autoLinkUrls, processMentions]);
 

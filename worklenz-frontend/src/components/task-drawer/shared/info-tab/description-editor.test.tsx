@@ -80,6 +80,25 @@ describe('DescriptionEditor', () => {
     expect(paragraph?.textContent).toBe('Normal text description');
   });
 
+  it('renders plain GFM Markdown description in closed preview mode', () => {
+    const markdown = '## Markdown Heading\n\n- [x] Done item\n\n**Bold** and `inline`';
+    const { container } = render(
+      <DescriptionEditor
+        description={markdown}
+        taskId="task-123"
+        parentTaskId={null}
+      />
+    );
+
+    const h2 = container.querySelector('h2');
+    expect(h2).toBeInTheDocument();
+    expect(h2?.textContent).toBe('Markdown Heading');
+    expect(container.querySelector('ul[data-type="taskList"]')).toBeInTheDocument();
+    expect(container.querySelector('li[data-checked="true"]')).toBeInTheDocument();
+    expect(screen.getByText('Bold').tagName).toBe('STRONG');
+    expect(screen.getByText('inline').tagName).toBe('CODE');
+  });
+
   it('renders placeholder when description is empty or <p><br></p>', () => {
     render(
       <DescriptionEditor
