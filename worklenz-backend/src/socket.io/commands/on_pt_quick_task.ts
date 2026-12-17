@@ -1,6 +1,10 @@
 import { Server, Socket } from "socket.io";
 import { log_error } from "../util";
-import { getColor, toMinutes } from "../../shared/utils";
+import { getColor, sanitizePlainText, toMinutes } from "../../shared/utils";
+import {
+    MAX_TASK_NAME_LENGTH,
+    validateAndSanitizeTaskDescription,
+} from "../../shared/task-input-validation";
 import { TASK_STATUS_COLOR_ALPHA, UNMAPPED } from "../../shared/constants";
 import db from "../../config/db";
 import { SocketEvents } from "../events";
@@ -20,7 +24,21 @@ export async function on_pt_quick_task(_io: Server, socket: Socket, data?: strin
 
         const q = `SELECT create_quick_pt_task($1) AS task`;
 
-        body.name = (body.name || "").trim();
+        const rawName = typeof body.name === "string" ? body.name.trim() : "";
+        if (rawName.length > MAX_TASK_NAME_LENGTH) {
+            socket.emit(SocketEvents.PT_QUICK_TASK.toString(), null);
+            return;
+        }
+        body.name = sanitizePlainText(rawName);
+
+        const descResult = validateAndSanitizeTaskDescription(body.description, body.format);
+        if (!descResult.ok) {
+            socket.emit(SocketEvents.PT_QUICK_TASK.toString(), null);
+            return;
+        }
+        if (body.description !== undefined) {
+            body.description = descResult.value;
+        }
         body.priority_id = body.priority_id?.trim() || null;
         body.status_id = body.status_id?.trim() || null;
         body.phase_id = body.phase_id?.trim() || null;
