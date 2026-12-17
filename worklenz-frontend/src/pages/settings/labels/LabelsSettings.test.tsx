@@ -1,12 +1,77 @@
+import type { ChangeEventHandler, ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import LabelsSettings from './LabelsSettings';
 
 const mocks = vi.hoisted(() => ({ getLabels: vi.fn(), track: vi.fn() }));
 
-vi.mock('@/shared/antd-imports', async () => ({
-  ...(await import('antd')),
-  ...(await import('@ant-design/icons')),
+vi.mock('@/shared/antd-imports', () => ({
+  Button: ({
+    children,
+    onClick,
+    disabled,
+    icon,
+  }: {
+    children?: ReactNode;
+    onClick?: () => void;
+    disabled?: boolean;
+    icon?: ReactNode;
+  }) => (
+    <button type="button" disabled={disabled} onClick={onClick}>
+      {icon}
+      {children}
+    </button>
+  ),
+  Card: ({ title, children }: { title?: ReactNode; children?: ReactNode }) => (
+    <div>
+      {title}
+      {children}
+    </div>
+  ),
+  Dropdown: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  Empty: ({ description }: { description?: ReactNode }) => <div>{description}</div>,
+  Flex: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  Input: ({
+    value,
+    onChange,
+    placeholder,
+  }: {
+    value?: string;
+    onChange?: ChangeEventHandler<HTMLInputElement>;
+    placeholder?: string;
+  }) => <input value={value} onChange={onChange} placeholder={placeholder} />,
+  Modal: { confirm: vi.fn() },
+  Table: <T extends { id?: string }>({
+    dataSource = [],
+    columns = [],
+    rowKey,
+    locale,
+  }: {
+    dataSource?: T[];
+    columns?: Array<{ key?: string; render?: (record: T) => ReactNode }>;
+    rowKey?: (record: T) => string;
+    locale?: { emptyText?: ReactNode };
+  }) => (
+    <div>
+      {dataSource.length === 0
+        ? locale?.emptyText
+        : dataSource.map((record, index) => (
+            <div key={typeof rowKey === 'function' ? rowKey(record) : index}>
+              {columns.map(col => (
+                <div key={col.key}>{col.render ? col.render(record) : null}</div>
+              ))}
+            </div>
+          ))}
+    </div>
+  ),
+  Tooltip: ({ children }: { children?: ReactNode }) => <>{children}</>,
+  Typography: { Text: ({ children }: { children?: ReactNode }) => <span>{children}</span> },
+  theme: { useToken: () => ({ token: {} }) },
+  CaretDownFilled: () => null,
+  DeleteOutlined: () => null,
+  EditOutlined: () => null,
+  ExclamationCircleFilled: () => null,
+  SearchOutlined: () => null,
 }));
 vi.mock('@/api/taskAttributes/labels/labels.api.service', () => ({
   labelsApiService: { getLabels: mocks.getLabels },
