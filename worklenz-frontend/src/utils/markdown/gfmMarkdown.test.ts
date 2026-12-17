@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { htmlToMarkdown, looksLikeMarkdown, markdownToHtml } from './gfmMarkdown';
+import { htmlToMarkdown, looksLikeMarkdown, markdownToHtml, normalizeTaskListsInDom } from './gfmMarkdown';
 
 describe('gfmMarkdown', () => {
   const mentionOptions = [
@@ -105,6 +105,95 @@ describe('gfmMarkdown', () => {
 
     expect(looksLikeMarkdown('Just a normal comment.')).toBe(false);
     expect(looksLikeMarkdown('https://example.com/some_path_with_underscores?a=1&b=2')).toBe(false);
+    expect(looksLikeMarkdown('#hashtag')).toBe(false);
+    expect(looksLikeMarkdown('foo-bar-baz')).toBe(false);
     expect(looksLikeMarkdown('')).toBe(false);
+  });
+
+  it('preserves data-id for unknown or ambiguous mentions during HTML <-> Markdown round-trip', () => {
+    const known = [
+      { id: 'u-1', name: 'Alice Smith' },
+      { id: 'u-2', name: 'Bob' },
+      { id: 'u-3', name: 'Bob' },
+    ];
+    const html = [
+      '<p>',
+      '<span class="mention" data-type="mention" data-id="u-1" data-label="Alice Smith">@Alice Smith</span> ',
+      '<span class="mention" data-type="mention" data-id="u-3" data-label="Bob">@Bob</span> ',
+      '<span class="mention" data-type="mention" data-id="u-99" data-label="Eleventh Member">@Eleventh Member</span>',
+      '</p>',
+    ].join('');
+
+    const md = htmlToMarkdown(html, { mentionOptions: known });
+    expect(md).toContain('@Alice Smith');
+    expect(md).not.toContain('data-id="u-1"');
+    expect(md).toContain('data-id="u-3"');
+    expect(md).toContain('data-id="u-99"');
+
+    const restored = markdownToHtml(md, { target: 'comment', mentionOptions: known });
+    expect(restored).toContain('data-id="u-1"');
+    expect(restored).toContain('data-id="u-3"');
+    expect(restored).toContain('data-id="u-99"');
+  });
+
+  it('preserves validated text color and <u> tags across round-trip', () => {
+    const html = '<p><span style="color: #1890ff;">Blue</span> and <u>underlined</u></p>';
+    const md = htmlToMarkdown(html);
+    expect(md).toContain('<span style="color: #1890ff;">Blue</span>');
+    expect(md).toContain('<u>underlined</u>');
+
+    const commentHtml = markdownToHtml(md, { target: 'comment' });
+    expect(commentHtml).toContain('color: #1890ff');
+    expect(commentHtml).toContain('<u>underlined</u>');
+
+    const descHtml = markdownToHtml(md, { target: 'description' });
+    expect(descHtml).not.toContain('style=');
+    expect(descHtml).toContain('<u>underlined</u>');
+  });
+
+  it('preserves table column alignments and ignores nested table rows', () => {
+    const html = [
+      '<table>',
+      '<thead><tr><th align="left">L</th><th align="center">C</th><th align="right">R</th></tr></thead>',
+      '<tbody><tr><td><table><tr><td>Nested</td></tr></table></td><td>Mid</td><td>End</td></tr></tbody>',
+      '</table>',
+    ].join('');
+
+    const md = htmlToMarkdown(html);
+    expect(md).toContain('| :--- | :---: | ---: |');
+    expect(md).not.toContain('| Nested |');
+    expect(md).toContain('| Mid | End |');
+  });
+
+  it('splits mixed task lists in normalizeTaskListsInDom and scopes nested checkboxes on serialization', () => {
+    const container = document.createElement('div');
+    container.innerHTML = '<ul><li><input type="checkbox" checked /> Done</li><li>Plain item</li><li><input type="checkbox" /> Todo</li></ul>';
+    normalizeTaskListsInDom(container);
+
+    const lists = Array.from(container.children).filter(el => el.tagName === 'UL');
+    expect(lists).toHaveLength(3);
+    expect(lists[0].getAttribute('data-type')).toBe('taskList');
+    expect(lists[1].getAttribute('data-type')).toBeNull();
+    expect(lists[2].getAttribute('data-type')).toBe('taskList');
+
+    const nestedHtml = [
+      '<ul data-type="taskList">',
+      '<li data-type="taskItem" data-checked="false">',
+      '<label><input type="checkbox" /></label>',
+      '<div><p>Parent</p><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><label><input type="checkbox" checked /></label><div><p>Child</p></div></li></ul></div>',
+      '</li>',
+      '</ul>',
+    ].join('');
+    const nestedMd = htmlToMarkdown(nestedHtml);
+    expect(nestedMd).toContain('- [ ] Parent');
+    expect(nestedMd).toContain('  - [x] Child');
+  });
+
+  it('strips contenteditable="true" on all tags while keeping contenteditable="false" on label', () => {
+    const html = markdownToHtml('<div contenteditable="true">Hack</div><label contenteditable="false">Ok</label><label contenteditable="true">Bad</label>', {
+      target: 'comment',
+    });
+    expect(html).not.toContain('contenteditable="true"');
+    expect(html).toContain('<label contenteditable="false">Ok</label>');
   });
 });

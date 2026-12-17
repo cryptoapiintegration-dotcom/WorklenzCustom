@@ -1,7 +1,9 @@
 import React, { memo, useMemo } from 'react';
-import { Tooltip } from '@/shared/antd-imports';
+import { Tooltip, theme } from '@/shared/antd-imports';
 import { useTranslation } from 'react-i18next';
 import type { Task } from '@/types/task-management.types';
+import { useAppSelector } from '@/hooks/useAppSelector';
+import { getRichCommentCssVars } from '@/components/common/rich-comment-editor';
 import { sanitizeCommentContent } from '@/utils/sanitizeInput';
 import './CommentsColumn.css';
 
@@ -120,6 +122,9 @@ export const extractFirstLinePreview = (html: string): { previewHtml: string; ha
  */
 export const CommentsColumn: React.FC<CommentsColumnProps> = memo(({ width, task, onOpenComment }) => {
   const { t } = useTranslation('task-list-table');
+  const { token } = theme.useToken();
+  const themeMode = useAppSelector(state => state.themeReducer.mode);
+  const renderedCssVars = useMemo(() => getRichCommentCssVars(token, themeMode), [token, themeMode]);
   const rawComment = task.latest_comment || '';
   const sanitizedComment = useMemo(() => sanitizeCommentContent(rawComment), [rawComment]);
   const plainTextComment = useMemo(() => stripHtml(sanitizedComment), [sanitizedComment]);
@@ -150,6 +155,7 @@ export const CommentsColumn: React.FC<CommentsColumnProps> = memo(({ width, task
             <div className="latest-comment-tooltip-body" data-testid="latest-comment-tooltip-content">
               <div
                 className="rich-comment-rendered"
+                style={renderedCssVars}
                 dangerouslySetInnerHTML={{ __html: sanitizedComment }}
               />
               {meta && <div className="latest-comment-tooltip-meta">{meta}</div>}

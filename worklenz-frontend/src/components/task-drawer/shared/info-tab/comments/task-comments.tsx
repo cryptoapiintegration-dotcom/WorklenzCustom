@@ -8,6 +8,7 @@ import {
   Popover,
   message,
   Typography,
+  theme,
 } from '@/shared/antd-imports';
 import { EditOutlined, DeleteOutlined, LinkOutlined } from '@ant-design/icons';
 import { Comment } from '@ant-design/compatible';
@@ -37,7 +38,7 @@ import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
 import { hasBusinessFeatureAccess } from '@/utils/subscription-utils';
 import { teamMembersApiService } from '@/api/team-members/teamMembers.api.service';
 import { ITeamMember } from '@/types/teamMembers/teamMember.types';
-import { RichCommentEditor, RichCommentChange, MentionMemberOption } from '@/components/common/rich-comment-editor';
+import { RichCommentEditor, RichCommentChange, MentionMemberOption, getRichCommentCssVars } from '@/components/common/rich-comment-editor';
 import '../info-tab-footer.css';
 import { useAppSumoTracking } from '@/hooks/useAppSumoTracking';
 import { AppSumoUpsellEvents } from '@/types/mixpanel-events.types';
@@ -86,21 +87,75 @@ const hasProcessedMentions = (content: string): boolean => {
  * @param knownNames - List of member names known to be mentioned
  * @returns Comment HTML with mention names wrapped in mention spans
  */
-const processMentions = (content: string, knownNames?: string[]) => {
+export const processMentions = (content: string, knownNames?: string[]) => {
   if (!content) return '';
   if (hasProcessedMentions(content)) return content;
 
   if (knownNames && knownNames.length > 0) {
+    const uniqueNames = Array.from(new Set(knownNames.filter(Boolean))).sort((a, b) => b.length - a.length);
+    if (uniqueNames.length === 0) return content;
+
+    const regex = new RegExp(
+      `(^|[\\s(>])@(${uniqueNames.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?=\\s|[.,;:!?)]|$)`,
+      'g'
+    );
+
+    if (typeof document !== 'undefined') {
+      const tpl = document.createElement('template');
+      tpl.innerHTML = content;
+      const walker = document.createTreeWalker(tpl.content, NodeFilter.SHOW_TEXT);
+      const textNodes: Text[] = [];
+      let current = walker.nextNode();
+      while (current) {
+        const parentEl = current.parentElement;
+        const isIgnored = parentEl?.closest('code, pre, a, span.mention, span.mentions, [data-type="mention"]');
+        if (!isIgnored && current.textContent?.includes('@')) {
+          textNodes.push(current as Text);
+        }
+        current = walker.nextNode();
+      }
+
+      for (const textNode of textNodes) {
+        const text = textNode.textContent || '';
+        regex.lastIndex = 0;
+        if (!regex.test(text)) continue;
+
+        regex.lastIndex = 0;
+        const fragment = document.createDocumentFragment();
+        let lastIndex = 0;
+        let match: RegExpExecArray | null;
+
+        while ((match = regex.exec(text)) !== null) {
+          const prefix = match[1];
+          const matchedName = match[2];
+          const matchStart = match.index + prefix.length;
+          if (matchStart > lastIndex) {
+            fragment.appendChild(document.createTextNode(text.slice(lastIndex, matchStart)));
+          }
+
+          const span = document.createElement('span');
+          span.className = 'mentions';
+          span.textContent = `@${matchedName}`;
+          fragment.appendChild(span);
+
+          lastIndex = match.index + match[0].length;
+        }
+
+        if (lastIndex < text.length) {
+          fragment.appendChild(document.createTextNode(text.slice(lastIndex)));
+        }
+
+        textNode.parentNode?.replaceChild(fragment, textNode);
+      }
+
+      return tpl.innerHTML;
+    }
+
     let result = content;
-    for (const name of knownNames) {
+    for (const name of uniqueNames) {
       const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      // Match @name only when followed by whitespace, punctuation, or end-of-string
-      // \b alone isn't enough — we need to exclude word chars after the name
-      const regex = new RegExp(`@${escaped}(?=\\s|[.,;:!?)]|$)`, 'g');
-      result = result.replace(
-        regex,
-        `<span class="mentions">@${name}</span>`
-      );
+      const fallbackRegex = new RegExp(`@${escaped}(?=\\s|[.,;:!?)]|$)`, 'g');
+      result = result.replace(fallbackRegex, `<span class="mentions">@${name}</span>`);
     }
     return result;
   }
@@ -141,7 +196,9 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
   const [comments, setComments] = useState<ITaskCommentViewModel[]>([]);
   const commentsViewRef = useRef<HTMLDivElement>(null);
   const auth = useAuthService();
+  const { token } = theme.useToken();
   const themeMode = useAppSelector(state => state.themeReducer.mode);
+  const renderedCssVars = useMemo(() => getRichCommentCssVars(token, themeMode), [token, themeMode]);
   const currentSession = auth.getCurrentSession();
   const currentUserId = currentSession?.id;
   const teamMemberId = currentSession?.team_member_id;
@@ -158,7 +215,9 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState('');
   const [editLoading, setEditLoading] = useState(false);
+  const isSavingEditRef = useRef(false);
   const [editSelectedMembers, setEditSelectedMembers] = useState<{ team_member_id: string; name: string }[]>([]);
+  const [editingInitialMentions, setEditingInitialMentions] = useState<MentionMemberOption[]>([]);
 
   // Members for mention dropdown (shared with edit input)
   const [members, setMembers] = useState<ITeamMember[]>([]);
@@ -168,6 +227,31 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     () => members.map(m => ({ id: m.id!, name: m.name!, avatar_url: (m as { avatar_url?: string }).avatar_url })),
     [members]
   );
+
+  const editMentionMemberOptions: MentionMemberOption[] = useMemo(() => {
+    const seen = new Set<string>();
+    const merged: MentionMemberOption[] = [];
+    for (const m of mentionMemberOptions) {
+      if (!m.id || seen.has(m.id)) continue;
+      seen.add(m.id);
+      merged.push(m);
+    }
+    for (const m of editingInitialMentions) {
+      if (!m.id || seen.has(m.id)) continue;
+      seen.add(m.id);
+      merged.push(m);
+    }
+    return merged;
+  }, [mentionMemberOptions, editingInitialMentions]);
+
+  useEffect(() => {
+    setEditingCommentId(null);
+    setEditContent('');
+    setEditSelectedMembers([]);
+    setEditingInitialMentions([]);
+    setEditLoading(false);
+    isSavingEditRef.current = false;
+  }, [taskId]);
 
   useEffect(() => {
     if (!projectId) return;
@@ -474,12 +558,16 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
       }))
       .filter(m => m.team_member_id && m.name);
     setEditSelectedMembers(existingMentions);
+    setEditingInitialMentions(
+      existingMentions.map(m => ({ id: m.team_member_id, name: m.name }))
+    );
   };
 
   const cancelEdit = () => {
     setEditingCommentId(null);
     setEditContent('');
     setEditSelectedMembers([]);
+    setEditingInitialMentions([]);
   };
 
   /**
@@ -489,6 +577,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
    * are caught and shown as messages, leaving the editor open for retry.
    */
   const saveEdit = async (item: ITaskCommentViewModel) => {
+    if (isSavingEditRef.current) return;
     const resolvedTaskId = item.task_id || taskId;
 
     if (!item.id || !resolvedTaskId || !editContent.trim()) return;
@@ -499,6 +588,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
       return;
     }
 
+    isSavingEditRef.current = true;
     try {
       setEditLoading(true);
 
@@ -517,6 +607,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
         setEditingCommentId(null);
         setEditContent('');
         setEditSelectedMembers([]);
+        setEditingInitialMentions([]);
         getComments(false);
         document.dispatchEvent(
           new CustomEvent('task-comment-update', {
@@ -539,6 +630,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
         })
       );
     } finally {
+      isSavingEditRef.current = false;
       setEditLoading(false);
     }
   };
@@ -847,7 +939,8 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
                                     );
                                   }}
                                   onSubmit={() => saveEdit(item)}
-                                  mentionOptions={mentionMemberOptions}
+                                  mentionOptions={editMentionMemberOptions}
+                                  disabled={editLoading}
                                   themeMode={themeMode}
                                   autoFocus
                                   placeholder={t('taskInfoTab.comments.addCommentPlaceholder', {
@@ -870,6 +963,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
 
                                 <Button
                                   size="small"
+                                  disabled={editLoading}
                                   onClick={cancelEdit}
                                 >
                                   {t('taskInfoTab.comments.cancel', {
@@ -891,7 +985,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
                             </div>
                           ) : (
                             <>
-                              <div className="rich-comment-rendered" dangerouslySetInnerHTML={{ __html: sanitizeCommentContent(item.content || '') }} />
+                              <div className="rich-comment-rendered" style={renderedCssVars} dangerouslySetInnerHTML={{ __html: sanitizeCommentContent(item.content || '') }} />
                               {item.attachments && item.attachments.length > 0 && (
                                 <div className="ant-upload-list ant-upload-list-picture-card">
                                   <AttachmentsGrid

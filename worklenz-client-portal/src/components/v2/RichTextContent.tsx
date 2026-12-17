@@ -1,4 +1,5 @@
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
+import { theme } from 'antd';
 import { isRichHtml, sanitizeMessageHtml } from './richTextUtils';
 import './rich-text.css';
 
@@ -50,13 +51,19 @@ const keepSafeLinks = (html: string): string => {
 };
 
 export const RichTextContent = ({ text, renderPlain, style }: RichTextContentProps) => {
+  const { token } = theme.useToken();
   const html = useMemo(() => (isRichHtml(text) ? keepSafeLinks(sanitizeMessageHtml(text)) : null), [text]);
 
   if (html === null) return <>{renderPlain(text)}</>;
+  const mergedStyle = {
+    '--rich-message-border': token.colorBorder,
+    '--rich-message-hover': token.colorFillTertiary,
+    ...style,
+  } as CSSProperties;
   return (
     <div
       className="rich-message-content"
-      style={style}
+      style={mergedStyle}
       // The HTML was sanitized above: allow-listed tags and attributes, http(s)/mailto links only.
       dangerouslySetInnerHTML={{ __html: html }}
     />

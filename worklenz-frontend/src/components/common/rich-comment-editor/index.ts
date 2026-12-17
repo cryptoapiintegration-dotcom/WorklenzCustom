@@ -1,2 +1,2 @@
-export { RichCommentEditor, default } from './RichCommentEditor';
+export { RichCommentEditor, getRichCommentCssVars, default } from './RichCommentEditor';
 export type { RichCommentEditorProps, RichCommentChange, MentionMemberOption } from './RichCommentEditor';
