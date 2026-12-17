@@ -867,6 +867,7 @@ const DescriptionEditor = ({
     '--de-menu-bg': token.colorBgElevated,
     '--de-menu-border': token.colorBorderSecondary,
     '--de-menu-hover-bg': token.colorFillTertiary,
+    '--de-menu-shadow': token.boxShadowSecondary,
     '--de-mention-bg': token.colorPrimaryBg,
     '--de-mention-color': token.colorPrimary,
     '--de-table-header-bg': token.colorFillQuaternary,

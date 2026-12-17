@@ -74,7 +74,7 @@ import enCommon from '../public/locales/en/common.json';
 import enTaskDrawer from '../public/locales/en/task-drawer/task-drawer.json';
 import DescriptionEditor from './components/task-drawer/shared/info-tab/description-editor';
 import { RichCommentEditor } from './components/common/rich-comment-editor/RichCommentEditor';
-import { SocketContext } from './socket/socketContext';
+import { SocketProvider } from './socket/socketContext';
 
 const params = new URLSearchParams(window.location.search);
 const themeMode = params.get('theme') === 'dark' ? 'dark' : 'light';
@@ -125,7 +125,7 @@ const App = () => {
   return (
     <Provider store={store}>
       <I18nextProvider i18n={i18n}>
-        <SocketContext.Provider value={{ socket: null, connected: false } as never}>
+        <SocketProvider>
           <ConfigProvider theme={getThemeConfig(themeMode)}>
             <div style={{ minHeight: '100vh', background: bgLayout, padding: 16 }}>
               <div style={{ maxWidth: 720, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -159,7 +159,7 @@ const App = () => {
               </div>
             </div>
           </ConfigProvider>
-        </SocketContext.Provider>
+        </SocketProvider>
       </I18nextProvider>
     </Provider>
   );
@@ -240,7 +240,7 @@ async function run() {
     const baseUrl = `http://127.0.0.1:${PORT}/hallmark-gfm-markdown.html`;
     await waitForServer(baseUrl);
 
-    const descTarget = join(
+    const descTsxTarget = join(
       FRONTEND_DIR,
       'src',
       'components',
@@ -249,9 +249,26 @@ async function run() {
       'info-tab',
       'description-editor.tsx'
     );
+    const descCssTarget = join(
+      FRONTEND_DIR,
+      'src',
+      'components',
+      'task-drawer',
+      'shared',
+      'info-tab',
+      'description-editor.css'
+    );
+    const commentDirTarget = join(
+      FRONTEND_DIR,
+      'src',
+      'components',
+      'common',
+      'rich-comment-editor'
+    );
 
     const staticRes = runSloplint([
-      descTarget,
+      descTsxTarget,
+      descCssTarget,
       '--scope',
       'component',
       '--genre',
@@ -261,7 +278,8 @@ async function run() {
     if (staticRes.stderr) console.error(staticRes.stderr);
 
     const renderRes = runSloplint([
-      descTarget,
+      descTsxTarget,
+      descCssTarget,
       '--scope',
       'component',
       '--genre',
@@ -274,7 +292,8 @@ async function run() {
     if (renderRes.stderr) console.error(renderRes.stderr);
 
     const renderDarkRes = runSloplint([
-      descTarget,
+      descTsxTarget,
+      descCssTarget,
       '--scope',
       'component',
       '--genre',
