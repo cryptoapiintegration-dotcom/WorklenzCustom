@@ -69,9 +69,9 @@ interface SuggestionState {
 }
 
 const MAX_SUGGESTIONS = 8;
-const SAFE_URL_REGEX = /^(?:(?:https?|mailto):|\/(?![/\\]))/i;
+export const SAFE_URL_REGEX = /^(?:(?:https?|mailto):|\/(?![/\\]))/i;
 
-const MarkdownLink = Link.extend({
+export const MarkdownLink = Link.extend({
   addInputRules() {
     const parentRules = this.parent?.() ?? [];
     return [

@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Editor, InputRule } from '@tiptap/core';
-import Link from '@tiptap/extension-link';
+import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { TaskList, TaskItem } from './extensions/task-list';
 
@@ -13,7 +12,7 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
-import { RichCommentEditor } from './RichCommentEditor';
+import { MarkdownLink, RichCommentEditor, SAFE_URL_REGEX } from './RichCommentEditor';
 
 const emptyRects = Object.assign([], { item: () => null }) as unknown as DOMRectList;
 Range.prototype.getClientRects = () => emptyRects;
@@ -389,25 +388,6 @@ describe('RichCommentEditor', () => {
   });
 
   it('converts [text](url) via live input rule for safe URLs and relative paths', () => {
-    const SAFE_URL_REGEX = /^(?:(?:https?|mailto):|\/(?![/\\]))/i;
-    const MarkdownLink = Link.extend({
-      addInputRules() {
-        const parentRules = this.parent?.() ?? [];
-        return [
-          ...parentRules,
-          new InputRule({
-            find: /\[([^[\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+|\/[^\s)]*)\)$/,
-            handler: ({ state, range, match }) => {
-              const [, label, href] = match;
-              if (!label || !href || !SAFE_URL_REGEX.test(href)) return;
-              const mark = this.type.create({ href });
-              state.tr.replaceWith(range.from, range.to, state.schema.text(label, [mark]));
-            },
-          }),
-        ];
-      },
-    });
-
     const editor = new Editor({
       extensions: [
         StarterKit.configure({ link: false }),
