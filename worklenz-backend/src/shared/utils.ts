@@ -304,6 +304,7 @@ const DISCUSSION_SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
     span: ["class", "data-type", "data-id", "data-label"],
   },
   allowedSchemes: ["http", "https", "mailto"],
+  allowProtocolRelative: false,
   allowedClasses: { span: ["mention"] },
   transformTags: {
     a: sanitizeHtml.simpleTransform("a", { target: "_blank", rel: "noopener noreferrer nofollow" }),

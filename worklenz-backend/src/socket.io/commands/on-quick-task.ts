@@ -1,6 +1,10 @@
 import {Server, Socket} from "socket.io";
 import db from "../../config/db";
-import {toMinutes} from "../../shared/utils";
+import { sanitizePlainText, toMinutes } from "../../shared/utils";
+import {
+  MAX_TASK_NAME_LENGTH,
+  validateAndSanitizeTaskDescription,
+} from "../../shared/task-input-validation";
 import {SocketEvents} from "../events";
 
 import {getLoggedInUserIdFromSocket, notifyProjectUpdates} from "../util";
@@ -89,7 +93,12 @@ export async function on_quick_task(_io: Server, socket: Socket, data?: string, 
   try {
     const body = JSON.parse(data as string);
 
-    body.name = (body.name || "").trim();
+    const rawName = typeof body.name === "string" ? body.name.trim() : "";
+    if (rawName.length > MAX_TASK_NAME_LENGTH) {
+      respond({ error: true, message: "Task name length exceeded!" });
+      return;
+    }
+    body.name = sanitizePlainText(rawName);
     body.priority_id = body.priority_id?.trim() || null;
     body.status_id = body.status_id?.trim() || null;
     body.phase_id = body.phase_id?.trim() || null;
@@ -117,6 +126,15 @@ export async function on_quick_task(_io: Server, socket: Socket, data?: string, 
           });
           return;
         }
+      }
+
+      const descResult = validateAndSanitizeTaskDescription(body.description, body.format);
+      if (!descResult.ok) {
+        respond({ error: true, message: descResult.error });
+        return;
+      }
+      if (body.description !== undefined) {
+        body.description = descResult.value;
       }
 
       body.total_minutes = toMinutes(body.total_hours, body.total_minutes);
