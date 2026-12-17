@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { markdownToSafeHtml } from "../../shared/markdown";
 import { defineTool, idempotencyKeySchema, ToolInputError } from "./types";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -24,12 +23,12 @@ export const addComment = defineTool({
   run: async ({ api }, args) => {
     const { task_id, content } = args;
     if (!UUID_RE.test(task_id)) throw new ToolInputError("task_id must be a valid UUID.");
-    const htmlContent = markdownToSafeHtml(content, "comment");
-    if (!htmlContent.trim()) throw new ToolInputError("content must not be empty.");
+    if (!content.trim()) throw new ToolInputError("content must not be empty.");
 
     const result = await api.post<ICreatedComment>("/api/v1/task-comments", {
       task_id,
-      content: htmlContent,
+      content,
+      format: "markdown",
       mentions: [],
       attachments: [],
     });
@@ -38,7 +37,7 @@ export const addComment = defineTool({
       data: {
         task_id,
         comment_id: result?.id ?? null,
-        content: htmlContent,
+        content,
       },
       targetIds: [task_id],
     };

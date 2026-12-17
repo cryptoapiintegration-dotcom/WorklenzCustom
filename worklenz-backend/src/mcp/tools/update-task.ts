@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { markdownToSafeHtml } from "../../shared/markdown";
 import {
   assertIsoDate,
   assertMembersInProjectRecords,
@@ -155,8 +154,9 @@ export const updateTask = defineTool({
         name: nextName,
         description:
           args.description !== undefined
-            ? markdownToSafeHtml(args.description, "description")
+            ? args.description
             : existing.description ?? "",
+        ...(args.description !== undefined ? { format: "markdown" } : {}),
         status_id: statusId,
         priority_id: priorityId,
         // update_task reads the dates from "start" and "end".

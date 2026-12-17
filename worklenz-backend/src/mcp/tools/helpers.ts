@@ -1,5 +1,4 @@
 import { IApiClient } from "../api-client";
-import { markdownToSafeHtml } from "../../shared/markdown";
 import { ToolInputError } from "./types";
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -23,12 +22,6 @@ export const truncateText = (value: string | null | undefined, maxLength = 300):
   if (!trimmed) return null;
   return trimmed.length > maxLength ? `${trimmed.slice(0, maxLength)}…` : trimmed;
 };
-
-/**
- * Converts Markdown (or plain text) to sanitized HTML for Worklenz's rich-text task description field.
- */
-export const markdownToDescriptionHtml = (markdown: string): string =>
-  markdownToSafeHtml(markdown, "description");
 
 export interface IPhaseRecord {
   id: string;
