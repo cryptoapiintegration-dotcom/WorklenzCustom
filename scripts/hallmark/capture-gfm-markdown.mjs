@@ -131,11 +131,23 @@ const App = () => {
               <div style={{ maxWidth: 720, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
                 <section data-testid="hallmark-description-section">
                   <Typography.Title level={5} style={{ marginTop: 0, marginBottom: 8 }}>
-                    Task Description (GFM Markdown)
+                    Task Description Preview (Expanded GFM Markdown)
                   </Typography.Title>
                   <DescriptionEditor
                     description={sampleDescriptionHtml}
                     taskId="00000000-0000-4000-8000-000000000001"
+                    parentTaskId={null}
+                    projectId="00000000-0000-4000-8000-000000000010"
+                  />
+                </section>
+
+                <section data-testid="hallmark-description-edit-section">
+                  <Typography.Title level={5} style={{ marginTop: 0, marginBottom: 8 }}>
+                    Task Description Editor (Active Visual Mode)
+                  </Typography.Title>
+                  <DescriptionEditor
+                    description={sampleDescriptionHtml}
+                    taskId="00000000-0000-4000-8000-000000000002"
                     parentTaskId={null}
                     projectId="00000000-0000-4000-8000-000000000010"
                   />
@@ -326,9 +338,32 @@ async function run() {
       await page.waitForSelector('[data-testid="hallmark-description-section"]', {
         timeout: 90000,
       });
+      await page.waitForSelector('[data-testid="hallmark-description-edit-section"]', {
+        timeout: 90000,
+      });
       await page.waitForSelector('[data-testid="hallmark-comment-section"]', {
         timeout: 90000,
       });
+
+      // Expand the collapsed DescriptionEditor preview and open the second one in Visual edit mode
+      await page.evaluate(() => {
+        const readMoreBtn = document.querySelector(
+          '[data-testid="hallmark-description-section"] .description-read-more-btn'
+        );
+        if (readMoreBtn instanceof HTMLElement) {
+          readMoreBtn.click();
+        }
+        const editPreview = document.querySelector(
+          '[data-testid="hallmark-description-edit-section"] .description-editor-preview'
+        );
+        if (editPreview instanceof HTMLElement) {
+          editPreview.click();
+        }
+      });
+      await page.waitForSelector(
+        '[data-testid="hallmark-description-edit-section"] .description-editor-toolbar',
+        { timeout: 30000 }
+      );
 
       for (const width of HALLMARK_WIDTHS) {
         await page.setViewport({ width, height: 900, deviceScaleFactor: 1 });
