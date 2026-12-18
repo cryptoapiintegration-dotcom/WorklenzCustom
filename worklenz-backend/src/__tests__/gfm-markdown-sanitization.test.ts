@@ -121,13 +121,19 @@ describe("GFM sanitizers (sanitizeRichTextDescription & sanitizeCommentContent)"
     }
   });
 
-  it("restricts classes, table/list attributes, and span-only color styles including hsla", () => {
+  it("restricts classes, table/list attributes, span data-type, span-only color styles, and control-char URLs", () => {
     const descHtml =
       '<div class="fixed inset-0"><table class="rich-table evil"><thead><tr>' +
       '<th align="left" colspan="2" rowspan="0">H</th></tr></thead>' +
-      '<tbody><tr><td align="justify" colspan="-1" style="color:red">C</td></tr></tbody></table>' +
+      '<tbody><tr><td align="justify" colspan="-1" rowspan="101" style="color:red">C</td>' +
+      '<td colspan="100" rowspan="100">Max</td></tr></tbody></table>' +
       '<pre class="language-ts rogue"><code class="language-js">x</code></pre>' +
       '<ul data-type="taskList"><li data-type="taskItem" data-checked="true">ok</li></ul>' +
+      '<ol><li data-list="bullet">b</li><li data-list="checked">c</li><li data-list="evil">x</li></ol>' +
+      '<span class="mention" data-type="mention" data-id="u1">@Alice</span>' +
+      '<span data-type="taskItem">spoof</span>' +
+      '<a href="java\tscript:alert(1)">tab</a>' +
+      '<a href="\u0001javascript:alert(1)">ctrl</a>' +
       '<ul data-type="evil"><li data-type="bad" data-checked="maybe">no</li></ul></div>';
 
     const descOut = sanitizeRichTextDescription(descHtml);
@@ -140,23 +146,34 @@ describe("GFM sanitizers (sanitizeRichTextDescription & sanitizeCommentContent)"
     expect(descOut).toContain('class="language-js"');
     expect(descOut).toContain('align="left"');
     expect(descOut).toContain('colspan="2"');
+    expect(descOut).toContain('colspan="100"');
+    expect(descOut).toContain('rowspan="100"');
     expect(descOut).not.toContain('rowspan="0"');
+    expect(descOut).not.toContain('rowspan="101"');
     expect(descOut).not.toContain('align="justify"');
     expect(descOut).not.toContain('colspan="-1"');
     expect(descOut).not.toContain("style=");
     expect(descOut).toContain('data-type="taskList"');
     expect(descOut).toContain('data-type="taskItem"');
     expect(descOut).toContain('data-checked="true"');
+    expect(descOut).toContain('data-list="bullet"');
+    expect(descOut).toContain('data-list="checked"');
+    expect(descOut).not.toContain('data-list="evil"');
+    expect(descOut).toContain('data-type="mention"');
+    expect(descOut).not.toContain('<span data-type="taskItem">');
+    expect(descOut).not.toContain("javascript:");
     expect(descOut).not.toContain('data-type="evil"');
     expect(descOut).not.toContain('data-type="bad"');
     expect(descOut).not.toContain('data-checked="maybe"');
 
     const commentOut = sanitizeCommentContent(
       '<span style="color: hsla(120, 50%, 50%, 0.5); position: fixed">ok</span>' +
+      '<span data-type="evil">bad</span>' +
       '<td style="color: #fff">cell</td>'
     );
     expect(commentOut).toContain("hsla(120, 50%, 50%, 0.5)");
     expect(commentOut).not.toContain("position");
+    expect(commentOut).not.toContain('data-type="evil"');
     expect(commentOut).not.toContain("#fff");
   });
 
@@ -219,6 +236,37 @@ describe("markdownToSafeHtml", () => {
     expect(markdownToSafeHtml("   ", "comment")).toBe("");
     expect(markdownToSafeHtml(null, "description")).toBe("");
   });
+
+  it("renders unified TipTap taskList/taskItem DOM without duplicate checkboxes, handles nested and mixed lists", () => {
+    const md = [
+      "- [x] Checked item",
+      "  - Nested plain",
+      "  - [ ] Nested task",
+      "- [ ] Unchecked item",
+    ].join("\n");
+
+    const html = markdownToSafeHtml(md, "description");
+    expect(html).toContain('<ul class="rich-task-list" data-type="taskList">');
+    expect(html).toContain('<li class="rich-task-item is-checked" data-type="taskItem" data-checked="true">');
+    expect(html).toContain('<li class="rich-task-item" data-type="taskItem" data-checked="false">');
+    expect(html).toContain('<label contenteditable="false"><input type="checkbox" disabled checked="checked" /></label>');
+    expect(html).toContain('<div class="rich-task-item-content"><p>Checked item</p><ul>');
+    // Ровно 3 чекбокса (2 верхнего уровня + 1 вложенный), без дублей от marked.
+    expect(html.match(/type="checkbox"/g)).toHaveLength(3);
+
+    // Обычный список с вложенным taskList и <span data-type="taskItem"> не превращается в внешний taskList.
+    const nestedMd = "- Plain outer\n  - [x] Inner task\n- Plain <span data-type=\"taskItem\">text</span>";
+    const nestedHtml = markdownToSafeHtml(nestedMd, "description");
+    expect(nestedHtml.startsWith("<ul>")).toBe(true);
+    expect(nestedHtml).toContain('<ul class="rich-task-list" data-type="taskList">');
+
+    // Смешанный список на одном уровне разбивается на смежные группы.
+    const mixedMd = "- Plain 1\n- [x] Task 1\n- Plain 2";
+    const mixedHtml = markdownToSafeHtml(mixedMd, "description");
+    expect(mixedHtml).toMatch(
+      /^<ul>\s*<li>Plain 1<\/li>\s*<\/ul>\s*<ul class="rich-task-list" data-type="taskList">\s*<li class="rich-task-item is-checked"[\s\S]*?<\/ul>\s*<ul>\s*<li>Plain 2<\/li>\s*<\/ul>$/
+    );
+  });
 });
 
 describe("MCP tools forward Markdown to REST with format=markdown", () => {
@@ -243,9 +291,10 @@ describe("MCP tools forward Markdown to REST with format=markdown", () => {
     return { api, ctx };
   };
 
-  it("add_comment sends raw markdown with format=markdown", async () => {
+  it("add_comment sends raw markdown with format=markdown and returns sanitized result.content", async () => {
     const { api, ctx } = makeCtx();
-    api.post.mockResolvedValue({ id: "c-1" });
+    const sanitizedHtml = "<p><strong>Hello</strong> <code>code</code></p>";
+    api.post.mockResolvedValue({ id: "c-1", content: sanitizedHtml });
 
     const taskId = "00000000-0000-0000-0000-000000000020";
     const md = "**Hello** `code`\n\n- [x] Check";
@@ -262,7 +311,20 @@ describe("MCP tools forward Markdown to REST with format=markdown", () => {
         format: "markdown",
       })
     );
-    expect(res.data).toMatchObject({ task_id: taskId, comment_id: "c-1", content: md });
+    expect(res.data).toMatchObject({ task_id: taskId, comment_id: "c-1", content: sanitizedHtml });
+  });
+
+  it("add_comment rejects XSS-only input that sanitizes to empty string", async () => {
+    const { api, ctx } = makeCtx();
+    const taskId = "00000000-0000-0000-0000-000000000020";
+
+    await expect(
+      addComment.run(ctx, {
+        task_id: taskId,
+        content: "<script>alert(1)</script>",
+      })
+    ).rejects.toThrow("content must not be empty after sanitization.");
+    expect(api.post).not.toHaveBeenCalled();
   });
 
   it("create_task sends raw markdown with format=markdown", async () => {
@@ -410,6 +472,32 @@ describe("REST validators format=markdown support", () => {
     tasksBodyValidator(reqBad, resBad as never, nextBad);
     expect(nextBad).not.toHaveBeenCalled();
     expect(resBad.send).toHaveBeenCalledWith(expect.objectContaining({ body: null, message: "Invalid format" }));
+
+    // Пост-рендер переполнение > 4000 символов при коротком исходном Markdown.
+    const mdOverflow = Array.from({ length: 40 }, () => "- [x] item").join("\n");
+    expect(mdOverflow.length).toBeLessThanOrEqual(4000);
+    const nextOverflow = jest.fn();
+    const resOverflow = makeRes();
+    tasksBodyValidator(
+      {
+        body: {
+          name: "Task",
+          priority_id: "pr-1",
+          status_id: "st-1",
+          project_id: "p-1",
+          format: "markdown",
+          description: mdOverflow,
+        },
+        query: {},
+        user: { id: "u-1", team_id: "t-1" },
+      } as never,
+      resOverflow as never,
+      nextOverflow
+    );
+    expect(nextOverflow).not.toHaveBeenCalled();
+    expect(resOverflow.send).toHaveBeenCalledWith(
+      expect.objectContaining({ body: null, message: "Task description length exceeded!" })
+    );
   });
 
   it("taskCommentBodyValidator converts markdown when format=markdown and keeps html default", () => {
@@ -481,5 +569,27 @@ describe("REST validators format=markdown support", () => {
     expect(resBadFmt.send).toHaveBeenCalledWith(
       expect.objectContaining({ body: null, message: "Invalid format" })
     );
+
+    // XSS-only ввод без вложений отклоняется, но пустой текст с вложением разрешён для UI.
+    const nextXssOnly = jest.fn();
+    const resXssOnly = makeRes();
+    taskCommentBodyValidator(
+      { body: { task_id: "t-1", format: "markdown", content: "<script>alert(1)</script>", attachments: [] } } as never,
+      resXssOnly as never,
+      nextXssOnly
+    );
+    expect(nextXssOnly).not.toHaveBeenCalled();
+    expect(resXssOnly.send).toHaveBeenCalledWith(
+      expect.objectContaining({ body: null, message: "Comment content must not be empty" })
+    );
+
+    const nextWithAttachment = jest.fn();
+    const resWithAttachment = makeRes();
+    taskCommentBodyValidator(
+      { body: { task_id: "t-1", content: "", attachments: [{ file_name: "a.png" }] } } as never,
+      resWithAttachment as never,
+      nextWithAttachment
+    );
+    expect(nextWithAttachment).toHaveBeenCalledTimes(1);
   });
 });
