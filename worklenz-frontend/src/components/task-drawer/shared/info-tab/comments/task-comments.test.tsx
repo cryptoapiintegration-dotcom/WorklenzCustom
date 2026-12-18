@@ -2,10 +2,11 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-const { mockGetByTaskId, mockUpdate, mockDispatch } = vi.hoisted(() => ({
+const { mockGetByTaskId, mockUpdate, mockDispatch, mockTeamMembersGet } = vi.hoisted(() => ({
   mockGetByTaskId: vi.fn(),
   mockUpdate: vi.fn(),
   mockDispatch: vi.fn(),
+  mockTeamMembersGet: vi.fn(),
 }));
 
 vi.mock('react-i18next', async importOriginal => {
@@ -52,7 +53,7 @@ vi.mock('@/utils/subscription-utils', () => ({
 
 vi.mock('@/api/team-members/teamMembers.api.service', () => ({
   teamMembersApiService: {
-    get: vi.fn().mockResolvedValue({ done: true, body: { data: [] } }),
+    get: mockTeamMembersGet.mockResolvedValue({ done: true, body: { data: [] } }),
   },
 }));
 
@@ -152,6 +153,11 @@ describe('task-comments', () => {
       expect(screen.queryByRole('textbox', { name: 'Edit comment' })).not.toBeInTheDocument();
     });
 
+    const callsBeforeResolve = mockGetByTaskId.mock.calls.length;
     resolveUpdate({ done: true });
+    await waitFor(() => {
+      expect(mockTeamMembersGet).toHaveBeenCalledWith(1, 1000, null, null, null, true);
+    });
+    expect(mockGetByTaskId.mock.calls.length).toBe(callsBeforeResolve);
   });
 });

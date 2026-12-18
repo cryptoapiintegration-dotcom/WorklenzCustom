@@ -299,18 +299,26 @@
   min-height: 32px;
 }
 
-.description-editor-shell .description-editor-actions .ant-btn.description-editor-save-btn:not(:disabled),
-.description-editor-shell .description-editor-actions .ant-btn.description-editor-save-btn:not(:disabled) > span {
-  background-color: var(--de-save-bg) !important;
-  border-color: var(--de-save-bg) !important;
-  color: var(--de-save-ink) !important;
+.description-editor-shell .description-editor-actions .ant-btn.description-editor-save-btn:not(:disabled) {
+  background-color: var(--de-save-bg);
+  border-color: var(--de-save-bg);
+  color: var(--de-save-ink);
 }
 
-.description-editor-shell .description-editor-actions .ant-btn.description-editor-save-btn:disabled,
-.description-editor-shell .description-editor-actions .ant-btn.description-editor-save-btn:disabled > span {
-  color: var(--de-text) !important;
-  background-color: var(--de-toolbar-bg) !important;
-  border-color: var(--de-border) !important;
+.description-editor-shell .description-editor-actions .ant-btn.description-editor-save-btn:not(:disabled):hover {
+  background-color: var(--de-save-hover-bg);
+  border-color: var(--de-save-hover-bg);
+}
+
+.description-editor-shell .description-editor-actions .ant-btn.description-editor-save-btn:not(:disabled):active {
+  background-color: var(--de-save-active-bg);
+  border-color: var(--de-save-active-bg);
+}
+
+.description-editor-shell .description-editor-actions .ant-btn.description-editor-save-btn:disabled {
+  color: var(--de-text-disabled);
+  background-color: var(--de-disabled-bg);
+  border-color: var(--de-border);
   cursor: not-allowed;
 }
 
@@ -538,12 +546,36 @@
 .description-editor-shell .ProseMirror td {
   border: 1px solid var(--de-border);
   padding: 8px;
-  text-align: left;
   vertical-align: top;
   min-width: 96px;
   word-break: normal;
   overflow-wrap: break-word;
   white-space: normal;
+}
+
+.description-editor-shell .description-content th:not([align]),
+.description-editor-shell .description-content td:not([align]),
+.description-editor-shell .ProseMirror th:not([align]),
+.description-editor-shell .ProseMirror td:not([align]),
+.description-editor-shell .description-content th[align='left'],
+.description-editor-shell .description-content td[align='left'],
+.description-editor-shell .ProseMirror th[align='left'],
+.description-editor-shell .ProseMirror td[align='left'] {
+  text-align: left;
+}
+
+.description-editor-shell .description-content th[align='center'],
+.description-editor-shell .description-content td[align='center'],
+.description-editor-shell .ProseMirror th[align='center'],
+.description-editor-shell .ProseMirror td[align='center'] {
+  text-align: center;
+}
+
+.description-editor-shell .description-content th[align='right'],
+.description-editor-shell .description-content td[align='right'],
+.description-editor-shell .ProseMirror th[align='right'],
+.description-editor-shell .ProseMirror td[align='right'] {
+  text-align: right;
 }
 
 @media (max-width: 767px) {

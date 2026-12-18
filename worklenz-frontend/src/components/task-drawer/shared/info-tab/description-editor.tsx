@@ -21,7 +21,8 @@ import type { Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Link from '@tiptap/extension-link';
 import Mention from '@tiptap/extension-mention';
-import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table';
+import { Table, TableRow } from '@tiptap/extension-table';
+import { AlignedTableCell, AlignedTableHeader } from '@/components/common/rich-comment-editor/RichCommentEditor';
 import { Placeholder } from '@tiptap/extensions';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useSocket } from '@/socket/socketContext';
@@ -351,6 +352,7 @@ const DescriptionEditor = ({
   const activeTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   const isLinkPopoverOpenRef = useRef(false);
   const markdownBaselineRef = useRef('');
+  const preMarkdownContentRef = useRef(content);
   const socketRef = useRef(socket);
 
   mentionMembersRef.current = mentionMembers;
@@ -446,8 +448,8 @@ const DescriptionEditor = ({
         HTMLAttributes: { class: 'rich-table' },
       }),
       TableRow,
-      TableHeader,
-      TableCell,
+      AlignedTableHeader,
+      AlignedTableCell,
       MarkdownLink.configure({
         openOnClick: false,
         autolink: true,
@@ -1017,8 +1019,11 @@ const DescriptionEditor = ({
   const handleModeSwitch = (nextMode: 'visual' | 'markdown') => {
     if (!editor || nextMode === editorMode) return;
     if (nextMode === 'markdown') {
+      preMarkdownContentRef.current = contentRef.current;
       const currentHtml = editor.isEmpty ? '' : editor.getHTML();
-      const initialMd = htmlToMarkdown(normalizeLegacyQuillHtml(currentHtml));
+      const initialMd = htmlToMarkdown(normalizeLegacyQuillHtml(currentHtml), {
+        mentionOptions: mentionMembersRef.current,
+      });
       markdownBaselineRef.current = initialMd;
       setMarkdownText(initialMd);
       setIsMarkdownPreview(false);
@@ -1027,6 +1032,8 @@ const DescriptionEditor = ({
     }
 
     if (markdownText === markdownBaselineRef.current) {
+      setContent(preMarkdownContentRef.current);
+      setWordCount(extractWordCount(preMarkdownContentRef.current));
       setIsMarkdownPreview(false);
       setEditorMode('visual');
       return;
@@ -1075,9 +1082,13 @@ const DescriptionEditor = ({
     '--de-border': token.colorBorder,
     '--de-border-secondary': token.colorBorderSecondary,
     '--de-focus-border': token.colorPrimary,
-    '--de-focus-outline': isDarkMode ? '#4096ff' : '#0958d9',
-    '--de-save-bg': '#0958d9',
-    '--de-save-ink': '#ffffff',
+    '--de-focus-outline': isDarkMode ? token.colorPrimaryHover : token.colorPrimaryActive,
+    '--de-save-bg': token.colorPrimaryActive,
+    '--de-save-hover-bg': token.colorPrimaryTextActive,
+    '--de-save-active-bg': token.colorPrimaryActive,
+    '--de-save-ink': token.colorTextLightSolid,
+    '--de-text-disabled': token.colorTextDisabled,
+    '--de-disabled-bg': token.colorBgContainerDisabled,
     '--de-focus-ring': token.controlOutline,
     '--de-primary': token.colorPrimary,
     '--de-placeholder': token.colorTextPlaceholder,
