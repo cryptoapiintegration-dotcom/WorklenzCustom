@@ -638,4 +638,70 @@ describe('DescriptionEditor', () => {
     });
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
   });
+
+  it('preserves mention data-id when switching to Markdown and back', async () => {
+    vi.mocked(projectCommentsApiService.getMentionMembers).mockResolvedValue({
+      done: true,
+      body: [
+        { id: 'u1', name: 'Alex', role: <span /> },
+        { id: 'u2', name: 'Alex', role: <span /> },
+      ],
+    });
+
+    const { container } = render(
+      <DescriptionEditor
+        description='<p>Ping <span data-type="mention" class="mention" data-id="u2" data-label="Alex">@Alex</span></p>'
+        taskId="task-123"
+        parentTaskId={null}
+        projectId="project-123"
+      />
+    );
+
+    fireEvent.click(screen.getByText('@Alex'));
+    await screen.findByRole('textbox', { name: 'Description' });
+
+    await waitFor(() => {
+      expect(projectCommentsApiService.getMentionMembers).toHaveBeenCalled();
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Markdown' }));
+    const mdTextarea = (await screen.findByRole('textbox', {
+      name: 'Description',
+    })) as HTMLTextAreaElement;
+    expect(mdTextarea.value).toContain('data-id="u2"');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Visual' }));
+    await waitFor(() => {
+      expect(container.querySelector('[data-id="u2"]')).toBeInTheDocument();
+    });
+  });
+
+  it('avoids content desync when reverting edits in Markdown mode', async () => {
+    render(
+      <DescriptionEditor
+        description="<p>Unchanged <strong>text</strong></p>"
+        taskId="task-123"
+        parentTaskId={null}
+      />
+    );
+
+    fireEvent.click(screen.getByText('Unchanged'));
+    expect(await screen.findByRole('button', { name: 'Save' })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Markdown' }));
+    const mdTextarea = (await screen.findByRole('textbox', {
+      name: 'Description',
+    })) as HTMLTextAreaElement;
+    const initialMd = mdTextarea.value;
+
+    fireEvent.change(mdTextarea, { target: { value: `${initialMd} extra` } });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+
+    fireEvent.change(mdTextarea, { target: { value: initialMd } });
+    await userEvent.click(screen.getByRole('button', { name: 'Visual' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    });
+  });
 });

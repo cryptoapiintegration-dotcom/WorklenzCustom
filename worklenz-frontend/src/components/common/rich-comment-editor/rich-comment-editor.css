@@ -406,12 +406,36 @@ li[data-checked="true"] > div {
 .rich-comment-rendered td {
   border: 1px solid var(--rce-border);
   padding: 4px 8px;
-  text-align: left;
   vertical-align: top;
   min-width: 96px;
   word-break: normal;
   overflow-wrap: break-word;
   white-space: normal;
+}
+
+.rich-comment-content th:not([align]),
+.rich-comment-content td:not([align]),
+.rich-comment-rendered th:not([align]),
+.rich-comment-rendered td:not([align]),
+.rich-comment-content th[align='left'],
+.rich-comment-content td[align='left'],
+.rich-comment-rendered th[align='left'],
+.rich-comment-rendered td[align='left'] {
+  text-align: left;
+}
+
+.rich-comment-content th[align='center'],
+.rich-comment-content td[align='center'],
+.rich-comment-rendered th[align='center'],
+.rich-comment-rendered td[align='center'] {
+  text-align: center;
+}
+
+.rich-comment-content th[align='right'],
+.rich-comment-content td[align='right'],
+.rich-comment-rendered th[align='right'],
+.rich-comment-rendered td[align='right'] {
+  text-align: right;
 }
 
 @media (max-width: 480px) {

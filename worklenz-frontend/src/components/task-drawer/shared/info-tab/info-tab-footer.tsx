@@ -154,7 +154,7 @@ const InfoTabFooter = () => {
     if (!projectId) return;
     try {
       setMembersLoading(true);
-      const res = await teamMembersApiService.get(1, 10, null, null, null, true);
+      const res = await teamMembersApiService.get(1, 1000, null, null, null, true);
 
       if (res.done) {
         setMembers(res.body.data?.filter(t => !t.pending_invitation) as ITeamMember[]);
@@ -171,17 +171,21 @@ const InfoTabFooter = () => {
     const merged: MentionMemberOption[] = [];
 
     for (const member of members ?? []) {
-      if (!member.id || !member.name || seen.has(member.id)) continue;
-      seen.add(member.id);
+      const id = (member as { team_member_id?: string }).team_member_id || member.id;
+      if (!id || !member.name || seen.has(id)) continue;
+      seen.add(id);
       merged.push({
-        id: member.id,
+        id,
         name: member.name,
         avatar_url: (member as { avatar_url?: string }).avatar_url,
       });
     }
 
-    for (const member of projectMembersList ?? []) {
-      const id = (member as { id?: string; team_member_id?: string }).id || (member as { team_member_id?: string }).team_member_id;
+    const projectMembers = Array.isArray(projectMembersList) ? projectMembersList : [];
+    for (const member of projectMembers) {
+      const id =
+        (member as { team_member_id?: string }).team_member_id ||
+        (member as { id?: string }).id;
       const name = member.name;
       if (!id || !name || seen.has(id)) continue;
       seen.add(id);
@@ -211,13 +215,17 @@ const InfoTabFooter = () => {
       const selectedMember = members.find(m => m.name === member.value);
       if (!selectedMember) return;
 
+      const selectedMemberId =
+        (selectedMember as { team_member_id?: string }).team_member_id || selectedMember.id;
+      if (!selectedMemberId) return;
+
       setSelectedMembers(prev =>
-        prev.some(mention => mention.team_member_id === selectedMember.id)
+        prev.some(mention => mention.team_member_id === selectedMemberId)
           ? prev
           : [
               ...prev,
               {
-                team_member_id: selectedMember.id!,
+                team_member_id: selectedMemberId,
                 name: selectedMember.name!,
               },
             ]

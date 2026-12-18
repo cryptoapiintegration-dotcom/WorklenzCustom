@@ -71,6 +71,37 @@ interface SuggestionState {
 const MAX_SUGGESTIONS = 8;
 export const SAFE_URL_REGEX = /^(?:(?:https?|mailto):|\/(?![/\\]))/i;
 
+const parseTableCellAlign = (element: HTMLElement): 'left' | 'center' | 'right' | null => {
+  const raw = (element.getAttribute('align') || element.style.textAlign || '').toLowerCase().trim();
+  return raw === 'left' || raw === 'center' || raw === 'right' ? raw : null;
+};
+
+export const AlignedTableHeader = TableHeader.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      align: {
+        default: null,
+        parseHTML: element => parseTableCellAlign(element),
+        renderHTML: attributes => (attributes.align ? { align: attributes.align } : {}),
+      },
+    };
+  },
+});
+
+export const AlignedTableCell = TableCell.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      align: {
+        default: null,
+        parseHTML: element => parseTableCellAlign(element),
+        renderHTML: attributes => (attributes.align ? { align: attributes.align } : {}),
+      },
+    };
+  },
+});
+
 export const MarkdownLink = Link.extend({
   addInputRules() {
     const parentRules = this.parent?.() ?? [];
@@ -104,14 +135,14 @@ export const getRichCommentCssVars = (
 ): CSSProperties => {
   const isDark = themeMode === 'dark';
   return {
-    '--rce-bg': isDark ? token.colorBgContainer : '#ffffff',
-    '--rce-text': isDark ? token.colorText : 'rgba(0, 0, 0, 0.88)',
-    '--rce-text-secondary': isDark ? token.colorTextSecondary : 'rgba(0, 0, 0, 0.65)',
+    '--rce-bg': token.colorBgContainer,
+    '--rce-text': token.colorText,
+    '--rce-text-secondary': token.colorTextSecondary,
     '--rce-text-tertiary': token.colorTextTertiary,
-    '--rce-border': isDark ? token.colorBorder : '#d9d9d9',
-    '--rce-border-secondary': isDark ? token.colorBorderSecondary : '#f0f0f0',
+    '--rce-border': token.colorBorder,
+    '--rce-border-secondary': token.colorBorderSecondary,
     '--rce-focus-border': token.colorPrimary,
-    '--rce-focus-outline': isDark ? '#4096ff' : '#0958d9',
+    '--rce-focus-outline': isDark ? token.colorPrimaryHover : token.colorPrimaryActive,
     '--rce-focus-ring': token.controlOutline,
     '--rce-primary': token.colorPrimary,
     '--rce-placeholder': token.colorTextPlaceholder,
@@ -119,8 +150,8 @@ export const getRichCommentCssVars = (
     '--rce-active-bg': token.colorPrimaryBg,
     '--rce-code-bg': token.colorFillTertiary,
     '--rce-code-text': token.colorText,
-    '--rce-pre-bg': isDark ? '#141414' : '#282c34',
-    '--rce-pre-text': isDark ? '#d9d9d9' : '#abb2bf',
+    '--rce-pre-bg': isDark ? token.colorBgLayout : token.colorFillAlter,
+    '--rce-pre-text': token.colorText,
     '--rce-menu-bg': token.colorBgElevated,
     '--rce-menu-border': token.colorBorderSecondary,
     '--rce-menu-hover-bg': token.colorFillTertiary,
@@ -334,8 +365,8 @@ export const RichCommentEditor = ({
         HTMLAttributes: { class: 'rich-table' },
       }),
       TableRow,
-      TableHeader,
-      TableCell,
+      AlignedTableHeader,
+      AlignedTableCell,
       MarkdownLink.configure({
         openOnClick: false,
         autolink: true,
@@ -1028,6 +1059,7 @@ const ColorControl = ({
   disabled: boolean;
 }) => {
   const { t } = useTranslation('common');
+  const { token } = theme.useToken();
   const [open, setOpen] = useState(false);
 
   return (
@@ -1046,7 +1078,7 @@ const ColorControl = ({
               title={t(`color${item.key}`, { defaultValue: item.label })}
               style={{
                 backgroundColor: item.value || 'transparent',
-                borderColor: item.value ? 'transparent' : '#bfbfbf',
+                borderColor: item.value ? 'transparent' : token.colorBorder,
               }}
               onClick={() => {
                 if (item.value) {
@@ -1057,7 +1089,7 @@ const ColorControl = ({
                 setOpen(false);
               }}
             >
-              {!item.value && <span style={{ fontSize: 10, color: '#8c8c8c' }}>✕</span>}
+              {!item.value && <span style={{ fontSize: 10, color: token.colorTextSecondary }}>✕</span>}
             </button>
           ))}
         </div>

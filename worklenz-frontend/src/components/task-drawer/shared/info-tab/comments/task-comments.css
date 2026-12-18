@@ -784,8 +784,24 @@
 .rich-comment-rendered td {
   border: 1px solid var(--rce-border, currentColor);
   padding: 4px 8px;
-  text-align: left;
   vertical-align: top;
+}
+
+.rich-comment-rendered th:not([align]),
+.rich-comment-rendered td:not([align]),
+.rich-comment-rendered th[align='left'],
+.rich-comment-rendered td[align='left'] {
+  text-align: left;
+}
+
+.rich-comment-rendered th[align='center'],
+.rich-comment-rendered td[align='center'] {
+  text-align: center;
+}
+
+.rich-comment-rendered th[align='right'],
+.rich-comment-rendered td[align='right'] {
+  text-align: right;
 }
 
 .rich-comment-rendered th {

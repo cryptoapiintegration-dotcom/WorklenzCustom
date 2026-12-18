@@ -222,11 +222,31 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
   // Members for mention dropdown (shared with edit input)
   const [members, setMembers] = useState<ITeamMember[]>([]);
   const { projectId } = useAppSelector(state => state.projectReducer);
+  const projectMembersList = useAppSelector(state => state.projectMemberReducer?.membersList);
+  const activeTaskIdRef = useRef(taskId);
+  activeTaskIdRef.current = taskId;
 
-  const mentionMemberOptions: MentionMemberOption[] = useMemo(
-    () => members.map(m => ({ id: m.id!, name: m.name!, avatar_url: (m as { avatar_url?: string }).avatar_url })),
-    [members]
-  );
+  const mentionMemberOptions: MentionMemberOption[] = useMemo(() => {
+    const seen = new Set<string>();
+    const merged: MentionMemberOption[] = [];
+
+    for (const m of members) {
+      const id = (m as { team_member_id?: string }).team_member_id || m.id;
+      if (!id || !m.name || seen.has(id)) continue;
+      seen.add(id);
+      merged.push({ id, name: m.name, avatar_url: (m as { avatar_url?: string }).avatar_url });
+    }
+
+    const projectMembers = Array.isArray(projectMembersList) ? projectMembersList : [];
+    for (const m of projectMembers) {
+      const id = (m as { team_member_id?: string }).team_member_id || (m as { id?: string }).id;
+      if (!id || !m.name || seen.has(id)) continue;
+      seen.add(id);
+      merged.push({ id, name: m.name, avatar_url: (m as { avatar_url?: string }).avatar_url });
+    }
+
+    return merged;
+  }, [members, projectMembersList]);
 
   const editMentionMemberOptions: MentionMemberOption[] = useMemo(() => {
     const seen = new Set<string>();
@@ -256,7 +276,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
   useEffect(() => {
     if (!projectId) return;
     teamMembersApiService
-      .get(1, 10, null, null, null, true)
+      .get(1, 1000, null, null, null, true)
       .then(res => {
         if (res.done) {
           setMembers((res.body.data ?? []).filter(m => !m.pending_invitation) as ITeamMember[]);
@@ -603,6 +623,10 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
         mentions: uniqueMentions,
       } as ITaskComment);
 
+      if (activeTaskIdRef.current !== resolvedTaskId) {
+        return;
+      }
+
       if (res.done) {
         setEditingCommentId(null);
         setEditContent('');
@@ -623,6 +647,9 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
         );
       }
     } catch (e) {
+      if (activeTaskIdRef.current !== resolvedTaskId) {
+        return;
+      }
       logger.error('Error updating comment', e);
       message.error(
         t('taskInfoTab.comments.saveCommentError', {
@@ -630,8 +657,10 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
         })
       );
     } finally {
-      isSavingEditRef.current = false;
-      setEditLoading(false);
+      if (activeTaskIdRef.current === resolvedTaskId) {
+        isSavingEditRef.current = false;
+        setEditLoading(false);
+      }
     }
   };
 
