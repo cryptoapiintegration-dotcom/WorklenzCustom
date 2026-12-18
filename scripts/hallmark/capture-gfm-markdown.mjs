@@ -11,7 +11,8 @@
  *     --out-dir /tmp/hallmark-artifacts
  */
 
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -235,14 +236,16 @@ async function waitForServer(url, timeoutMs = 60000) {
   throw new Error(`Timed out waiting for Vite server at ${url}`);
 }
 
+const CHROME_WRAPPER_PATH = join(tmpdir(), `hallmark-chrome-${process.pid}.sh`);
+
 function runSloplint(sloplintArgs) {
   const res = spawnSync(process.execPath, [SLOPLINT_PATH, ...sloplintArgs], {
     cwd: REPO_ROOT,
     encoding: 'utf8',
     env: {
       ...process.env,
-      CHROME_PATH,
-      PUPPETEER_EXECUTABLE_PATH: CHROME_PATH,
+      CHROME_PATH: CHROME_WRAPPER_PATH,
+      PUPPETEER_EXECUTABLE_PATH: CHROME_WRAPPER_PATH,
       HALLMARK_PUPPETEER: process.env.HALLMARK_PUPPETEER || '/tmp/hallmark-tools',
     },
     maxBuffer: 20 * 1024 * 1024,
@@ -270,6 +273,12 @@ function stopProcessGroup(proc) {
 }
 
 async function run() {
+  writeFileSync(
+    CHROME_WRAPPER_PATH,
+    `#!/usr/bin/env sh\nexec "${CHROME_PATH}" --no-sandbox --disable-setuid-sandbox "$@"\n`,
+    'utf8'
+  );
+  chmodSync(CHROME_WRAPPER_PATH, 0o755);
   writeFileSync(HARNESS_HTML, harnessHtmlContent, 'utf8');
   writeFileSync(HARNESS_TSX, harnessTsxContent, 'utf8');
 
@@ -462,6 +471,7 @@ async function run() {
     stopProcessGroup(viteProc);
     rmSync(HARNESS_HTML, { force: true });
     rmSync(HARNESS_TSX, { force: true });
+    rmSync(CHROME_WRAPPER_PATH, { force: true });
   }
 }
 

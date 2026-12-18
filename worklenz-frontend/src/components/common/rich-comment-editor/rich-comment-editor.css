@@ -1,12 +1,16 @@
+/* Hallmark · shape: component · genre: modern-minimal · theme: Worklenz DESIGN.md · states: 4 · contrast: pass · v2.0.0 */
+/* Critique: Ant Design theme tokens via --rce-* CSS variables in light and dark modes; GFM typography, horizontal-scroll tables, and 8-width responsiveness. */
+/* Waived: none */
+
 /* Rich Comment Editor Styles */
 
 .rich-comment-editor-wrapper {
   display: flex;
   flex-direction: column;
   width: 100%;
-  border: 1px solid var(--rce-border, #d9d9d9);
-  background-color: var(--rce-bg, #ffffff);
-  color: var(--rce-text, #000000);
+  border: 1px solid var(--rce-border);
+  background-color: var(--rce-bg);
+  color: var(--rce-text);
   border-radius: var(--rce-radius, 8px);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
   position: relative;
@@ -14,18 +18,18 @@
 }
 
 .rich-comment-editor-wrapper:focus-within {
-  border-color: var(--rce-focus-border, #1890ff);
-  box-shadow: 0 0 0 2px var(--rce-focus-ring, rgba(24, 144, 255, 0.2));
+  border-color: var(--rce-focus-border);
+  box-shadow: 0 0 0 2px var(--rce-focus-ring);
 }
 
 .rich-comment-editor-wrapper.has-error {
-  border-color: var(--rce-error-color, #ff4d4f);
+  border-color: var(--rce-error-color);
 }
 
 .rich-comment-editor-wrapper.is-disabled {
   opacity: 0.6;
   cursor: not-allowed;
-  background-color: var(--rce-disabled-bg, #f5f5f5);
+  background-color: var(--rce-disabled-bg);
 }
 
 /* Toolbar */
@@ -34,9 +38,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 2px;
-  padding: 4px 6px;
-  border-bottom: 1px solid var(--rce-border-secondary, #f0f0f0);
-  background-color: var(--rce-toolbar-bg, transparent);
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--rce-border-secondary);
+  background-color: var(--rce-toolbar-bg);
   border-top-left-radius: inherit;
   border-top-right-radius: inherit;
 }
@@ -50,23 +54,29 @@
   padding: 0;
   font-size: 14px;
   border-radius: 4px;
-  color: var(--rce-text-secondary, #595959);
+  color: var(--rce-text-secondary);
 }
 
 .rich-comment-toolbar .ant-btn:hover {
-  color: var(--rce-text, #000000);
-  background-color: var(--rce-hover-bg, rgba(0, 0, 0, 0.04));
+  color: var(--rce-text);
+  background-color: var(--rce-hover-bg);
 }
 
 .rich-comment-toolbar .ant-btn.is-active {
-  color: var(--rce-primary, #1890ff);
-  background-color: var(--rce-active-bg, rgba(24, 144, 255, 0.12));
+  color: var(--rce-primary);
+  background-color: var(--rce-active-bg);
+}
+
+.rich-comment-toolbar .ant-btn:active:not(:disabled),
+.rich-comment-mode-tab:active:not(:disabled),
+.rich-comment-mention-item:active {
+  transform: translateY(0.5px);
 }
 
 .rich-comment-toolbar-divider {
   width: 1px;
   height: 16px;
-  background-color: var(--rce-border-secondary, #e8e8e8);
+  background-color: var(--rce-border-secondary);
   margin: 0 4px;
 }
 
@@ -96,14 +106,14 @@
 }
 
 .rich-comment-content .ProseMirror p {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
 }
 
 /* Placeholder */
 .rich-comment-content .ProseMirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;
-  color: var(--rce-placeholder, #bfbfbf);
+  color: var(--rce-placeholder);
   pointer-events: none;
   height: 0;
 }
@@ -114,18 +124,18 @@
   font-size: 12px;
   padding: 1px 4px;
   border-radius: 4px;
-  background-color: var(--rce-code-bg, rgba(0, 0, 0, 0.06));
-  color: var(--rce-code-text, #eb2f96);
+  background-color: var(--rce-code-bg);
+  color: var(--rce-code-text);
 }
 
 .rich-comment-content pre,
 .rich-comment-rendered pre {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  background-color: var(--rce-pre-bg, #282c34);
-  color: var(--rce-pre-text, #abb2bf);
+  background-color: var(--rce-pre-bg);
+  color: var(--rce-pre-text);
   padding: 8px 12px;
   border-radius: 6px;
-  margin: 6px 0;
+  margin: 8px 0;
   overflow-x: auto;
   font-size: 12.5px;
   line-height: 1.45;
@@ -142,10 +152,10 @@
 /* Blockquote */
 .rich-comment-content blockquote,
 .rich-comment-rendered blockquote {
-  border-left: 3px solid var(--rce-primary, #1890ff);
-  margin: 6px 0;
-  padding-left: 10px;
-  color: var(--rce-text, #000000);
+  border-left: 3px solid var(--rce-primary);
+  margin: 8px 0;
+  padding-left: 12px;
+  color: var(--rce-text);
   font-style: italic;
 }
 
@@ -153,14 +163,14 @@
 .rich-comment-content ul,
 .rich-comment-rendered ul {
   list-style: disc outside;
-  margin: 4px 0 6px 20px;
+  margin: 4px 0 8px 20px;
   padding-left: 0;
 }
 
 .rich-comment-content ol,
 .rich-comment-rendered ol {
   list-style: decimal outside;
-  margin: 4px 0 6px 20px;
+  margin: 4px 0 8px 20px;
   padding-left: 0;
 }
 
@@ -176,7 +186,7 @@
 .rich-task-list {
   list-style: none !important;
   padding-left: 0 !important;
-  margin: 4px 0 6px !important;
+  margin: 4px 0 8px !important;
 }
 
 .rich-comment-content li[data-type="taskItem"],
@@ -185,12 +195,12 @@
   display: flex !important;
   align-items: flex-start;
   gap: 8px;
-  margin: 3px 0;
+  margin: 4px 0;
 }
 
 .rich-task-item > label {
   flex-shrink: 0;
-  margin-top: 3px;
+  margin-top: 4px;
   cursor: pointer;
   user-select: none;
 }
@@ -199,7 +209,7 @@
   cursor: pointer;
   width: 14px;
   height: 14px;
-  accent-color: var(--rce-primary, #1890ff);
+  accent-color: var(--rce-primary);
 }
 
 .rich-task-item > .rich-task-item-content,
@@ -212,13 +222,13 @@
 .rich-task-item.is-checked > div,
 li[data-checked="true"] > div {
   text-decoration: line-through;
-  color: var(--rce-text-tertiary, #8c8c8c);
+  color: var(--rce-text-tertiary);
 }
 
 /* Links */
 .rich-comment-content a,
 .rich-comment-rendered a {
-  color: var(--rce-primary, #1890ff);
+  color: var(--rce-primary);
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
@@ -239,8 +249,8 @@ li[data-checked="true"] > div {
   padding: 0;
   border-radius: 4px;
   font-weight: 500;
-  background-color: var(--rce-mention-bg, rgba(24, 144, 255, 0.12));
-  color: var(--rce-mention-color, #1890ff);
+  background-color: var(--rce-mention-bg);
+  color: var(--rce-mention-color);
   margin-inline: 0;
 }
 
@@ -248,7 +258,7 @@ li[data-checked="true"] > div {
 .rich-comment-color-palette {
   display: grid;
   grid-template-columns: repeat(5, 24px);
-  gap: 6px;
+  gap: 8px;
   padding: 4px;
 }
 
@@ -256,7 +266,7 @@ li[data-checked="true"] > div {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  border: 1px solid rgba(0, 0, 0, 0.15);
+  border: 1px solid var(--rce-border);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -276,10 +286,10 @@ li[data-checked="true"] > div {
   max-width: 300px;
   max-height: 220px;
   overflow-y: auto;
-  background: var(--rce-menu-bg, #ffffff);
-  border: 1px solid var(--rce-menu-border, #d9d9d9);
+  background: var(--rce-menu-bg);
+  border: 1px solid var(--rce-menu-border);
   border-radius: 6px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--rce-menu-shadow);
   padding: 4px;
 }
 
@@ -288,25 +298,25 @@ li[data-checked="true"] > div {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
+  padding: 8px 12px;
   border: none;
   background: transparent;
   border-radius: 4px;
   cursor: pointer;
   text-align: left;
   font-size: 13px;
-  color: var(--rce-text, #000000);
+  color: var(--rce-text);
 }
 
 .rich-comment-mention-item:hover,
 .rich-comment-mention-item.is-selected {
-  background-color: var(--rce-menu-hover-bg, rgba(24, 144, 255, 0.1));
-  color: var(--rce-primary, #1890ff);
+  background-color: var(--rce-menu-hover-bg);
+  color: var(--rce-primary);
 }
 
 .rich-comment-mention-empty {
   padding: 8px 12px;
-  color: var(--rce-text-tertiary, #8c8c8c);
+  color: var(--rce-text-tertiary);
   font-size: 12px;
   text-align: center;
 }
@@ -316,7 +326,7 @@ li[data-checked="true"] > div {
   font-size: 11px;
   padding: 2px 8px 4px;
   text-align: right;
-  color: var(--rce-text-tertiary, #8c8c8c);
+  color: var(--rce-text-tertiary);
 }
 
 /* Headings & HR */
@@ -340,7 +350,7 @@ li[data-checked="true"] > div {
 .rich-comment-rendered h3 {
   font-size: 1.08em;
   font-weight: 600;
-  margin: 6px 0 4px;
+  margin: 8px 0 4px;
   line-height: 1.35;
 }
 
@@ -352,14 +362,14 @@ li[data-checked="true"] > div {
 .rich-comment-rendered h6 {
   font-size: 1em;
   font-weight: 600;
-  margin: 6px 0 4px;
+  margin: 8px 0 4px;
   line-height: 1.4;
 }
 
 .rich-comment-content hr,
 .rich-comment-rendered hr {
   border: 0;
-  border-top: 1px solid var(--rce-border-secondary, #f0f0f0);
+  border-top: 1px solid var(--rce-border-secondary);
   margin: 8px 0;
 }
 
@@ -369,7 +379,7 @@ li[data-checked="true"] > div {
   border-collapse: collapse;
   width: 100%;
   max-width: 100%;
-  margin: 6px 0;
+  margin: 8px 0;
   font-size: 12.5px;
   overflow-x: auto;
   display: block;
@@ -381,7 +391,7 @@ li[data-checked="true"] > div {
 .rich-comment-content td,
 .rich-comment-rendered th,
 .rich-comment-rendered td {
-  border: 1px solid var(--rce-border, #d9d9d9);
+  border: 1px solid var(--rce-border);
   padding: 4px 8px;
   text-align: left;
   vertical-align: top;
@@ -394,7 +404,7 @@ li[data-checked="true"] > div {
 .rich-comment-content th,
 .rich-comment-rendered th {
   font-weight: 600;
-  background-color: var(--rce-table-header-bg, rgba(0, 0, 0, 0.03));
+  background-color: var(--rce-table-header-bg);
 }
 
 /* Visual / Markdown mode switch & preview */
@@ -405,13 +415,13 @@ li[data-checked="true"] > div {
   gap: 2px;
   padding: 2px;
   border-radius: 6px;
-  background-color: var(--rce-hover-bg, rgba(0, 0, 0, 0.04));
+  background-color: var(--rce-hover-bg);
 }
 
 .rich-comment-mode-tab {
   border: none;
   background: transparent;
-  color: var(--rce-text-secondary, #595959);
+  color: var(--rce-text-secondary);
   font-size: 11px;
   line-height: 1;
   padding: 4px 8px;
@@ -421,12 +431,12 @@ li[data-checked="true"] > div {
 }
 
 .rich-comment-mode-tab:hover:not(:disabled) {
-  color: var(--rce-text, #000000);
+  color: var(--rce-text);
 }
 
 .rich-comment-mode-tab.is-active {
-  background-color: var(--rce-bg, #ffffff);
-  color: var(--rce-text, #000000);
+  background-color: var(--rce-bg);
+  color: var(--rce-text);
   font-weight: 600;
 }
 
@@ -451,7 +461,7 @@ li[data-checked="true"] > div {
   outline: none;
   resize: vertical;
   background: transparent;
-  color: var(--rce-text, #000000);
+  color: var(--rce-text);
   font-family: monospace;
   font-size: 12.5px;
   line-height: 1.5;
@@ -459,11 +469,11 @@ li[data-checked="true"] > div {
 }
 
 .rich-comment-markdown-textarea::placeholder {
-  color: var(--rce-placeholder, #bfbfbf);
+  color: var(--rce-placeholder);
 }
 
 .rich-comment-preview-empty {
-  color: var(--rce-placeholder, #bfbfbf);
+  color: var(--rce-placeholder);
   font-size: 13px;
 }
 

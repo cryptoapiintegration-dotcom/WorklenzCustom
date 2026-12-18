@@ -126,6 +126,10 @@ export const getRichCommentCssVars = (
     '--rce-mention-bg': token.colorInfoBg,
     '--rce-mention-color': isDark ? token.colorInfoTextHover : token.colorInfoTextActive,
     '--rce-table-header-bg': token.colorFillAlter,
+    '--rce-error-color': token.colorError,
+    '--rce-disabled-bg': token.colorBgContainerDisabled,
+    '--rce-toolbar-bg': token.colorFillQuaternary,
+    '--rce-menu-shadow': token.boxShadowSecondary,
   } as CSSProperties;
 };
 
