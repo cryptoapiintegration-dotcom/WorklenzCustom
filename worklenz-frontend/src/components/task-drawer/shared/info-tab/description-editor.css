@@ -296,11 +296,11 @@
   min-height: 32px;
 }
 
-.description-editor-shell .description-editor-actions .description-editor-save-btn:disabled {
-  color: var(--de-text-secondary);
-  background-color: var(--de-hover-bg);
+.description-editor-shell .description-editor-actions .ant-btn.description-editor-save-btn:disabled {
+  color: var(--de-text);
+  background-color: var(--de-toolbar-bg);
   border-color: var(--de-border);
-  opacity: 1;
+  cursor: not-allowed;
 }
 
 /* ── Shared Typography & GFM Elements (Preview + Visual Editor + Markdown Preview) ── */

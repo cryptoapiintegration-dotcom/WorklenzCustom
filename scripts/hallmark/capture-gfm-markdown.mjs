@@ -126,12 +126,11 @@ const App = () => {
 
   React.useEffect(() => {
     const expandTimer = window.setTimeout(() => {
-      const readMoreBtn = document.querySelector(
-        '[data-testid="hallmark-description-section"] .description-read-more-btn'
-      );
-      if (readMoreBtn instanceof HTMLElement) {
-        readMoreBtn.click();
-      }
+      document.querySelectorAll('.description-read-more-btn').forEach(btn => {
+        if (btn instanceof HTMLElement) {
+          btn.click();
+        }
+      });
     }, 20);
 
     if (!initialMode) {
