@@ -189,6 +189,9 @@
   color: var(--de-text-secondary);
   font-size: 12px;
   line-height: 1;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
   padding: 4px 8px;
   border-radius: 4px;
   cursor: pointer;
@@ -294,6 +297,13 @@
 
 .description-editor-shell .description-editor-actions .ant-btn {
   min-height: 32px;
+}
+
+.description-editor-shell .description-editor-actions .ant-btn.description-editor-save-btn:not(:disabled),
+.description-editor-shell .description-editor-actions .ant-btn.description-editor-save-btn:not(:disabled) > span {
+  background-color: var(--de-save-bg) !important;
+  border-color: var(--de-save-bg) !important;
+  color: var(--de-save-ink) !important;
 }
 
 .description-editor-shell .description-editor-actions .ant-btn.description-editor-save-btn:disabled,

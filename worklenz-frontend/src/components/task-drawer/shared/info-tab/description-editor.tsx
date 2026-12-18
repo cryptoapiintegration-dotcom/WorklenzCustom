@@ -1076,6 +1076,8 @@ const DescriptionEditor = ({
     '--de-border-secondary': token.colorBorderSecondary,
     '--de-focus-border': token.colorPrimary,
     '--de-focus-outline': isDarkMode ? '#4096ff' : '#0958d9',
+    '--de-save-bg': '#0958d9',
+    '--de-save-ink': '#ffffff',
     '--de-focus-ring': token.controlOutline,
     '--de-primary': token.colorPrimary,
     '--de-placeholder': token.colorTextPlaceholder,
