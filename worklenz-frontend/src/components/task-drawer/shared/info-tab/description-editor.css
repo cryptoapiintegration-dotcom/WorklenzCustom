@@ -380,6 +380,7 @@
 .description-editor-shell .ProseMirror pre code {
   background: transparent;
   padding: 0;
+  border: none;
   color: inherit;
   font-size: inherit;
 }
@@ -433,13 +434,6 @@
 
 .description-editor-shell .description-content li[data-list='ordered'] {
   list-style-type: decimal;
-}
-
-ul.ql-nested-list,
-ol.ql-nested-list {
-  margin-left: 2.5em;
-  margin-top: 0;
-  margin-bottom: 0;
 }
 
 /* TaskList (Checklists) */
@@ -516,8 +510,8 @@ ol.ql-nested-list {
   vertical-align: top;
   min-width: 96px;
   word-break: normal;
-  overflow-wrap: normal;
-  white-space: nowrap;
+  overflow-wrap: break-word;
+  white-space: normal;
 }
 
 .description-editor-shell .description-content th,

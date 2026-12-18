@@ -78,6 +78,7 @@ import { SocketProvider } from './socket/socketContext';
 
 const params = new URLSearchParams(window.location.search);
 const themeMode = params.get('theme') === 'dark' ? 'dark' : 'light';
+const initialMode = params.get('mode') || '';
 
 const sampleDescriptionHtml = [
   '<h2>GFM Release Specification</h2>',
@@ -121,6 +122,42 @@ document.documentElement.classList.toggle('dark', themeMode === 'dark');
 
 const App = () => {
   const [commentValue, setCommentValue] = useState(sampleCommentHtml);
+
+  React.useEffect(() => {
+    if (!initialMode) return;
+    const timer = window.setTimeout(() => {
+      const editPreview = document.querySelector(
+        '[data-testid="hallmark-description-edit-section"] .description-editor-preview'
+      );
+      if (editPreview instanceof HTMLElement) {
+        editPreview.click();
+      }
+      if (initialMode === 'markdown' || initialMode === 'preview') {
+        window.setTimeout(() => {
+          const modeButtons = Array.from(
+            document.querySelectorAll(
+              '[data-testid="hallmark-description-edit-section"] .description-editor-mode-tab'
+            )
+          );
+          const mdBtn = modeButtons.find(btn => btn.textContent?.trim() === 'Markdown');
+          if (mdBtn instanceof HTMLElement) {
+            mdBtn.click();
+          }
+          if (initialMode === 'preview') {
+            window.setTimeout(() => {
+              const previewBtn = document.querySelector(
+                '[data-testid="hallmark-description-edit-section"] .description-editor-preview-btn'
+              );
+              if (previewBtn instanceof HTMLElement) {
+                previewBtn.click();
+              }
+            }, 50);
+          }
+        }, 50);
+      }
+    }, 50);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   return (
     <Provider store={store}>
@@ -281,6 +318,7 @@ async function run() {
     const staticRes = runSloplint([
       descTsxTarget,
       descCssTarget,
+      commentDirTarget,
       '--scope',
       'component',
       '--genre',
@@ -289,33 +327,31 @@ async function run() {
     console.log(staticRes.stdout);
     if (staticRes.stderr) console.error(staticRes.stderr);
 
-    const renderRes = runSloplint([
-      descTsxTarget,
-      descCssTarget,
-      '--scope',
-      'component',
-      '--genre',
-      'modern-minimal',
-      '--render',
-      '--url',
-      `${baseUrl}?theme=light`,
-    ]);
-    console.log(renderRes.stdout);
-    if (renderRes.stderr) console.error(renderRes.stderr);
-
-    const renderDarkRes = runSloplint([
-      descTsxTarget,
-      descCssTarget,
-      '--scope',
-      'component',
-      '--genre',
-      'modern-minimal',
-      '--render',
-      '--url',
-      `${baseUrl}?theme=dark`,
-    ]);
-    console.log(renderDarkRes.stdout);
-    if (renderDarkRes.stderr) console.error(renderDarkRes.stderr);
+    const renderStates = [
+      { key: 'renderStatus', query: 'theme=light' },
+      { key: 'renderDarkStatus', query: 'theme=dark' },
+      { key: 'renderEditStatus', query: 'theme=light&mode=edit' },
+      { key: 'renderMarkdownStatus', query: 'theme=light&mode=markdown' },
+      { key: 'renderPreviewStatus', query: 'theme=light&mode=preview' },
+    ];
+    const renderResults = {};
+    for (const state of renderStates) {
+      const res = runSloplint([
+        descTsxTarget,
+        descCssTarget,
+        commentDirTarget,
+        '--scope',
+        'component',
+        '--genre',
+        'modern-minimal',
+        '--render',
+        '--url',
+        `${baseUrl}?${state.query}`,
+      ]);
+      console.log(res.stdout);
+      if (res.stderr) console.error(res.stderr);
+      renderResults[state.key] = res.status;
+    }
 
     browser = await puppeteer.launch({
       executablePath: CHROME_PATH,
@@ -402,7 +438,7 @@ async function run() {
       process.exitCode = 1;
     }
 
-    if (staticRes.status !== 0 || renderRes.status !== 0 || renderDarkRes.status !== 0) {
+    if (staticRes.status !== 0 || Object.values(renderResults).some(status => status !== 0)) {
       process.exitCode = 1;
     }
 
@@ -413,8 +449,7 @@ async function run() {
           widths: HALLMARK_WIDTHS,
           themes: THEMES,
           staticStatus: staticRes.status,
-          renderStatus: renderRes.status,
-          renderDarkStatus: renderDarkRes.status,
+          ...renderResults,
           overflowIssues,
         },
         null,

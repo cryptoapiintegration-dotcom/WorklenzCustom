@@ -521,6 +521,7 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
       children: (
         <Flex vertical>
           <DescriptionEditor
+            key={taskFormViewModel?.task?.id || selectedTaskId || ''}
             description={taskFormViewModel?.task?.description || null}
             taskId={taskFormViewModel?.task?.id || ''}
             parentTaskId={taskFormViewModel?.task?.parent_task_id || ''}

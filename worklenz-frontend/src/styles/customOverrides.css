@@ -154,14 +154,6 @@
   padding-inline-start: 32px !important;
 }
 
-.ql-snow .ql-picker {
-  color: #6c757d !important;
-}
-
-.ql-snow .ql-stroke {
-  stroke: #6c757d !important;
-}
-
 /* Disabled navlink styles for better visibility in both themes */
 .disabled-navlink {
   opacity: 0.7 !important;

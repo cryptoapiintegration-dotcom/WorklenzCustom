@@ -30,7 +30,7 @@ import { Button, Input, Popover, Tooltip, message, theme } from '@/shared/antd-i
 import logger from '@/utils/errorLogger';
 import { projectCommentsApiService } from '@/api/projects/comments/project-comments.api.service';
 import { TaskList, TaskItem } from '@/components/common/rich-comment-editor/extensions/task-list';
-import { htmlToMarkdown, looksLikeMarkdown, markdownToHtml } from '@/utils/markdown';
+import { htmlToMarkdown, looksLikeMarkdown, markdownToHtml, normalizeTaskListsInDom } from '@/utils/markdown';
 import { sanitizeRichTextDescription } from '@/utils/sanitizeInput';
 import { normalizeMentionText } from './mention-matching';
 import './description-editor.css';
@@ -66,10 +66,22 @@ interface DescriptionEditorProps {
   isGuest?: boolean;
 }
 
-const isHtml = (text: string): boolean =>
-  /<\/?(?:p|br|hr|h[1-6]|strong|b|em|i|u|s|del|strike|ul|ol|li|a|blockquote|code|pre|table|thead|tbody|tr|th|td|span|div)\b[^>]*>/i.test(
+const hasNonBrHtml = (text: string): boolean =>
+  /<\/?(?:p|hr|h[1-6]|strong|b|em|i|u|s|del|strike|ul|ol|li|a|blockquote|code|pre|table|thead|tbody|tr|th|td|span|div)\b[^>]*>/i.test(
     text
   );
+
+const hasRichHtmlFormatting = (text: string): boolean =>
+  /<\/?(?:h[1-6]|strong|b|em|i|u|s|del|strike|ul|ol|li|a|blockquote|code|pre|table|thead|tbody|tr|th|td|hr|img|input)\b[^>]*>/i.test(
+    text
+  );
+
+const filterMentionMembers = (members: MentionMember[], query: string): MentionMember[] => {
+  const normalizedQuery = normalizeMentionText(query.trim());
+  return members
+    .filter(member => normalizeMentionText(member.name.trim()).includes(normalizedQuery))
+    .slice(0, MAX_MENTION_SUGGESTIONS);
+};
 
 const isEmptyDescription = (html: string): boolean => {
   if (!html) return true;
@@ -82,53 +94,172 @@ const isEmptyDescription = (html: string): boolean => {
   return !hasContentElements && (tpl.content.textContent ?? '').trim().length === 0;
 };
 
+type LegacyListType = 'ul' | 'ol' | 'task';
+
+const buildLegacyTaskItem = (li: HTMLLIElement, isChecked: boolean): void => {
+  li.setAttribute('data-type', 'taskItem');
+  li.setAttribute('data-checked', isChecked ? 'true' : 'false');
+  li.classList.add('rich-task-item');
+  if (isChecked) {
+    li.classList.add('is-checked');
+  }
+
+  const doc = li.ownerDocument;
+  const label = doc.createElement('label');
+  label.setAttribute('contenteditable', 'false');
+  const input = doc.createElement('input');
+  input.setAttribute('type', 'checkbox');
+  input.setAttribute('disabled', '');
+  if (isChecked) {
+    input.setAttribute('checked', 'checked');
+  }
+  label.appendChild(input);
+
+  const contentDiv = doc.createElement('div');
+  contentDiv.className = 'rich-task-item-content';
+
+  const childNodes = Array.from(li.childNodes);
+  if (childNodes.length === 1 && childNodes[0].nodeType === Node.ELEMENT_NODE && (childNodes[0] as Element).tagName === 'P') {
+    contentDiv.appendChild(childNodes[0]);
+  } else {
+    const p = doc.createElement('p');
+    for (const node of childNodes) {
+      p.appendChild(node);
+    }
+    contentDiv.appendChild(p);
+  }
+
+  li.textContent = '';
+  li.appendChild(label);
+  li.appendChild(contentDiv);
+};
+
+const createListElement = (doc: Document, listType: LegacyListType): HTMLElement => {
+  if (listType === 'task') {
+    const ul = doc.createElement('ul');
+    ul.setAttribute('data-type', 'taskList');
+    ul.classList.add('rich-task-list');
+    return ul;
+  }
+  return doc.createElement(listType);
+};
+
+const appendNestedListToLi = (li: HTMLLIElement, nestedList: HTMLElement): void => {
+  if (li.getAttribute('data-type') === 'taskItem') {
+    const contentDiv = li.querySelector(':scope > .rich-task-item-content');
+    if (contentDiv) {
+      contentDiv.appendChild(nestedList);
+      return;
+    }
+  }
+  li.appendChild(nestedList);
+};
+
 /**
- * Конвертирует устаревшую разметку списков Quill 2 (`<ol><li data-list="bullet|ordered">`)
- * в стандартные `<ul>` и `<ol>`, чтобы TipTap и Turndown корректно распознавали тип списка.
+ * Конвертирует устаревшую разметку списков Quill 2 (`<ol><li data-list="bullet|ordered|checked|unchecked">`,
+ * а также `ql-indent-N`) в стандартные `<ul>`, `<ol>` и TipTap `ul[data-type="taskList"]`.
  */
 export const normalizeLegacyQuillHtml = (html: string): string => {
-  if (!html || !html.includes('data-list')) return html;
+  if (!html || (!html.includes('data-list') && !html.includes('ql-indent-'))) return html;
   if (typeof document === 'undefined') return html;
 
   const tpl = document.createElement('template');
   tpl.innerHTML = html;
 
-  const orderedLists = Array.from(tpl.content.querySelectorAll('ol'));
-  for (const ol of orderedLists) {
-    const children = Array.from(ol.children);
-    const hasBulletItem = children.some(
-      child => child.tagName === 'LI' && child.getAttribute('data-list') === 'bullet'
-    );
-    if (!hasBulletItem) {
-      for (const child of children) {
-        if (child.tagName === 'LI') child.removeAttribute('data-list');
-      }
-      continue;
-    }
+  const allLists = Array.from(tpl.content.querySelectorAll('ol, ul'));
+  for (const listEl of allLists) {
+    if (!listEl.parentNode || listEl.parentElement?.closest('ol, ul')) continue;
+    if (listEl.getAttribute('data-type') === 'taskList') continue;
 
-    const fragment = document.createDocumentFragment();
-    let currentTag: 'ul' | 'ol' | null = null;
-    let currentList: HTMLElement | null = null;
+    const children = Array.from(listEl.children);
+    const hasLegacyAttrs = children.some(
+      child =>
+        child.tagName === 'LI' &&
+        (child.hasAttribute('data-list') ||
+          Array.from(child.classList).some(cls => /^ql-indent-\d+$/.test(cls)))
+    );
+    if (!hasLegacyAttrs) continue;
+
+    const doc = tpl.ownerDocument;
+    const defaultType: LegacyListType = listEl.tagName === 'UL' ? 'ul' : 'ol';
+    const fragment = doc.createDocumentFragment();
+    const stack: Array<{
+      level: number;
+      listType: LegacyListType;
+      list: HTMLElement;
+      lastLi: HTMLLIElement | null;
+    }> = [];
 
     for (const child of children) {
       if (child.tagName !== 'LI') {
         fragment.appendChild(child);
-        currentTag = null;
-        currentList = null;
+        stack.length = 0;
         continue;
       }
 
-      const listType = child.getAttribute('data-list') === 'bullet' ? 'ul' : 'ol';
-      child.removeAttribute('data-list');
-      if (currentTag !== listType || !currentList) {
-        currentTag = listType;
-        currentList = document.createElement(listType);
-        fragment.appendChild(currentList);
+      const li = child as HTMLLIElement;
+      const dataList = li.getAttribute('data-list');
+      li.removeAttribute('data-list');
+
+      let indent = 0;
+      for (const cls of Array.from(li.classList)) {
+        const match = cls.match(/^ql-indent-(\d+)$/);
+        if (match) {
+          indent = Math.max(indent, Number.parseInt(match[1], 10));
+          li.classList.remove(cls);
+        }
       }
-      currentList.appendChild(child);
+
+      let itemType: LegacyListType = defaultType;
+      if (dataList === 'bullet') {
+        itemType = 'ul';
+      } else if (dataList === 'ordered') {
+        itemType = 'ol';
+      } else if (dataList === 'checked' || dataList === 'unchecked') {
+        itemType = 'task';
+        buildLegacyTaskItem(li, dataList === 'checked');
+      }
+
+      while (stack.length > 0 && stack[stack.length - 1].level > indent) {
+        stack.pop();
+      }
+
+      if (stack.length === 0) {
+        const rootList = createListElement(doc, itemType);
+        rootList.appendChild(li);
+        fragment.appendChild(rootList);
+        stack.push({ level: 0, listType: itemType, list: rootList, lastLi: li });
+        continue;
+      }
+
+      const top = stack[stack.length - 1];
+      if (top.level === indent) {
+        if (top.listType === itemType) {
+          top.list.appendChild(li);
+          top.lastLi = li;
+        } else {
+          stack.pop();
+          const newList = createListElement(doc, itemType);
+          newList.appendChild(li);
+          if (stack.length > 0 && stack[stack.length - 1].lastLi) {
+            appendNestedListToLi(stack[stack.length - 1].lastLi!, newList);
+          } else {
+            fragment.appendChild(newList);
+          }
+          stack.push({ level: indent, listType: itemType, list: newList, lastLi: li });
+        }
+      } else if (top.lastLi) {
+        const nestedList = createListElement(doc, itemType);
+        nestedList.appendChild(li);
+        appendNestedListToLi(top.lastLi, nestedList);
+        stack.push({ level: indent, listType: itemType, list: nestedList, lastLi: li });
+      } else {
+        top.list.appendChild(li);
+        top.lastLi = li;
+      }
     }
 
-    ol.replaceWith(fragment);
+    listEl.replaceWith(fragment);
   }
 
   return tpl.innerHTML;
@@ -136,9 +267,19 @@ export const normalizeLegacyQuillHtml = (html: string): string => {
 
 const toEditorHtml = (value: string): string => {
   if (!value) return '';
-  if (isHtml(value)) return normalizeLegacyQuillHtml(value);
+  if (hasNonBrHtml(value)) {
+    const normalized = normalizeLegacyQuillHtml(value);
+    if (typeof document === 'undefined') return normalized;
+    const tpl = document.createElement('template');
+    tpl.innerHTML = normalized;
+    normalizeTaskListsInDom(tpl.content);
+    return tpl.innerHTML;
+  }
   return markdownToHtml(value, { target: 'description' });
 };
+
+const normalizeInitialContent = (raw: string | null): string =>
+  raw ? sanitizeRichTextDescription(toEditorHtml(raw)) : '';
 
 const MarkdownLink = Link.extend({
   addInputRules() {
@@ -180,7 +321,7 @@ const DescriptionEditor = ({
 
   const [isHovered, setIsHovered] = useState(false);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
-  const [content, setContent] = useState(description || '');
+  const [content, setContent] = useState(() => normalizeInitialContent(description));
   const [wordCount, setWordCount] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -204,18 +345,35 @@ const DescriptionEditor = ({
   const editorRef = useRef<Editor | null>(null);
   const isEditorOpenRef = useRef(isEditorOpen);
   const contentRef = useRef(content);
-  const baselineRef = useRef(description || '');
+  const baselineRef = useRef(content);
+  const activeTaskIdRef = useRef(taskId);
+  const inFlightSaveSnapshotRef = useRef<{ taskId: string; html: string } | null>(null);
+  const activeTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  const isLinkPopoverOpenRef = useRef(false);
+  const markdownBaselineRef = useRef('');
   const socketRef = useRef(socket);
 
   mentionMembersRef.current = mentionMembers;
   isEditorOpenRef.current = isEditorOpen;
   contentRef.current = content;
+  activeTaskIdRef.current = taskId;
   socketRef.current = socket;
 
   const updateMentionSuggestion = useCallback((next: MentionSuggestionState | null) => {
     mentionSuggestionRef.current = next;
     setMentionSuggestion(next);
   }, []);
+
+  useEffect(() => {
+    const current = mentionSuggestionRef.current;
+    if (!current) return;
+    const nextItems = filterMentionMembers(mentionMembers, current.query);
+    updateMentionSuggestion({
+      ...current,
+      items: nextItems,
+      selected: Math.min(current.selected, Math.max(nextItems.length - 1, 0)),
+    });
+  }, [mentionMembers, updateMentionSuggestion]);
 
   useEffect(() => {
     if (!isEditorOpen || !projectId) {
@@ -309,35 +467,28 @@ const DescriptionEditor = ({
       }),
       Mention.extend({
         parseHTML() {
+          const getMentionAttrs = (node: HTMLElement) => {
+            const text = (node.textContent || '').replace(/^@/, '').trim();
+            const explicitId = node.getAttribute('data-id')?.trim();
+            const explicitLabel = node.getAttribute('data-label')?.trim();
+            const matched = explicitId
+              ? mentionMembersRef.current.find(m => m.id === explicitId)
+              : mentionMembersRef.current.find(m => m.name.toLowerCase() === text.toLowerCase());
+            return {
+              id: explicitId || matched?.id || text,
+              label: explicitLabel || matched?.name || text,
+            };
+          };
+
           return [
             { tag: 'span[data-type="mention"]' },
             {
               tag: 'span.mentions',
-              getAttrs: node => {
-                const el = node as HTMLElement;
-                const text = (el.textContent || '').replace(/^@/, '').trim();
-                const matched = mentionMembersRef.current.find(
-                  m => m.name.toLowerCase() === text.toLowerCase()
-                );
-                return {
-                  id: matched?.id || el.getAttribute('data-id') || text,
-                  label: matched?.name || el.getAttribute('data-label') || text,
-                };
-              },
+              getAttrs: node => getMentionAttrs(node as HTMLElement),
             },
             {
               tag: 'span.mention',
-              getAttrs: node => {
-                const el = node as HTMLElement;
-                const text = (el.textContent || '').replace(/^@/, '').trim();
-                const matched = mentionMembersRef.current.find(
-                  m => m.name.toLowerCase() === text.toLowerCase()
-                );
-                return {
-                  id: matched?.id || el.getAttribute('data-id') || text,
-                  label: matched?.name || el.getAttribute('data-label') || text,
-                };
-              },
+              getAttrs: node => getMentionAttrs(node as HTMLElement),
             },
           ];
         },
@@ -345,12 +496,8 @@ const DescriptionEditor = ({
         HTMLAttributes: { class: 'mention' },
         suggestion: {
           char: '@',
-          items: ({ query }: { query: string }) => {
-            const normalizedQuery = normalizeMentionText(query.trim());
-            return mentionMembersRef.current
-              .filter(member => normalizeMentionText(member.name.trim()).includes(normalizedQuery))
-              .slice(0, MAX_MENTION_SUGGESTIONS);
-          },
+          items: ({ query }: { query: string }) =>
+            filterMentionMembers(mentionMembersRef.current, query),
           render: () => ({
             onStart: props => {
               updateMentionSuggestion({
@@ -433,7 +580,7 @@ const DescriptionEditor = ({
         if (!clipboard) return false;
         const html = clipboard.getData('text/html');
         const plain = clipboard.getData('text/plain');
-        if (html && isHtml(html)) {
+        if (html && hasRichHtmlFormatting(html)) {
           return false;
         }
         if (!plain || !looksLikeMarkdown(plain)) return false;
@@ -464,6 +611,13 @@ const DescriptionEditor = ({
       const activeSocket = socketRef.current;
       if (!flushTaskId || !activeSocket) return;
       const sanitizedContent = sanitizeRichTextDescription(html || '');
+      if (
+        sanitizedContent === baselineRef.current ||
+        (inFlightSaveSnapshotRef.current?.taskId === flushTaskId &&
+          inFlightSaveSnapshotRef.current?.html === sanitizedContent)
+      ) {
+        return;
+      }
       activeSocket.emit(
         SocketEvents.TASK_DESCRIPTION_CHANGE.toString(),
         JSON.stringify({
@@ -485,6 +639,14 @@ const DescriptionEditor = ({
   );
 
   useEffect(() => {
+    const timers = activeTimersRef.current;
+    return () => {
+      timers.forEach(clearTimeout);
+      timers.clear();
+    };
+  }, []);
+
+  useEffect(() => {
     return () => {
       if (isEditorOpenRef.current && contentRef.current !== baselineRef.current) {
         flushPendingSave(taskId, parentTaskId, contentRef.current);
@@ -499,9 +661,10 @@ const DescriptionEditor = ({
 
     if (isEditorOpenRef.current && !taskChanged) return;
 
-    const nextDesc = description || '';
+    const nextDesc = normalizeInitialContent(description);
     setContent(nextDesc);
     baselineRef.current = nextDesc;
+    inFlightSaveSnapshotRef.current = null;
     setIsExpanded(false);
     setIsLongContent(false);
     setSaveError(null);
@@ -510,8 +673,34 @@ const DescriptionEditor = ({
       setEditorMode('visual');
       setIsMarkdownPreview(false);
       setMarkdownText('');
+      markdownBaselineRef.current = '';
+      editorRef.current?.commands.setContent(toEditorHtml(nextDesc), { emitUpdate: false });
     }
   }, [description, taskId]);
+
+  useEffect(() => {
+    editor?.setEditable(!isGuest && !isSaving);
+  }, [editor, isGuest, isSaving]);
+
+  useEffect(() => {
+    if (isGuest && isEditorOpenRef.current) {
+      const baseline = baselineRef.current;
+      setContent(baseline);
+      editor?.commands.setContent(toEditorHtml(baseline), { emitUpdate: false });
+      setSaveError(null);
+      setIsEditorOpen(false);
+      setEditorMode('visual');
+      setIsMarkdownPreview(false);
+      setMarkdownText('');
+      markdownBaselineRef.current = '';
+    }
+  }, [isGuest, editor]);
+
+  useEffect(() => {
+    if (isEditorOpen && editor && editorMode === 'visual' && !isGuest) {
+      editor.commands.focus('start');
+    }
+  }, [isEditorOpen, editor, editorMode, isGuest]);
 
   useEffect(() => {
     if (!content || isEditorOpen) return;
@@ -538,7 +727,7 @@ const DescriptionEditor = ({
       const children = Array.from(doc.body.children);
 
       let olCounter = 0;
-      children.forEach((el, index) => {
+      children.forEach(el => {
         const tag = el.tagName.toLowerCase();
         if (tag !== 'ol' && tag !== 'ul') {
           olCounter = 0;
@@ -547,11 +736,6 @@ const DescriptionEditor = ({
         if (isOrderedList(el)) {
           olCounter++;
           (el as HTMLElement).setAttribute('start', String(olCounter));
-        } else {
-          const prev = children[index - 1];
-          if (prev && prev.tagName.toLowerCase() === 'ol' && isOrderedList(prev)) {
-            el.classList.add('ql-nested-list');
-          }
         }
       });
 
@@ -651,11 +835,13 @@ const DescriptionEditor = ({
 
   const isDirty = content !== baselineRef.current;
 
-  const runSingleSave = useCallback((): Promise<boolean> => {
+  const runSingleSave = useCallback((capturedTaskId: string): Promise<boolean> => {
+    if (activeTaskIdRef.current !== capturedTaskId) return Promise.resolve(false);
+
     const sanitizedContent = sanitizeRichTextDescription(contentRef.current || '');
     if (sanitizedContent === baselineRef.current) return Promise.resolve(true);
 
-    if (!taskId || !socket || !connected) {
+    if (!capturedTaskId || !socket || !connected) {
       const msg = t('description.offline', {
         defaultValue: "You're offline — the description wasn't saved. Reconnect and try again.",
       });
@@ -665,12 +851,24 @@ const DescriptionEditor = ({
     }
 
     setSaveError(null);
+    inFlightSaveSnapshotRef.current = { taskId: capturedTaskId, html: sanitizedContent };
 
     return new Promise<boolean>(resolve => {
       let settled = false;
       const timer = setTimeout(() => {
+        activeTimersRef.current.delete(timer);
         if (settled) return;
         settled = true;
+        if (
+          inFlightSaveSnapshotRef.current?.taskId === capturedTaskId &&
+          inFlightSaveSnapshotRef.current?.html === sanitizedContent
+        ) {
+          inFlightSaveSnapshotRef.current = null;
+        }
+        if (activeTaskIdRef.current !== capturedTaskId) {
+          resolve(false);
+          return;
+        }
         const msg = t('description.saveTimeout', {
           defaultValue: 'Saving the description timed out. Please try again.',
         });
@@ -678,11 +876,12 @@ const DescriptionEditor = ({
         message.error(msg);
         resolve(false);
       }, SAVE_ACK_TIMEOUT_MS);
+      activeTimersRef.current.add(timer);
 
       socket.emit(
         SocketEvents.TASK_DESCRIPTION_CHANGE.toString(),
         JSON.stringify({
-          task_id: taskId,
+          task_id: capturedTaskId,
           description: sanitizedContent || null,
           parent_task: parentTaskId,
         }),
@@ -690,6 +889,17 @@ const DescriptionEditor = ({
           if (settled) return;
           settled = true;
           clearTimeout(timer);
+          activeTimersRef.current.delete(timer);
+          if (
+            inFlightSaveSnapshotRef.current?.taskId === capturedTaskId &&
+            inFlightSaveSnapshotRef.current?.html === sanitizedContent
+          ) {
+            inFlightSaveSnapshotRef.current = null;
+          }
+          if (activeTaskIdRef.current !== capturedTaskId) {
+            resolve(false);
+            return;
+          }
           if (!response || response.success) {
             baselineRef.current = sanitizedContent;
             resolve(true);
@@ -706,25 +916,28 @@ const DescriptionEditor = ({
         }
       );
     });
-  }, [taskId, parentTaskId, socket, connected, t]);
+  }, [parentTaskId, socket, connected, t]);
 
   const saveQueueRef = useRef<Promise<boolean>>(Promise.resolve(true));
   const pendingSaveCountRef = useRef(0);
 
   const persist = useCallback((): Promise<boolean> => {
+    const capturedTaskId = taskId;
     if (pendingSaveCountRef.current === 0) setIsSaving(true);
     pendingSaveCountRef.current += 1;
 
-    const run = saveQueueRef.current.then(() => runSingleSave());
+    const run = saveQueueRef.current.then(() => runSingleSave(capturedTaskId));
     saveQueueRef.current = run;
 
     run.finally(() => {
       pendingSaveCountRef.current -= 1;
-      if (pendingSaveCountRef.current === 0) setIsSaving(false);
+      if (pendingSaveCountRef.current === 0 && activeTaskIdRef.current === capturedTaskId) {
+        setIsSaving(false);
+      }
     });
 
     return run;
-  }, [runSingleSave]);
+  }, [runSingleSave, taskId]);
 
   const closeIfCaughtUp = useCallback((ok: boolean) => {
     if (ok && contentRef.current === baselineRef.current) {
@@ -779,7 +992,7 @@ const DescriptionEditor = ({
     if (!isEditorOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        if (mentionSuggestionRef.current) return;
+        if (mentionSuggestionRef.current || isLinkPopoverOpenRef.current) return;
         event.stopPropagation();
         handleDiscardClick();
       }
@@ -798,7 +1011,6 @@ const DescriptionEditor = ({
     setWordCount(extractWordCount(current));
     if (editor) {
       editor.commands.setContent(toEditorHtml(current), { emitUpdate: false });
-      editor.commands.focus('start');
     }
   };
 
@@ -806,9 +1018,17 @@ const DescriptionEditor = ({
     if (!editor || nextMode === editorMode) return;
     if (nextMode === 'markdown') {
       const currentHtml = editor.isEmpty ? '' : editor.getHTML();
-      setMarkdownText(htmlToMarkdown(normalizeLegacyQuillHtml(currentHtml)));
+      const initialMd = htmlToMarkdown(normalizeLegacyQuillHtml(currentHtml));
+      markdownBaselineRef.current = initialMd;
+      setMarkdownText(initialMd);
       setIsMarkdownPreview(false);
       setEditorMode('markdown');
+      return;
+    }
+
+    if (markdownText === markdownBaselineRef.current) {
+      setIsMarkdownPreview(false);
+      setEditorMode('visual');
       return;
     }
 
@@ -837,9 +1057,9 @@ const DescriptionEditor = ({
     if (editorMode !== 'markdown' || !isMarkdownPreview) return '';
     return markdownToHtml(markdownText, {
       target: 'description',
-      mentionOptions: mentionMembersRef.current,
+      mentionOptions: mentionMembers,
     });
-  }, [editorMode, isMarkdownPreview, markdownText]);
+  }, [editorMode, isMarkdownPreview, markdownText, mentionMembers]);
 
   const handleToggleExpand = (event: React.MouseEvent) => {
     event.stopPropagation();
@@ -915,6 +1135,9 @@ const DescriptionEditor = ({
                 isMarkdownPreview={isMarkdownPreview}
                 onModeChange={handleModeSwitch}
                 onTogglePreview={() => setIsMarkdownPreview(prev => !prev)}
+                onLinkPopoverOpenChange={open => {
+                  isLinkPopoverOpenRef.current = open;
+                }}
               />
             )}
             {editorMode === 'visual' ? (
@@ -988,7 +1211,6 @@ const DescriptionEditor = ({
                       event.preventDefault();
                       mentionSuggestion.command({ id: member.id, label: member.name });
                     }}
-                    onClick={() => mentionSuggestion.command({ id: member.id, label: member.name })}
                   >
                     {member.name}
                   </button>
@@ -1099,6 +1321,7 @@ const DescriptionToolbar = ({
   isMarkdownPreview,
   onModeChange,
   onTogglePreview,
+  onLinkPopoverOpenChange,
 }: {
   editor: Editor;
   disabled: boolean;
@@ -1106,6 +1329,7 @@ const DescriptionToolbar = ({
   isMarkdownPreview: boolean;
   onModeChange: (mode: 'visual' | 'markdown') => void;
   onTogglePreview: () => void;
+  onLinkPopoverOpenChange: (open: boolean) => void;
 }) => {
   const { t } = useTranslation('common');
 
@@ -1198,7 +1422,12 @@ const DescriptionToolbar = ({
             () => editor.chain().focus().toggleBlockquote().run(),
             <QuoteGlyph />
           )}
-          <DescriptionLinkControl editor={editor} isActive={active.link} disabled={disabled} />
+          <DescriptionLinkControl
+            editor={editor}
+            isActive={active.link}
+            disabled={disabled}
+            onPopoverOpenChange={onLinkPopoverOpenChange}
+          />
           {btn(
             t('horizontalRule', { defaultValue: 'Divider' }),
             false,
@@ -1290,10 +1519,12 @@ const DescriptionLinkControl = ({
   editor,
   isActive,
   disabled,
+  onPopoverOpenChange,
 }: {
   editor: Editor;
   isActive: boolean;
   disabled: boolean;
+  onPopoverOpenChange: (open: boolean) => void;
 }) => {
   const { t } = useTranslation('common');
   const [open, setOpen] = useState(false);
@@ -1301,6 +1532,7 @@ const DescriptionLinkControl = ({
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
+    onPopoverOpenChange(next);
     if (next) {
       const existing = editor.getAttributes('link').href || '';
       setUrl(existing);
@@ -1314,7 +1546,7 @@ const DescriptionLinkControl = ({
     } else if (SAFE_URL_REGEX.test(trimmed)) {
       editor.chain().focus().extendMarkRange('link').setLink({ href: trimmed }).run();
     }
-    setOpen(false);
+    handleOpenChange(false);
   };
 
   const content = (
@@ -1333,7 +1565,7 @@ const DescriptionLinkControl = ({
             size="small"
             onClick={() => {
               editor.chain().focus().extendMarkRange('link').unsetLink().run();
-              setOpen(false);
+              handleOpenChange(false);
             }}
           >
             {t('remove', { defaultValue: 'Remove' })}
