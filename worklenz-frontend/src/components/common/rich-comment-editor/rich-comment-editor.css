@@ -420,7 +420,7 @@ li[data-checked="true"] > div {
   .rich-comment-rendered th,
   .rich-comment-rendered td {
     min-width: 0;
-    padding: 4px 6px;
+    padding: 4px;
     overflow-wrap: anywhere;
   }
 }

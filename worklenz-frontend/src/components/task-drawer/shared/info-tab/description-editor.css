@@ -558,7 +558,7 @@
   .description-editor-shell .ProseMirror th,
   .description-editor-shell .ProseMirror td {
     min-width: 0;
-    padding: 6px;
+    padding: 4px;
     overflow-wrap: anywhere;
   }
 }
