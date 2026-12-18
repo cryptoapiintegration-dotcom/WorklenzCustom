@@ -382,6 +382,11 @@ li[data-checked="true"] > div {
 }
 
 /* Tables */
+.rich-comment-content .tableWrapper {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
 .rich-comment-content table,
 .rich-comment-rendered table {
   border-collapse: collapse;
@@ -407,6 +412,17 @@ li[data-checked="true"] > div {
   word-break: normal;
   overflow-wrap: break-word;
   white-space: normal;
+}
+
+@media (max-width: 480px) {
+  .rich-comment-content th,
+  .rich-comment-content td,
+  .rich-comment-rendered th,
+  .rich-comment-rendered td {
+    min-width: 0;
+    padding: 4px 6px;
+    overflow-wrap: anywhere;
+  }
 }
 
 .rich-comment-content th,

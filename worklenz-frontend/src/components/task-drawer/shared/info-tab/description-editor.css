@@ -514,6 +514,11 @@
 }
 
 /* GFM Tables with horizontal scroll */
+.description-editor-shell .ProseMirror .tableWrapper {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
 .description-editor-shell .description-content table,
 .description-editor-shell .ProseMirror table {
   border-collapse: collapse;
@@ -539,6 +544,23 @@
   word-break: normal;
   overflow-wrap: break-word;
   white-space: normal;
+}
+
+@media (max-width: 767px) {
+  .description-editor-shell .description-editor-surface {
+    max-height: 600px;
+  }
+}
+
+@media (max-width: 480px) {
+  .description-editor-shell .description-content th,
+  .description-editor-shell .description-content td,
+  .description-editor-shell .ProseMirror th,
+  .description-editor-shell .ProseMirror td {
+    min-width: 0;
+    padding: 6px;
+    overflow-wrap: anywhere;
+  }
 }
 
 .description-editor-shell .description-content th,
