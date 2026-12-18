@@ -190,7 +190,7 @@ const GFM_BASE_ALLOWED_ATTRIBUTES: sanitizeHtml.IOptions["allowedAttributes"] = 
   ol: ["start"],
   li: [
     "class",
-    "data-list",
+    { name: "data-list", values: ["bullet", "ordered", "checked", "unchecked"] },
     { name: "data-type", values: ["taskItem"] },
     { name: "data-checked", values: ["true", "false"] },
   ],
@@ -203,7 +203,13 @@ const GFM_BASE_ALLOWED_ATTRIBUTES: sanitizeHtml.IOptions["allowedAttributes"] = 
   label: [
     { name: "contenteditable", values: ["false"] },
   ],
-  span: ["class", "data-type", "data-id", "data-label", "data-color"],
+  span: [
+    "class",
+    { name: "data-type", values: ["mention"] },
+    "data-id",
+    "data-label",
+    "data-color",
+  ],
   table: ["class"],
   th: ["colspan", "rowspan", { name: "align", values: ["left", "center", "right"] }],
   td: ["colspan", "rowspan", { name: "align", values: ["left", "center", "right"] }],
@@ -227,13 +233,20 @@ const GFM_ALLOWED_CLASSES: sanitizeHtml.IOptions["allowedClasses"] = {
 
 const SAFE_GFM_URL_RE = /^(?:(?:https?|mailto):|\/(?![/\\]))/i;
 const POSITIVE_INT_RE = /^[1-9]\d*$/;
+const MAX_TABLE_CELL_SPAN = 100;
+
+const isValidTableCellSpan = (value: string): boolean => {
+  if (!POSITIVE_INT_RE.test(value)) return false;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed <= MAX_TABLE_CELL_SPAN;
+};
 
 const sanitizeTableCellAttribs = (tagName: string, attribs: sanitizeHtml.Attributes) => {
   const nextAttribs = { ...attribs };
-  if (nextAttribs.colspan !== undefined && !POSITIVE_INT_RE.test(nextAttribs.colspan)) {
+  if (nextAttribs.colspan !== undefined && !isValidTableCellSpan(nextAttribs.colspan)) {
     delete nextAttribs.colspan;
   }
-  if (nextAttribs.rowspan !== undefined && !POSITIVE_INT_RE.test(nextAttribs.rowspan)) {
+  if (nextAttribs.rowspan !== undefined && !isValidTableCellSpan(nextAttribs.rowspan)) {
     delete nextAttribs.rowspan;
   }
   return { tagName, attribs: nextAttribs };
@@ -246,8 +259,13 @@ const GFM_TRANSFORM_TAGS: sanitizeHtml.IOptions["transformTags"] = {
       target: "_blank",
       rel: "noopener noreferrer nofollow",
     };
-    if (nextAttribs.href !== undefined && !SAFE_GFM_URL_RE.test(nextAttribs.href.trim())) {
-      delete nextAttribs.href;
+    if (nextAttribs.href !== undefined) {
+      // Удаляем управляющие и пробельные символы до проверки схемы, чтобы блокировать обходы вида `java\tscript:`.
+      // eslint-disable-next-line no-control-regex
+      const normalizedHref = nextAttribs.href.replace(/[\u0000-\u0020]+/g, "");
+      if (!SAFE_GFM_URL_RE.test(normalizedHref)) {
+        delete nextAttribs.href;
+      }
     }
     return { tagName, attribs: nextAttribs };
   },
@@ -446,7 +464,14 @@ const COMMENT_SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   allowedTags: GFM_ALLOWED_TAGS,
   allowedAttributes: {
     ...GFM_BASE_ALLOWED_ATTRIBUTES,
-    span: ["class", "style", "data-type", "data-id", "data-label", "data-color"],
+    span: [
+      "class",
+      "style",
+      { name: "data-type", values: ["mention"] },
+      "data-id",
+      "data-label",
+      "data-color",
+    ],
   },
   allowedClasses: GFM_ALLOWED_CLASSES,
   allowedSchemes: ["http", "https", "mailto"],

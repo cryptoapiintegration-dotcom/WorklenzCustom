@@ -3,8 +3,11 @@ import {NextFunction} from "express";
 import {IWorkLenzRequest} from "../../interfaces/worklenz-request";
 import {IWorkLenzResponse} from "../../interfaces/worklenz-response";
 import {ServerResponse} from "../../models/server-response";
-import {markdownToSafeHtml} from "../../shared/markdown";
-import {getRandomColorCode, sanitizePlainText, sanitizeRichTextDescription, toMinutes, toRound} from "../../shared/utils";
+import {
+  MAX_TASK_NAME_LENGTH,
+  validateAndSanitizeTaskDescription,
+} from "../../shared/task-input-validation";
+import {getRandomColorCode, sanitizePlainText, toMinutes, toRound} from "../../shared/utils";
 
 export default function (req: IWorkLenzRequest, res: IWorkLenzResponse, next: NextFunction): IWorkLenzResponse | void {
   const {name, priority_id, status_id, assignees, project_id, labels} = req.body;
@@ -39,20 +42,14 @@ export default function (req: IWorkLenzRequest, res: IWorkLenzResponse, next: Ne
 
   req.body.labels = labelsJson;
 
-  const format = req.body.format;
-  if (format !== undefined && format !== "html" && format !== "markdown")
-    return res.status(200).send(new ServerResponse(false, null, "Invalid format"));
-
-  if (req.body.description) {
-    if (typeof req.body.description !== "string" || req.body.description.length > 4000)
-      return res.status(200).send(new ServerResponse(false, null, "Task description length exceeded!"));
-    req.body.description =
-      format === "markdown"
-        ? markdownToSafeHtml(req.body.description, "description")
-        : sanitizeRichTextDescription(req.body.description);
+  const descResult = validateAndSanitizeTaskDescription(req.body.description, req.body.format);
+  if (!descResult.ok)
+    return res.status(200).send(new ServerResponse(false, null, descResult.error));
+  if (req.body.description !== undefined) {
+    req.body.description = descResult.value;
   }
 
-  if (req.body.name.length > 100)
+  if (req.body.name.length > MAX_TASK_NAME_LENGTH)
     return res.status(200).send(new ServerResponse(false, null, "Task name length exceeded!"));
 
   req.body.name = sanitizePlainText(req.body.name);

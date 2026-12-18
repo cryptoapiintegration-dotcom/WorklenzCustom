@@ -18,6 +18,8 @@ export default function (req: IWorkLenzRequest, res: IWorkLenzResponse, next: Ne
   if (format !== undefined && format !== "html" && format !== "markdown")
     return res.status(200).send(new ServerResponse(false, null, "Invalid format"));
   
+  const hasAttachments = Array.isArray(req.body.attachments) && req.body.attachments.length > 0;
+
   if (content !== undefined && content !== null) {
     if (typeof content !== "string") {
       return res.status(200).send(new ServerResponse(false, null, "Invalid content"));
@@ -37,8 +39,17 @@ export default function (req: IWorkLenzRequest, res: IWorkLenzResponse, next: Ne
         return res.status(200).send(new ServerResponse(false, null, "Message length exceeded"));
       }
 
+      // Не пропускаем пустой после санитизации ввод (напр. XSS-only), если нет вложений.
+      if (!sanitized.trim() && !hasAttachments) {
+        return res.status(200).send(new ServerResponse(false, null, "Comment content must not be empty"));
+      }
+
       req.body.content = sanitized;
+    } else if (!hasAttachments) {
+      return res.status(200).send(new ServerResponse(false, null, "Comment content must not be empty"));
     }
+  } else if (!hasAttachments) {
+    return res.status(200).send(new ServerResponse(false, null, "Comment content must not be empty"));
   }
 
   req.body.mentions = Array.isArray(req.body.mentions)
