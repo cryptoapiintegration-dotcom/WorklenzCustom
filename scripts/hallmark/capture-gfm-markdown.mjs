@@ -11,7 +11,8 @@
  *     --out-dir /tmp/hallmark-artifacts
  */
 
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -78,6 +79,7 @@ import { SocketProvider } from './socket/socketContext';
 
 const params = new URLSearchParams(window.location.search);
 const themeMode = params.get('theme') === 'dark' ? 'dark' : 'light';
+const initialMode = params.get('mode') || '';
 
 const sampleDescriptionHtml = [
   '<h2>GFM Release Specification</h2>',
@@ -121,6 +123,55 @@ document.documentElement.classList.toggle('dark', themeMode === 'dark');
 
 const App = () => {
   const [commentValue, setCommentValue] = useState(sampleCommentHtml);
+
+  React.useEffect(() => {
+    const expandTimer = window.setTimeout(() => {
+      document.querySelectorAll('.description-read-more-btn').forEach(btn => {
+        if (btn instanceof HTMLElement) {
+          btn.click();
+        }
+      });
+    }, 20);
+
+    if (!initialMode) {
+      return () => window.clearTimeout(expandTimer);
+    }
+    const timer = window.setTimeout(() => {
+      const editPreview = document.querySelector(
+        '[data-testid="hallmark-description-edit-section"] .description-editor-preview'
+      );
+      if (editPreview instanceof HTMLElement) {
+        editPreview.click();
+      }
+      if (initialMode === 'markdown' || initialMode === 'preview') {
+        window.setTimeout(() => {
+          const modeButtons = Array.from(
+            document.querySelectorAll(
+              '[data-testid="hallmark-description-edit-section"] .description-editor-mode-tab'
+            )
+          );
+          const mdBtn = modeButtons.find(btn => btn.textContent?.trim() === 'Markdown');
+          if (mdBtn instanceof HTMLElement) {
+            mdBtn.click();
+          }
+          if (initialMode === 'preview') {
+            window.setTimeout(() => {
+              const previewBtn = document.querySelector(
+                '[data-testid="hallmark-description-edit-section"] .description-editor-preview-btn'
+              );
+              if (previewBtn instanceof HTMLElement) {
+                previewBtn.click();
+              }
+            }, 50);
+          }
+        }, 50);
+      }
+    }, 50);
+    return () => {
+      window.clearTimeout(expandTimer);
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   return (
     <Provider store={store}>
@@ -198,14 +249,16 @@ async function waitForServer(url, timeoutMs = 60000) {
   throw new Error(`Timed out waiting for Vite server at ${url}`);
 }
 
+const CHROME_WRAPPER_PATH = join(tmpdir(), `hallmark-chrome-${process.pid}.sh`);
+
 function runSloplint(sloplintArgs) {
   const res = spawnSync(process.execPath, [SLOPLINT_PATH, ...sloplintArgs], {
     cwd: REPO_ROOT,
     encoding: 'utf8',
     env: {
       ...process.env,
-      CHROME_PATH,
-      PUPPETEER_EXECUTABLE_PATH: CHROME_PATH,
+      CHROME_PATH: CHROME_WRAPPER_PATH,
+      PUPPETEER_EXECUTABLE_PATH: CHROME_WRAPPER_PATH,
       HALLMARK_PUPPETEER: process.env.HALLMARK_PUPPETEER || '/tmp/hallmark-tools',
     },
     maxBuffer: 20 * 1024 * 1024,
@@ -233,6 +286,12 @@ function stopProcessGroup(proc) {
 }
 
 async function run() {
+  writeFileSync(
+    CHROME_WRAPPER_PATH,
+    `#!/usr/bin/env sh\nexec "${CHROME_PATH}" --no-sandbox --disable-setuid-sandbox "$@"\n`,
+    'utf8'
+  );
+  chmodSync(CHROME_WRAPPER_PATH, 0o755);
   writeFileSync(HARNESS_HTML, harnessHtmlContent, 'utf8');
   writeFileSync(HARNESS_TSX, harnessTsxContent, 'utf8');
 
@@ -281,6 +340,7 @@ async function run() {
     const staticRes = runSloplint([
       descTsxTarget,
       descCssTarget,
+      commentDirTarget,
       '--scope',
       'component',
       '--genre',
@@ -289,33 +349,31 @@ async function run() {
     console.log(staticRes.stdout);
     if (staticRes.stderr) console.error(staticRes.stderr);
 
-    const renderRes = runSloplint([
-      descTsxTarget,
-      descCssTarget,
-      '--scope',
-      'component',
-      '--genre',
-      'modern-minimal',
-      '--render',
-      '--url',
-      `${baseUrl}?theme=light`,
-    ]);
-    console.log(renderRes.stdout);
-    if (renderRes.stderr) console.error(renderRes.stderr);
-
-    const renderDarkRes = runSloplint([
-      descTsxTarget,
-      descCssTarget,
-      '--scope',
-      'component',
-      '--genre',
-      'modern-minimal',
-      '--render',
-      '--url',
-      `${baseUrl}?theme=dark`,
-    ]);
-    console.log(renderDarkRes.stdout);
-    if (renderDarkRes.stderr) console.error(renderDarkRes.stderr);
+    const renderStates = [
+      { key: 'renderStatus', query: 'theme=light' },
+      { key: 'renderDarkStatus', query: 'theme=dark' },
+      { key: 'renderEditStatus', query: 'theme=light&mode=edit' },
+      { key: 'renderMarkdownStatus', query: 'theme=light&mode=markdown' },
+      { key: 'renderPreviewStatus', query: 'theme=light&mode=preview' },
+    ];
+    const renderResults = {};
+    for (const state of renderStates) {
+      const res = runSloplint([
+        descTsxTarget,
+        descCssTarget,
+        commentDirTarget,
+        '--scope',
+        'app',
+        '--genre',
+        'modern-minimal',
+        '--render',
+        '--url',
+        `${baseUrl}?${state.query}`,
+      ]);
+      console.log(res.stdout);
+      if (res.stderr) console.error(res.stderr);
+      renderResults[state.key] = res.status;
+    }
 
     browser = await puppeteer.launch({
       executablePath: CHROME_PATH,
@@ -402,7 +460,7 @@ async function run() {
       process.exitCode = 1;
     }
 
-    if (staticRes.status !== 0 || renderRes.status !== 0 || renderDarkRes.status !== 0) {
+    if (staticRes.status !== 0 || Object.values(renderResults).some(status => status !== 0)) {
       process.exitCode = 1;
     }
 
@@ -413,8 +471,7 @@ async function run() {
           widths: HALLMARK_WIDTHS,
           themes: THEMES,
           staticStatus: staticRes.status,
-          renderStatus: renderRes.status,
-          renderDarkStatus: renderDarkRes.status,
+          ...renderResults,
           overflowIssues,
         },
         null,
@@ -427,6 +484,7 @@ async function run() {
     stopProcessGroup(viteProc);
     rmSync(HARNESS_HTML, { force: true });
     rmSync(HARNESS_TSX, { force: true });
+    rmSync(CHROME_WRAPPER_PATH, { force: true });
   }
 }
 

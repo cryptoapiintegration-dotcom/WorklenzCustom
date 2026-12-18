@@ -111,6 +111,7 @@ export const getRichCommentCssVars = (
     '--rce-border': isDark ? token.colorBorder : '#d9d9d9',
     '--rce-border-secondary': isDark ? token.colorBorderSecondary : '#f0f0f0',
     '--rce-focus-border': token.colorPrimary,
+    '--rce-focus-outline': isDark ? '#4096ff' : '#0958d9',
     '--rce-focus-ring': token.controlOutline,
     '--rce-primary': token.colorPrimary,
     '--rce-placeholder': token.colorTextPlaceholder,
@@ -126,6 +127,10 @@ export const getRichCommentCssVars = (
     '--rce-mention-bg': token.colorInfoBg,
     '--rce-mention-color': isDark ? token.colorInfoTextHover : token.colorInfoTextActive,
     '--rce-table-header-bg': token.colorFillAlter,
+    '--rce-error-color': token.colorError,
+    '--rce-disabled-bg': token.colorBgContainerDisabled,
+    '--rce-toolbar-bg': token.colorFillQuaternary,
+    '--rce-menu-shadow': token.boxShadowSecondary,
   } as CSSProperties;
 };
 

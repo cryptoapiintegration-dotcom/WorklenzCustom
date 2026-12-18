@@ -1,4 +1,5 @@
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import DescriptionEditor, { normalizeLegacyQuillHtml } from './description-editor';
@@ -7,6 +8,20 @@ import { projectCommentsApiService } from '@/api/projects/comments/project-comme
 const emptyRects = Object.assign([], { item: () => null }) as unknown as DOMRectList;
 Range.prototype.getClientRects = () => emptyRects;
 Range.prototype.getBoundingClientRect = () => new DOMRect();
+if (!document.elementFromPoint) {
+  document.elementFromPoint = () => null;
+}
+if (typeof Selection !== 'undefined' && !Selection.prototype.collapseToEnd) {
+  Selection.prototype.collapseToEnd = () => {};
+}
+const originalGetSelection = window.getSelection.bind(window);
+window.getSelection = () => {
+  const sel = originalGetSelection();
+  if (sel && !(sel as Selection & { collapseToEnd?: () => void }).collapseToEnd) {
+    (sel as Selection & { collapseToEnd?: () => void }).collapseToEnd = () => {};
+  }
+  return sel;
+};
 
 const socketMock = vi.hoisted(() => ({
   emit: vi.fn(),
@@ -327,5 +342,300 @@ describe('DescriptionEditor', () => {
 
     expect(screen.getByText('Original')).toBeInTheDocument();
     expect(socketMock.emit).not.toHaveBeenCalled();
+  });
+
+  it('focuses the editor after opening', async () => {
+    render(
+      <DescriptionEditor
+        description="<p>Focus test</p>"
+        taskId="task-123"
+        parentTaskId={null}
+      />
+    );
+
+    fireEvent.click(screen.getByText('Focus test'));
+    const textbox = await screen.findByRole('textbox', { name: 'Description' });
+    await waitFor(() => {
+      expect(textbox.contains(document.activeElement) || document.activeElement === textbox).toBe(true);
+    });
+  });
+
+  it('normalizes Quill checked/unchecked items and ql-indent-* into nested lists', () => {
+    const legacyTasks =
+      '<ol><li data-list="checked">Done</li><li data-list="unchecked">Todo</li></ol>';
+    const normalizedTasks = normalizeLegacyQuillHtml(legacyTasks);
+    expect(normalizedTasks).toContain('data-type="taskList"');
+    expect(normalizedTasks).toContain('data-type="taskItem"');
+    expect(normalizedTasks).toContain('data-checked="true"');
+    expect(normalizedTasks).toContain('data-checked="false"');
+    expect(normalizedTasks).not.toContain('<ol>');
+
+    const legacyNested =
+      '<ol><li data-list="bullet">Parent</li><li data-list="bullet" class="ql-indent-1">Child 1</li><li data-list="ordered" class="ql-indent-2">Grandchild</li></ol>';
+    const normalizedNested = normalizeLegacyQuillHtml(legacyNested);
+    expect(normalizedNested).not.toContain('ql-indent-');
+    const tpl = document.createElement('template');
+    tpl.innerHTML = normalizedNested;
+    const childUl = tpl.content.querySelector('ul > li > ul > li');
+    expect(childUl?.textContent).toContain('Child 1');
+    const grandchildOl = tpl.content.querySelector('ul > li > ul > li > ol > li');
+    expect(grandchildOl?.textContent).toContain('Grandchild');
+  });
+
+  it('normalizes MCP/REST checkbox HTML in preview and editor', async () => {
+    const mcpHtml = '<ul><li><input type="checkbox" checked> Done task</li><li><input type="checkbox"> Open task</li></ul>';
+    const { container } = render(
+      <DescriptionEditor
+        description={mcpHtml}
+        taskId="task-123"
+        parentTaskId={null}
+      />
+    );
+
+    expect(container.querySelector('ul[data-type="taskList"]')).toBeInTheDocument();
+    expect(container.querySelector('li[data-type="taskItem"][data-checked="true"]')).toBeInTheDocument();
+    expect(container.querySelector('li[data-type="taskItem"][data-checked="false"]')).toBeInTheDocument();
+  });
+
+  it('parses GFM tables containing <br> in multiline cells', () => {
+    const tableMd = '| Col1 | Col2 |\n| --- | --- |\n| Line 1<br>Line 2 | Val |';
+    const { container } = render(
+      <DescriptionEditor
+        description={tableMd}
+        taskId="task-123"
+        parentTaskId={null}
+      />
+    );
+
+    const table = container.querySelector('table');
+    expect(table).toBeInTheDocument();
+    expect(table?.querySelectorAll('th')).toHaveLength(2);
+    expect(table?.innerHTML).toContain('Line 1');
+    expect(table?.innerHTML).toContain('Line 2');
+  });
+
+  it('does not dirty editor when switching Markdown -> Visual without edits', async () => {
+    render(
+      <DescriptionEditor
+        description="<p>Unchanged <strong>text</strong></p>"
+        taskId="task-123"
+        parentTaskId={null}
+      />
+    );
+
+    fireEvent.click(screen.getByText('Unchanged'));
+    const saveBtn = await screen.findByRole('button', { name: 'Save' });
+    expect(saveBtn).toBeDisabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Markdown' }));
+    await screen.findByRole('textbox', { name: 'Description' });
+    await userEvent.click(screen.getByRole('button', { name: 'Visual' }));
+
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('converts Markdown pasted with wrapper-only text/html but not inside codeBlock', async () => {
+    render(
+      <DescriptionEditor
+        description={null}
+        taskId="task-123"
+        parentTaskId={null}
+      />
+    );
+
+    fireEvent.click(screen.getByText('Click to add description'));
+    const textbox = await screen.findByRole('textbox', { name: 'Description' });
+
+    fireEvent.paste(textbox, {
+      clipboardData: {
+        getData: (type: string) => {
+          if (type === 'text/html') return '<div>## Wrapped Heading</div><br><span>- [ ] Task</span>';
+          if (type === 'text/plain') return '## Wrapped Heading\n\n- [ ] Task';
+          return '';
+        },
+      },
+    });
+
+    await waitFor(() => {
+      expect(textbox.querySelector('h2')).toBeInTheDocument();
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Code block' }));
+    fireEvent.paste(textbox, {
+      clipboardData: {
+        getData: (type: string) =>
+          type === 'text/plain' ? '## Should Stay Raw' : '',
+      },
+    });
+
+    await waitFor(() => {
+      expect(textbox.querySelectorAll('h2')).toHaveLength(1);
+    });
+  });
+
+  it('does not discard draft on Escape when Link Popover is open', async () => {
+    render(
+      <DescriptionEditor
+        description="<p>Link test</p>"
+        taskId="task-123"
+        parentTaskId={null}
+      />
+    );
+
+    fireEvent.click(screen.getByText('Link test'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Markdown' }));
+    const textarea = await screen.findByRole('textbox', { name: 'Description' });
+    fireEvent.change(textarea, { target: { value: 'Draft text' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Visual' }));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Link' }));
+    await screen.findByLabelText('Link URL');
+
+    fireEvent.keyDown(document, { key: 'Escape', bubbles: true });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('closes editor and disables editing when isGuest changes to true', async () => {
+    const { rerender } = render(
+      <DescriptionEditor
+        description="<p>Editable</p>"
+        taskId="task-123"
+        parentTaskId={null}
+        isGuest={false}
+      />
+    );
+
+    fireEvent.click(screen.getByText('Editable'));
+    expect(await screen.findByRole('button', { name: 'Save' })).toBeInTheDocument();
+
+    rerender(
+      <DescriptionEditor
+        description="<p>Editable</p>"
+        taskId="task-123"
+        parentTaskId={null}
+        isGuest={true}
+      />
+    );
+
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    expect(screen.getByText('Editable')).toBeInTheDocument();
+  });
+
+  it('isolates state and avoids duplicate/stale saves on taskId change', async () => {
+    socketMock.connected = true;
+    let ackCallback: ((res: { success: boolean }) => void) | undefined;
+    socketMock.emit.mockImplementation(
+      (_event: string, _payload: string, ack?: (res: { success: boolean }) => void) => {
+        ackCallback = ack;
+      }
+    );
+
+    const { rerender } = render(
+      <DescriptionEditor
+        description="<p>Task A</p>"
+        taskId="task-a"
+        parentTaskId={null}
+      />
+    );
+
+    fireEvent.click(screen.getByText('Task A'));
+    const textbox = await screen.findByRole('textbox', { name: 'Description' });
+    fireEvent.paste(textbox, {
+      clipboardData: {
+        getData: (type: string) => (type === 'text/plain' ? '## Task A edited' : ''),
+      },
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(socketMock.emit).toHaveBeenCalledTimes(1);
+    });
+
+    rerender(
+      <DescriptionEditor
+        description="<p>Task B</p>"
+        taskId="task-b"
+        parentTaskId={null}
+      />
+    );
+
+    await act(async () => {
+      ackCallback?.({ success: true });
+    });
+
+    expect(screen.getByText('Task B')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+  });
+
+  it('handles mentions with async member load, single-click insert, Escape, IME Enter, and duplicate names', async () => {
+    let resolveMembers: (value: { done: boolean; body: Array<{ id: string; name: string; role: ReactElement }> }) => void;
+    vi.mocked(projectCommentsApiService.getMentionMembers).mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveMembers = resolve;
+        })
+    );
+
+    const { container } = render(
+      <DescriptionEditor
+        description='<p><span class="mention" data-id="u2" data-label="Alex">Alex</span></p>'
+        taskId="task-123"
+        parentTaskId={null}
+        projectId="project-123"
+      />
+    );
+
+    fireEvent.click(screen.getByText('@Alex'));
+    const textbox = await screen.findByRole('textbox', { name: 'Description' });
+
+    await act(async () => {
+      resolveMembers!({
+        done: true,
+        body: [
+          { id: 'u1', name: 'Alex', role: <span /> },
+          { id: 'u2', name: 'Alex', role: <span /> },
+          { id: 'u3', name: 'Alice Chen', role: <span /> },
+        ],
+      });
+    });
+
+    // Preserves explicit data-id="u2" over first namesake u1
+    const mentionNode = container.querySelector('[data-id="u2"]');
+    expect(mentionNode).toBeInTheDocument();
+
+    // Type @Al to trigger mention menu
+    fireEvent.focus(textbox);
+    await userEvent.keyboard(' @Al');
+    const menu = await screen.findByTestId('description-mention-suggestions');
+    expect(menu).toBeInTheDocument();
+
+    // IME Enter should not select
+    fireEvent.keyDown(textbox, { key: 'Enter', isComposing: true, keyCode: 229 });
+    expect(container.querySelectorAll('[data-id="u3"]')).toHaveLength(0);
+
+    // Re-type @Al if menu closed by Enter in jsdom and select via single mousedown
+    await userEvent.keyboard(' @Al');
+    await screen.findByTestId('description-mention-suggestions');
+    const option = screen.getByRole('option', { name: 'Alice Chen' });
+    fireEvent.mouseDown(option);
+    fireEvent.click(option);
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('description-mention-suggestions')).not.toBeInTheDocument();
+    });
+    expect(container.querySelectorAll('[data-id="u3"]')).toHaveLength(1);
+
+    // Escape closes mention menu without discarding draft
+    await userEvent.keyboard(' @Al');
+    await screen.findByTestId('description-mention-suggestions');
+    fireEvent.keyDown(textbox, { key: 'Escape', bubbles: true });
+    await waitFor(() => {
+      expect(screen.queryByTestId('description-mention-suggestions')).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
   });
 });
