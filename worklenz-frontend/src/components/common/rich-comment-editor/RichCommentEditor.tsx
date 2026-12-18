@@ -15,6 +15,7 @@ import {
   EyeOutlined,
   EditOutlined,
 } from '@ant-design/icons';
+import { InputRule } from '@tiptap/core';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import type { Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -68,7 +69,65 @@ interface SuggestionState {
 }
 
 const MAX_SUGGESTIONS = 8;
-const SAFE_URL_REGEX = /^(?:https?:\/\/|mailto:)/i;
+export const SAFE_URL_REGEX = /^(?:(?:https?|mailto):|\/(?![/\\]))/i;
+
+export const MarkdownLink = Link.extend({
+  addInputRules() {
+    const parentRules = this.parent?.() ?? [];
+    return [
+      ...parentRules,
+      new InputRule({
+        find: /\[([^[\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+|\/[^\s)]*)\)$/,
+        handler: ({ state, range, match }) => {
+          const [, label, href] = match;
+          if (!label || !href || !SAFE_URL_REGEX.test(href)) return;
+          const mark = this.type.create({ href });
+          state.tr.replaceWith(range.from, range.to, state.schema.text(label, [mark]));
+        },
+      }),
+    ];
+  },
+});
+
+/**
+ * Returns true when clipboard HTML carries semantic/rich formatting tags rather than
+ * plain wrapper tags (div/span/p/br) emitted by code editors like VS Code or GitHub.
+ */
+const hasRichHtmlFormatting = (text: string): boolean =>
+  /<\/?(?:h[1-6]|strong|b|em|i|u|s|del|strike|ul|ol|li|a|blockquote|code|pre|table|thead|tbody|tr|th|td|hr|img)\b[^>]*>/i.test(
+    text
+  );
+
+export const getRichCommentCssVars = (
+  token: ReturnType<typeof theme.useToken>['token'],
+  themeMode?: 'light' | 'dark'
+): CSSProperties => {
+  const isDark = themeMode === 'dark';
+  return {
+    '--rce-bg': isDark ? token.colorBgContainer : '#ffffff',
+    '--rce-text': isDark ? token.colorText : 'rgba(0, 0, 0, 0.88)',
+    '--rce-text-secondary': isDark ? token.colorTextSecondary : 'rgba(0, 0, 0, 0.65)',
+    '--rce-text-tertiary': token.colorTextTertiary,
+    '--rce-border': isDark ? token.colorBorder : '#d9d9d9',
+    '--rce-border-secondary': isDark ? token.colorBorderSecondary : '#f0f0f0',
+    '--rce-focus-border': token.colorPrimary,
+    '--rce-focus-ring': token.controlOutline,
+    '--rce-primary': token.colorPrimary,
+    '--rce-placeholder': token.colorTextPlaceholder,
+    '--rce-hover-bg': token.colorFillTertiary,
+    '--rce-active-bg': token.colorPrimaryBg,
+    '--rce-code-bg': token.colorFillTertiary,
+    '--rce-code-text': token.colorText,
+    '--rce-pre-bg': isDark ? '#141414' : '#282c34',
+    '--rce-pre-text': isDark ? '#d9d9d9' : '#abb2bf',
+    '--rce-menu-bg': token.colorBgElevated,
+    '--rce-menu-border': token.colorBorderSecondary,
+    '--rce-menu-hover-bg': token.colorFillTertiary,
+    '--rce-mention-bg': token.colorInfoBg,
+    '--rce-mention-color': isDark ? token.colorInfoTextHover : token.colorInfoTextActive,
+    '--rce-table-header-bg': token.colorFillAlter,
+  } as CSSProperties;
+};
 
 const COLOR_PALETTE = [
   { key: 'Default', label: 'Default', value: '' },
@@ -160,11 +219,47 @@ const extractMentionsFromHtml = (
   const tpl = document.createElement('template');
   tpl.innerHTML = html;
   const ids = new Set<string>();
-  tpl.content.querySelectorAll('span[data-type="mention"][data-id]').forEach(el => {
+  tpl.content.querySelectorAll('span[data-type="mention"][data-id], span.mention[data-id], span.mentions[data-id]').forEach(el => {
     const id = el.getAttribute('data-id');
     if (id) ids.add(id);
   });
   return options.filter(opt => ids.has(opt.id));
+};
+
+const extractMentionOptionsFromHtml = (html: string): MentionMemberOption[] => {
+  if (!html || typeof document === 'undefined') return [];
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  const byId = new Map<string, MentionMemberOption>();
+  tpl.content.querySelectorAll('span[data-type="mention"][data-id], span.mention[data-id], span.mentions[data-id]').forEach(el => {
+    const id = el.getAttribute('data-id')?.trim();
+    const rawLabel = el.getAttribute('data-label') || el.textContent || '';
+    const name = rawLabel.replace(/^@/, '').trim();
+    if (id && name && !byId.has(id)) {
+      byId.set(id, { id, name });
+    }
+  });
+  return Array.from(byId.values());
+};
+
+const mergeMentionOptions = (
+  primary: MentionMemberOption[],
+  secondary: MentionMemberOption[]
+): MentionMemberOption[] => {
+  if (secondary.length === 0) return primary;
+  const seen = new Set<string>();
+  const merged: MentionMemberOption[] = [];
+  for (const item of primary) {
+    if (!item.id || seen.has(item.id)) continue;
+    seen.add(item.id);
+    merged.push(item);
+  }
+  for (const item of secondary) {
+    if (!item.id || seen.has(item.id)) continue;
+    seen.add(item.id);
+    merged.push(item);
+  }
+  return merged;
 };
 
 const toPlainTextFromHtml = (html: string): string => {
@@ -202,6 +297,7 @@ export const RichCommentEditor = ({
   const [markdownText, setMarkdownText] = useState<string>('');
   const [isMarkdownPreview, setIsMarkdownPreview] = useState<boolean>(false);
   const lastEmittedRef = useRef<string>(value);
+  const sourceMentionsRef = useRef<MentionMemberOption[]>(extractMentionOptionsFromHtml(value));
 
   const optionsRef = useRef(mentionOptions);
   const onChangeRef = useRef(onChange);
@@ -235,7 +331,7 @@ export const RichCommentEditor = ({
       TableRow,
       TableHeader,
       TableCell,
-      Link.configure({
+      MarkdownLink.configure({
         openOnClick: false,
         autolink: true,
         HTMLAttributes: {
@@ -243,7 +339,7 @@ export const RichCommentEditor = ({
           target: '_blank',
           class: 'comment-link',
         },
-        validate: href => /^https?:\/\//i.test(href) || /^mailto:/i.test(href),
+        validate: href => SAFE_URL_REGEX.test(href),
       }),
       TaskList,
       TaskItem,
@@ -261,13 +357,14 @@ export const RichCommentEditor = ({
               tag: 'span.mentions',
               getAttrs: node => {
                 const el = node as HTMLElement;
+                const explicitId = el.getAttribute('data-id')?.trim();
                 const text = (el.textContent || '').replace(/^@/, '').trim();
                 const matched = optionsRef.current.find(
                   m => m.name.toLowerCase() === text.toLowerCase()
                 );
                 return {
-                  id: matched?.id || el.getAttribute('data-id') || text,
-                  label: matched?.name || el.getAttribute('data-label') || text,
+                  id: explicitId || matched?.id || text,
+                  label: el.getAttribute('data-label') || matched?.name || text,
                 };
               },
             },
@@ -275,13 +372,14 @@ export const RichCommentEditor = ({
               tag: 'span.mention',
               getAttrs: node => {
                 const el = node as HTMLElement;
+                const explicitId = el.getAttribute('data-id')?.trim();
                 const text = (el.textContent || '').replace(/^@/, '').trim();
                 const matched = optionsRef.current.find(
                   m => m.name.toLowerCase() === text.toLowerCase()
                 );
                 return {
-                  id: matched?.id || el.getAttribute('data-id') || text,
-                  label: matched?.name || el.getAttribute('data-label') || text,
+                  id: explicitId || matched?.id || text,
+                  label: el.getAttribute('data-label') || matched?.name || text,
                 };
               },
             },
@@ -379,14 +477,14 @@ export const RichCommentEditor = ({
         if (!clipboard) return false;
         const html = clipboard.getData('text/html');
         const plain = clipboard.getData('text/plain');
-        if (html && isHtml(html)) {
+        if (html && hasRichHtmlFormatting(html)) {
           return false;
         }
         if (!plain || !looksLikeMarkdown(plain)) return false;
 
         const convertedHtml = markdownToHtml(plain, {
           target: 'comment',
-          mentionOptions: optionsRef.current,
+          mentionOptions: mergeMentionOptions(optionsRef.current, sourceMentionsRef.current),
         });
         if (!convertedHtml) return false;
 
@@ -402,10 +500,11 @@ export const RichCommentEditor = ({
       const text = current.getText({ blockSeparator: ' ' }).trim();
       lastEmittedRef.current = html;
       setCharCount(html.length);
+      const mergedOptions = mergeMentionOptions(optionsRef.current, sourceMentionsRef.current);
       onChangeRef.current?.({
         html,
         text,
-        mentions: extractMentions(current, optionsRef.current),
+        mentions: extractMentions(current, mergedOptions),
       });
     },
   });
@@ -415,9 +514,14 @@ export const RichCommentEditor = ({
   useEffect(() => {
     if (!editor || !controlled || value === lastEmittedRef.current) return;
     lastEmittedRef.current = value;
+    const extracted = extractMentionOptionsFromHtml(value);
+    if (extracted.length > 0) {
+      sourceMentionsRef.current = mergeMentionOptions(sourceMentionsRef.current, extracted);
+    }
     editor.commands.setContent(toEditorHtml(value), { emitUpdate: false });
     if (editorMode === 'markdown') {
-      setMarkdownText(htmlToMarkdown(value));
+      const mergedOptions = mergeMentionOptions(optionsRef.current, sourceMentionsRef.current);
+      setMarkdownText(htmlToMarkdown(value, { mentionOptions: mergedOptions }));
     }
     setCharCount(value.length);
   }, [editor, controlled, value, editorMode]);
@@ -425,9 +529,9 @@ export const RichCommentEditor = ({
   useEffect(() => {
     if (editor && value === '' && !editor.isEmpty) {
       editor.commands.clearContent();
-      setCharCount(0);
     }
     if (value === '') {
+      setCharCount(0);
       setMarkdownText('');
       setIsMarkdownPreview(false);
     }
@@ -449,75 +553,70 @@ export const RichCommentEditor = ({
     }
   }, [editor, placeholder]);
 
-  const isDark = themeMode === 'dark';
-
   const handleModeSwitch = (nextMode: 'visual' | 'markdown') => {
     if (!editor || nextMode === editorMode) return;
     if (nextMode === 'markdown') {
+      updateSuggestion(null);
       const currentHtml = editor.isEmpty ? '' : editor.getHTML();
-      setMarkdownText(htmlToMarkdown(currentHtml));
+      const extracted = extractMentionOptionsFromHtml(currentHtml);
+      if (extracted.length > 0) {
+        sourceMentionsRef.current = mergeMentionOptions(sourceMentionsRef.current, extracted);
+      }
+      const mergedOptions = mergeMentionOptions(optionsRef.current, sourceMentionsRef.current);
+      setMarkdownText(htmlToMarkdown(currentHtml, { mentionOptions: mergedOptions }));
       setIsMarkdownPreview(false);
       setEditorMode('markdown');
       return;
     }
 
+    const mergedOptions = mergeMentionOptions(optionsRef.current, sourceMentionsRef.current);
     const nextHtml = markdownToHtml(markdownText, {
       target: 'comment',
-      mentionOptions: optionsRef.current,
+      mentionOptions: mergedOptions,
     });
+    const prevHtml = lastEmittedRef.current;
     editor.commands.setContent(nextHtml, { emitUpdate: false });
-    lastEmittedRef.current = nextHtml;
-    setCharCount(nextHtml.length);
+    const normalizedHtml = editor.isEmpty ? '' : editor.getHTML();
+    lastEmittedRef.current = normalizedHtml;
+    setCharCount(normalizedHtml.length);
     setIsMarkdownPreview(false);
     setEditorMode('visual');
+    if (normalizedHtml !== prevHtml) {
+      onChangeRef.current?.({
+        html: normalizedHtml,
+        text: editor.getText({ blockSeparator: ' ' }).trim(),
+        mentions: extractMentions(editor, mergedOptions),
+      });
+    }
   };
 
   const handleMarkdownChange = (nextMd: string) => {
     setMarkdownText(nextMd);
+    const mergedOptions = mergeMentionOptions(optionsRef.current, sourceMentionsRef.current);
     const nextHtml = markdownToHtml(nextMd, {
       target: 'comment',
-      mentionOptions: optionsRef.current,
+      mentionOptions: mergedOptions,
     });
     lastEmittedRef.current = nextHtml;
     setCharCount(nextHtml.length);
     onChangeRef.current?.({
       html: nextHtml,
       text: toPlainTextFromHtml(nextHtml),
-      mentions: extractMentionsFromHtml(nextHtml, optionsRef.current),
+      mentions: extractMentionsFromHtml(nextHtml, mergedOptions),
     });
   };
 
   const previewHtml = useMemo(() => {
     if (editorMode !== 'markdown' || !isMarkdownPreview) return '';
+    const mergedOptions = mergeMentionOptions(mentionOptions, sourceMentionsRef.current);
     return markdownToHtml(markdownText, {
       target: 'comment',
-      mentionOptions: optionsRef.current,
+      mentionOptions: mergedOptions,
     });
-  }, [editorMode, isMarkdownPreview, markdownText]);
+  }, [editorMode, isMarkdownPreview, markdownText, mentionOptions]);
 
   const cssVars = {
-    '--rce-bg': isDark ? token.colorBgContainer : '#ffffff',
-    '--rce-text': isDark ? token.colorText : 'rgba(0, 0, 0, 0.88)',
-    '--rce-text-secondary': isDark ? token.colorTextSecondary : 'rgba(0, 0, 0, 0.65)',
-    '--rce-text-tertiary': token.colorTextTertiary,
-    '--rce-border': isDark ? token.colorBorder : '#d9d9d9',
-    '--rce-border-secondary': isDark ? token.colorBorderSecondary : '#f0f0f0',
-    '--rce-focus-border': token.colorPrimary,
-    '--rce-focus-ring': token.controlOutline,
-    '--rce-primary': token.colorPrimary,
-    '--rce-placeholder': token.colorTextPlaceholder,
-    '--rce-hover-bg': isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
-    '--rce-active-bg': isDark ? 'rgba(24, 144, 255, 0.2)' : 'rgba(24, 144, 255, 0.12)',
-    '--rce-code-bg': token.colorFillTertiary,
-    '--rce-code-text': token.colorText,
-    '--rce-pre-bg': isDark ? '#141414' : '#282c34',
-    '--rce-pre-text': isDark ? '#d9d9d9' : '#abb2bf',
-    '--rce-menu-bg': token.colorBgElevated,
-    '--rce-menu-border': token.colorBorderSecondary,
-    '--rce-menu-hover-bg': token.colorFillTertiary,
-    '--rce-mention-bg': token.colorInfoBg,
-    '--rce-mention-color': isDark ? token.colorInfoTextHover : token.colorInfoTextActive,
-    '--rce-table-header-bg': isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.03)',
+    ...getRichCommentCssVars(token, themeMode),
     '--rce-min-height': `${minHeight}px`,
     '--rce-max-height': `${maxHeight}px`,
   } as CSSProperties;
@@ -584,7 +683,8 @@ export const RichCommentEditor = ({
         </div>
       )}
 
-      {suggestion &&
+      {editorMode === 'visual' &&
+        suggestion &&
         suggestion.rect &&
         createPortal(
           <div
@@ -849,7 +949,8 @@ const LinkControl = ({
       setOpen(false);
       return;
     }
-    const href = /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    const isRelativePath = /^\/(?![/\\])/.test(trimmed);
+    const href = isRelativePath || /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
     if (!SAFE_URL_REGEX.test(href)) {
       setHasError(true);
       return;

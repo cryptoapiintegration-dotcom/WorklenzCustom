@@ -14,6 +14,12 @@ export interface MarkdownToHtmlOptions {
   mentionOptions?: MarkdownMentionOption[];
 }
 
+export interface HtmlToMarkdownOptions {
+  mentionOptions?: MarkdownMentionOption[];
+}
+
+const SAFE_COLOR_REGEX = /^(?:#(?:[0-9a-f]{3,4}){1,2}|rgba?\([^)]+\)|hsla?\([^)]+\)|[a-z]+)$/i;
+
 const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const escapeHtml = (value: string): string =>
@@ -23,12 +29,74 @@ const escapeHtml = (value: string): string =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 
+const convertLiToTaskItem = (li: Element, checkbox: Element): void => {
+  const isChecked = checkbox.hasAttribute('checked');
+  checkbox.remove();
+
+  li.setAttribute('data-type', 'taskItem');
+  li.setAttribute('data-checked', isChecked ? 'true' : 'false');
+  li.classList.add('rich-task-item');
+  if (isChecked) {
+    li.classList.add('is-checked');
+  }
+
+  const doc = li.ownerDocument;
+  const label = doc.createElement('label');
+  label.setAttribute('contenteditable', 'false');
+  const input = doc.createElement('input');
+  input.setAttribute('type', 'checkbox');
+  input.setAttribute('disabled', '');
+  if (isChecked) {
+    input.setAttribute('checked', 'checked');
+  }
+  label.appendChild(input);
+
+  const contentDiv = doc.createElement('div');
+  contentDiv.className = 'rich-task-item-content';
+
+  const nestedLists: Element[] = [];
+  const inlineNodes: Node[] = [];
+  for (const child of Array.from(li.childNodes)) {
+    if (child.nodeType === Node.ELEMENT_NODE && ((child as Element).tagName === 'UL' || (child as Element).tagName === 'OL')) {
+      nestedLists.push(child as Element);
+    } else {
+      inlineNodes.push(child);
+    }
+  }
+
+  if (inlineNodes.length === 1 && inlineNodes[0].nodeType === Node.ELEMENT_NODE && (inlineNodes[0] as Element).tagName === 'P') {
+    const p = inlineNodes[0] as Element;
+    if (p.firstChild?.nodeType === Node.TEXT_NODE) {
+      p.firstChild.textContent = p.firstChild.textContent?.replace(/^\s+/, '') ?? '';
+    }
+    contentDiv.appendChild(p);
+  } else {
+    const p = doc.createElement('p');
+    for (const node of inlineNodes) {
+      p.appendChild(node);
+    }
+    if (p.firstChild?.nodeType === Node.TEXT_NODE) {
+      p.firstChild.textContent = p.firstChild.textContent?.replace(/^\s+/, '') ?? '';
+    }
+    contentDiv.appendChild(p);
+  }
+
+  for (const nested of nestedLists) {
+    contentDiv.appendChild(nested);
+  }
+
+  li.textContent = '';
+  li.appendChild(label);
+  li.appendChild(contentDiv);
+};
+
 /**
  * Преобразует стандартные чеклисты `marked` (`<ul><li><input type="checkbox">...`)
  * в структуру TipTap (`ul[data-type="taskList"] > li[data-type="taskItem"]`),
- * чтобы редактор и стили отображали их единообразно.
+ * чтобы редактор и стили отображали их единообразно. Смешанные списки разделяются
+ * на отдельные `taskList` и обычные `<ul>`.
  */
-const normalizeTaskListsInDom = (root: ParentNode): void => {
+export const normalizeTaskListsInDom = (root: ParentNode): void => {
   const lists = Array.from(root.querySelectorAll('ul'));
   for (const ul of lists) {
     if (ul.getAttribute('data-type') === 'taskList') continue;
@@ -36,78 +104,50 @@ const normalizeTaskListsInDom = (root: ParentNode): void => {
     const directItems = Array.from(ul.children).filter(child => child.tagName === 'LI');
     if (directItems.length === 0) continue;
 
-    const hasCheckboxItem = directItems.some(li => {
-      const firstInput = li.querySelector(':scope > input[type="checkbox"], :scope > p > input[type="checkbox"]');
-      return Boolean(firstInput);
-    });
+    const itemEntries = directItems.map(li => ({
+      li,
+      checkbox: li.querySelector(':scope > input[type="checkbox"], :scope > p > input[type="checkbox"]'),
+    }));
+
+    const hasCheckboxItem = itemEntries.some(entry => Boolean(entry.checkbox));
     if (!hasCheckboxItem) continue;
 
-    ul.setAttribute('data-type', 'taskList');
-    ul.classList.add('rich-task-list');
-
-    for (const li of directItems) {
-      const checkbox = li.querySelector(':scope > input[type="checkbox"], :scope > p > input[type="checkbox"]');
-      if (!checkbox) continue;
-
-      const isChecked = checkbox.hasAttribute('checked');
-      checkbox.remove();
-
-      li.setAttribute('data-type', 'taskItem');
-      li.setAttribute('data-checked', isChecked ? 'true' : 'false');
-      li.classList.add('rich-task-item');
-      if (isChecked) {
-        li.classList.add('is-checked');
-      }
-
-      const doc = li.ownerDocument;
-      const label = doc.createElement('label');
-      label.setAttribute('contenteditable', 'false');
-      const input = doc.createElement('input');
-      input.setAttribute('type', 'checkbox');
-      input.setAttribute('disabled', '');
-      if (isChecked) {
-        input.setAttribute('checked', 'checked');
-      }
-      label.appendChild(input);
-
-      const contentDiv = doc.createElement('div');
-      contentDiv.className = 'rich-task-item-content';
-
-      const nestedLists: Element[] = [];
-      const inlineNodes: Node[] = [];
-      for (const child of Array.from(li.childNodes)) {
-        if (child.nodeType === Node.ELEMENT_NODE && ((child as Element).tagName === 'UL' || (child as Element).tagName === 'OL')) {
-          nestedLists.push(child as Element);
-        } else {
-          inlineNodes.push(child);
+    const hasPlainItem = itemEntries.some(entry => !entry.checkbox);
+    if (!hasPlainItem) {
+      ul.setAttribute('data-type', 'taskList');
+      ul.classList.add('rich-task-list');
+      for (const entry of itemEntries) {
+        if (entry.checkbox) {
+          convertLiToTaskItem(entry.li, entry.checkbox);
         }
       }
-
-      if (inlineNodes.length === 1 && inlineNodes[0].nodeType === Node.ELEMENT_NODE && (inlineNodes[0] as Element).tagName === 'P') {
-        const p = inlineNodes[0] as Element;
-        if (p.firstChild?.nodeType === Node.TEXT_NODE) {
-          p.firstChild.textContent = p.firstChild.textContent?.replace(/^\s+/, '') ?? '';
-        }
-        contentDiv.appendChild(p);
-      } else {
-        const p = doc.createElement('p');
-        for (const node of inlineNodes) {
-          p.appendChild(node);
-        }
-        if (p.firstChild?.nodeType === Node.TEXT_NODE) {
-          p.firstChild.textContent = p.firstChild.textContent?.replace(/^\s+/, '') ?? '';
-        }
-        contentDiv.appendChild(p);
-      }
-
-      for (const nested of nestedLists) {
-        contentDiv.appendChild(nested);
-      }
-
-      li.textContent = '';
-      li.appendChild(label);
-      li.appendChild(contentDiv);
+      continue;
     }
+
+    const doc = ul.ownerDocument;
+    const replacementLists: HTMLUListElement[] = [];
+    let currentGroupList: HTMLUListElement | null = null;
+    let currentGroupIsTask: boolean | null = null;
+
+    for (const entry of itemEntries) {
+      const isTask = Boolean(entry.checkbox);
+      if (!currentGroupList || currentGroupIsTask !== isTask) {
+        currentGroupList = doc.createElement('ul');
+        if (isTask) {
+          currentGroupList.setAttribute('data-type', 'taskList');
+          currentGroupList.classList.add('rich-task-list');
+        }
+        replacementLists.push(currentGroupList);
+        currentGroupIsTask = isTask;
+      }
+
+      if (isTask && entry.checkbox) {
+        convertLiToTaskItem(entry.li, entry.checkbox);
+      }
+      currentGroupList.appendChild(entry.li);
+    }
+
+    ul.replaceWith(...replacementLists);
   }
 };
 
@@ -215,7 +255,7 @@ export const markdownToHtml = (
     : sanitizeRichTextDescription(rawHtml);
 };
 
-const createTurndownService = (): TurndownService => {
+const createTurndownService = (mentionOptions?: MarkdownMentionOption[]): TurndownService => {
   const turndown = new TurndownService({
     headingStyle: 'atx',
     hr: '---',
@@ -232,6 +272,12 @@ const createTurndownService = (): TurndownService => {
     replacement: content => `~~${content}~~`,
   });
 
+  // Подчёркивание (безопасный inline HTML)
+  turndown.addRule('underline', {
+    filter: 'u',
+    replacement: content => (content ? `<u>${content}</u>` : ''),
+  });
+
   // Упоминания (@mention)
   turndown.addRule('mention', {
     filter: node =>
@@ -241,20 +287,45 @@ const createTurndownService = (): TurndownService => {
         node.classList.contains('mentions')),
     replacement: (_content, node) => {
       const el = node as HTMLElement;
+      const id = el.getAttribute('data-id')?.trim() || '';
       const rawLabel = el.getAttribute('data-label') || el.textContent || '';
       const cleanLabel = rawLabel.replace(/^@/, '').trim();
-      return cleanLabel ? `@${cleanLabel}` : '';
+      if (!cleanLabel) return '';
+
+      if (mentionOptions && id) {
+        const matchesByName = mentionOptions.filter(
+          m => m.name.toLowerCase() === cleanLabel.toLowerCase()
+        );
+        if (matchesByName.length === 1 && matchesByName[0].id === id) {
+          return `@${cleanLabel}`;
+        }
+        return `<span class="mention" data-type="mention" data-id="${escapeHtml(id)}" data-label="${escapeHtml(cleanLabel)}">@${escapeHtml(cleanLabel)}</span>`;
+      }
+
+      return `@${cleanLabel}`;
     },
   });
 
-  // Инлайновый цвет текста (в GFM нет цвета, сохраняем содержимое)
+  // Инлайновый цвет текста (сохраняем валидированный цвет как безопасный inline HTML)
   turndown.addRule('colorSpan', {
     filter: node =>
       node.nodeName === 'SPAN' &&
       !node.classList.contains('mention') &&
       !node.classList.contains('mentions') &&
       node.getAttribute('data-type') !== 'mention',
-    replacement: content => content,
+    replacement: (content, node) => {
+      if (!content) return '';
+      const el = node as HTMLElement;
+      const rawStyle = el.getAttribute('style') || '';
+      const match = rawStyle.match(/(?:^|;)\s*color\s*:\s*([^;]+)/i);
+      if (match) {
+        const val = match[1].trim();
+        if (SAFE_COLOR_REGEX.test(val)) {
+          return `<span style="color: ${escapeHtml(val)};">${content}</span>`;
+        }
+      }
+      return content;
+    },
   });
 
   // Чеклисты TipTap (ul[data-type="taskList"] > li[data-type="taskItem"])
@@ -271,7 +342,7 @@ const createTurndownService = (): TurndownService => {
     },
     replacement: (content, node) => {
       const el = node as HTMLElement;
-      const checkbox = el.querySelector('input[type="checkbox"]') as HTMLInputElement | null;
+      const checkbox = el.querySelector(':scope > input[type="checkbox"], :scope > label > input[type="checkbox"]') as HTMLInputElement | null;
       const isChecked =
         el.getAttribute('data-checked') === 'true' ||
         Boolean(checkbox?.checked || checkbox?.hasAttribute('checked'));
@@ -299,7 +370,13 @@ const createTurndownService = (): TurndownService => {
     filter: 'table',
     replacement: (_content, node) => {
       const table = node as HTMLTableElement;
-      const rows = Array.from(table.querySelectorAll('tr'));
+      const rows = Array.from(table.children).flatMap(child => {
+        if (child.tagName === 'TR') return [child];
+        if (child.tagName === 'THEAD' || child.tagName === 'TBODY' || child.tagName === 'TFOOT') {
+          return Array.from(child.children).filter(c => c.tagName === 'TR');
+        }
+        return [];
+      });
       if (rows.length === 0) return '';
 
       const matrix = rows.map(row =>
@@ -317,6 +394,18 @@ const createTurndownService = (): TurndownService => {
       if (matrix.length === 0) return '';
 
       const colCount = Math.max(...matrix.map(r => r.length));
+      const firstRowCells = Array.from(rows[0].children).filter(
+        cell => cell.tagName === 'TH' || cell.tagName === 'TD'
+      );
+      const alignments = Array.from({ length: colCount }, (_, idx) => {
+        const cell = firstRowCells[idx] as HTMLElement | undefined;
+        const align = (cell?.getAttribute('align') || cell?.style?.textAlign || '').toLowerCase().trim();
+        if (align === 'left') return ':---';
+        if (align === 'center') return ':---:';
+        if (align === 'right') return '---:';
+        return '---';
+      });
+
       const padRow = (row: string[]) => {
         const padded = [...row];
         while (padded.length < colCount) padded.push(' ');
@@ -324,7 +413,7 @@ const createTurndownService = (): TurndownService => {
       };
 
       const header = padRow(matrix[0]);
-      const separator = `| ${Array(colCount).fill('---').join(' | ')} |`;
+      const separator = `| ${alignments.join(' | ')} |`;
       const body = matrix.slice(1).map(padRow);
 
       return `\n\n${[header, separator, ...body].join('\n')}\n\n`;
@@ -340,9 +429,13 @@ const sharedTurndown = createTurndownService();
  * Конвертирует HTML комментария или описания в GFM Markdown,
  * сохраняя таблицы, чекбоксы, блоки кода, ссылки и `@mentions`.
  */
-export const htmlToMarkdown = (html: string | null | undefined): string => {
+export const htmlToMarkdown = (
+  html: string | null | undefined,
+  options: HtmlToMarkdownOptions = {}
+): string => {
   if (!html || !html.trim()) return '';
-  return sharedTurndown.turndown(html).replace(/\n{3,}/g, '\n\n').trim();
+  const service = options.mentionOptions ? createTurndownService(options.mentionOptions) : sharedTurndown;
+  return service.turndown(html).replace(/\n{3,}/g, '\n\n').trim();
 };
 
 /**

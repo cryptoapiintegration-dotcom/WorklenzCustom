@@ -194,6 +194,13 @@ const installCommentSanitizeHooks = (purify: PurifyWithHooks): void => {
       el.setAttribute('type', 'checkbox');
       el.setAttribute('disabled', '');
     }
+    if (el.hasAttribute('contenteditable')) {
+      if (el.tagName === 'LABEL' && el.getAttribute('contenteditable') === 'false') {
+        el.setAttribute('contenteditable', 'false');
+      } else {
+        el.removeAttribute('contenteditable');
+      }
+    }
     if (el.tagName === 'A') {
       el.setAttribute('target', '_blank');
       el.setAttribute('rel', 'noopener noreferrer nofollow');

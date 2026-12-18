@@ -1,7 +1,9 @@
-import React, { memo, useMemo } from 'react';
-import { Tooltip } from '@/shared/antd-imports';
+import React, { memo, useCallback, useContext, useMemo, useSyncExternalStore } from 'react';
+import { ReactReduxContext } from 'react-redux';
+import { Tooltip, theme } from '@/shared/antd-imports';
 import { useTranslation } from 'react-i18next';
 import type { Task } from '@/types/task-management.types';
+import { getRichCommentCssVars } from '@/components/common/rich-comment-editor';
 import { sanitizeCommentContent } from '@/utils/sanitizeInput';
 import './CommentsColumn.css';
 
@@ -118,8 +120,21 @@ export const extractFirstLinePreview = (html: string): { previewHtml: string; ha
  * Shows the formatted latest comment posted on a task with full rich hover preview
  * so recent activity can be scanned with full fidelity without opening the task drawer.
  */
+const useOptionalThemeMode = (): 'light' | 'dark' | undefined => {
+  const reduxCtx = useContext(ReactReduxContext);
+  const store = reduxCtx?.store;
+  return useSyncExternalStore(
+    useCallback(onStoreChange => (store ? store.subscribe(onStoreChange) : () => {}), [store]),
+    () => (store?.getState() as { themeReducer?: { mode?: 'light' | 'dark' } } | undefined)?.themeReducer?.mode,
+    () => undefined
+  );
+};
+
 export const CommentsColumn: React.FC<CommentsColumnProps> = memo(({ width, task, onOpenComment }) => {
   const { t } = useTranslation('task-list-table');
+  const { token } = theme.useToken();
+  const themeMode = useOptionalThemeMode();
+  const renderedCssVars = useMemo(() => getRichCommentCssVars(token, themeMode), [token, themeMode]);
   const rawComment = task.latest_comment || '';
   const sanitizedComment = useMemo(() => sanitizeCommentContent(rawComment), [rawComment]);
   const plainTextComment = useMemo(() => stripHtml(sanitizedComment), [sanitizedComment]);
@@ -150,6 +165,7 @@ export const CommentsColumn: React.FC<CommentsColumnProps> = memo(({ width, task
             <div className="latest-comment-tooltip-body" data-testid="latest-comment-tooltip-content">
               <div
                 className="rich-comment-rendered"
+                style={renderedCssVars}
                 dangerouslySetInnerHTML={{ __html: sanitizedComment }}
               />
               {meta && <div className="latest-comment-tooltip-meta">{meta}</div>}

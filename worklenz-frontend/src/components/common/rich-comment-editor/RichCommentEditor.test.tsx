@@ -12,7 +12,7 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
-import { RichCommentEditor } from './RichCommentEditor';
+import { MarkdownLink, RichCommentEditor, SAFE_URL_REGEX } from './RichCommentEditor';
 
 const emptyRects = Object.assign([], { item: () => null }) as unknown as DOMRectList;
 Range.prototype.getClientRects = () => emptyRects;
@@ -264,6 +264,165 @@ describe('RichCommentEditor', () => {
     expect(editor.getHTML()).toContain('data-type="taskList"');
     expect(editor.getHTML()).toContain('data-checked="true"');
 
+    editor.destroy();
+  });
+
+  it('pastes Markdown from wrapper HTML (VS Code / Slack) and leaves plain text, URLs, and code blocks untouched', async () => {
+    const onChange = vi.fn();
+    render(
+      <RichCommentEditor
+        value=""
+        onChange={onChange}
+        mentionOptions={sampleMembers}
+        ariaLabel="Task comment"
+      />
+    );
+
+    const textbox = await screen.findByRole('textbox', { name: 'Task comment' });
+
+    // Wrapper-only HTML should not cancel Markdown smart paste
+    fireEvent.paste(textbox, {
+      clipboardData: {
+        getData: (type: string) =>
+          type === 'text/html'
+            ? '<div><span>## From VS Code</span></div>'
+            : type === 'text/plain'
+              ? '## From VS Code'
+              : '',
+      },
+    });
+
+    await waitFor(() => {
+      const lastCall = onChange.mock.calls.at(-1)?.[0];
+      expect(lastCall?.html).toContain('<h2>From VS Code</h2>');
+    });
+
+    // Plain text and URLs do not trigger Markdown conversion
+    fireEvent.paste(textbox, {
+      clipboardData: {
+        getData: (type: string) => (type === 'text/plain' ? 'plain_text_not_italic' : ''),
+      },
+    });
+    expect(onChange.mock.calls.at(-1)?.[0]?.html).not.toContain('<em>');
+
+    // Pasting Markdown inside a codeBlock does not convert to HTML
+    await userEvent.click(screen.getByRole('button', { name: 'Code block' }));
+    const callsBeforeCodePaste = onChange.mock.calls.length;
+    fireEvent.paste(textbox, {
+      clipboardData: {
+        getData: (type: string) => (type === 'text/plain' ? '## Not a heading' : ''),
+      },
+    });
+    if (onChange.mock.calls.length > callsBeforeCodePaste) {
+      expect(onChange.mock.calls.at(-1)?.[0]?.html).not.toContain('<h2>');
+    }
+  });
+
+  it('fires onSubmit on Ctrl+Enter in Markdown mode and sanitizes XSS in Preview', async () => {
+    const onSubmit = vi.fn();
+    render(
+      <RichCommentEditor
+        value=""
+        onChange={vi.fn()}
+        onSubmit={onSubmit}
+        ariaLabel="Task comment"
+      />
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Markdown' }));
+    const textarea = await screen.findByRole('textbox', { name: 'Task comment' });
+
+    fireEvent.change(textarea, {
+      target: { value: '<script>alert(1)</script><img src=x onerror=alert(1)>\n\n[Bad](javascript:alert(1)) **Safe**' },
+    });
+    fireEvent.keyDown(textarea, { key: 'Enter', ctrlKey: true });
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(screen.getByRole('button', { name: /Preview/i }));
+    const preview = document.querySelector('.rich-comment-markdown-preview');
+    expect(preview?.innerHTML).toContain('<strong>Safe</strong>');
+    expect(preview?.innerHTML).not.toContain('<script>');
+    expect(preview?.innerHTML).not.toContain('onerror');
+    expect(preview?.innerHTML).not.toContain('javascript:');
+  });
+
+  it('resets charCount on external value="" in Markdown mode and syncs parent on Visual switch', async () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <RichCommentEditor
+        value="<p>Initial</p>"
+        controlled
+        maxLength={500}
+        onChange={onChange}
+        ariaLabel="Task comment"
+      />
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Markdown' }));
+    const textarea = await screen.findByRole('textbox', { name: 'Task comment' });
+    fireEvent.change(textarea, { target: { value: 'Hello **sync**' } });
+    expect(screen.getByText(/\/500/)).not.toHaveTextContent('0/500');
+
+    rerender(
+      <RichCommentEditor
+        value=""
+        controlled
+        maxLength={500}
+        onChange={onChange}
+        ariaLabel="Task comment"
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('0/500')).toBeInTheDocument();
+    });
+
+    fireEvent.change(textarea, { target: { value: 'Updated' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Visual' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Bold' })).toBeInTheDocument();
+      expect(onChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ html: '<p>Updated</p>', text: 'Updated' })
+      );
+    });
+  });
+
+  it('converts [text](url) via live input rule for safe URLs and relative paths', () => {
+    const editor = new Editor({
+      extensions: [
+        StarterKit.configure({ link: false }),
+        MarkdownLink.configure({ validate: href => SAFE_URL_REGEX.test(href) }),
+      ],
+      content: '<p>[Docs](/docs</p>',
+    });
+
+    let endPos = 0;
+    editor.state.doc.descendants((node, pos) => {
+      if (!endPos && node.type.name === 'paragraph') {
+        endPos = pos + 1 + node.content.size;
+        return false;
+      }
+      return true;
+    });
+    editor.commands.setTextSelection(endPos);
+    editor.view.someProp('handleTextInput', fn => fn(editor.view, endPos, endPos, ')', () => editor.state.tr));
+
+    expect(editor.getHTML()).toContain('href="/docs"');
+    expect(editor.getHTML()).toContain('>Docs</a>');
+
+    editor.commands.setContent('<p>[Bad](//evil.example/x</p>');
+    let badPos = 0;
+    editor.state.doc.descendants((node, pos) => {
+      if (!badPos && node.type.name === 'paragraph') {
+        badPos = pos + 1 + node.content.size;
+        return false;
+      }
+      return true;
+    });
+    editor.commands.setTextSelection(badPos);
+    editor.view.someProp('handleTextInput', fn => fn(editor.view, badPos, badPos, ')', () => editor.state.tr));
+
+    expect(editor.getHTML()).not.toContain('href=');
     editor.destroy();
   });
 });

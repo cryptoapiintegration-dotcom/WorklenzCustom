@@ -166,15 +166,43 @@ const InfoTabFooter = () => {
     }
   }, [projectId]);
 
-  const mentionMemberOptions: MentionMemberOption[] = useMemo(
-    () =>
-      members?.map(member => ({
-        id: member.id || '',
-        name: member.name || '',
+  const mentionMemberOptions: MentionMemberOption[] = useMemo(() => {
+    const seen = new Set<string>();
+    const merged: MentionMemberOption[] = [];
+
+    for (const member of members ?? []) {
+      if (!member.id || !member.name || seen.has(member.id)) continue;
+      seen.add(member.id);
+      merged.push({
+        id: member.id,
+        name: member.name,
         avatar_url: (member as { avatar_url?: string }).avatar_url,
-      })) ?? [],
-    [members]
-  );
+      });
+    }
+
+    for (const member of projectMembersList ?? []) {
+      const id = (member as { id?: string; team_member_id?: string }).id || (member as { team_member_id?: string }).team_member_id;
+      const name = member.name;
+      if (!id || !name || seen.has(id)) continue;
+      seen.add(id);
+      merged.push({
+        id,
+        name,
+        avatar_url: (member as { avatar_url?: string }).avatar_url,
+      });
+    }
+
+    for (const selected of selectedMembers) {
+      if (!selected.team_member_id || !selected.name || seen.has(selected.team_member_id)) continue;
+      seen.add(selected.team_member_id);
+      merged.push({
+        id: selected.team_member_id,
+        name: selected.name,
+      });
+    }
+
+    return merged;
+  }, [members, projectMembersList, selectedMembers]);
 
   const memberSelectHandler = useCallback(
     (member: IMentionMemberSelectOption) => {

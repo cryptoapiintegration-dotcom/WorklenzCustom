@@ -17,6 +17,10 @@ describe('richTextUtils (read-only GFM)', () => {
       '<del>old</del>',
       '<table><thead><tr><th align="left">H</th></tr></thead><tbody><tr><td>D</td></tr></tbody></table>',
       '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><input type="checkbox" checked disabled /><div>Done</div></li></ul>',
+      '<input type="text" value="hack" />',
+      '<div contenteditable="true">Editable</div>',
+      '<label contenteditable="false"><input type="checkbox" /></label>',
+      '<label contenteditable="true">BadLabel</label>',
       '<script>alert(1)</script>',
       '<a href="javascript:alert(1)">Bad</a>',
       '<a href="//evil.example/x">Proto</a>',
@@ -30,6 +34,9 @@ describe('richTextUtils (read-only GFM)', () => {
     expect(output).toContain('<th align="left">H</th>');
     expect(output).toContain('data-type="taskList"');
     expect(output).toContain('data-checked="true"');
+    expect(output).toContain('<label contenteditable="false"><input type="checkbox" disabled=""></label>');
+    expect(output).not.toContain('type="text"');
+    expect(output).not.toContain('contenteditable="true"');
     expect(output).not.toContain('<script>');
     expect(output).not.toContain('javascript:');
     expect(output).not.toContain('evil.example');
