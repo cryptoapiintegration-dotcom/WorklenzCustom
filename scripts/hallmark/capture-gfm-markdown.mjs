@@ -363,7 +363,7 @@ async function run() {
         descCssTarget,
         commentDirTarget,
         '--scope',
-        'component',
+        'app',
         '--genre',
         'modern-minimal',
         '--render',

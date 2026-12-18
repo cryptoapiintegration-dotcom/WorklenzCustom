@@ -296,10 +296,11 @@
   min-height: 32px;
 }
 
-.description-editor-shell .description-editor-actions .ant-btn.description-editor-save-btn:disabled {
-  color: var(--de-text);
-  background-color: var(--de-toolbar-bg);
-  border-color: var(--de-border);
+.description-editor-shell .description-editor-actions .ant-btn.description-editor-save-btn:disabled,
+.description-editor-shell .description-editor-actions .ant-btn.description-editor-save-btn:disabled > span {
+  color: var(--de-text) !important;
+  background-color: var(--de-toolbar-bg) !important;
+  border-color: var(--de-border) !important;
   cursor: not-allowed;
 }
 
