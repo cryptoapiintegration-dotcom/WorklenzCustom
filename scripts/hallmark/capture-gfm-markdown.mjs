@@ -125,7 +125,18 @@ const App = () => {
   const [commentValue, setCommentValue] = useState(sampleCommentHtml);
 
   React.useEffect(() => {
-    if (!initialMode) return;
+    const expandTimer = window.setTimeout(() => {
+      const readMoreBtn = document.querySelector(
+        '[data-testid="hallmark-description-section"] .description-read-more-btn'
+      );
+      if (readMoreBtn instanceof HTMLElement) {
+        readMoreBtn.click();
+      }
+    }, 20);
+
+    if (!initialMode) {
+      return () => window.clearTimeout(expandTimer);
+    }
     const timer = window.setTimeout(() => {
       const editPreview = document.querySelector(
         '[data-testid="hallmark-description-edit-section"] .description-editor-preview'
@@ -157,7 +168,10 @@ const App = () => {
         }, 50);
       }
     }, 50);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(expandTimer);
+      window.clearTimeout(timer);
+    };
   }, []);
 
   return (

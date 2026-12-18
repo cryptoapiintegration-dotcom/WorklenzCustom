@@ -1075,6 +1075,7 @@ const DescriptionEditor = ({
     '--de-border': token.colorBorder,
     '--de-border-secondary': token.colorBorderSecondary,
     '--de-focus-border': token.colorPrimary,
+    '--de-focus-outline': isDarkMode ? '#4096ff' : '#0958d9',
     '--de-focus-ring': token.controlOutline,
     '--de-primary': token.colorPrimary,
     '--de-placeholder': token.colorTextPlaceholder,
@@ -1239,6 +1240,7 @@ const DescriptionEditor = ({
               <Button
                 size="small"
                 type="primary"
+                className="description-editor-save-btn"
                 onClick={handleSaveClick}
                 loading={isSaving}
                 disabled={!isDirty}

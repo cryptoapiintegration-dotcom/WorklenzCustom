@@ -49,8 +49,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   font-size: 14px;
   border-radius: 4px;
@@ -71,6 +71,14 @@
 .rich-comment-mode-tab:active:not(:disabled),
 .rich-comment-mention-item:active {
   transform: translateY(0.5px);
+}
+
+.rich-comment-toolbar .ant-btn:focus-visible,
+.rich-comment-mode-tab:focus-visible,
+.rich-comment-mention-item:focus-visible {
+  outline: 2px solid var(--rce-focus-outline);
+  outline-offset: 2px;
+  box-shadow: none;
 }
 
 .rich-comment-toolbar-divider {

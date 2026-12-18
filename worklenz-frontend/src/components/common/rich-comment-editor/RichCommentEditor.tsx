@@ -111,6 +111,7 @@ export const getRichCommentCssVars = (
     '--rce-border': isDark ? token.colorBorder : '#d9d9d9',
     '--rce-border-secondary': isDark ? token.colorBorderSecondary : '#f0f0f0',
     '--rce-focus-border': token.colorPrimary,
+    '--rce-focus-outline': isDark ? '#4096ff' : '#0958d9',
     '--rce-focus-ring': token.controlOutline,
     '--rce-primary': token.colorPrimary,
     '--rce-placeholder': token.colorTextPlaceholder,

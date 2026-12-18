@@ -62,12 +62,14 @@
   margin-top: 4px;
   background: none;
   border: none;
-  padding: 0;
+  padding: 4px 8px;
+  min-height: 32px;
   cursor: pointer;
   font-size: 13px;
   font-weight: 500;
-  color: var(--de-text-tertiary);
-  display: block;
+  color: var(--de-text-secondary);
+  display: inline-flex;
+  align-items: center;
 }
 
 .description-editor-shell .description-read-more-btn:hover {
@@ -77,9 +79,11 @@
 .description-editor-shell .description-read-more-btn:focus-visible,
 .description-editor-shell .description-editor-mode-tab:focus-visible,
 .description-editor-shell .description-mention-suggestion:focus-visible,
-.description-editor-shell .description-editor-toolbar .ant-btn:focus-visible {
-  outline: 2px solid var(--de-primary);
+.description-editor-shell .description-editor-toolbar .ant-btn:focus-visible,
+.description-editor-shell .description-editor-actions .ant-btn:focus-visible {
+  outline: 2px solid var(--de-focus-outline);
   outline-offset: 2px;
+  box-shadow: none;
 }
 
 .description-editor-shell .description-read-more-btn:active,
@@ -137,8 +141,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 28px;
-  height: 28px;
+  min-width: 32px;
+  height: 32px;
   padding: 0 4px;
   font-size: 13px;
   border-radius: 4px;
@@ -151,7 +155,7 @@
 }
 
 .description-editor-shell .description-editor-toolbar .ant-btn.is-active {
-  color: var(--de-primary);
+  color: var(--de-link-color);
   background-color: var(--de-active-bg);
 }
 
@@ -244,10 +248,11 @@
   min-height: 160px;
   max-height: 400px;
   padding: 12px;
-  border: none;
+  border: 1px solid var(--de-text-tertiary);
+  border-radius: 6px;
   outline: none;
   resize: vertical;
-  background: transparent;
+  background: var(--de-bg);
   color: var(--de-text);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 13px;
@@ -285,6 +290,17 @@
   margin-left: auto;
   display: flex;
   gap: 8px;
+}
+
+.description-editor-shell .description-editor-actions .ant-btn {
+  min-height: 32px;
+}
+
+.description-editor-shell .description-editor-actions .description-editor-save-btn:disabled {
+  color: var(--de-text-secondary);
+  background-color: var(--de-hover-bg);
+  border-color: var(--de-border);
+  opacity: 1;
 }
 
 /* ── Shared Typography & GFM Elements (Preview + Visual Editor + Markdown Preview) ── */
