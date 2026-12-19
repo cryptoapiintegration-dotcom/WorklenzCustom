@@ -457,6 +457,44 @@ async function closeTaskDrawer(page) {
   await sleep(250);
 }
 
+async function activateTaskNameInput(page, inputSelector, maxAttempts = 4) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const alreadyOpen = await page.evaluate(
+      sel => Boolean(document.querySelector(sel)),
+      inputSelector
+    );
+    if (alreadyOpen) return;
+
+    await page.waitForSelector('.ant-drawer-content .task-name-display', {
+      visible: true,
+      timeout: 10000,
+    });
+
+    await page.evaluate(
+      () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    );
+
+    if (attempt % 2 === 1) {
+      await page.click('.ant-drawer-content .task-name-display').catch(() => {});
+    } else {
+      await page.evaluate(() => {
+        const el = document.querySelector('.ant-drawer-content .task-name-display');
+        if (el) el.click();
+      });
+    }
+
+    try {
+      await page.waitForSelector(inputSelector, { visible: true, timeout: 3000 });
+      return;
+    } catch (err) {
+      if (attempt === maxAttempts) {
+        throw err;
+      }
+      await sleep(250);
+    }
+  }
+}
+
 async function verifyEditAllNineLevels(context, projectUrl, projectId, chain1Ids) {
   const page = await context.newPage();
   const levelEdits = [];
@@ -501,9 +539,8 @@ async function verifyEditAllNineLevels(context, projectUrl, projectId, chain1Ids
 
       // Edit task name in drawer
       const editedName = `${beforeState.name} [E${level}]`;
-      await page.click('.ant-drawer-content .task-name-display');
       const inputSelector = '.ant-drawer-content input.task-name-input, .ant-drawer-content .task-name-input input';
-      await page.waitForSelector(inputSelector, { timeout: 10000 });
+      await activateTaskNameInput(page, inputSelector);
       await page.click(inputSelector, { clickCount: 3 });
       await page.keyboard.down('Control');
       await page.keyboard.press('KeyA');
