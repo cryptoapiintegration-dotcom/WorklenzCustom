@@ -4,7 +4,7 @@ import {IWorkLenzRequest} from "../../interfaces/worklenz-request";
 import {IWorkLenzResponse} from "../../interfaces/worklenz-response";
 import {ServerResponse} from "../../models/server-response";
 import {markdownToSafeHtml} from "../../shared/markdown";
-import {sanitizeCommentContent} from "../../shared/utils";
+import {hasVisibleCommentContent, sanitizeCommentContent} from "../../shared/utils";
 
 /**
  * Validates and sanitizes task comment input to prevent XSS attacks
@@ -19,6 +19,7 @@ export default function (req: IWorkLenzRequest, res: IWorkLenzResponse, next: Ne
     return res.status(200).send(new ServerResponse(false, null, "Invalid format"));
   
   const hasAttachments = Array.isArray(req.body.attachments) && req.body.attachments.length > 0;
+  const isCreate = req.method === "POST";
 
   if (content !== undefined && content !== null) {
     if (typeof content !== "string") {
@@ -39,16 +40,16 @@ export default function (req: IWorkLenzRequest, res: IWorkLenzResponse, next: Ne
         return res.status(200).send(new ServerResponse(false, null, "Message length exceeded"));
       }
 
-      // Не пропускаем пустой после санитизации ввод (напр. XSS-only), если нет вложений.
-      if (!sanitized.trim() && !hasAttachments) {
+      // Не пропускаем пустой после санитизации ввод (включая пустые HTML-обёртки), если нет вложений.
+      if (!hasVisibleCommentContent(sanitized) && !hasAttachments) {
         return res.status(200).send(new ServerResponse(false, null, "Comment content must not be empty"));
       }
 
       req.body.content = sanitized;
-    } else if (!hasAttachments) {
+    } else if (isCreate && !hasAttachments) {
       return res.status(200).send(new ServerResponse(false, null, "Comment content must not be empty"));
     }
-  } else if (!hasAttachments) {
+  } else if (isCreate && !hasAttachments) {
     return res.status(200).send(new ServerResponse(false, null, "Comment content must not be empty"));
   }
 

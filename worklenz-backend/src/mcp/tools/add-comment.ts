@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { markdownToSafeHtml } from "../../shared/markdown";
+import { hasVisibleCommentContent } from "../../shared/utils";
 import { defineTool, idempotencyKeySchema, ToolInputError } from "./types";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -26,7 +27,8 @@ export const addComment = defineTool({
     const { task_id, content } = args;
     if (!UUID_RE.test(task_id)) throw new ToolInputError("task_id must be a valid UUID.");
     if (!content.trim()) throw new ToolInputError("content must not be empty.");
-    if (!markdownToSafeHtml(content, "comment").trim()) {
+    const sanitized = markdownToSafeHtml(content, "comment");
+    if (!hasVisibleCommentContent(sanitized)) {
       throw new ToolInputError("content must not be empty after sanitization.");
     }
 
@@ -42,7 +44,7 @@ export const addComment = defineTool({
       data: {
         task_id,
         comment_id: result?.id ?? null,
-        content: result?.content ?? content,
+        content: result?.content ?? sanitized,
       },
       targetIds: [task_id],
     };
