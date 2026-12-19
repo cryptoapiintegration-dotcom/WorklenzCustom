@@ -327,6 +327,43 @@ describe("MCP tools forward Markdown to REST with format=markdown", () => {
     expect(api.post).not.toHaveBeenCalled();
   });
 
+  it.each([
+    "![x](javascript:alert(1))",
+    "<p><script>alert(1)</script></p>",
+    "[](javascript:alert(1))",
+  ])("add_comment rejects empty HTML wrapper after sanitization: %s", async (payload) => {
+    const { api, ctx } = makeCtx();
+    const taskId = "00000000-0000-0000-0000-000000000020";
+
+    await expect(
+      addComment.run(ctx, {
+        task_id: taskId,
+        content: payload,
+      })
+    ).rejects.toThrow("content must not be empty after sanitization.");
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { md: "---", expectedTag: "<hr" },
+    { md: "- [ ] todo", expectedTag: 'type="checkbox"' },
+    { md: '<input type="checkbox">', expectedTag: 'type="checkbox"' },
+  ])("add_comment accepts non-text element ($md) and falls back to sanitized content", async ({ md, expectedTag }) => {
+    const { api, ctx } = makeCtx();
+    api.post.mockResolvedValue({ id: "c-2" });
+    const taskId = "00000000-0000-0000-0000-000000000020";
+
+    const res = await addComment.run(ctx, {
+      task_id: taskId,
+      content: md,
+    });
+
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(res.data).toMatchObject({ task_id: taskId, comment_id: "c-2" });
+    expect((res.data as { content: string }).content).toContain(expectedTag);
+    expect((res.data as { content: string }).content).not.toBe(md);
+  });
+
   it("create_task sends raw markdown with format=markdown", async () => {
     const { api, ctx } = makeCtx();
     const projectId = "00000000-0000-0000-0000-000000000001";
@@ -586,10 +623,66 @@ describe("REST validators format=markdown support", () => {
     const nextWithAttachment = jest.fn();
     const resWithAttachment = makeRes();
     taskCommentBodyValidator(
-      { body: { task_id: "t-1", content: "", attachments: [{ file_name: "a.png" }] } } as never,
+      { method: "POST", body: { task_id: "t-1", content: "", attachments: [{ file_name: "a.png" }] } } as never,
       resWithAttachment as never,
       nextWithAttachment
     );
     expect(nextWithAttachment).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { format: "markdown", content: "![x](javascript:alert(1))" },
+    { format: "html", content: "<p><script>alert(1)</script></p>" },
+    { format: "markdown", content: "[](javascript:alert(1))" },
+  ])("taskCommentBodyValidator rejects empty HTML wrapper on POST/PUT: $content", ({ format, content }) => {
+    for (const method of ["POST", "PUT"] as const) {
+      const next = jest.fn();
+      const res = makeRes();
+      taskCommentBodyValidator(
+        { method, body: { task_id: "t-1", format, content, attachments: [] } } as never,
+        res as never,
+        next
+      );
+      expect(next).not.toHaveBeenCalled();
+      expect(res.send).toHaveBeenCalledWith(
+        expect.objectContaining({ body: null, message: "Comment content must not be empty" })
+      );
+    }
+  });
+
+  it.each([
+    { format: "html", content: "<hr>", expected: "<hr" },
+    { format: "markdown", content: "- [ ] todo", expected: 'type="checkbox"' },
+    { format: "html", content: '<input type="checkbox">', expected: 'type="checkbox"' },
+  ])("taskCommentBodyValidator accepts non-text element ($content)", ({ format, content, expected }) => {
+    const next = jest.fn();
+    const res = makeRes();
+    const req = { method: "POST", body: { task_id: "t-1", format, content, attachments: [] } } as never;
+    taskCommentBodyValidator(req, res as never, next);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect((req as { body: { content: string } }).body.content).toContain(expected);
+  });
+
+  it("taskCommentBodyValidator rejects empty content on POST without attachments, but allows it on PUT for DB attachment/soft-delete check", () => {
+    const nextPost = jest.fn();
+    const resPost = makeRes();
+    taskCommentBodyValidator(
+      { method: "POST", body: { task_id: "t-1", content: "" } } as never,
+      resPost as never,
+      nextPost
+    );
+    expect(nextPost).not.toHaveBeenCalled();
+    expect(resPost.send).toHaveBeenCalledWith(
+      expect.objectContaining({ body: null, message: "Comment content must not be empty" })
+    );
+
+    const nextPut = jest.fn();
+    const resPut = makeRes();
+    taskCommentBodyValidator(
+      { method: "PUT", body: { task_id: "t-1", content: "" } } as never,
+      resPut as never,
+      nextPut
+    );
+    expect(nextPut).toHaveBeenCalledTimes(1);
   });
 });

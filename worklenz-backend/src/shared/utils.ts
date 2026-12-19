@@ -354,6 +354,15 @@ export function htmlToPlainText(value: string | null, preserveWhitespace = false
   return (preserveWhitespace ? text : text.replace(/\s+/g, " ")).trim();
 }
 
+const NON_TEXT_COMMENT_ELEMENT_RE = /<(?:hr(?=\s|\/|>)|input\b[^>]*\btype=["']?checkbox["']?)[^>]*>/i;
+
+/** Проверяет, содержит ли санитизированный HTML комментария видимый текст или разрешённые нетекстовые элементы (<hr>, checkbox). */
+export function hasVisibleCommentContent(sanitizedHtml: string | null | undefined): boolean {
+  if (!sanitizedHtml) return false;
+  if (htmlToPlainText(sanitizedHtml).length > 0) return true;
+  return NON_TEXT_COMMENT_ELEMENT_RE.test(sanitizedHtml);
+}
+
 /**
  * Sanitizes plain text fields (like user/project/task names) to prevent XSS attacks.
  * Strips all HTML tags and preserves sanitize-html's escaping of text content.
