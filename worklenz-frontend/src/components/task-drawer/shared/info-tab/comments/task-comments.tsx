@@ -22,6 +22,7 @@ import logger from '@/utils/errorLogger';
 import './task-comments.css';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
+import { getAllProjectMembers } from '@/features/projects/singleProject/members/projectMembersSlice';
 import { setTargetCommentId } from '@/features/task-drawer/task-drawer.slice';
 
 import { updateTaskCounts } from '@/features/task-management/task-management.slice';
@@ -222,7 +223,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
   // Members for mention dropdown (shared with edit input)
   const [members, setMembers] = useState<ITeamMember[]>([]);
   const { projectId } = useAppSelector(state => state.projectReducer);
-  const projectMembersList = useAppSelector(state => state.projectMemberReducer?.membersList);
+  const projectMembersList = useAppSelector(state => state.projectMemberReducer?.currentMembersList);
   const activeTaskIdRef = useRef(taskId);
   activeTaskIdRef.current = taskId;
 
@@ -275,6 +276,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
 
   useEffect(() => {
     if (!projectId) return;
+    void dispatch(getAllProjectMembers(projectId));
     teamMembersApiService
       .get(1, 1000, null, null, null, true)
       .then(res => {
@@ -283,7 +285,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
         }
       })
       .catch(e => logger.error('Failed to fetch members for edit mentions', e));
-  }, [projectId]);
+  }, [projectId, dispatch]);
 
   const getComments = useCallback(
     async (showLoading = true) => {

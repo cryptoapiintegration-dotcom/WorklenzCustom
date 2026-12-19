@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { PaperClipOutlined, DeleteOutlined, PlusOutlined } from '@/shared/antd-imports';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
+import { getAllProjectMembers } from '@/features/projects/singleProject/members/projectMembersSlice';
 import { colors } from '@/styles/colors';
 import { themeWiseColor } from '@/utils/themeWiseColor';
-import { IMentionMemberSelectOption } from '@/types/project/projectComments.types';
 import { ITaskCommentsCreateRequest } from '@/types/tasks/task-comments.types';
 import { ITaskAttachment } from '@/types/tasks/task-attachment-view-model';
 import logger from '@/utils/errorLogger';
@@ -92,7 +92,7 @@ const InfoTabFooter = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const themeMode = useAppSelector(state => state.themeReducer.mode);
-  const projectMembersList = useAppSelector(state => state.projectMemberReducer.membersList);
+  const projectMembersList = useAppSelector(state => state.projectMemberReducer?.currentMembersList);
 
   const createdFromNow = useMemo(() => {
     const createdAt = taskFormViewModel?.task?.created_at;
@@ -207,32 +207,6 @@ const InfoTabFooter = () => {
 
     return merged;
   }, [members, projectMembersList, selectedMembers]);
-
-  const memberSelectHandler = useCallback(
-    (member: IMentionMemberSelectOption) => {
-      if (!member?.value || !member?.label) return;
-
-      const selectedMember = members.find(m => m.name === member.value);
-      if (!selectedMember) return;
-
-      const selectedMemberId =
-        (selectedMember as { team_member_id?: string }).team_member_id || selectedMember.id;
-      if (!selectedMemberId) return;
-
-      setSelectedMembers(prev =>
-        prev.some(mention => mention.team_member_id === selectedMemberId)
-          ? prev
-          : [
-              ...prev,
-              {
-                team_member_id: selectedMemberId,
-                name: selectedMember.name!,
-              },
-            ]
-      );
-    },
-    [members]
-  );
 
   /** Stores comment HTML and mentions, using plain-text length to enable submission. */
   const handleCommentChange = useCallback(({ html, text, mentions }: RichCommentChange) => {
@@ -409,6 +383,12 @@ const InfoTabFooter = () => {
   useEffect(() => {
     void getMembers();
   }, [getMembers]);
+
+  useEffect(() => {
+    if (projectId) {
+      void dispatch(getAllProjectMembers(projectId));
+    }
+  }, [projectId, dispatch]);
 
   return (
     <Flex
