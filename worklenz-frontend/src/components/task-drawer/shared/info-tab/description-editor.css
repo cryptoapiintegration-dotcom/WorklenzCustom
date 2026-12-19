@@ -306,13 +306,15 @@
 }
 
 .description-editor-shell .description-editor-actions .ant-btn.description-editor-save-btn:not(:disabled):hover {
-  background-color: var(--de-save-hover-bg);
-  border-color: var(--de-save-hover-bg);
+  background-color: var(--de-save-bg);
+  border-color: var(--de-save-bg);
+  filter: brightness(0.92);
 }
 
 .description-editor-shell .description-editor-actions .ant-btn.description-editor-save-btn:not(:disabled):active {
-  background-color: var(--de-save-active-bg);
-  border-color: var(--de-save-active-bg);
+  background-color: var(--de-save-bg);
+  border-color: var(--de-save-bg);
+  filter: brightness(0.84);
 }
 
 .description-editor-shell .description-editor-actions .ant-btn.description-editor-save-btn:disabled {

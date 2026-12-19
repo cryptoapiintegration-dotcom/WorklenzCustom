@@ -1,12 +1,16 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-const { mockGetByTaskId, mockUpdate, mockDispatch, mockTeamMembersGet } = vi.hoisted(() => ({
+const { mockGetByTaskId, mockUpdate, mockDispatch, mockTeamMembersGet, mockGetAllProjectMembers } = vi.hoisted(() => ({
   mockGetByTaskId: vi.fn(),
   mockUpdate: vi.fn(),
   mockDispatch: vi.fn(),
   mockTeamMembersGet: vi.fn(),
+  mockGetAllProjectMembers: vi.fn((projectId: string) => ({
+    type: 'projectMembers/getAllProjectMembers',
+    payload: projectId,
+  })),
 }));
 
 vi.mock('react-i18next', async importOriginal => {
@@ -26,7 +30,12 @@ vi.mock('@/hooks/useAppSelector', () => ({
       themeReducer: { mode: 'light' },
       taskDrawerReducer: { targetCommentId: null },
       projectReducer: { projectId: 'proj-1' },
+      projectMemberReducer: { currentMembersList: [] },
     }),
+}));
+
+vi.mock('@/features/projects/singleProject/members/projectMembersSlice', () => ({
+  getAllProjectMembers: mockGetAllProjectMembers,
 }));
 
 vi.mock('@/hooks/useAppDispatch', () => ({
@@ -108,20 +117,22 @@ describe('task-comments', () => {
           resolveUpdate = resolve;
         })
     );
-    mockGetByTaskId.mockResolvedValue({
-      done: true,
-      body: [
-        {
-          id: 'c-1',
-          task_id: 'task-1',
-          user_id: 'user-1',
-          member_name: 'Alice',
-          content: '<p>Original comment</p>',
-          created_at: new Date().toISOString(),
-          mentions: [{ team_member_id: 'tm-11', user_name: 'Eleventh' }],
-        },
-      ],
-    });
+    mockGetByTaskId.mockImplementation((id: string) =>
+      Promise.resolve({
+        done: true,
+        body: [
+          {
+            id: id === 'task-1' ? 'c-1' : 'c-2',
+            task_id: id,
+            user_id: 'user-1',
+            member_name: 'Alice',
+            content: id === 'task-1' ? '<p>Original comment</p>' : '<p>Second task comment</p>',
+            created_at: new Date().toISOString(),
+            mentions: [{ team_member_id: 'tm-11', user_name: 'Eleventh' }],
+          },
+        ],
+      })
+    );
 
     const { container, rerender } = render(<TaskComments taskId="task-1" t={dummyT} />);
 
@@ -150,14 +161,99 @@ describe('task-comments', () => {
     // Changing taskId resets edit state
     rerender(<TaskComments taskId="task-2" t={dummyT} />);
     await waitFor(() => {
+      expect(screen.getByText('Second task comment')).toBeInTheDocument();
       expect(screen.queryByRole('textbox', { name: 'Edit comment' })).not.toBeInTheDocument();
     });
 
+    // Open editor in task-2 so stale resolve from task-1 would close it without activeTaskIdRef guard
+    const editIcon2 = container.querySelector('.anticon-edit')?.closest('button') as HTMLButtonElement;
+    expect(editIcon2).toBeTruthy();
+    fireEvent.click(editIcon2);
+    expect(await screen.findByRole('textbox', { name: 'Edit comment' })).toBeInTheDocument();
+
     const callsBeforeResolve = mockGetByTaskId.mock.calls.length;
-    resolveUpdate({ done: true });
+    await act(async () => {
+      resolveUpdate({ done: true });
+      await Promise.resolve();
+    });
+
+    expect(mockGetByTaskId.mock.calls.length).toBe(callsBeforeResolve);
+    expect(screen.getByRole('textbox', { name: 'Edit comment' })).toBeInTheDocument();
     await waitFor(() => {
       expect(mockTeamMembersGet).toHaveBeenCalledWith(1, 1000, null, null, null, true);
+      expect(mockGetAllProjectMembers).toHaveBeenCalledWith('proj-1');
     });
-    expect(mockGetByTaskId.mock.calls.length).toBe(callsBeforeResolve);
+  });
+
+  it('ignores stale saveEdit rejection after taskId changes and preserves saving state in new task', async () => {
+    let rejectUpdate1!: (reason?: unknown) => void;
+    let resolveUpdate2!: (value: unknown) => void;
+    mockUpdate
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectUpdate1 = reject;
+          })
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            resolveUpdate2 = resolve;
+          })
+      );
+
+    mockGetByTaskId.mockImplementation((id: string) =>
+      Promise.resolve({
+        done: true,
+        body: [
+          {
+            id: id === 'task-1' ? 'c-1' : 'c-2',
+            task_id: id,
+            user_id: 'user-1',
+            member_name: 'Alice',
+            content: id === 'task-1' ? '<p>First task comment</p>' : '<p>Second task comment</p>',
+            created_at: new Date().toISOString(),
+            mentions: [],
+          },
+        ],
+      })
+    );
+
+    const { container, rerender } = render(<TaskComments taskId="task-1" t={dummyT} />);
+    await waitFor(() => {
+      expect(screen.getByText('First task comment')).toBeInTheDocument();
+    });
+
+    fireEvent.click(container.querySelector('.anticon-edit')?.closest('button') as HTMLButtonElement);
+    const textarea1 = await screen.findByRole('textbox', { name: 'Edit comment' });
+    await userEvent.clear(textarea1);
+    await userEvent.type(textarea1, '<p>Updated 1</p>');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    rerender(<TaskComments taskId="task-2" t={dummyT} />);
+    await waitFor(() => {
+      expect(screen.getByText('Second task comment')).toBeInTheDocument();
+    });
+
+    fireEvent.click(container.querySelector('.anticon-edit')?.closest('button') as HTMLButtonElement);
+    const textarea2 = await screen.findByRole('textbox', { name: 'Edit comment' });
+    await userEvent.clear(textarea2);
+    await userEvent.type(textarea2, '<p>Updated 2</p>');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(textarea2).toBeDisabled();
+
+    // Stale rejection from task-1 must not reset task-2 saving state
+    await act(async () => {
+      rejectUpdate1(new Error('Network error'));
+      await Promise.resolve();
+    });
+
+    expect(screen.getByRole('textbox', { name: 'Edit comment' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+
+    await act(async () => {
+      resolveUpdate2({ done: true });
+      await Promise.resolve();
+    });
   });
 });

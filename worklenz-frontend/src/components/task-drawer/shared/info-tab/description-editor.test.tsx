@@ -679,7 +679,7 @@ describe('DescriptionEditor', () => {
   it('avoids content desync when reverting edits in Markdown mode', async () => {
     render(
       <DescriptionEditor
-        description="<p>Unchanged <strong>text</strong></p>"
+        description="<h2>Unchanged</h2><p>text</p>"
         taskId="task-123"
         parentTaskId={null}
       />

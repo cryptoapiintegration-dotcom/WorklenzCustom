@@ -1,13 +1,17 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
-const { mockTeamMembersGet, mockDispatch } = vi.hoisted(() => ({
+const { mockTeamMembersGet, mockDispatch, mockGetAllProjectMembers } = vi.hoisted(() => ({
   mockTeamMembersGet: vi.fn(),
   mockDispatch: vi.fn(),
+  mockGetAllProjectMembers: vi.fn((projectId: string) => ({
+    type: 'projectMembers/getAllProjectMembers',
+    payload: projectId,
+  })),
 }));
 
 const mockState = vi.hoisted(() => ({
-  projectMembersList: [] as Array<{ id?: string; team_member_id?: string; name?: string }>,
+  currentMembersList: [] as Array<{ id?: string; team_member_id?: string; name?: string }>,
 }));
 
 vi.mock('react-i18next', async importOriginal => {
@@ -30,8 +34,12 @@ vi.mock('@/hooks/useAppSelector', () => ({
       },
       projectReducer: { projectId: 'proj-1' },
       themeReducer: { mode: 'light' },
-      projectMemberReducer: { membersList: mockState.projectMembersList },
+      projectMemberReducer: { currentMembersList: mockState.currentMembersList },
     }),
+}));
+
+vi.mock('@/features/projects/singleProject/members/projectMembersSlice', () => ({
+  getAllProjectMembers: mockGetAllProjectMembers,
 }));
 
 vi.mock('@/hooks/useAppDispatch', () => ({
@@ -78,24 +86,29 @@ import InfoTabFooter from './info-tab-footer';
 describe('InfoTabFooter', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockState.projectMembersList = [];
+    mockState.currentMembersList = [];
   });
 
-  it('loads all team members without truncating at 10 and prioritizes team_member_id over user id', async () => {
+  it('loads all team members without truncating at 10 and includes GUEST members from currentMembersList', async () => {
     const twelveMembers = Array.from({ length: 12 }, (_, idx) => ({
       id: `tm-${idx + 1}`,
       name: `Member ${idx + 1}`,
       pending_invitation: false,
     }));
     mockTeamMembersGet.mockResolvedValue({ done: true, body: { data: twelveMembers } });
-    mockState.projectMembersList = [
-      { id: 'user-99', team_member_id: 'tm-99', name: 'Project Member 99' },
+    mockState.currentMembersList = [
+      { id: 'user-99', team_member_id: 'tm-99', name: 'Guest Member 99' },
     ];
 
     render(<InfoTabFooter />);
 
     await waitFor(() => {
       expect(mockTeamMembersGet).toHaveBeenCalledWith(1, 1000, null, null, null, true);
+      expect(mockGetAllProjectMembers).toHaveBeenCalledWith('proj-1');
+      expect(mockDispatch).toHaveBeenCalledWith({
+        type: 'projectMembers/getAllProjectMembers',
+        payload: 'proj-1',
+      });
     });
 
     await waitFor(() => {
@@ -106,7 +119,7 @@ describe('InfoTabFooter', () => {
       }>;
       expect(parsed).toHaveLength(13);
       expect(parsed).toContainEqual({ id: 'tm-12', name: 'Member 12' });
-      expect(parsed).toContainEqual({ id: 'tm-99', name: 'Project Member 99' });
+      expect(parsed).toContainEqual({ id: 'tm-99', name: 'Guest Member 99' });
     });
   });
 });

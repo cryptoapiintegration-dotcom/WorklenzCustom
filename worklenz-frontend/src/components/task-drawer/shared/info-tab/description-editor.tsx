@@ -1084,8 +1084,6 @@ const DescriptionEditor = ({
     '--de-focus-border': token.colorPrimary,
     '--de-focus-outline': isDarkMode ? token.colorPrimaryHover : token.colorPrimaryActive,
     '--de-save-bg': token.colorPrimaryActive,
-    '--de-save-hover-bg': token.colorPrimaryTextActive,
-    '--de-save-active-bg': token.colorPrimaryActive,
     '--de-save-ink': token.colorTextLightSolid,
     '--de-text-disabled': token.colorTextDisabled,
     '--de-disabled-bg': token.colorBgContainerDisabled,
