@@ -309,7 +309,20 @@ const handleDueTimeChange = useCallback(
  * the icon-only compaction levels can override it (an inline `width` would always win).
  */
 function chipPickerStyle(text: string): CSSProperties {
-  return { '--wl-chip-picker-ch': text.length + 5 } as CSSProperties;
+  return { '--wl-chip-picker-ch': Math.round((textWidthInCh(text) + 5) * 100) / 100 } as CSSProperties;
+}
+
+/**
+ * `1ch` is the width of a digit; letters and separators are narrower, and counting them as a full
+ * `ch` left the Due Date chip with ~17px of empty space after "Dec 22, 2026" (TAS-34).
+ */
+function textWidthInCh(text: string): number {
+  return Array.from(text).reduce((sum, char) => {
+    if (/\d/.test(char)) return sum + 1;
+    if (/[\s,.:\-/]/.test(char)) return sum + 0.4;
+    if (/[A-Z]/.test(char)) return sum + 0.95;
+    return sum + 0.75;
+  }, 0);
 }
 
 export default TaskDrawerDueDate;
