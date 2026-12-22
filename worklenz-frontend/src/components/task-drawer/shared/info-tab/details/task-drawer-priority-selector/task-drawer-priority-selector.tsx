@@ -1,16 +1,10 @@
-import { Flex, Select, Typography } from '@/shared/antd-imports';
+import { Select } from '@/shared/antd-imports';
+import PriorityGlyph from '@/components/task-drawer/shared/priority-glyph';
 import './priority-dropdown.css';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useCallback, useEffect, useMemo } from 'react';
-import { ALPHA_CHANNEL } from '@/shared/constants';
 import { useSocket } from '@/socket/socketContext';
 import { SocketEvents } from '@/shared/socket-events';
-import {
-  DoubleLeftOutlined,
-  ExclamationOutlined,
-  MinusOutlined,
-  PauseOutlined,
-} from '@/shared/antd-imports';
 import { ITaskViewModel } from '@/types/tasks/task.types';
 import { useAuthService } from '@/hooks/useAuth';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
@@ -74,47 +68,20 @@ const PriorityDropdown = ({ task }: PriorityDropdownProps) => {
     [socket, task?.id, currentSession?.team_id]
   );
 
+  const getPriorityColor = useCallback(
+    (priority?: { color_code?: string; color_code_dark?: string }) =>
+      (themeMode === 'dark' ? priority?.color_code_dark : priority?.color_code)?.slice(0, 7),
+    [themeMode]
+  );
+
   const options = useMemo(
     () =>
       priorityList?.map(priority => ({
         value: priority.id,
-        label: (
-          <Flex gap={8} align="center" justify="space-between">
-            {priority.name}
-            {priority.name === 'Low' && (
-              <MinusOutlined
-                style={{
-                  color: themeMode === 'dark' ? priority.color_code_dark : priority.color_code,
-                }}
-              />
-            )}
-            {priority.name === 'Medium' && (
-              <PauseOutlined
-                style={{
-                  color: themeMode === 'dark' ? priority.color_code_dark : priority.color_code,
-                  transform: 'rotate(90deg)',
-                }}
-              />
-            )}
-            {priority.name === 'High' && (
-              <DoubleLeftOutlined
-                style={{
-                  color: themeMode === 'dark' ? priority.color_code_dark : priority.color_code,
-                  transform: 'rotate(90deg)',
-                }}
-              />
-            )}
-            {priority.name === 'Critical' && (
-              <ExclamationOutlined
-                style={{
-                  color: themeMode === 'dark' ? priority.color_code_dark : priority.color_code,
-                }}
-              />
-            )}
-          </Flex>
-        ),
+        label: priority.name,
+        priority,
       })),
-    [priorityList, themeMode]
+    [priorityList]
   );
 
   const selectedPriority = useMemo(
@@ -129,24 +96,30 @@ const PriorityDropdown = ({ task }: PriorityDropdownProps) => {
   if (!task) return null;
 
   return (
-    <>
-      {
-        <Select
-          className="priority-selector-tinted"
-          value={task?.priority_id}
-          onChange={handlePriorityChange}
-          dropdownStyle={{ borderRadius: 8, minWidth: 150, maxWidth: 200 }}
-          style={{
-            width: 'fit-content',
-            backgroundColor:
-              themeMode === 'dark'
-                ? selectedPriority?.color_code_dark
-                : selectedPriority?.color_code + ALPHA_CHANNEL,
-          }}
-          options={options}
-        />
-      }
-    </>
+    <Select
+      className="wl-prop wl-prop-select"
+      variant="borderless"
+      value={task?.priority_id}
+      onChange={handlePriorityChange}
+      popupMatchSelectWidth={false}
+      classNames={{ popup: { root: 'wl-prop-dropdown' } }}
+      labelRender={option => (
+        <span className="wl-prop-value" title={String(option.label ?? '')}>
+          <PriorityGlyph name={selectedPriority?.name} color={getPriorityColor(selectedPriority)} />
+          <span className="wl-prop-value__text">{option.label}</span>
+        </span>
+      )}
+      optionRender={option => {
+        const priority = (option.data as { priority?: typeof selectedPriority }).priority;
+        return (
+          <span className="wl-prop-value">
+            <PriorityGlyph name={priority?.name} color={getPriorityColor(priority)} />
+            <span className="wl-prop-value__text">{option.label}</span>
+          </span>
+        );
+      }}
+      options={options}
+    />
   );
 };
 

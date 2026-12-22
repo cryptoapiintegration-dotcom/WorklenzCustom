@@ -7,8 +7,7 @@ import Flex from 'antd/es/flex';
 import Input from 'antd/es/input';
 import List from 'antd/es/list';
 import Typography from 'antd/es/typography';
-import Button from 'antd/es/button';
-import { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { PlusOutlined } from '@/shared/antd-imports';
@@ -33,9 +32,17 @@ import { evt_task_assigned } from '@/shared/worklenz-analytics-events';
 import useTaskCreationPermission from '@/hooks/useTaskCreationPermission';
 interface TaskDrawerAssigneeSelectorProps {
   task: ITaskViewModel;
+  /** Content of the trigger control (avatars / placeholder). Defaults to a plus icon. */
+  children?: React.ReactNode;
+  /** Accessible name of the trigger. */
+  ariaLabel?: string;
 }
 
-const TaskDrawerAssigneeSelector = ({ task }: TaskDrawerAssigneeSelectorProps) => {
+const TaskDrawerAssigneeSelector = ({
+  task,
+  children,
+  ariaLabel,
+}: TaskDrawerAssigneeSelectorProps) => {
   const membersInputRef = useRef<InputRef>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [teamMembers, setTeamMembers] = useState<ITeamMembersViewModel>({ data: [], total: 0 });
@@ -211,24 +218,15 @@ const TaskDrawerAssigneeSelector = ({ task }: TaskDrawerAssigneeSelectorProps) =
       onOpenChange={handleMembersDropdownOpen}
       disabled={!canCreateTask}
     >
-      <Button
-        type="dashed"
-        shape="circle"
-        size="small"
-        style={{ display: canCreateTask ? undefined : 'none' }}
-        icon={
-          <PlusOutlined
-            style={{
-              fontSize: 12,
-              width: 22,
-              height: 22,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          />
-        }
-      />
+      <button
+        type="button"
+        className="wl-prop wl-prop-trigger"
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        disabled={!canCreateTask}
+      >
+        {children ?? <PlusOutlined aria-hidden="true" />}
+      </button>
     </Dropdown>
   );
 };

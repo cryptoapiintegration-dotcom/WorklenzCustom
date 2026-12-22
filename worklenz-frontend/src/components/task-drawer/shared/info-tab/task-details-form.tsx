@@ -1,10 +1,9 @@
 import { useEffect, useRef } from 'react';
 import {
   ConfigProvider,
-  Flex,
   Form,
-  Typography,
   InfoCircleOutlined,
+  UserOutlined,
 } from '@/shared/antd-imports';
 import { useTranslation } from 'react-i18next';
 import { ITaskFormViewModel, ITaskViewModel } from '@/types/tasks/task.types';
@@ -32,6 +31,7 @@ import TaskDrawerBlocked from './details/task-drawer-blocked/task-drawer-blocked
 import TaskDrawerStatusDropdown from '@/components/task-drawer/task-drawer-status-dropdown/task-drawer-status-dropdown';
 import { useTaskDrawerStatuses } from '@/hooks/useTaskDrawerStatuses';
 import { useAuthService } from '@/hooks/useAuth';
+import { getPropertyControlTheme } from '@/config/theme.config';
 
 const FORM_INITIAL_VALUES = {
   priority: 'medium',
@@ -95,6 +95,7 @@ const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGue
   const isSoftwareProject = isSoftwareProjectType(project?.project_type);
   const statuses = useTaskDrawerStatuses();
   const currentSession = useAuthService().getCurrentSession();
+  const themeMode = useAppSelector(state => state.themeReducer.mode);
   // Use ref to track the current task ID to prevent unnecessary form resets
   const previousTaskIdRef = useRef<string | null>(null);
 
@@ -107,26 +108,38 @@ const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGue
     [];
   const hasAssignees = assigneeMembers.length > 0;
 
+  const assigneeLabel = isSoftwareProject
+    ? t('taskInfoTab.details.assignee', { defaultValue: 'Assignee' })
+    : t('taskInfoTab.details.assignees', { defaultValue: 'Assignees' });
+
+  // Whole control is one ghost property: avatars (or placeholder) + the same members dropdown.
+  const assigneeSummary = hasAssignees ? (
+    <Avatars members={assigneeMembers} maxCount={3} size={14} allowClickThrough />
+  ) : (
+    <>
+      <span className="wl-prop-placeholder-avatar" aria-hidden="true">
+        <UserOutlined />
+      </span>
+      <span className="wl-prop-value__text wl-prop-value__text--muted">
+        {t('taskInfoTab.details.unassigned', { defaultValue: 'Unassigned' })}
+      </span>
+    </>
+  );
+
   const assigneeField = (
-    <Form.Item
-      name="assignees"
-      label={
-        isSoftwareProject
-          ? t('taskInfoTab.details.assignee', { defaultValue: 'Assignee' })
-          : t('taskInfoTab.details.assignees', { defaultValue: 'Assignees' })
-      }
-    >
-      <Flex gap={4} align="center">
-        <Avatars members={assigneeMembers} />
-        {isSoftwareProject && !hasAssignees && (
-          <Typography.Text type="secondary">
-            {t('taskInfoTab.details.unassigned', { defaultValue: 'Unassigned' })}
-          </Typography.Text>
-        )}
-        {!isGuest && (
-          <TaskDrawerAssigneeSelector task={(taskFormViewModel?.task as ITaskViewModel) || null} />
-        )}
-      </Flex>
+    <Form.Item name="assignees" label={assigneeLabel}>
+      {isGuest ? (
+        <span className="wl-prop is-static">
+          {assigneeSummary}
+        </span>
+      ) : (
+        <TaskDrawerAssigneeSelector
+          task={(taskFormViewModel?.task as ITaskViewModel) || null}
+          ariaLabel={assigneeLabel}
+        >
+          {assigneeSummary}
+        </TaskDrawerAssigneeSelector>
+      )}
     </Form.Item>
   );
 
@@ -193,12 +206,13 @@ const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGue
 
   if (isSoftwareProject) {
     return (
-      <ConfigProvider theme={{ components: { Form: { itemMarginBottom: 10 } } }}>
+      <ConfigProvider theme={getPropertyControlTheme(themeMode)}>
         <Form
           form={form}
           layout="horizontal"
           labelAlign="left"
-          labelCol={{ flex: '120px' }}
+          className="wl-task-details"
+          labelCol={{ flex: 'var(--wl-prop-label-width)' }}
           wrapperCol={{ flex: 1 }}
           colon={false}
           initialValues={FORM_INITIAL_VALUES}
@@ -230,17 +244,16 @@ const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGue
 
   return (
     <ConfigProvider
-      theme={{
-        components: {
-          Form: { itemMarginBottom: 8 },
-        },
-      }}
+      theme={getPropertyControlTheme(themeMode)}
     >
       <Form
         form={form}
         layout="horizontal"
-        labelCol={{ span: 6 }}
-        wrapperCol={{ span: 18 }}
+        className="wl-task-details"
+        labelAlign="left"
+        colon={false}
+        labelCol={{ flex: 'var(--wl-prop-label-width)' }}
+        wrapperCol={{ flex: 1 }}
         initialValues={FORM_INITIAL_VALUES}
         onFinish={handleSubmit}
         disabled={isReadOnly}

@@ -81,11 +81,13 @@ const TaskDrawerPhaseSelector = ({ phases, task }: TaskDrawerPhaseSelectorProps)
     <Form.Item name="phase" label={fieldLabel}>
       <Select
         allowClear
+        className="wl-prop wl-prop-select"
+        variant="borderless"
+        popupMatchSelectWidth={false}
         placeholder={placeholder}
         aria-label={fieldLabel}
         value={selectedPhase}
         options={phaseMenuItems}
-        style={{ width: 'fit-content', minWidth: 145 }}
         onChange={handlePhaseChange}
       />
     </Form.Item>

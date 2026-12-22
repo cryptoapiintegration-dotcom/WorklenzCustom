@@ -1,0 +1,344 @@
+/* Task properties (drawer = detail page) — TAS-9 §5. Metrics come from design-tokens.css. */
+
+/* ── Row layout ─────────────────────────────────────────────────────────── */
+.wl-task-details .ant-form-item {
+  margin-bottom: var(--wl-prop-row-gap);
+}
+
+.wl-task-details .ant-form-item .ant-form-item-row {
+  align-items: center;
+  flex-wrap: nowrap;
+  min-height: var(--wl-prop-height);
+}
+
+.wl-task-details .ant-form-item .ant-form-item-label {
+  flex: 0 0 var(--wl-prop-label-width);
+  width: var(--wl-prop-label-width);
+  min-width: 0;
+  overflow: hidden;
+  text-align: start;
+}
+
+.wl-task-details .ant-form-item .ant-form-item-label > label {
+  max-width: 100%;
+  height: var(--wl-prop-height);
+  overflow: hidden;
+  color: var(--wl-text-secondary);
+  font-size: var(--wl-font-size-control);
+  font-weight: 400;
+  line-height: var(--wl-line-height-control);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wl-task-details .ant-form-item .ant-form-item-control {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.wl-task-details .ant-form-item .ant-form-item-control-input {
+  min-height: var(--wl-prop-height);
+}
+
+.wl-task-details .ant-form-item .ant-form-item-control-input-content {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+/* ── Control (.wl-prop) ─────────────────────────────────────────────────── */
+.wl-prop {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wl-prop-icon-gap);
+  min-width: 0;
+  max-width: 100%;
+  height: var(--wl-prop-height);
+  padding: 0 var(--wl-prop-pad-end) 0 var(--wl-prop-pad-start);
+  border: 0;
+  border-radius: var(--wl-radius-control);
+  background-color: transparent;
+  color: var(--wl-text);
+  font-size: var(--wl-font-size-control);
+  font-weight: var(--wl-font-weight-control);
+  line-height: var(--wl-line-height-control);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--wl-motion-fast) ease,
+    color var(--wl-motion-fast) ease;
+}
+
+button.wl-prop {
+  font-family: inherit;
+}
+
+.wl-prop:hover:not(:disabled):not(.is-static),
+.wl-prop.ant-select-open:not(.ant-select-disabled) {
+  background-color: var(--wl-fill-hover);
+}
+
+.wl-prop.ant-select-open:not(.ant-select-disabled) {
+  background-color: var(--wl-fill-active);
+}
+
+.wl-prop:disabled,
+.wl-prop.is-static,
+.wl-prop.ant-select-disabled {
+  cursor: default;
+}
+
+.wl-prop:focus-visible,
+.wl-prop.ant-select-focused:has(:focus-visible) {
+  outline: var(--wl-focus-ring-width) solid var(--wl-focus-ring);
+  outline-offset: var(--wl-focus-ring-offset);
+}
+
+.wl-prop-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wl-prop-icon-gap);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.wl-prop-value__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wl-prop-value__text--muted {
+  color: var(--wl-text-secondary);
+}
+
+.wl-prop-placeholder-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--wl-avatar-size-prop);
+  height: var(--wl-avatar-size-prop);
+  border: 1px dashed var(--wl-icon);
+  border-radius: 50%;
+  color: var(--wl-icon);
+  font-size: 8px;
+}
+
+.wl-prop-sublabel {
+  color: var(--wl-text-secondary);
+  font-size: var(--wl-font-size-chip);
+}
+
+/* Icon-only trigger (labels "+", etc.) */
+.wl-prop.wl-prop-icon-button,
+.wl-prop.wl-prop-trigger:has(> .anticon:only-child) {
+  justify-content: center;
+  width: var(--wl-prop-height);
+  padding: 0;
+  color: var(--wl-icon);
+  font-size: var(--wl-icon-size);
+}
+
+.ant-btn.wl-prop.wl-prop-link {
+  height: var(--wl-prop-height);
+  padding: 0 var(--wl-prop-pad-end) 0 var(--wl-prop-pad-start);
+  color: var(--wl-selected-text);
+}
+
+.ant-btn.wl-prop.wl-prop-link.is-danger {
+  color: var(--wl-danger);
+}
+
+/* ── AntD Select / pickers rendered as ghost controls ───────────────────── */
+.wl-task-details .ant-select.wl-prop-select,
+.ant-select.wl-prop-select {
+  width: auto;
+  max-width: 100%;
+  padding: 0;
+}
+
+.ant-select.wl-prop-select .ant-select-selector {
+  height: var(--wl-prop-height);
+  padding: 0 var(--wl-prop-pad-end) 0 var(--wl-prop-pad-start);
+  border: 0;
+  background-color: transparent;
+  box-shadow: none;
+  border-radius: var(--wl-radius-control);
+  font-size: var(--wl-font-size-control);
+  font-weight: var(--wl-font-weight-control);
+}
+
+.ant-select.wl-prop-select .ant-select-selection-item,
+.ant-select.wl-prop-select .ant-select-selection-placeholder {
+  line-height: var(--wl-prop-height);
+  font-size: var(--wl-font-size-control);
+  font-weight: var(--wl-font-weight-control);
+}
+
+.ant-select.wl-prop-select .ant-select-selection-placeholder {
+  color: var(--wl-text-secondary);
+}
+
+/* Arrow: hidden at rest, visible on hover / focus / open (stays mounted, no layout shift). */
+.ant-select.wl-prop-select .ant-select-arrow {
+  inset-inline-end: 4px;
+  opacity: 0;
+  transition: opacity var(--wl-motion-fast) ease;
+}
+
+.ant-select.wl-prop-select:hover .ant-select-arrow,
+.ant-select.wl-prop-select.ant-select-focused .ant-select-arrow,
+.ant-select.wl-prop-select.ant-select-open .ant-select-arrow {
+  opacity: 1;
+}
+
+.ant-select.wl-prop-select.ant-select-disabled .ant-select-arrow {
+  opacity: 0;
+}
+
+.ant-picker.wl-prop-picker,
+.ant-input-number.wl-prop-picker {
+  min-height: var(--wl-prop-height);
+  padding-block: 0;
+  padding-inline: var(--wl-prop-pad-start) var(--wl-prop-pad-end);
+  border-radius: var(--wl-radius-control);
+  background-color: transparent;
+  font-size: var(--wl-font-size-control);
+  font-weight: var(--wl-font-weight-control);
+}
+
+.ant-picker.wl-prop-picker input,
+.ant-input-number.wl-prop-picker input {
+  font-size: var(--wl-font-size-control);
+  font-weight: var(--wl-font-weight-control);
+}
+
+.ant-picker.wl-prop-picker:hover:not(.ant-picker-disabled),
+.ant-input-number.wl-prop-picker:hover:not(.ant-input-number-disabled) {
+  background-color: var(--wl-fill-hover);
+}
+
+.ant-picker.wl-prop-picker.ant-picker-focused,
+.ant-input-number.wl-prop-picker.ant-input-number-focused {
+  background-color: var(--wl-fill-active);
+  box-shadow: none;
+}
+
+.ant-picker.wl-prop-picker:has(:focus-visible),
+.ant-input-number.wl-prop-picker:has(:focus-visible) {
+  outline: var(--wl-focus-ring-width) solid var(--wl-focus-ring);
+  outline-offset: var(--wl-focus-ring-offset);
+}
+
+/* Dropdown rows: 28px, icon + name */
+.wl-prop-dropdown {
+  min-width: 150px;
+  max-width: 240px;
+}
+
+.wl-prop-dropdown .ant-select-item-option {
+  min-height: var(--wl-prop-height);
+  padding-block: 0;
+  align-items: center;
+  font-size: var(--wl-font-size-control);
+  font-weight: var(--wl-font-weight-control);
+}
+
+.wl-prop-dropdown .ant-select-item-option-content {
+  display: flex;
+  align-items: center;
+}
+
+/* ── Labels: one line, first 3 chips + "+N" ────────────────────────────── */
+.wl-label-list {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.ant-tag.wl-label-chip,
+.wl-label-chip {
+  --wl-label-color: var(--wl-icon);
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 140px;
+  height: 20px;
+  margin: 0;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--wl-radius-chip);
+  background-color: color-mix(in srgb, var(--wl-label-color) 14%, transparent);
+  color: var(--wl-chip-text);
+  font-size: var(--wl-font-size-chip);
+  font-weight: var(--wl-font-weight-control);
+  line-height: 20px;
+}
+
+.wl-label-chip::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--wl-label-color);
+}
+
+.wl-label-chip--more {
+  flex: none;
+  background-color: var(--wl-fill-hover);
+}
+
+.wl-label-chip--more::before {
+  content: none;
+}
+
+.wl-label-chip__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wl-label-chip .ant-tag-close-icon {
+  margin-inline-start: 0;
+  color: var(--wl-text-secondary);
+  opacity: 0;
+  transition: opacity var(--wl-motion-fast) ease;
+}
+
+.wl-label-chip:hover .ant-tag-close-icon,
+.wl-label-chip:focus-within .ant-tag-close-icon,
+.wl-label-chip .ant-tag-close-icon:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .wl-label-chip .ant-tag-close-icon {
+    opacity: 1;
+  }
+}
+
+.wl-label-chip--more:focus-visible,
+.wl-label-chip .ant-tag-close-icon:focus-visible {
+  outline: var(--wl-focus-ring-width) solid var(--wl-focus-ring);
+  outline-offset: var(--wl-focus-ring-offset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-prop,
+  .ant-select.wl-prop-select .ant-select-arrow,
+  .wl-label-chip .ant-tag-close-icon {
+    transition: none;
+  }
+}

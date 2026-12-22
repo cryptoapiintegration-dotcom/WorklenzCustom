@@ -68,13 +68,14 @@ const TaskDrawerEstimation = ({ t, task, form, disabled = false }: TaskDrawerEst
         <Form.Item
           name={'hours'}
           label={
-            <Typography.Text style={{ color: colors.lightGray, fontSize: 12 }}>
+            <Typography.Text className="wl-prop-sublabel">
               {t('taskInfoTab.details.hours', { defaultValue: 'Hours' })}
             </Typography.Text>
           }
-          style={{ marginBottom: 36 }}
-          labelCol={{ style: { paddingBlock: 0 } }}
-          layout="vertical"
+          style={{ marginBottom: 0 }}
+          labelCol={{ flex: 'none', style: { paddingInlineEnd: 6 } }}
+          wrapperCol={{ flex: 'none' }}
+          layout="horizontal"
           rules={[
             {
               validator: (_, value) => {
@@ -91,6 +92,8 @@ const TaskDrawerEstimation = ({ t, task, form, disabled = false }: TaskDrawerEst
           ]}
         >
           <InputNumber
+            className="wl-prop wl-prop-picker"
+            variant="borderless"
             min={0}
             precision={0}
             placeholder={t('taskInfoTab.details.hours', { defaultValue: 'Hours' })}
@@ -102,13 +105,14 @@ const TaskDrawerEstimation = ({ t, task, form, disabled = false }: TaskDrawerEst
         <Form.Item
           name={'minutes'}
           label={
-            <Typography.Text style={{ color: colors.lightGray, fontSize: 12 }}>
+            <Typography.Text className="wl-prop-sublabel">
               {t('taskInfoTab.details.minutes', { defaultValue: 'Minutes' })}
             </Typography.Text>
           }
-          style={{ marginBottom: 36 }}
-          labelCol={{ style: { paddingBlock: 0 } }}
-          layout="vertical"
+          style={{ marginBottom: 0 }}
+          labelCol={{ flex: 'none', style: { paddingInlineEnd: 6 } }}
+          wrapperCol={{ flex: 'none' }}
+          layout="horizontal"
           rules={[
             {
               validator: (_, value) => {
@@ -126,6 +130,8 @@ const TaskDrawerEstimation = ({ t, task, form, disabled = false }: TaskDrawerEst
           ]}
         >
           <InputNumber
+            className="wl-prop wl-prop-picker"
+            variant="borderless"
             min={0}
             max={59}
             precision={0}

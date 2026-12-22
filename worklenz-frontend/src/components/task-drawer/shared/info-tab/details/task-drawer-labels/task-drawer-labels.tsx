@@ -1,6 +1,5 @@
 import {
   Badge,
-  Button,
   Card,
   Checkbox,
   Dropdown,
@@ -10,8 +9,8 @@ import {
   InputRef,
   List,
   Tag,
+  Tooltip,
   Typography,
-  theme,
 } from '@/shared/antd-imports';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppSelector } from '@/hooks/useAppSelector';
@@ -32,6 +31,9 @@ import { updateEnhancedKanbanTaskLabels } from '@/features/enhanced-kanban/enhan
 import { ILabelsChangeResponse } from '@/types/tasks/taskList.types';
 import { PlusOutlined, CloseOutlined } from '@/shared/antd-imports';
 
+/** Labels shown inline before collapsing the rest into a `+N` chip. */
+const MAX_VISIBLE_LABELS = 3;
+
 interface TaskDrawerLabelsProps {
   task: ITaskViewModel;
   t: TFunction;
@@ -39,27 +41,6 @@ interface TaskDrawerLabelsProps {
 }
 
 const TaskDrawerLabels = ({ task, t, isGuest = false }: TaskDrawerLabelsProps) => {
-  const { token } = theme.useToken();
-  const addLabelButtonStyles = {
-    width: 28,
-    height: 28,
-    minWidth: 28,
-    marginBottom: 4,
-    borderRadius: token.borderRadiusSM,
-    borderColor: token.colorPrimary,
-    color: token.colorPrimary,
-    background: token.colorPrimaryBg,
-    boxShadow: `0 0 0 1px ${token.colorPrimaryBorder}`,
-  };
-
-  const getContrastColor = (hexColor: string): string => {
-    const hex = (hexColor || '#000000').replace('#', '');
-    const r = parseInt(hex.substring(0, 2), 16);
-    const g = parseInt(hex.substring(2, 4), 16);
-    const b = parseInt(hex.substring(4, 6), 16);
-    const brightness = (r * 299 + g * 587 + b * 114) / 1000;
-    return brightness > 128 ? '#000000' : '#FFFFFF';
-  };
   const { socket } = useSocket();
   const dispatch = useAppDispatch();
   const labelInputRef = useRef<InputRef>(null);
@@ -223,33 +204,20 @@ const TaskDrawerLabels = ({ task, t, isGuest = false }: TaskDrawerLabelsProps) =
   };
 
 
+  const visibleLabels = task?.labels?.slice(0, MAX_VISIBLE_LABELS) ?? [];
+  const hiddenLabels = task?.labels?.slice(MAX_VISIBLE_LABELS) ?? [];
+
   return (
     <Form.Item name="labels" label={t('taskInfoTab.details.labels', { defaultValue: 'Labels' })}>
-      <Flex gap={8} wrap="wrap" align="center">
-        {task?.labels?.map((label, index) => (
+      <div className="wl-label-list">
+        {visibleLabels.map(label => (
           <Tag
             key={label.id}
-            color={label.color_code}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyItems: 'center',
-              height: 18,
-              fontSize: 11,
-              marginBottom: 4,
-              color: getContrastColor(label.color_code || '#000000'),
-            }}
+            bordered={false}
+            className="wl-label-chip"
+            style={{ '--wl-label-color': label.color_code } as React.CSSProperties}
             closable={!isGuest}
-            closeIcon={
-              !isGuest && (
-                <CloseOutlined
-                  style={{
-                    color: getContrastColor(label.color_code || '#000000'),
-                    fontSize: 10,
-                  }}
-                />
-              )
-            }
+            closeIcon={!isGuest && <CloseOutlined style={{ fontSize: 10 }} />}
             onClose={e => {
               e.preventDefault();
               if (!isGuest) {
@@ -257,37 +225,36 @@ const TaskDrawerLabels = ({ task, t, isGuest = false }: TaskDrawerLabelsProps) =
               }
             }}
           >
-            {decodeHtmlEntities(label.name)}
+            <span className="wl-label-chip__text">{decodeHtmlEntities(label.name)}</span>
           </Tag>
         ))}
+        {hiddenLabels.length > 0 && (
+          <Tooltip
+            title={hiddenLabels.map(label => decodeHtmlEntities(label.name)).join(', ')}
+            placement="top"
+          >
+            <span className="wl-label-chip wl-label-chip--more" tabIndex={0}>
+              +{hiddenLabels.length}
+            </span>
+          </Tooltip>
+        )}
         {!isGuest && (
           <Dropdown
             trigger={['click']}
             popupRender={() => labelDropdownContent}
             onOpenChange={handleLabelDropdownOpen}
           >
-            <Button
-              type="dashed"
+            <button
+              type="button"
+              className="wl-prop wl-prop-icon-button"
               aria-label={t('taskInfoTab.labels.addLabel', { defaultValue: 'Add label' })}
               title={t('taskInfoTab.labels.addLabel', { defaultValue: 'Add label' })}
-              icon={
-                <PlusOutlined
-                  style={{
-                    fontSize: 13,
-                    width: 24,
-                    height: 24,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                />
-              }
-              style={addLabelButtonStyles}
-              size="small"
-            />
+            >
+              <PlusOutlined aria-hidden="true" />
+            </button>
           </Dropdown>
         )}
-      </Flex>
+      </div>
     </Form.Item>
   );
 };

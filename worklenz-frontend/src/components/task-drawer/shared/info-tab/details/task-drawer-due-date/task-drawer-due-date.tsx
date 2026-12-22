@@ -188,6 +188,8 @@ const handleDueTimeChange = useCallback(
           {isShowStartDate && (
             <>
               <DatePicker
+                className="wl-prop wl-prop-picker"
+                variant="borderless"
                 placeholder={t('taskInfoTab.details.start-date', { defaultValue: 'Start Date' })}
                 disabledDate={(current: Dayjs) => disabledStartDate(current) ?? false}
                 onChange={handleStartDateChange}
@@ -200,6 +202,8 @@ const handleDueTimeChange = useCallback(
             </>
           )}
           <DatePicker
+            className="wl-prop wl-prop-picker"
+            variant="borderless"
             placeholder={t('taskInfoTab.details.end-date', { defaultValue: 'End Date' })}
             disabledDate={(current: Dayjs) => disabledEndDate(current) ?? false}
             onChange={handleEndDateChange}
@@ -210,8 +214,8 @@ const handleDueTimeChange = useCallback(
 
           <Button
             type="text"
+            className={`wl-prop wl-prop-link${isShowStartDate ? ' is-danger' : ''}`}
             onClick={() => setIsShowStartDate(prev => !prev)}
-            style={{ color: isShowStartDate ? 'red' : colors.skyBlue }}
             disabled={disabled}
           >
             {isShowStartDate
@@ -226,12 +230,13 @@ const handleDueTimeChange = useCallback(
          getValueProps={() => ({ value: timeValue })}
       >
         <TimePicker
+          className="wl-prop wl-prop-picker"
+          variant="borderless"
           format="HH:mm"
           onChange={handleDueTimeChange}
           changeOnScroll
           needConfirm={false}
           placeholder={t('taskInfoTab.details.set-due-time', { defaultValue: 'Set due time' })}
-          style={{ width: '160px' }}
           allowClear
           disabled={disabled}
         />
