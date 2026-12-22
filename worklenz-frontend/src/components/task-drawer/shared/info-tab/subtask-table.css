@@ -1,115 +1,288 @@
-/* Subtask Table CSS */
+/* Sub-task list — TAS-9 §6. Metrics come from styles/design-tokens.css. */
 .subtask-table .action-buttons {
   opacity: 0;
-  transition: opacity 0.2s ease-in-out;
+  transition: opacity var(--wl-motion-fast) ease;
 }
 
 .subtask-table .ant-table-row:hover .action-buttons {
   opacity: 1;
 }
 
-/* Sortable subtask row */
 .subtask-list-wrapper {
   position: relative;
-}
-
-.subtask-list-wrapper.has-right-overflow::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 6px;
-  width: 28px;
-  pointer-events: none;
-  background: linear-gradient(
-    to right,
-    transparent,
-    var(--tl-scroll-fade-shadow, rgba(0, 0, 0, 0.14)) 70%,
-    var(--tl-scroll-fade-edge, rgba(250, 250, 250, 0.92))
-  );
-  border-radius: 0 4px 4px 0;
+  min-width: 0;
 }
 
 .subtask-list {
-  --subtask-indent-step: 16px;
-  --subtask-handle-col: 24px;
-  --subtask-name-min: 0px;
-  --subtask-row-min-width: 0px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  overflow-x: auto;
-  padding-bottom: 6px;
+  gap: var(--wl-subtask-row-gap);
+  min-width: 0;
 }
 
-@supports not selector(::-webkit-scrollbar) {
-  .subtask-list {
-    scrollbar-width: thin;
-    scrollbar-color: rgba(140, 140, 140, 0.5) rgba(140, 140, 140, 0.14);
-  }
+.wl-subtask-row {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) 14px auto var(--wl-subtask-actions-width);
+  align-items: center;
+  column-gap: 6px;
+  height: var(--wl-subtask-row-height);
+  min-width: 0;
+  padding: 0 var(--wl-subtask-pad-x);
+  border-radius: var(--wl-radius-control);
+  background-color: transparent;
+  color: var(--wl-text);
+  cursor: pointer;
+  transition: background-color var(--wl-motion-fast) ease;
 }
 
-.subtask-list::-webkit-scrollbar {
-  height: 6px;
+.wl-subtask-row:hover,
+.wl-subtask-row:focus-within {
+  background-color: var(--wl-fill-hover);
 }
 
-.subtask-list::-webkit-scrollbar-track {
-  background: rgba(140, 140, 140, 0.14);
-  border-radius: 3px;
+.wl-subtask-row.is-dragging,
+.wl-subtask-row--overlay {
+  background-color: var(--wl-fill-active);
 }
 
-.subtask-list::-webkit-scrollbar-thumb {
-  background: rgba(140, 140, 140, 0.5);
-  border-radius: 3px;
-}
-
-@media (max-width: 480px) {
-  .subtask-list {
-    --subtask-indent-step: 8px;
-    --subtask-handle-col: 20px;
-    --subtask-name-min: 240px;
-    --subtask-row-min-width: 588px;
-  }
-}
-
-.subtask-row {
-  border-radius: 4px;
-  transition: background 0.15s ease;
-}
-
-.subtask-row:hover {
-  background: rgba(0, 0, 0, 0.04);
-}
-
-:global(.dark) .subtask-row:hover {
-  background: rgba(255, 255, 255, 0.05);
-}
-
-/* Show drag handle always */
-.subtask-row .subtask-drag-handle {
-  cursor: grab;
-}
-
-.subtask-row:active .subtask-drag-handle {
+.wl-subtask-row--overlay {
+  grid-template-columns: 16px minmax(0, 1fr);
+  box-shadow: var(--wl-elevation);
   cursor: grabbing;
 }
 
-/* Show action buttons on hover */
-.subtask-row .action-buttons {
-  opacity: 0;
-  transition: opacity 0.2s ease-in-out;
+.wl-subtask-handle,
+.wl-subtask-handle-spacer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  color: var(--wl-icon);
 }
 
-.subtask-row:hover .action-buttons {
+.wl-subtask-handle {
+  cursor: grab;
+  opacity: 0;
+  transition: opacity var(--wl-motion-fast) ease;
+}
+
+.wl-subtask-handle.is-disabled {
+  cursor: default;
+}
+
+.wl-subtask-row:hover .wl-subtask-handle,
+.wl-subtask-row:focus-within .wl-subtask-handle,
+.wl-subtask-row--overlay .wl-subtask-handle,
+.wl-subtask-handle:focus-visible {
   opacity: 1;
 }
 
-/* Add these styles for task dependency action buttons */
+.wl-subtask-row:active .wl-subtask-handle {
+  cursor: grabbing;
+}
+
+@media (hover: none) {
+  .wl-subtask-handle {
+    opacity: 1;
+  }
+}
+
+.wl-subtask-main {
+  display: flex;
+  align-items: center;
+  gap: var(--wl-subtask-icon-gap);
+  min-width: 0;
+}
+
+.wl-subtask-expand,
+.wl-subtask-expand-spacer {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+}
+
+.wl-subtask-expand {
+  padding: 0;
+  border: 0;
+  border-radius: var(--wl-radius-chip);
+  background-color: transparent;
+  color: var(--wl-icon);
+  cursor: pointer;
+  transition:
+    background-color var(--wl-motion-fast) ease,
+    color var(--wl-motion-fast) ease;
+}
+
+.wl-subtask-expand:hover {
+  background-color: var(--wl-fill-active);
+  color: var(--wl-text);
+}
+
+.wl-subtask-expand__chevron {
+  display: inline-flex;
+  transition: transform var(--wl-motion-fast) ease;
+}
+
+.wl-subtask-status {
+  display: inline-flex;
+  flex: none;
+}
+
+.wl-subtask-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--wl-font-size-control);
+  font-weight: var(--wl-font-weight-control);
+  line-height: var(--wl-line-height-control);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wl-subtask-count {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--wl-radius-chip);
+  background-color: var(--wl-fill-hover);
+  color: var(--wl-text-secondary);
+  font-size: var(--wl-font-size-chip);
+  line-height: 16px;
+}
+
+.wl-subtask-priority {
+  display: inline-flex;
+  width: var(--wl-icon-size);
+  justify-content: center;
+}
+
+.wl-subtask-priority__glyph {
+  display: inline-flex;
+}
+
+.wl-subtask-assignees {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.wl-subtask-row--overlay .wl-subtask-priority,
+.wl-subtask-row--overlay .wl-subtask-assignees,
+.wl-subtask-row--overlay .wl-subtask-actions {
+  display: none;
+}
+
+/* Actions: space always reserved, revealed on hover / focus-within (no layout shift). */
+.wl-subtask-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  width: var(--wl-subtask-actions-width);
+  opacity: 0;
+  transition: opacity var(--wl-motion-fast) ease;
+}
+
+.wl-subtask-row:hover .wl-subtask-actions,
+.wl-subtask-row:focus-within .wl-subtask-actions {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .wl-subtask-actions {
+    opacity: 1;
+  }
+}
+
+.ant-btn.wl-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: var(--wl-radius-chip);
+  color: var(--wl-icon);
+  font-size: var(--wl-icon-size);
+}
+
+.ant-btn.wl-icon-button:hover {
+  background-color: var(--wl-fill-hover);
+  color: var(--wl-text);
+}
+
+.wl-subtask-expand:focus-visible,
+.wl-subtask-handle:focus-visible,
+.ant-btn.wl-icon-button:focus-visible,
+.ant-btn.wl-subtask-add:focus-visible {
+  outline: var(--wl-focus-ring-width) solid var(--wl-focus-ring);
+  outline-offset: var(--wl-focus-ring-offset);
+}
+
+/* "+ Add new sub task" row, aligned with the title column */
+.ant-btn.wl-subtask-add {
+  width: fit-content;
+  margin-inline-start: calc(var(--wl-subtask-pad-x) + 16px + 6px);
+}
+
+.ant-btn.wl-subtask-add:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ant-input.wl-subtask-input {
+  height: var(--wl-subtask-row-height);
+  padding-inline-start: calc(var(--wl-subtask-pad-x) + 16px + 6px);
+  font-size: var(--wl-font-size-control);
+  font-weight: var(--wl-font-weight-control);
+  box-shadow: none;
+}
+
+/* Loading / error rows under an expanded node */
+.wl-subtask-status-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding-inline-start: calc(
+    var(--wl-subtask-pad-x) + 16px + 6px + var(--wl-subtask-level, 0) * var(--wl-subtask-indent-step)
+  );
+  font-size: var(--wl-font-size-chip);
+  color: var(--wl-text-secondary);
+}
+
+.wl-subtask-status-row.is-error {
+  color: var(--wl-danger);
+}
+
+.wl-subtask-hint {
+  padding: 4px 0;
+  font-size: var(--wl-font-size-chip);
+  color: var(--wl-text-secondary);
+}
+
+/* Task dependency action buttons (unchanged behaviour) */
 .task-dependency-actions {
   opacity: 0;
-  transition: opacity 0.2s ease-in-out;
+  transition: opacity var(--wl-motion-fast) ease;
 }
 
 .task-dependency:hover .task-dependency-actions {
   opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .subtask-table .action-buttons,
+  .wl-subtask-row,
+  .wl-subtask-handle,
+  .wl-subtask-expand,
+  .wl-subtask-expand__chevron,
+  .wl-subtask-actions,
+  .task-dependency-actions {
+    transition: none;
+  }
 }

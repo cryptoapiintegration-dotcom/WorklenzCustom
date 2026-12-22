@@ -17,4 +17,6 @@ export interface ISubTask extends IProjectTask {
   max?: number;
   color_code?: string;
   sub_tasks_count?: number;
+  /** Optional (additive backend field). Falls back to `completed_at` when absent. */
+  status_category?: 'todo' | 'doing' | 'done' | 'cancelled';
 }
