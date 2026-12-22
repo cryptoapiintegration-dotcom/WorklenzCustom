@@ -1,0 +1,3 @@
+QA harness for TAS-27 (PR #50 head 2a93f864). Real TaskDrawer on vite, HTTP API mocked through puppeteer request interception, socket not connected.
+Setup: copy `__qa_entry.tsx` to `worklenz-frontend/src/`, `qa-harness.html` to `worklenz-frontend/`, add `.env.local` (VITE_API_URL=http://localhost:3000, VITE_WORKLENZ_SESSION_ID=qa-session), run `vite --port 5173`, install `puppeteer-core` and `pngjs` in a tools dir, and use /usr/bin/chromium with `--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4` (headless reports no hover, which makes antd show select clear icons permanently).
+Note: calling page.setViewport after load resets that hover emulation; pass deviceScaleFactor at the start instead.
