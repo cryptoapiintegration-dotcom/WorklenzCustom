@@ -163,9 +163,11 @@
   padding-inline-end: calc(var(--wl-chip-height) + var(--wl-chip-gap) + 16px);
 }
 
+/* Chips never shrink: their natural width is what useChipBarFit measures, so a bar that is too
+   narrow compacts (or hides chips behind `+N`) instead of letting chip content overlap. */
 .wl-task-details--summary .wl-details-field {
   display: flex;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   align-items: center;
   min-width: 0;
   max-width: var(--wl-chip-max-width);
@@ -378,8 +380,9 @@
   margin-inline-end: var(--wl-chip-icon-gap);
 }
 
-/* Pickers as chips (due date, due time) */
+/* Pickers as chips (due date, due time); `--wl-chip-picker-ch` is the natural text width. */
 .wl-task-details--summary .ant-picker.wl-prop-picker {
+  width: calc(var(--wl-chip-picker-ch, 12) * 1ch);
   min-width: 0;
   padding: var(--wl-chip-pad);
 }

@@ -76,14 +76,18 @@ export const useChipBarFit = (
       return undefined;
     }
 
+    let resizeObserver: ResizeObserver | null = null;
     const run = () => {
       const next = fitChipBar(root, bar);
+      // Chips keep their natural width (they never shrink), so any change of a chip's own width
+      // (web font swap, label rename, another locale) has to trigger a re-measure too.
+      bar
+        .querySelectorAll('.wl-details-field')
+        .forEach(chip => resizeObserver?.observe(chip));
       setFit(previous =>
         previous.level === next.level && previous.hiddenCount === next.hiddenCount ? previous : next
       );
     };
-    run();
-
     let frame = 0;
     const schedule = () => {
       if (frame) cancelAnimationFrame(frame);
@@ -92,15 +96,21 @@ export const useChipBarFit = (
         run();
       });
     };
-    const resizeObserver =
-      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
+    resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
     resizeObserver?.observe(root);
+    run();
+    // Fonts load after the first measurement and change text widths without a resize.
+    let isDisposed = false;
+    void document.fonts?.ready.then(() => {
+      if (!isDisposed) schedule();
+    });
     // Text edits (label rename, assignee name, date format) change widths without a resize.
     const mutationObserver =
       typeof MutationObserver === 'undefined' ? null : new MutationObserver(schedule);
     mutationObserver?.observe(bar, { childList: true, subtree: true, characterData: true });
 
     return () => {
+      isDisposed = true;
       if (frame) cancelAnimationFrame(frame);
       resizeObserver?.disconnect();
       mutationObserver?.disconnect();

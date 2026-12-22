@@ -122,6 +122,7 @@
     "cross-env": "^10.1.0",
     "jsdom": "^26.1.0",
     "oxlint": "^1.90.0",
+    "playwright-core": "^1.66.1",
     "postcss": "^8.5.2",
     "prettier-plugin-tailwindcss": "^0.6.13",
     "rollup": "^4.40.2",

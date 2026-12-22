@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, type CSSProperties } from 'react';
 import { CalendarOutlined, ClockCircleOutlined } from '@ant-design/icons';
 import {
   Flex,
@@ -255,7 +255,7 @@ const handleDueTimeChange = useCallback(
                   suffixIcon: null,
                   allowClear: false,
                   inputReadOnly: true,
-                  style: { width: `${dueChipText.length + 5}ch` },
+                  style: chipPickerStyle(dueChipText),
                   'aria-label': `${dueLabel}: ${dueChipText}`,
                 }
               : {})}
@@ -290,7 +290,7 @@ const handleDueTimeChange = useCallback(
                 prefix: <ClockCircleOutlined aria-hidden="true" />,
                 suffixIcon: null,
                 inputReadOnly: true,
-                style: { width: `${dueTimeText.length + 5}ch` },
+                style: chipPickerStyle(dueTimeText),
                 'aria-label': `${dueTimeLabel}: ${dueTimeText}`,
               }
             : {})}
@@ -303,5 +303,13 @@ const handleDueTimeChange = useCallback(
     </>
   );
 };
+
+/**
+ * Natural width of a chip picker, as a custom property: the stylesheet turns it into `width`, so
+ * the icon-only compaction levels can override it (an inline `width` would always win).
+ */
+function chipPickerStyle(text: string): CSSProperties {
+  return { '--wl-chip-picker-ch': text.length + 5 } as CSSProperties;
+}
 
 export default TaskDrawerDueDate;
