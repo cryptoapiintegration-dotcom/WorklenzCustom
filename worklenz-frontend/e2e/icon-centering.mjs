@@ -10,6 +10,9 @@
 //   - "overlap": an icon must not paint over the text of its own control (TAS-31: the 8px picker
 //                suffix sat on the last character of "2026" / "17:30"). Measured on the text's real
 //                glyph box (input value mirrored in a span), with the icon's CSS opacity ignored.
+//   - "trail":   the trailing inset of a text chip (chip border box to the last painted pixel of text / glyph)
+//                must match its leading inset within 2px (TAS-34: Priority / Phase kept antd's 18px arrow
+//                reserve, 26px trailing vs 7px leading). Avatar chips are excluded (their token is asymmetric).
 //   Target 0.5px; 1px for glyphs with intrinsic asymmetry (the Phase flag).
 //   Icon-only chips are also checked on the rendered ink (pixel diff with / without the glyph).
 //
@@ -30,6 +33,7 @@ const TOLERANCE = 0.5;
 const ASYMMETRIC_TOLERANCE = 1;
 const INK_TOLERANCE = 1;
 const LEAD_TOLERANCE = 1;
+const TRAIL_TOLERANCE = 2;
 const OVERLAP_TOLERANCE = 0.5;
 const args = process.argv.slice(2);
 const report = args.includes('--report');
@@ -41,6 +45,7 @@ const jsonOut = args.find(arg => arg.startsWith('--json='))?.slice('--json='.len
 const DETAILS_COLLAPSED = [
   { name: 'chip glyph', host: '.wl-task-details--summary .wl-details-field[data-details-set="true"] :is(.wl-prop, .wl-estimation-group)', icon: 'svg:not(.ant-select-arrow svg), .wl-chip__dot, .ant-avatar', chip: true },
   { name: 'chip icon vs text', host: '.wl-task-details--summary .wl-details-field[data-details-set="true"] :is(.wl-prop, .wl-estimation-group)', icon: 'svg:not(.ant-select-arrow svg), .wl-chip__dot, .ant-avatar', text: 'input, .ant-select-selection-item, .wl-prop-label, .wl-chip__label', axes: 'none' },
+  { name: 'chip trailing inset', host: '.wl-task-details--summary .wl-details-field[data-details-set="true"] .wl-prop', icon: '&', trail: true, axes: 'none' },
   { name: 'details toggle chevron', host: '.wl-details-toggle', icon: '.wl-details-toggle__chevron', axes: 'y' },
   { name: '+N button text', host: '.wl-details-more', icon: '&', text: true },
 ];
@@ -175,6 +180,58 @@ const collect = probes =>
       });
       return Math.max(worst, 0);
     };
+    // Painted extent (left / right edge) of everything a chip shows: glyphs, avatars, text nodes and the
+    // value of its inputs (mirrored in a span, as for the overlap probe). Unpainted and clipped parts do not count.
+    const paintedExtent = host => {
+      const hidden = node => {
+        for (let el = node; el && el !== host.parentElement; el = el.parentElement) {
+          const css = getComputedStyle(el);
+          if (css.display === 'none' || css.visibility === 'hidden' || parseFloat(css.opacity) === 0) return true;
+        }
+        return false;
+      };
+      const clip = (left, right, node) => {
+        for (let el = node.parentElement; el && el !== host.parentElement; el = el.parentElement) {
+          if (getComputedStyle(el).overflowX === 'visible') continue;
+          const box = el.getBoundingClientRect();
+          left = Math.max(left, box.left);
+          right = Math.min(right, box.right);
+        }
+        return right > left ? [left, right] : null;
+      };
+      const spans = [];
+      host.querySelectorAll('svg, .wl-chip__dot, .ant-avatar').forEach(node => {
+        const rect = node.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0 && !hidden(node)) spans.push([rect.left, rect.right]);
+      });
+      const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+      for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+        if (!text.textContent.trim() || hidden(text.parentElement)) continue;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        [...range.getClientRects()].forEach(box => {
+          const span = box.width > 0 ? clip(box.left, box.right, text) : null;
+          if (span) spans.push(span);
+        });
+      }
+      host.querySelectorAll('input').forEach(input => {
+        const css = getComputedStyle(input);
+        const rect = input.getBoundingClientRect();
+        if (!input.value || !rect.width || hidden(input)) return;
+        const mirror = document.createElement('span');
+        mirror.textContent = input.value;
+        mirror.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${css.font};letter-spacing:${css.letterSpacing}`;
+        document.body.appendChild(mirror);
+        const width = mirror.getBoundingClientRect().width;
+        mirror.remove();
+        const innerLeft = rect.left + parseFloat(css.paddingLeft);
+        const innerRight = rect.right - parseFloat(css.paddingRight);
+        const endAligned = css.textAlign === 'end' || css.textAlign === 'right';
+        spans.push(endAligned ? [innerRight - width, innerRight] : [innerLeft, innerLeft + width]);
+      });
+      if (!spans.length) return null;
+      return { left: Math.min(...spans.map(span => span[0])), right: Math.max(...spans.map(span => span[1])) };
+    };
     const rows = [];
     document.querySelectorAll(probe.host).forEach((host, hostIndex) => {
       if (!visible(host)) return;
@@ -184,6 +241,28 @@ const collect = probes =>
       const right = box.right - parseFloat(css.borderRightWidth) - parseFloat(css.paddingRight);
       const top = box.top + parseFloat(css.borderTopWidth) + parseFloat(css.paddingTop);
       const bottom = box.bottom - parseFloat(css.borderBottomWidth) - parseFloat(css.paddingBottom);
+      if (probe.trail) {
+        // Text chips only: a chip with no text, an icon-only 24x24 chip or an avatar chip has its own token.
+        const extent = paintedExtent(host);
+        const hasText = [...host.querySelectorAll('.wl-chip__text, .wl-chip__label, .wl-prop-value__text, .ant-select-selection-item, input')].some(node => node.getBoundingClientRect().width > 0 && !!(node.value ?? node.textContent).trim());
+        if (!extent || !hasText || box.width <= 24.5 || host.querySelector('.ant-avatar')) return;
+        const rtl = css.direction === 'rtl';
+        const lead = rtl ? box.right - extent.right : extent.left - box.left;
+        const trail = rtl ? extent.left - box.left : box.right - extent.right;
+        rows.push({
+          name: probe.name,
+          field: host.closest('[data-details-field]')?.getAttribute('data-details-field') ?? null,
+          label: (host.getAttribute('aria-label') ?? host.textContent ?? '').trim().slice(0, 24),
+          index: `${hostIndex}.0`,
+          axes: 'none',
+          dx: 0, dy: 0, lead: null, leadExpected: null, overlap: null,
+          inset: Math.round(lead * 100) / 100,
+          trail: Math.round(trail * 100) / 100,
+          iconW: 0,
+          iconOnly: false,
+        });
+        return;
+      }
       const icons = probe.icon === '&' ? [host] : [...host.querySelectorAll(probe.icon)];
       if (probe.all) {
         // `icon` is a selector searched in the whole page (rail rows), one row per match.
@@ -325,6 +404,7 @@ for (const row of results) {
   }
   // Leading inset from the border box vs the chip token: every chip, select or not, must agree within 1px.
   if (row.lead !== null && Math.abs(row.lead - row.leadExpected) > LEAD_TOLERANCE) row.bad.push(`leading inset ${row.lead} (token ${row.leadExpected})`);
+  if (row.trail !== undefined && Math.abs(row.trail - row.inset) > TRAIL_TOLERANCE) row.bad.push(`trailing inset ${row.trail} vs leading ${row.inset}`);
   if (row.overlap !== null && row.overlap > OVERLAP_TOLERANCE) row.bad.push(`icon overlaps text by ${row.overlap}`);
   if (row.bad.length) failures.push(`${row.surface} / ${row.name}${row.field ? ` [${row.field}]` : ''} "${row.label}" @${row.width}px ${row.theme}: ${row.bad.join(', ')}`);
 }
@@ -334,18 +414,19 @@ if (report) {
   const worst = new Map();
   for (const row of results) {
     const key = `${row.surface} | ${row.name}${row.field ? ` [${row.field}]` : ''}`;
-    const entry = worst.get(key) ?? { n: 0, dx: 0, dy: 0, lead: 0, overlap: 0 };
+    const entry = worst.get(key) ?? { n: 0, dx: 0, dy: 0, lead: 0, overlap: 0, trailDiff: 0 };
     entry.n += 1;
     if (row.axes.includes('x') || row.axes === 'ink') entry.dx = Math.max(entry.dx, Math.abs(row.dx));
     if (row.axes.includes('y') || row.axes === 'ink') entry.dy = Math.max(entry.dy, Math.abs(row.dy));
     if (row.lead !== null) entry.lead = Math.max(entry.lead, Math.abs(row.lead));
+    if (row.trail !== undefined) entry.trailDiff = Math.max(entry.trailDiff, Math.abs(row.trail - row.inset));
     if (row.overlap !== null) entry.overlap = Math.max(entry.overlap, row.overlap);
     worst.set(key, entry);
   }
   console.log('\nWorst |offset| in px over light+dark and 720/360/320 (icon box centre vs container content-box centre):');
-  console.log('surface | icon [field]'.padEnd(78), 'n'.padStart(4), '|dx|'.padStart(6), '|dy|'.padStart(6), 'lead'.padStart(6), 'overlap'.padStart(8));
+  console.log('surface | icon [field]'.padEnd(78), 'n'.padStart(4), '|dx|'.padStart(6), '|dy|'.padStart(6), 'lead'.padStart(6), 'overlap'.padStart(8), 'trail'.padStart(6));
   for (const [key, entry] of [...worst].sort()) {
-    console.log(key.padEnd(78), String(entry.n).padStart(4), entry.dx.toFixed(2).padStart(6), entry.dy.toFixed(2).padStart(6), entry.lead.toFixed(2).padStart(6), entry.overlap.toFixed(2).padStart(8));
+    console.log(key.padEnd(78), String(entry.n).padStart(4), entry.dx.toFixed(2).padStart(6), entry.dy.toFixed(2).padStart(6), entry.lead.toFixed(2).padStart(6), entry.overlap.toFixed(2).padStart(8), entry.trailDiff.toFixed(2).padStart(6));
   }
 }
 console.log(`\nicon-centering: ${results.length} measurements`);
