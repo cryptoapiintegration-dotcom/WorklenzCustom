@@ -1,0 +1,93 @@
+light 720 compact 1
+   priority    w   79.63 lead      7 trail     26 arrow [119.63,"0",0] 6px/8px
+   assignees   w      42 lead      5 trail      9  
+   labels      w   94.75 lead      7 trail      9  
+   phase       w     180 lead      7 trail   5.48 arrow [454.38,"0",0] 6px/8px
+   dueDate     w    85.2 lead      7 trail   66.2  
+   dueTime     w      24 lead      6 trail      6  
+   estimation  w      24 lead      6 trail      6  
+   billable    w      24 lead      6 trail      6  
+   recurring   w      24 lead      6 trail      6  
+light 560 compact 2
+   priority    w   79.63 lead      7 trail     26 arrow [119.63,"0",0] 6px/8px
+   assignees   w      42 lead      5 trail      9  
+   labels      w      24 lead      8 trail      8  
+   phase       w      24 lead      6 trail      6 arrow [227.63,"0",0] 0px/0px
+   dueDate     w    85.2 lead      7 trail   66.2  
+   dueTime     w      24 lead      6 trail      6  
+   estimation  w      24 lead      6 trail      6  
+   billable    w      24 lead      6 trail      6  
+   recurring   w      24 lead      6 trail      6  
+light 360 compact 4
+   priority    w      24 lead      5 trail      5 arrow [60,"0",0] 0px/0px
+   assignees   w      24 lead      4 trail      4  
+   labels      w      24 lead      8 trail      8  
+   phase       w      24 lead      6 trail      6 arrow [150,"0",0] 0px/0px
+   dueDate     w      24 lead      6 trail      6  
+   dueTime     w      24 lead      6 trail      6  
+   estimation  w      24 lead      6 trail      6  
+   billable    w      24 lead      6 trail      6  
+   recurring   w      24 lead      6 trail      6  
+light 320 compact 4
+   priority    w      24 lead      5 trail      5 arrow [60,"0",0] 0px/0px
+   assignees   w      24 lead      4 trail      4  
+   labels      w      24 lead      8 trail      8  
+   phase       w      24 lead      6 trail      6 arrow [150,"0",0] 0px/0px
+   dueDate     w      24 lead      6 trail      6  
+   dueTime     w      24 lead      6 trail      6  
+   estimation  w      24 lead      6 trail      6  
+   billable    w     254 lead      8 trail     53 arrow [287,"0",0] 0px/0px
+   recurring   w     254 lead      8 trail     53 arrow [287,"0",0] 0px/0px
+dark 720 compact 1
+   priority    w   79.63 lead      7 trail     26 arrow [119.63,"0",0] 6px/8px
+   assignees   w      42 lead      5 trail      9  
+   labels      w   94.75 lead      7 trail      9  
+   phase       w     180 lead      7 trail   5.48 arrow [454.38,"0",0] 6px/8px
+   dueDate     w    85.2 lead      7 trail   66.2  
+   dueTime     w      24 lead      6 trail      6  
+   estimation  w      24 lead      6 trail      6  
+   billable    w      24 lead      6 trail      6  
+   recurring   w      24 lead      6 trail      6  
+dark 560 compact 2
+   priority    w   79.63 lead      7 trail     26 arrow [119.63,"0",0] 6px/8px
+   assignees   w      42 lead      5 trail      9  
+   labels      w      24 lead      8 trail      8  
+   phase       w      24 lead      6 trail      6 arrow [227.63,"0",0] 0px/0px
+   dueDate     w    85.2 lead      7 trail   66.2  
+   dueTime     w      24 lead      6 trail      6  
+   estimation  w      24 lead      6 trail      6  
+   billable    w      24 lead      6 trail      6  
+   recurring   w      24 lead      6 trail      6  
+dark 360 compact 4
+   priority    w      24 lead      5 trail      5 arrow [60,"0",0] 0px/0px
+   assignees   w      24 lead      4 trail      4  
+   labels      w      24 lead      8 trail      8  
+   phase       w      24 lead      6 trail      6 arrow [150,"0",0] 0px/0px
+   dueDate     w      24 lead      6 trail      6  
+   dueTime     w      24 lead      6 trail      6  
+   estimation  w      24 lead      6 trail      6  
+   billable    w      24 lead      6 trail      6  
+   recurring   w      24 lead      6 trail      6  
+file:///workspace/tools/node_modules/puppeteer-core/lib/puppeteer/common/QueryHandler.js:211
+                const waitForSelectorError = new (error instanceof TimeoutError ? TimeoutError : Error)(`Waiting for selector \`${selector}\` failed`);
+                                             ^
+
+Error: Waiting for selector `.wl-details-toggle` failed
+    at CSSQueryHandler.waitFor (file:///workspace/tools/node_modules/puppeteer-core/lib/puppeteer/common/QueryHandler.js:211:46)
+    at async CdpFrame.waitForSelector (file:///workspace/tools/node_modules/puppeteer-core/lib/puppeteer/api/Frame.js:546:21)
+    at async CdpPage.waitForSelector (file:///workspace/tools/node_modules/puppeteer-core/lib/puppeteer/api/Page.js:1462:16)
+    at async file:///workspace/tools/trail.mjs:6:1 {
+  cause: Error: waitForFunction failed: frame got detached.
+      at IsolatedWorld.dispose (file:///workspace/tools/node_modules/puppeteer-core/lib/puppeteer/api/Realm.js:65:39)
+      at [Symbol.dispose] (file:///workspace/tools/node_modules/puppeteer-core/lib/puppeteer/api/Realm.js:68:14)
+      at [Symbol.dispose] (file:///workspace/tools/node_modules/puppeteer-core/lib/puppeteer/cdp/IsolatedWorld.js:160:29)
+      at [Symbol.dispose] (file:///workspace/tools/node_modules/puppeteer-core/lib/puppeteer/cdp/Frame.js:363:56)
+      at #removeFramesRecursively (file:///workspace/tools/node_modules/puppeteer-core/lib/puppeteer/cdp/FrameManager.js:764:29)
+      at #onClientDisconnect (file:///workspace/tools/node_modules/puppeteer-core/lib/puppeteer/cdp/FrameManager.js:148:46)
+      at file:///workspace/tools/node_modules/puppeteer-core/lib/puppeteer/cdp/FrameManager.js:123:42
+      at onceHandler (file:///workspace/tools/node_modules/puppeteer-core/lib/puppeteer/common/EventEmitter.js:98:13)
+      at file:///workspace/tools/node_modules/puppeteer-core/lib/third_party/mitt/mitt.js:36:7
+      at Array.map (<anonymous>)
+}
+
+Node.js v24.21.0
