@@ -1,0 +1,120 @@
+light 1280px level=0
+   priority  w= 62.63 lead=  8.5 trail= 9.88 diff= 1.38 TEXT top=6.75 bottom=5.5
+   phase     w= 75.44 lead= 7.14 trail=  9.8 diff= 2.66 TEXT top=6.5 bottom=6.5
+   dueDate   w=  76.3 lead=  7.7 trail= 9.09 diff= 1.39 TEXT top=6.5 bottom=6.5
+   labels    w= 98.73 lead= 7.38 trail= 9.61 diff= 2.23 TEXT top=7 bottom=7.75
+light 1024px level=0
+   priority  w= 62.63 lead=  8.5 trail= 9.88 diff= 1.38 TEXT top=6.75 bottom=5.5
+   phase     w= 75.44 lead= 7.14 trail=  9.8 diff= 2.66 TEXT top=6.5 bottom=6.5
+   dueDate   w=  76.3 lead=  7.7 trail= 9.09 diff= 1.39 TEXT top=6.5 bottom=6.5
+   labels    w= 98.73 lead= 7.38 trail= 9.61 diff= 2.23 TEXT top=7 bottom=7.75
+light 720px level=1
+   priority  w= 62.63 lead=  8.5 trail= 9.88 diff= 1.38 TEXT top=6.75 bottom=5.5
+   phase     w= 75.44 lead= 7.14 trail=  9.8 diff= 2.66 TEXT top=6.5 bottom=6.5
+   dueDate   w=  76.3 lead=  7.7 trail= 9.09 diff= 1.39 TEXT top=6.5 bottom=6.5
+   labels    w= 98.73 lead= 7.38 trail= 9.61 diff= 2.23 TEXT top=7 bottom=7.75
+light 540px level=2
+   priority  w= 62.63 lead=  8.5 trail= 9.88 diff= 1.38 TEXT top=6.75 bottom=5.5
+   phase     w=    24 lead= 6.88 trail= 6.13 diff=-0.75 icon top=6.5 bottom=6.5
+   dueDate   w=  76.3 lead= 7.88 trail= 8.92 diff= 1.04 TEXT top=6.5 bottom=6.5
+   labels    w=    24 lead= 8.38 trail= 7.63 diff=-0.75 icon top=8 bottom=8
+light 480px level=2
+   priority  w= 62.63 lead=  8.5 trail= 9.88 diff= 1.38 TEXT top=6.75 bottom=5.5
+   phase     w=    24 lead= 6.88 trail= 6.13 diff=-0.75 icon top=6.5 bottom=6.5
+   dueDate   w=  76.3 lead= 7.88 trail= 8.92 diff= 1.04 TEXT top=6.5 bottom=6.5
+   labels    w=    24 lead= 8.38 trail= 7.63 diff=-0.75 icon top=8 bottom=8
+light 420px level=2
+   priority  w= 62.63 lead=  8.5 trail= 9.88 diff= 1.38 TEXT top=6.75 bottom=5.5
+   phase     w=    24 lead= 6.88 trail= 6.13 diff=-0.75 icon top=6.5 bottom=6.5
+   dueDate   w=  76.3 lead= 7.88 trail= 8.92 diff= 1.04 TEXT top=6.5 bottom=6.5
+   labels    w=    24 lead= 8.38 trail= 7.63 diff=-0.75 icon top=8 bottom=8
+light 400px level=3
+   priority  w= 62.63 lead=  8.5 trail= 9.88 diff= 1.38 TEXT top=6.75 bottom=5.5
+   phase     w=    24 lead= 6.88 trail= 6.13 diff=-0.75 icon top=6.5 bottom=6.5
+   dueDate   w=    24 lead= 6.88 trail= 6.13 diff=-0.75 icon top=6.5 bottom=6.5
+   labels    w=    24 lead= 8.38 trail= 7.63 diff=-0.75 icon top=8 bottom=8
+light 380px level=3
+   priority  w= 62.63 lead=  8.5 trail= 9.88 diff= 1.38 TEXT top=6.75 bottom=5.5
+   phase     w=    24 lead= 6.88 trail= 6.13 diff=-0.75 icon top=6.5 bottom=6.5
+   dueDate   w=    24 lead= 6.88 trail= 6.13 diff=-0.75 icon top=6.5 bottom=6.5
+   labels    w=    24 lead= 8.38 trail= 7.63 diff=-0.75 icon top=8 bottom=8
+light 360px level=3
+   priority  w= 62.63 lead=  8.5 trail= 9.88 diff= 1.38 TEXT top=6.75 bottom=5.5
+   phase     w=    24 lead= 6.88 trail= 6.13 diff=-0.75 icon top=6.5 bottom=6.5
+   dueDate   w=    24 lead= 6.88 trail= 6.13 diff=-0.75 icon top=6.5 bottom=6.5
+   labels    w=    24 lead= 8.38 trail= 7.63 diff=-0.75 icon top=8 bottom=8
+light 340px level=4
+   priority  w=    24 lead=  6.5 trail=  6.5 diff=    0 icon top=6.75 bottom=6.75
+   phase     w=    24 lead=  6.5 trail=  6.5 diff=    0 icon top=6.5 bottom=6.5
+   dueDate   w=    24 lead=  6.5 trail=  6.5 diff=    0 icon top=6.5 bottom=6.5
+   labels    w=    24 lead=    8 trail=    8 diff=    0 icon top=8 bottom=8
+light 320px level=4
+   priority  w=    24 lead=  6.5 trail=  6.5 diff=    0 icon top=6.75 bottom=6.75
+   phase     w=    24 lead=  6.5 trail=  6.5 diff=    0 icon top=6.5 bottom=6.5
+   dueDate   w=    24 lead=  6.5 trail=  6.5 diff=    0 icon top=6.5 bottom=6.5
+   labels    w=    24 lead=    8 trail=    8 diff=    0 icon top=8 bottom=8
+light 240px level=4 ++3
+   priority  w=    24 lead=  6.5 trail=  6.5 diff=    0 icon top=6.75 bottom=6.75
+   phase     w=    24 lead=  6.5 trail=  6.5 diff=    0 icon top=6.5 bottom=6.5
+   dueDate   w=    24 lead=  6.5 trail=  6.5 diff=    0 icon top=6.5 bottom=6.5
+   labels    w=    24 lead=    8 trail=    8 diff=    0 icon top=8 bottom=8
+dark 1280px level=0
+   priority  w= 62.63 lead=  8.5 trail= 9.88 diff= 1.38 TEXT top=6.75 bottom=5.5
+   phase     w= 75.44 lead= 7.14 trail=  9.8 diff= 2.66 TEXT top=6.5 bottom=6.5
+   dueDate   w= 75.19 lead=  7.7 trail= 7.98 diff= 0.28 TEXT top=6.5 bottom=6.5
+   labels    w= 98.73 lead= 7.38 trail= 9.61 diff= 2.23 TEXT top=7 bottom=7.75
+dark 1024px level=0
+   priority  w= 62.63 lead=  8.5 trail= 9.88 diff= 1.38 TEXT top=6.75 bottom=5.5
+   phase     w= 75.44 lead= 7.14 trail=  9.8 diff= 2.66 TEXT top=6.5 bottom=6.5
+   dueDate   w=  76.3 lead=  7.7 trail= 9.09 diff= 1.39 TEXT top=6.5 bottom=6.5
+   labels    w= 98.73 lead= 7.38 trail= 9.61 diff= 2.23 TEXT top=7 bottom=7.75
+dark 720px level=1
+   priority  w= 62.63 lead=  8.5 trail= 9.88 diff= 1.38 TEXT top=6.75 bottom=5.5
+   phase     w= 75.44 lead= 7.14 trail=  9.8 diff= 2.66 TEXT top=6.5 bottom=6.5
+   dueDate   w=  76.3 lead=  7.7 trail= 9.09 diff= 1.39 TEXT top=6.5 bottom=6.5
+   labels    w= 98.73 lead= 7.38 trail= 9.61 diff= 2.23 TEXT top=7 bottom=7.75
+dark 540px level=2
+   priority  w= 62.63 lead=  8.5 trail= 9.88 diff= 1.38 TEXT top=6.75 bottom=5.5
+   phase     w=    24 lead= 6.88 trail= 6.13 diff=-0.75 icon top=6.5 bottom=6.5
+   dueDate   w=  76.3 lead= 7.88 trail= 8.92 diff= 1.04 TEXT top=6.5 bottom=6.5
+   labels    w=    24 lead= 8.38 trail= 7.63 diff=-0.75 icon top=8 bottom=8
+dark 480px level=2
+   priority  w= 62.63 lead=  8.5 trail= 9.88 diff= 1.38 TEXT top=6.75 bottom=5.5
+   phase     w=    24 lead= 6.88 trail= 6.13 diff=-0.75 icon top=6.5 bottom=6.5
+   dueDate   w=  76.3 lead= 7.88 trail= 8.92 diff= 1.04 TEXT top=6.5 bottom=6.5
+   labels    w=    24 lead= 8.38 trail= 7.63 diff=-0.75 icon top=8 bottom=8
+dark 420px level=2
+   priority  w= 62.63 lead=  8.5 trail= 9.88 diff= 1.38 TEXT top=6.75 bottom=5.5
+   phase     w=    24 lead= 6.88 trail= 6.13 diff=-0.75 icon top=6.5 bottom=6.5
+   dueDate   w=  76.3 lead= 7.88 trail= 8.92 diff= 1.04 TEXT top=6.5 bottom=6.5
+   labels    w=    24 lead= 8.38 trail= 7.63 diff=-0.75 icon top=8 bottom=8
+dark 400px level=3
+   priority  w= 62.63 lead=  8.5 trail= 9.88 diff= 1.38 TEXT top=6.75 bottom=5.5
+   phase     w=    24 lead= 6.88 trail= 6.13 diff=-0.75 icon top=6.5 bottom=6.5
+   dueDate   w=    24 lead= 6.88 trail= 6.13 diff=-0.75 icon top=6.5 bottom=6.5
+   labels    w=    24 lead= 8.38 trail= 7.63 diff=-0.75 icon top=8 bottom=8
+dark 380px level=3
+   priority  w= 62.63 lead=  8.5 trail= 9.88 diff= 1.38 TEXT top=6.75 bottom=5.5
+   phase     w=    24 lead= 6.88 trail= 6.13 diff=-0.75 icon top=6.5 bottom=6.5
+   dueDate   w=    24 lead= 6.88 trail= 6.13 diff=-0.75 icon top=6.5 bottom=6.5
+   labels    w=    24 lead= 8.38 trail= 7.63 diff=-0.75 icon top=8 bottom=8
+dark 360px level=3
+   priority  w= 62.63 lead=  8.5 trail= 9.88 diff= 1.38 TEXT top=6.75 bottom=5.5
+   phase     w=    24 lead= 6.88 trail= 6.13 diff=-0.75 icon top=6.5 bottom=6.5
+   dueDate   w=    24 lead= 6.88 trail= 6.13 diff=-0.75 icon top=6.5 bottom=6.5
+   labels    w=    24 lead= 8.38 trail= 7.63 diff=-0.75 icon top=8 bottom=8
+dark 340px level=4
+   priority  w=    24 lead=  6.5 trail=  6.5 diff=    0 icon top=6.75 bottom=6.75
+   phase     w=    24 lead=  6.5 trail=  6.5 diff=    0 icon top=6.5 bottom=6.5
+   dueDate   w=    24 lead=  6.5 trail=  6.5 diff=    0 icon top=6.5 bottom=6.5
+   labels    w=    24 lead=    8 trail=    8 diff=    0 icon top=8 bottom=8
+dark 320px level=4
+   priority  w=    24 lead=  6.5 trail=  6.5 diff=    0 icon top=6.75 bottom=6.75
+   phase     w=    24 lead=  6.5 trail=  6.5 diff=    0 icon top=6.5 bottom=6.5
+   dueDate   w=    24 lead=  6.5 trail=  6.5 diff=    0 icon top=6.5 bottom=6.5
+   labels    w=    24 lead=    8 trail=    8 diff=    0 icon top=8 bottom=8
+dark 240px level=4 ++3
+   priority  w=    24 lead=  6.5 trail=  6.5 diff=    0 icon top=6.75 bottom=6.75
+   phase     w=    24 lead=  6.5 trail=  6.5 diff=    0 icon top=6.5 bottom=6.5
+   dueDate   w=    24 lead=  6.5 trail=  6.5 diff=    0 icon top=6.5 bottom=6.5
+   labels    w=    24 lead=    8 trail=    8 diff=    0 icon top=8 bottom=8

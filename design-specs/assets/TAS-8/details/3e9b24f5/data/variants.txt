@@ -1,0 +1,56 @@
+== light
+en date 2026-12-24            L0 dueDate  w=76.3 lead=7.7 trail=9.09 diff=1.39 value="Dec 24" inputScrollOverflow=1
+en date 2026-05-28            L0 dueDate  w=76.3 lead=7.7 trail=9.09 diff=1.39 value="May 28" inputScrollOverflow=3
+en date 2026-03-30            L0 dueDate  w=76.3 lead=7.7 trail=9.09 diff=1.39 value="Mar 30" inputScrollOverflow=1
+en date 2026-01-11            L0 dueDate  w=76.3 lead=7.7 trail=16.09 diff=8.39 value="Jan 11" inputScrollOverflow=0
+en date 2026-09-29            L0 dueDate  w=76.3 lead=7.7 trail=9.59 diff=1.89 value="Sep 29" inputScrollOverflow=0
+en date 2026-07-23            L0 dueDate  w=76.3 lead=7.7 trail=14.59 diff=6.89 value="Jul 23" inputScrollOverflow=0
+en date 2026-11-30            L0 dueDate  w=76.3 lead=7.7 trail=9.09 diff=1.39 value="Nov 30" inputScrollOverflow=1
+de date 2026-12-24            L0 dueDate  w=76.3 lead=7.7 trail=9.09 diff=1.39 value="Dec 24" inputScrollOverflow=1
+de date 2026-05-28            L0 dueDate  w=76.3 lead=7.7 trail=9.09 diff=1.39 value="May 28" inputScrollOverflow=3
+de date 2026-03-30            L0 dueDate  w=76.3 lead=7.7 trail=9.09 diff=1.39 value="Mar 30" inputScrollOverflow=1
+de date 2026-01-11            L0 dueDate  w=76.3 lead=7.7 trail=16.09 diff=8.39 value="Jan 11" inputScrollOverflow=0
+de date 2026-09-29            L0 dueDate  w=76.3 lead=7.7 trail=9.34 diff=1.64 value="Sep 29" inputScrollOverflow=0
+de date 2026-07-23            L0 dueDate  w=76.3 lead=7.7 trail=14.59 diff=6.89 value="Jul 23" inputScrollOverflow=0
+de date 2026-11-30            L0 dueDate  w=76.3 lead=7.7 trail=9.09 diff=1.39 value="Nov 30" inputScrollOverflow=1
+fr date 2026-12-24            L0 dueDate  w=76.3 lead=7.7 trail=9.09 diff=1.39 value="Dec 24" inputScrollOverflow=1
+fr date 2026-05-28            L0 dueDate  w=76.3 lead=7.7 trail=9.09 diff=1.39 value="May 28" inputScrollOverflow=3
+fr date 2026-03-30            L0 dueDate  w=76.3 lead=7.7 trail=9.09 diff=1.39 value="Mar 30" inputScrollOverflow=1
+fr date 2026-01-11            L0 dueDate  w=76.3 lead=7.7 trail=16.09 diff=8.39 value="Jan 11" inputScrollOverflow=0
+fr date 2026-09-29            L0 dueDate  w=76.3 lead=7.7 trail=9.59 diff=1.89 value="Sep 29" inputScrollOverflow=0
+fr date 2026-07-23            L0 dueDate  w=76.3 lead=7.7 trail=14.59 diff=6.89 value="Jul 23" inputScrollOverflow=0
+fr date 2026-11-30            L0 dueDate  w=76.3 lead=7.7 trail=9.09 diff=1.39 value="Nov 30" inputScrollOverflow=1
+en p-low                      L0 priority w=59.8 lead=8 trail=9.3 diff=1.30
+en p-medium                   L0 priority n/a
+en p-high                     L0 priority w=62.63 lead=8.5 trail=9.88 diff=1.38
+en Planning                   L0 phase    w=81.66 lead=7.14 trail=9.77 diff=2.63
+en Implementation phase two   L0 phase    w=180 lead=7.14 trail=9.36 diff=2.22
+en QA                         L0 phase    w=49.3 lead=7.14 trail=9.16 diff=2.02
+== dark
+en date 2026-12-24            L0 dueDate  w=75.19 lead=7.7 trail=7.98 diff=0.28 value="Dec 24" inputScrollOverflow=1
+en date 2026-05-28            L0 dueDate  w=75.19 lead=7.7 trail=7.98 diff=0.28 value="May 28" inputScrollOverflow=3
+en date 2026-03-30            L0 dueDate  w=75.19 lead=7.7 trail=7.98 diff=0.28 value="Mar 30" inputScrollOverflow=1
+en date 2026-01-11            L0 dueDate  w=76.3 lead=7.7 trail=16.09 diff=8.39 value="Jan 11" inputScrollOverflow=0
+en date 2026-09-29            L0 dueDate  w=75.19 lead=7.7 trail=8.23 diff=0.53 value="Sep 29" inputScrollOverflow=0
+en date 2026-07-23            L0 dueDate  w=76.3 lead=7.7 trail=14.59 diff=6.89 value="Jul 23" inputScrollOverflow=0
+en date 2026-11-30            L0 dueDate  w=76.3 lead=7.7 trail=9.09 diff=1.39 value="Nov 30" inputScrollOverflow=1
+de date 2026-12-24            L0 dueDate  w=76.3 lead=7.7 trail=9.09 diff=1.39 value="Dec 24" inputScrollOverflow=1
+de date 2026-05-28            L0 dueDate  w=75.19 lead=7.7 trail=7.98 diff=0.28 value="May 28" inputScrollOverflow=3
+de date 2026-03-30            L0 dueDate  w=76.3 lead=7.7 trail=9.09 diff=1.39 value="Mar 30" inputScrollOverflow=1
+de date 2026-01-11            L0 dueDate  w=76.3 lead=7.7 trail=16.09 diff=8.39 value="Jan 11" inputScrollOverflow=0
+de date 2026-09-29            L0 dueDate  w=76.3 lead=7.7 trail=9.34 diff=1.64 value="Sep 29" inputScrollOverflow=0
+de date 2026-07-23            L0 dueDate  w=76.3 lead=7.7 trail=14.59 diff=6.89 value="Jul 23" inputScrollOverflow=0
+de date 2026-11-30            L0 dueDate  w=76.3 lead=7.7 trail=9.09 diff=1.39 value="Nov 30" inputScrollOverflow=1
+fr date 2026-12-24            L0 dueDate  w=76.3 lead=7.7 trail=9.09 diff=1.39 value="Dec 24" inputScrollOverflow=1
+fr date 2026-05-28            L0 dueDate  w=76.3 lead=7.7 trail=9.09 diff=1.39 value="May 28" inputScrollOverflow=3
+fr date 2026-03-30            L0 dueDate  w=75.19 lead=7.7 trail=7.98 diff=0.28 value="Mar 30" inputScrollOverflow=1
+fr date 2026-01-11            L0 dueDate  w=75.19 lead=7.7 trail=14.98 diff=7.28 value="Jan 11" inputScrollOverflow=0
+fr date 2026-09-29            L0 dueDate  w=75.19 lead=7.7 trail=8.23 diff=0.53 value="Sep 29" inputScrollOverflow=0
+fr date 2026-07-23            L0 dueDate  w=76.3 lead=7.7 trail=14.59 diff=6.89 value="Jul 23" inputScrollOverflow=0
+fr date 2026-11-30            L0 dueDate  w=76.3 lead=7.7 trail=9.09 diff=1.39 value="Nov 30" inputScrollOverflow=1
+en p-low                      L0 priority w=59.8 lead=8 trail=9.3 diff=1.30
+en p-medium                   L0 priority n/a
+en p-high                     L0 priority w=62.63 lead=8.5 trail=9.88 diff=1.38
+en Planning                   L0 phase    w=81.66 lead=7.14 trail=9.77 diff=2.63
+en Implementation phase two   L0 phase    w=180 lead=7.14 trail=9.36 diff=2.22
+en QA                         L0 phase    w=49.3 lead=7.14 trail=9.16 diff=2.02

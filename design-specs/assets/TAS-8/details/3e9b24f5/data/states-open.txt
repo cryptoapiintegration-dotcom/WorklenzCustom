@@ -1,0 +1,144 @@
+
+[light 1280px] level=0 chips=9 min-gap=0px overlaps=0
+  Tab order in bar:   ()
+  ring spill 3px vs gaps: min-gap 0px => neighbour rings overlap only if gap < 6px: YES [0,16,6,6,6,88.3,127.34,6]
+  open priority (62.6px chip): popup=true level 0->0 chips-moved=false width 62.6->62.6 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=priority
+  open phase (75.4px chip): popup=true level 0->0 chips-moved=false width 75.4->75.4 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=phase
+  open dueDate (76.3px chip): popup=true level 0->0 chips-moved=false width 76.3->76.3 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=dueDate
+  open labels (98.7px chip): popup=true level 0->0 chips-moved=false width 98.7->98.7 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=labels
+
+[light 720px] level=1 chips=9 min-gap=6px overlaps=0
+  Tab order in bar:   ()
+  ring spill 3px vs gaps: min-gap 6px => neighbour rings overlap only if gap < 6px: no
+  open priority (62.6px chip): popup=true level 1->1 chips-moved=false width 62.6->62.6 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=priority
+  open phase (75.4px chip): popup=true level 1->1 chips-moved=false width 75.4->75.4 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=phase
+  open dueDate (76.3px chip): popup=true level 1->1 chips-moved=false width 76.3->76.3 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=dueDate
+  open labels (98.7px chip): popup=true level 1->1 chips-moved=false width 98.7->98.7 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=labels
+
+[light 540px] level=2 chips=9 min-gap=6px overlaps=0
+  Tab order in bar:   ()
+  ring spill 3px vs gaps: min-gap 6px => neighbour rings overlap only if gap < 6px: no
+  open priority (62.6px chip): popup=true level 2->2 chips-moved=false width 62.6->62.6 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=priority
+  open phase (24.0px chip): popup=true level 2->2 chips-moved=false width 24.0->24.0 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=phase
+  open dueDate (76.3px chip): popup=true level 2->2 chips-moved=false width 76.3->76.3 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=dueDate
+  open labels (24.0px chip): popup=true level 2->2 chips-moved=false width 24.0->24.0 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=labels
+
+[light 420px] level=2 chips=9 min-gap=6px overlaps=0
+  Tab order in bar:   ()
+  ring spill 3px vs gaps: min-gap 6px => neighbour rings overlap only if gap < 6px: no
+  open priority (62.6px chip): popup=true level 2->2 chips-moved=false width 62.6->62.6 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=priority
+  open phase (24.0px chip): popup=true level 2->2 chips-moved=false width 24.0->24.0 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=phase
+  open dueDate (76.3px chip): popup=true level 2->2 chips-moved=false width 76.3->76.3 overlaps=0 popup-below-bar=true popup-in-viewport=false
+     Esc: popup closed=true focus returns to=dueDate
+  open labels (24.0px chip): popup=true level 2->2 chips-moved=false width 24.0->24.0 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=labels
+
+[light 360px] level=3 chips=9 min-gap=6px overlaps=0
+  Tab order in bar:   ()
+  ring spill 3px vs gaps: min-gap 6px => neighbour rings overlap only if gap < 6px: no
+  open priority (62.6px chip): popup=true level 3->3 chips-moved=false width 62.6->62.6 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=priority
+  open phase (24.0px chip): popup=true level 3->3 chips-moved=false width 24.0->24.0 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=phase
+  open dueDate (24.0px chip): popup=true level 3->3 chips-moved=false width 24.0->24.0 overlaps=0 popup-below-bar=true popup-in-viewport=false
+     Esc: popup closed=true focus returns to=dueDate
+  open labels (24.0px chip): popup=true level 3->3 chips-moved=false width 24.0->24.0 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=labels
+
+[light 320px] level=4 chips=9 min-gap=6px overlaps=0
+  Tab order in bar:   ()
+  ring spill 3px vs gaps: min-gap 6px => neighbour rings overlap only if gap < 6px: no
+  open priority (24.0px chip): popup=true level 4->4 chips-moved=false width 24.0->24.0 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=priority
+  open phase (24.0px chip): popup=true level 4->4 chips-moved=false width 24.0->24.0 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=phase
+  open dueDate (24.0px chip): popup=true level 4->4 chips-moved=false width 24.0->24.0 overlaps=0 popup-below-bar=true popup-in-viewport=false
+     Esc: popup closed=true focus returns to=dueDate
+  open labels (24.0px chip): popup=true level 4->4 chips-moved=false width 24.0->24.0 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=labels
+
+[dark 1280px] level=0 chips=9 min-gap=0px overlaps=0
+  Tab order in bar:   ()
+  ring spill 3px vs gaps: min-gap 0px => neighbour rings overlap only if gap < 6px: YES [0,16,6,6,6,88.3,127.34,6]
+  open priority (62.6px chip): popup=true level 0->0 chips-moved=false width 62.6->62.6 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=priority
+  open phase (75.4px chip): popup=true level 0->0 chips-moved=false width 75.4->75.4 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=phase
+  open dueDate (76.3px chip): popup=true level 0->0 chips-moved=false width 76.3->76.3 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=dueDate
+  open labels (98.7px chip): popup=true level 0->0 chips-moved=false width 98.7->98.7 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=labels
+
+[dark 720px] level=1 chips=9 min-gap=6px overlaps=0
+  Tab order in bar:   ()
+  ring spill 3px vs gaps: min-gap 6px => neighbour rings overlap only if gap < 6px: no
+  open priority (62.6px chip): popup=true level 1->1 chips-moved=false width 62.6->62.6 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=priority
+  open phase (75.4px chip): popup=true level 1->1 chips-moved=false width 75.4->75.4 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=phase
+  open dueDate (76.3px chip): popup=true level 1->1 chips-moved=false width 76.3->76.3 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=dueDate
+  open labels (98.7px chip): popup=true level 1->1 chips-moved=false width 98.7->98.7 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=labels
+
+[dark 540px] level=2 chips=9 min-gap=6px overlaps=0
+  Tab order in bar:   ()
+  ring spill 3px vs gaps: min-gap 6px => neighbour rings overlap only if gap < 6px: no
+  open priority (62.6px chip): popup=true level 2->2 chips-moved=false width 62.6->62.6 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=priority
+  open phase (24.0px chip): popup=true level 2->2 chips-moved=false width 24.0->24.0 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=phase
+  open dueDate (76.3px chip): popup=true level 2->2 chips-moved=false width 76.3->76.3 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=dueDate
+  open labels (24.0px chip): popup=true level 2->2 chips-moved=false width 24.0->24.0 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=labels
+
+[dark 420px] level=2 chips=9 min-gap=6px overlaps=0
+  Tab order in bar:   ()
+  ring spill 3px vs gaps: min-gap 6px => neighbour rings overlap only if gap < 6px: no
+  open priority (62.6px chip): popup=true level 2->2 chips-moved=false width 62.6->62.6 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=priority
+  open phase (24.0px chip): popup=true level 2->2 chips-moved=false width 24.0->24.0 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=phase
+  open dueDate (76.3px chip): popup=true level 2->2 chips-moved=false width 76.3->76.3 overlaps=0 popup-below-bar=true popup-in-viewport=false
+     Esc: popup closed=true focus returns to=dueDate
+  open labels (24.0px chip): popup=true level 2->2 chips-moved=false width 24.0->24.0 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=labels
+
+[dark 360px] level=3 chips=9 min-gap=6px overlaps=0
+  Tab order in bar:   ()
+  ring spill 3px vs gaps: min-gap 6px => neighbour rings overlap only if gap < 6px: no
+  open priority (62.6px chip): popup=true level 3->3 chips-moved=false width 62.6->62.6 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=priority
+  open phase (24.0px chip): popup=true level 3->3 chips-moved=false width 24.0->24.0 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=phase
+  open dueDate (24.0px chip): popup=true level 3->3 chips-moved=false width 24.0->24.0 overlaps=0 popup-below-bar=true popup-in-viewport=false
+     Esc: popup closed=true focus returns to=dueDate
+  open labels (24.0px chip): popup=true level 3->3 chips-moved=false width 24.0->24.0 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=labels
+
+[dark 320px] level=4 chips=9 min-gap=6px overlaps=0
+  Tab order in bar:   ()
+  ring spill 3px vs gaps: min-gap 6px => neighbour rings overlap only if gap < 6px: no
+  open priority (24.0px chip): popup=true level 4->4 chips-moved=false width 24.0->24.0 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=priority
+  open phase (24.0px chip): popup=true level 4->4 chips-moved=false width 24.0->24.0 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=phase
+  open dueDate (24.0px chip): popup=true level 4->4 chips-moved=false width 24.0->24.0 overlaps=0 popup-below-bar=true popup-in-viewport=false
+     Esc: popup closed=true focus returns to=dueDate
+  open labels (24.0px chip): popup=true level 4->4 chips-moved=false width 24.0->24.0 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=labels

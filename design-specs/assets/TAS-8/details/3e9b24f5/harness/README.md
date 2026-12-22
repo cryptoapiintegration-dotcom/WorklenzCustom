@@ -1,0 +1,2 @@
+QA harness for TAS-35 (PR #50 head 3e9b24f5). Copy qa-harness.{tsx,html} to worklenz-frontend/e2e/, run `npx vite --port 5199`, then `node <script>.mjs` (lib.mjs paths assume /workspace/wl and playwright-core + fast-png from worklenz-frontend/node_modules).
+insets.mjs: pixel ink insets (4x screenshots with chip content hidden vs shown). flicker.mjs: data-compact mutation sweep. states.mjs: Tab order, rings, open states. expanded.mjs: expanded Due Date/Time overlap + picker. variants.mjs/months.mjs/snapdate.mjs: Due Date width vs date text.

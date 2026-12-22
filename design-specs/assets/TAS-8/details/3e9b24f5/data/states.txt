@@ -1,0 +1,108 @@
+
+[light 720px] level=1 chips=9 min-gap=6px overlaps=0
+  Tab order in bar: priority > assignees > labels > phase > dueDate > dueTime > estimation > billable > recurring  (then leaves to <body>)
+    ring priority: host[solid 2px +1px rgb(9, 88, 217)] input[none 3px +-2px rgba(0, 0, 0, 0.88)]
+    ring assignees: host[solid 2px +1px rgb(9, 88, 217)] input[solid 2px +1px rgb(9, 88, 217)]
+    ring labels: host[solid 2px +1px rgb(9, 88, 217)] input[solid 2px +1px rgb(9, 88, 217)]
+    ring phase: host[solid 2px +1px rgb(9, 88, 217)] input[none 3px +-2px rgba(0, 0, 0, 0.88)]
+    ring dueDate: host[solid 2px +1px rgb(9, 88, 217)] input[none 1px +0px rgba(7, 72, 178, 0.976)]
+    ring dueTime: host[solid 2px +1px rgb(9, 88, 217)] input[none 1px +0px rgba(5, 53, 132, 0.95)]
+    ring estimation: host[solid 2px +1px rgb(9, 88, 217)] input[solid 2px +1px rgb(9, 88, 217)]
+    ring billable: host[solid 2px +1px rgb(9, 88, 217)] input[solid 2px +1px rgb(9, 88, 217)]
+    ring recurring: host[solid 2px +1px rgb(9, 88, 217)] input[solid 2px +1px rgb(9, 88, 217)]
+  ring spill 3px vs gaps: min-gap 6px => neighbour rings overlap only if gap < 6px: no
+  open priority (62.6px chip): popup=true level 1->1 chips-moved=false width 62.6->62.6 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=priority
+  open phase: no chip
+  open dueDate: no chip
+  open labels: no chip
+
+[light 360px] level=3 chips=9 min-gap=6px overlaps=0
+  Tab order in bar: priority > assignees > labels > phase > dueDate > dueTime > estimation > billable > recurring  (then leaves to <body>)
+    ring priority: host[solid 2px +1px rgb(9, 88, 217)] input[none 3px +-2px rgba(0, 0, 0, 0.88)]
+    ring assignees: host[solid 2px +1px rgb(9, 88, 217)] input[solid 2px +1px rgb(9, 88, 217)]
+    ring labels: host[solid 2px +1px rgb(9, 88, 217)] input[solid 2px +1px rgb(9, 88, 217)]
+    ring phase: host[solid 2px +1px rgb(9, 88, 217)] input[none 3px +-2px rgba(0, 0, 0, 0.88)]
+    ring dueDate: host[solid 2px +1px rgb(9, 88, 217)] input[none 1px +0px rgba(7, 72, 178, 0.976)]
+    ring dueTime: host[solid 2px +1px rgb(9, 88, 217)] input[none 1px +0px rgba(5, 53, 132, 0.95)]
+    ring estimation: host[solid 2px +1px rgb(9, 88, 217)] input[solid 2px +1px rgb(9, 88, 217)]
+    ring billable: host[solid 2px +1px rgb(9, 88, 217)] input[solid 2px +1px rgb(9, 88, 217)]
+    ring recurring: host[solid 2px +1px rgb(9, 88, 217)] input[solid 2px +1px rgb(9, 88, 217)]
+  ring spill 3px vs gaps: min-gap 6px => neighbour rings overlap only if gap < 6px: no
+  open priority (62.6px chip): popup=true level 3->3 chips-moved=false width 62.6->62.6 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=priority
+  open phase: no chip
+  open dueDate: no chip
+  open labels: no chip
+
+[light 320px] level=4 chips=9 min-gap=6px overlaps=0
+  Tab order in bar: priority > assignees > labels > phase > dueDate > dueTime > estimation > billable > recurring  (then leaves to <body>)
+    ring priority: host[solid 2px +1px rgb(9, 88, 217)] input[none 3px +-2px rgba(0, 0, 0, 0.88)]
+    ring assignees: host[solid 2px +1px rgb(9, 88, 217)] input[solid 2px +1px rgb(9, 88, 217)]
+    ring labels: host[solid 2px +1px rgb(9, 88, 217)] input[solid 2px +1px rgb(9, 88, 217)]
+    ring phase: host[solid 2px +1px rgb(9, 88, 217)] input[none 3px +-2px rgba(0, 0, 0, 0.88)]
+    ring dueDate: host[solid 2px +1px rgb(9, 88, 217)] input[none 1px +0px rgba(8, 78, 193, 0.984)]
+    ring dueTime: host[solid 2px +1px rgb(9, 88, 217)] input[none 1px +0px rgba(5, 53, 132, 0.95)]
+    ring estimation: host[solid 2px +1px rgb(9, 88, 217)] input[solid 2px +1px rgb(9, 88, 217)]
+    ring billable: host[solid 2px +1px rgb(9, 88, 217)] input[solid 2px +1px rgb(9, 88, 217)]
+    ring recurring: host[solid 2px +1px rgb(9, 88, 217)] input[solid 2px +1px rgb(9, 88, 217)]
+  ring spill 3px vs gaps: min-gap 6px => neighbour rings overlap only if gap < 6px: no
+  open priority (24.0px chip): popup=true level 4->4 chips-moved=false width 24.0->24.0 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=priority
+  open phase: no chip
+  open dueDate: no chip
+  open labels: no chip
+
+[dark 720px] level=1 chips=9 min-gap=6px overlaps=0
+  Tab order in bar: priority > assignees > labels > phase > dueDate > dueTime > estimation > billable > recurring  (then leaves to <body>)
+    ring priority: host[solid 2px +1px rgb(105, 177, 255)] input[none 3px +-2px rgba(255, 255, 255, 0.85)]
+    ring assignees: host[solid 2px +1px rgb(105, 177, 255)] input[solid 2px +1px rgb(105, 177, 255)]
+    ring labels: host[solid 2px +1px rgb(105, 177, 255)] input[solid 2px +1px rgb(105, 177, 255)]
+    ring phase: host[solid 2px +1px rgb(105, 177, 255)] input[none 3px +-2px rgba(255, 255, 255, 0.85)]
+    ring dueDate: host[solid 2px +1px rgb(105, 177, 255) shadow] input[none 1px +0px rgb(229, 231, 235)]
+    ring dueTime: host[solid 2px +1px rgb(105, 177, 255) shadow] input[none 1px +0px rgb(229, 231, 235)]
+    ring estimation: host[solid 2px +1px rgb(105, 177, 255)] input[solid 2px +1px rgb(105, 177, 255)]
+    ring billable: host[solid 2px +1px rgb(105, 177, 255)] input[solid 2px +1px rgb(105, 177, 255)]
+    ring recurring: host[solid 2px +1px rgb(105, 177, 255)] input[solid 2px +1px rgb(105, 177, 255)]
+  ring spill 3px vs gaps: min-gap 6px => neighbour rings overlap only if gap < 6px: no
+  open priority (62.6px chip): popup=true level 1->1 chips-moved=false width 62.6->62.6 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=priority
+  open phase: no chip
+  open dueDate: no chip
+  open labels: no chip
+
+[dark 360px] level=3 chips=9 min-gap=6px overlaps=0
+  Tab order in bar: priority > assignees > labels > phase > dueDate > dueTime > estimation > billable > recurring  (then leaves to <body>)
+    ring priority: host[solid 2px +1px rgb(105, 177, 255)] input[none 3px +-2px rgba(255, 255, 255, 0.85)]
+    ring assignees: host[solid 2px +1px rgb(105, 177, 255)] input[solid 2px +1px rgb(105, 177, 255)]
+    ring labels: host[solid 2px +1px rgb(105, 177, 255)] input[solid 2px +1px rgb(105, 177, 255)]
+    ring phase: host[solid 2px +1px rgb(105, 177, 255)] input[none 3px +-2px rgba(255, 255, 255, 0.85)]
+    ring dueDate: host[solid 2px +1px rgb(105, 177, 255) shadow] input[none 1px +0px rgb(229, 231, 235)]
+    ring dueTime: host[solid 2px +1px rgb(105, 177, 255) shadow] input[none 1px +0px rgb(229, 231, 235)]
+    ring estimation: host[solid 2px +1px rgb(105, 177, 255)] input[solid 2px +1px rgb(105, 177, 255)]
+    ring billable: host[solid 2px +1px rgb(105, 177, 255)] input[solid 2px +1px rgb(105, 177, 255)]
+    ring recurring: host[solid 2px +1px rgb(105, 177, 255)] input[solid 2px +1px rgb(105, 177, 255)]
+  ring spill 3px vs gaps: min-gap 6px => neighbour rings overlap only if gap < 6px: no
+  open priority (62.6px chip): popup=true level 3->3 chips-moved=false width 62.6->62.6 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=priority
+  open phase: no chip
+  open dueDate: no chip
+  open labels: no chip
+
+[dark 320px] level=4 chips=9 min-gap=6px overlaps=0
+  Tab order in bar: priority > assignees > labels > phase > dueDate > dueTime > estimation > billable > recurring  (then leaves to <body>)
+    ring priority: host[solid 2px +1px rgb(105, 177, 255)] input[none 3px +-2px rgba(255, 255, 255, 0.85)]
+    ring assignees: host[solid 2px +1px rgb(105, 177, 255)] input[solid 2px +1px rgb(105, 177, 255)]
+    ring labels: host[solid 2px +1px rgb(105, 177, 255)] input[solid 2px +1px rgb(105, 177, 255)]
+    ring phase: host[solid 2px +1px rgb(105, 177, 255)] input[none 3px +-2px rgba(255, 255, 255, 0.85)]
+    ring dueDate: host[solid 2px +1px rgb(105, 177, 255) shadow] input[none 1px +0px rgb(229, 231, 235)]
+    ring dueTime: host[solid 2px +1px rgb(105, 177, 255) shadow] input[none 1px +0px rgb(229, 231, 235)]
+    ring estimation: host[solid 2px +1px rgb(105, 177, 255)] input[solid 2px +1px rgb(105, 177, 255)]
+    ring billable: host[solid 2px +1px rgb(105, 177, 255)] input[solid 2px +1px rgb(105, 177, 255)]
+    ring recurring: host[solid 2px +1px rgb(105, 177, 255)] input[solid 2px +1px rgb(105, 177, 255)]
+  ring spill 3px vs gaps: min-gap 6px => neighbour rings overlap only if gap < 6px: no
+  open priority (24.0px chip): popup=true level 4->4 chips-moved=false width 24.0->24.0 overlaps=0 popup-below-bar=true popup-in-viewport=true
+     Esc: popup closed=true focus returns to=priority
+  open phase: no chip
+  open dueDate: no chip
+  open labels: no chip
