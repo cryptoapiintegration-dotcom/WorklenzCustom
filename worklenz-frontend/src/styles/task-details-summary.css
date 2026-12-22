@@ -361,7 +361,8 @@
 
 .wl-task-details--summary .ant-select.wl-prop-select .ant-select-selector {
   height: calc(var(--wl-chip-height) - 2px);
-  padding: 0;
+  /* Same leading / trailing inset as every other chip (TAS-31): the glyph used to touch the border. */
+  padding: var(--wl-chip-pad);
   align-items: center;
 }
 
@@ -698,6 +699,8 @@
   .wl-details-field[data-details-field='priority']
   .ant-select-selector {
   justify-content: center;
+  /* Icon-only: no chip inset, the glyph is centred in the 24px box (TAS-31 inset applies to text chips). */
+  padding: 0;
 }
 
 .wl-details-body[data-compact='4']

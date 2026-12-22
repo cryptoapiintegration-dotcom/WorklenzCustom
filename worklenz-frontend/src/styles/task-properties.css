@@ -326,6 +326,14 @@ button.wl-prop {
   font-size: 8px;
 }
 
+/* The picker's absolute icons resolve against `.ant-picker-input`, which ends on the right axis, so
+   the 8px calendar suffix was drawn over the last character of "2026" / "17:30" (TAS-31). Move it
+   into the bled end padding, where the select arrow already sits, so the text keeps the axis. */
+.wl-task-details .ant-picker.wl-prop-picker .ant-picker-suffix,
+.wl-task-details .ant-picker.wl-prop-picker .ant-picker-clear {
+  inset-inline-end: calc(1px - var(--wl-prop-pad-end));
+}
+
 .ant-select.wl-prop-select:hover .ant-select-arrow,
 .ant-select.wl-prop-select.ant-select-focused .ant-select-arrow,
 .ant-select.wl-prop-select.ant-select-open .ant-select-arrow {

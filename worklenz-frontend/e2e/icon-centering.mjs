@@ -3,7 +3,13 @@
 // in light and dark, at 720 / 360 / 320px.
 //   - Axes "xy": icon-only containers (24x24 chips, rail rows, icon buttons, drag handle ...): both axes.
 //   - Axes "y":  containers that also hold text (chips with a label, expanded rows): the vertical axis,
-//                plus the leading edge (icon left edge on the content-box start) for chips.
+//                plus the leading inset of chips: icon edge to the chip's BORDER box, which must equal the
+//                chip token (`--wl-chip-pad` start + border; `--wl-chip-pad-avatar` for avatars) within
+//                1px. Measured from the border box because select chips have a zero content-box inset
+//                (TAS-31: glyph 1px from the border while every other chip had 7px).
+//   - "overlap": an icon must not paint over the text of its own control (TAS-31: the 8px picker
+//                suffix sat on the last character of "2026" / "17:30"). Measured on the text's real
+//                glyph box (input value mirrored in a span), with the icon's CSS opacity ignored.
 //   Target 0.5px; 1px for glyphs with intrinsic asymmetry (the Phase flag).
 //   Icon-only chips are also checked on the rendered ink (pixel diff with / without the glyph).
 //
@@ -23,6 +29,8 @@ const ONLY = flag('only')?.split(',') ?? null;
 const TOLERANCE = 0.5;
 const ASYMMETRIC_TOLERANCE = 1;
 const INK_TOLERANCE = 1;
+const LEAD_TOLERANCE = 1;
+const OVERLAP_TOLERANCE = 0.5;
 const args = process.argv.slice(2);
 const report = args.includes('--report');
 const jsonOut = args.find(arg => arg.startsWith('--json='))?.slice('--json='.length);
@@ -32,6 +40,7 @@ const jsonOut = args.find(arg => arg.startsWith('--json='))?.slice('--json='.len
 // kind: 'chip' = collapsed Details chip; others are labels in the report.
 const DETAILS_COLLAPSED = [
   { name: 'chip glyph', host: '.wl-task-details--summary .wl-details-field[data-details-set="true"] :is(.wl-prop, .wl-estimation-group)', icon: 'svg:not(.ant-select-arrow svg), .wl-chip__dot, .ant-avatar', chip: true },
+  { name: 'chip icon vs text', host: '.wl-task-details--summary .wl-details-field[data-details-set="true"] :is(.wl-prop, .wl-estimation-group)', icon: 'svg:not(.ant-select-arrow svg), .wl-chip__dot, .ant-avatar', text: 'input, .ant-select-selection-item, .wl-prop-label, .wl-chip__label', axes: 'none' },
   { name: 'details toggle chevron', host: '.wl-details-toggle', icon: '.wl-details-toggle__chevron', axes: 'y' },
   { name: '+N button text', host: '.wl-details-more', icon: '&', text: true },
 ];
@@ -39,6 +48,8 @@ const DETAILS_EXPANDED = [
   { name: 'row glyph (status/priority/…)', host: '.wl-task-details:not(.wl-task-details--summary) .wl-prop', icon: '.wl-prop-value svg, .wl-prop-value .anticon', axes: 'y' },
   { name: 'avatar (14px)', host: '.wl-task-details:not(.wl-task-details--summary) .wl-prop', icon: '.ant-avatar', axes: 'y' },
   { name: 'select arrow', host: '.wl-task-details:not(.wl-task-details--summary) .ant-select.wl-prop-select', icon: '.ant-select-arrow svg', axes: 'y' },
+  { name: 'picker icon vs text', host: '.wl-task-details:not(.wl-task-details--summary) .ant-picker.wl-prop-picker', icon: '.ant-picker-prefix svg, .ant-picker-suffix svg, .ant-picker-clear svg', text: 'input', axes: 'none' },
+  { name: 'select arrow vs text', host: '.wl-task-details:not(.wl-task-details--summary) .ant-select.wl-prop-select', icon: '.ant-select-arrow svg', text: '.ant-select-selection-item, .ant-select-selection-placeholder', axes: 'none' },
   { name: 'picker prefix/suffix icon', host: '.wl-task-details:not(.wl-task-details--summary) .ant-picker.wl-prop-picker', icon: '.ant-picker-prefix svg, .ant-picker-suffix svg', axes: 'y' },
   { name: 'icon button (labels +)', host: '.wl-task-details:not(.wl-task-details--summary) .wl-prop-icon-button, .wl-task-details:not(.wl-task-details--summary) .wl-prop-trigger:has(> .anticon:only-child)', icon: 'svg', axes: 'xy' },
   { name: 'label chip close icon', host: '.wl-label-chip', icon: '.ant-tag-close-icon svg', axes: 'y' },
@@ -112,6 +123,58 @@ const collect = probes =>
       const rect = element.getBoundingClientRect();
       return rect.width > 0 && rect.height > 0 && getComputedStyle(element).display !== 'none';
     };
+    // Distance from the chip's border-box leading edge to the icon's leading edge.
+    const leading = (host, rect) => {
+      const box = host.getBoundingClientRect();
+      return getComputedStyle(host).direction === 'rtl' ? box.right - rect.right : rect.left - box.left;
+    };
+    // What the chip tokens prescribe: border + padding-start (avatars use the avatar token).
+    const expectedLead = (host, icon) => {
+      const css = getComputedStyle(host);
+      const rtl = css.direction === 'rtl';
+      const probeBox = document.createElement('div');
+      probeBox.style.cssText = `position:absolute;visibility:hidden;padding:var(${icon.classList.contains('ant-avatar') ? '--wl-chip-pad-avatar' : '--wl-chip-pad'})`;
+      host.appendChild(probeBox);
+      const padding = parseFloat(getComputedStyle(probeBox)[rtl ? 'paddingRight' : 'paddingLeft']);
+      probeBox.remove();
+      return padding + parseFloat(css[rtl ? 'borderRightWidth' : 'borderLeftWidth']);
+    };
+    // Horizontal overlap (px) between an icon box and the painted text of the same control.
+    const textOverlap = (host, icon, textSelector) => {
+      const iconRect = icon.getBoundingClientRect();
+      let worst = 0;
+      host.querySelectorAll(textSelector).forEach(node => {
+        const css = getComputedStyle(node);
+        const nodeRect = node.getBoundingClientRect();
+        // Unpainted text (the icon-only chips hide their input with opacity 0) cannot be overlapped.
+        if (!nodeRect.width || node.contains(icon) || parseFloat(css.opacity) === 0 || css.visibility === 'hidden') return;
+        let left;
+        let right;
+        if (node instanceof HTMLInputElement) {
+          if (!node.value) return;
+          const mirror = document.createElement('span');
+          mirror.textContent = node.value;
+          mirror.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${css.font};letter-spacing:${css.letterSpacing}`;
+          document.body.appendChild(mirror);
+          const width = mirror.getBoundingClientRect().width;
+          mirror.remove();
+          const innerLeft = nodeRect.left + parseFloat(css.paddingLeft);
+          const innerRight = nodeRect.right - parseFloat(css.paddingRight);
+          const endAligned = css.textAlign === 'end' || css.textAlign === 'right';
+          [left, right] = endAligned ? [innerRight - width, innerRight] : [innerLeft, innerLeft + width];
+        } else {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const boxes = [...range.getClientRects()].filter(box => box.width > 0);
+          if (!boxes.length) return;
+          left = Math.min(...boxes.map(box => box.left));
+          right = Math.max(...boxes.map(box => box.right));
+        }
+        const overlapsY = iconRect.bottom > nodeRect.top && iconRect.top < nodeRect.bottom;
+        if (overlapsY) worst = Math.max(worst, Math.min(iconRect.right, right) - Math.max(iconRect.left, left));
+      });
+      return Math.max(worst, 0);
+    };
     const rows = [];
     document.querySelectorAll(probe.host).forEach((host, hostIndex) => {
       if (!visible(host)) return;
@@ -139,7 +202,9 @@ const collect = probes =>
           axes: probe.chip ? (iconOnly ? 'xy' : 'y') : (probe.axes ?? 'xy'),
           dx: Math.round(((rect.left + rect.right) / 2 - (left + right) / 2) * 100) / 100,
           dy: Math.round(((rect.top + rect.bottom) / 2 - (top + bottom) / 2) * 100) / 100,
-          lead: probe.chip && !iconOnly && iconIndex === 0 ? Math.round((rect.left - left) * 100) / 100 : null,
+          lead: probe.chip && !iconOnly && iconIndex === 0 ? Math.round(leading(host, rect) * 100) / 100 : null,
+          leadExpected: probe.chip && !iconOnly && iconIndex === 0 ? Math.round(expectedLead(host, icon) * 100) / 100 : null,
+          overlap: probe.text ? Math.round(textOverlap(host, icon, probe.text) * 100) / 100 : null,
           iconW: Math.round(rect.width * 10) / 10,
           iconOnly: Boolean(iconOnly),
         });
@@ -230,7 +295,7 @@ try {
       await load(page, 'details-harness.html', `scenario=all&theme=${theme}`, '.wl-details-field[data-details-set="true"]');
       const level = Number(await page.evaluate(() => document.querySelector('.wl-details-body').dataset.compact));
       for (const row of await page.evaluate(collect, DETAILS_COLLAPSED)) results.push({ ...row, surface: `details-collapsed (level ${level})`, theme, width });
-      for (const ink of await inkOffsets(page)) results.push({ name: 'chip ink', field: ink.field, label: '', index: '0', axes: 'ink', dx: ink.dx, dy: ink.dy, lead: null, surface: `details-collapsed (level ${level})`, theme, width });
+      for (const ink of await inkOffsets(page)) results.push({ name: 'chip ink', field: ink.field, label: '', index: '0', axes: 'ink', dx: ink.dx, dy: ink.dy, lead: null, leadExpected: null, overlap: null, surface: `details-collapsed (level ${level})`, theme, width });
       await page.click('.wl-details-toggle');
       await page.waitForTimeout(400);
       for (const row of await page.evaluate(collect, DETAILS_EXPANDED)) results.push({ ...row, surface: 'details-expanded', theme, width });
@@ -258,7 +323,9 @@ for (const row of results) {
     if (Math.abs(row.dx) > tolerance) row.bad.push(`ink dx ${row.dx}`);
     if (Math.abs(row.dy) > tolerance) row.bad.push(`ink dy ${row.dy}`);
   }
-  if (row.lead !== null && Math.abs(row.lead) > TOLERANCE) row.bad.push(`lead ${row.lead}`);
+  // Leading inset from the border box vs the chip token: every chip, select or not, must agree within 1px.
+  if (row.lead !== null && Math.abs(row.lead - row.leadExpected) > LEAD_TOLERANCE) row.bad.push(`leading inset ${row.lead} (token ${row.leadExpected})`);
+  if (row.overlap !== null && row.overlap > OVERLAP_TOLERANCE) row.bad.push(`icon overlaps text by ${row.overlap}`);
   if (row.bad.length) failures.push(`${row.surface} / ${row.name}${row.field ? ` [${row.field}]` : ''} "${row.label}" @${row.width}px ${row.theme}: ${row.bad.join(', ')}`);
 }
 
@@ -267,17 +334,18 @@ if (report) {
   const worst = new Map();
   for (const row of results) {
     const key = `${row.surface} | ${row.name}${row.field ? ` [${row.field}]` : ''}`;
-    const entry = worst.get(key) ?? { n: 0, dx: 0, dy: 0, lead: 0 };
+    const entry = worst.get(key) ?? { n: 0, dx: 0, dy: 0, lead: 0, overlap: 0 };
     entry.n += 1;
     if (row.axes.includes('x') || row.axes === 'ink') entry.dx = Math.max(entry.dx, Math.abs(row.dx));
     if (row.axes.includes('y') || row.axes === 'ink') entry.dy = Math.max(entry.dy, Math.abs(row.dy));
     if (row.lead !== null) entry.lead = Math.max(entry.lead, Math.abs(row.lead));
+    if (row.overlap !== null) entry.overlap = Math.max(entry.overlap, row.overlap);
     worst.set(key, entry);
   }
   console.log('\nWorst |offset| in px over light+dark and 720/360/320 (icon box centre vs container content-box centre):');
-  console.log('surface | icon [field]'.padEnd(78), 'n'.padStart(4), '|dx|'.padStart(6), '|dy|'.padStart(6), 'lead'.padStart(6));
+  console.log('surface | icon [field]'.padEnd(78), 'n'.padStart(4), '|dx|'.padStart(6), '|dy|'.padStart(6), 'lead'.padStart(6), 'overlap'.padStart(8));
   for (const [key, entry] of [...worst].sort()) {
-    console.log(key.padEnd(78), String(entry.n).padStart(4), entry.dx.toFixed(2).padStart(6), entry.dy.toFixed(2).padStart(6), entry.lead.toFixed(2).padStart(6));
+    console.log(key.padEnd(78), String(entry.n).padStart(4), entry.dx.toFixed(2).padStart(6), entry.dy.toFixed(2).padStart(6), entry.lead.toFixed(2).padStart(6), entry.overlap.toFixed(2).padStart(8));
   }
 }
 console.log(`\nicon-centering: ${results.length} measurements`);
