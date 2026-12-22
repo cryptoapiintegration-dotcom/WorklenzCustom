@@ -71,7 +71,10 @@ vi.mock('@/socket/socketContext', () => ({
     connected: true,
   }),
 }));
-vi.mock('@/utils/subscription-utils', () => ({ hasBusinessFeatureAccess: () => true }));
+vi.mock('@/utils/subscription-utils', () => ({
+  hasBusinessFeatureAccess: () => true,
+  isFreeUser: () => false,
+}));
 
 vi.mock('@/features/tasks/tasks.slice', () => ({ fetchTask: vi.fn(() => ({ type: 'tasks/fetchTask' })) }));
 vi.mock('@/features/admin-center/admin-center.slice', () => ({
@@ -131,6 +134,34 @@ describe('TaskDrawerInfoTab', () => {
     mockDrawerState.taskFormViewModel = {
       task: { id: 'task-1', name: 'Test task', task_level: 0, sub_tasks_count: 0 },
     };
+  });
+
+  it('renders Details as its own collapsed section above the other panels, not as a Collapse panel', async () => {
+    const { container } = render(<MemoryRouter><TaskDrawerInfoTab t={t} canCreateTask /></MemoryRouter>);
+
+    const toggle = await screen.findByRole('button', { name: 'Details' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    // Not inside an AntD Collapse header (a header button cannot host interactive chips).
+    expect(toggle.closest('.ant-collapse-item')).toBeNull();
+    expect(screen.getByTestId('task-details-form')).toBeInTheDocument();
+
+    // Description and Sub Tasks are open straight away and come after the Details section.
+    const section = container.querySelector('.wl-details-section') as HTMLElement;
+    const description = await screen.findByText('Description');
+    expect(section.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(description.closest('.ant-collapse-item')).toHaveClass('ant-collapse-item-active');
+    const subTasks = await screen.findByText('Sub Tasks');
+    expect(subTasks.closest('.ant-collapse-item')).toHaveClass('ant-collapse-item-active');
+  });
+
+  it('expands Details from the toggle without touching the other panels', async () => {
+    render(<MemoryRouter><TaskDrawerInfoTab t={t} canCreateTask /></MemoryRouter>);
+
+    const toggle = await screen.findByRole('button', { name: 'Details' });
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const description = await screen.findByText('Description');
+    expect(description.closest('.ant-collapse-item')).toHaveClass('ant-collapse-item-active');
   });
 
   it('reveals the attachments section after a valid paste', async () => {

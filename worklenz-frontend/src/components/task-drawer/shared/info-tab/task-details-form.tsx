@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
   ConfigProvider,
   Form,
@@ -49,6 +49,64 @@ const FORM_INITIAL_VALUES = {
   weight: null,
   dueTime: null,
 };
+
+/**
+ * Field order per mode. The collapsed bar renders its fields in chip order so keyboard Tab order
+ * matches what is on screen; the expanded form keeps its original order. Each field is rendered
+ * with a stable key, so switching mode moves the existing DOM nodes instead of remounting them
+ * (pickers, socket listeners and form state survive).
+ */
+const STANDARD_EXPANDED_ORDER = [
+  'taskKey',
+  'phase',
+  'assignees',
+  'due',
+  'estimation',
+  'progress',
+  'priority',
+  'labels',
+  'billable',
+  'recurring',
+  'notify',
+];
+const STANDARD_SUMMARY_ORDER = [
+  'priority',
+  'assignees',
+  'labels',
+  'phase',
+  'due',
+  'estimation',
+  'billable',
+  'recurring',
+  'taskKey',
+  'progress',
+  'notify',
+];
+const SOFTWARE_EXPANDED_ORDER = [
+  'status',
+  'assignees',
+  'phase',
+  'epic',
+  'release',
+  'priority',
+  'labels',
+  'storyPoints',
+  'blocked',
+];
+const SOFTWARE_SUMMARY_ORDER = [
+  'status',
+  'priority',
+  'assignees',
+  'labels',
+  'phase',
+  'epic',
+  'release',
+  'storyPoints',
+  'blocked',
+];
+
+const orderFields = (order: string[], fields: Record<string, React.ReactNode>) =>
+  order.map(name => <React.Fragment key={name}>{fields[name]}</React.Fragment>);
 
 interface TaskDetailsFormProps {
   taskFormViewModel?: ITaskFormViewModel | null;
@@ -274,6 +332,51 @@ const TaskDetailsForm = ({
     </DetailsField>
   );
 
+  const softwareFields: Record<string, React.ReactNode> = {
+    status: (
+      <DetailsField name="status">
+        <Form.Item label={t('taskInfoTab.details.status', { defaultValue: 'Status' })}>
+          {task && (
+            <TaskDrawerStatusDropdown
+              statuses={statuses}
+              task={task}
+              teamId={currentSession?.team_id ?? ''}
+              disabled={isGuest}
+            />
+          )}
+        </Form.Item>
+      </DetailsField>
+    ),
+    assignees: assigneeField,
+    phase: phaseField,
+    epic: (
+      <DetailsField name="epic">
+        {task && <TaskDrawerEpicSelector task={task} disabled={isReadOnly} />}
+      </DetailsField>
+    ),
+    release: (
+      <DetailsField name="release">
+        {task && <TaskDrawerReleaseSelector task={task} disabled={isReadOnly} />}
+      </DetailsField>
+    ),
+    priority: priorityField,
+    labels: (
+      <DetailsField name="labels">
+        {task && <TaskDrawerLabels task={task} t={t} isGuest={isReadOnly} />}
+      </DetailsField>
+    ),
+    storyPoints: (
+      <DetailsField name="storyPoints">
+        {task && <TaskDrawerStoryPoints task={task} disabled={isReadOnly} />}
+      </DetailsField>
+    ),
+    blocked: (
+      <DetailsField name="blocked">
+        {task && <TaskDrawerBlocked task={task} disabled={isReadOnly} />}
+      </DetailsField>
+    ),
+  };
+
   if (isSoftwareProject) {
     return (
       <ConfigProvider theme={getPropertyControlTheme(themeMode)}>
@@ -291,41 +394,88 @@ const TaskDetailsForm = ({
           onFinish={handleSubmit}
           disabled={isReadOnly}
         >
-          <DetailsField name="status">
-            <Form.Item label={t('taskInfoTab.details.status', { defaultValue: 'Status' })}>
-              {task && (
-                <TaskDrawerStatusDropdown
-                  statuses={statuses}
-                  task={task}
-                  teamId={currentSession?.team_id ?? ''}
-                  disabled={isGuest}
-                />
-              )}
-            </Form.Item>
-          </DetailsField>
-          {assigneeField}
-          {phaseField}
-          <DetailsField name="epic">
-            {task && <TaskDrawerEpicSelector task={task} disabled={isReadOnly} />}
-          </DetailsField>
-          <DetailsField name="release">
-            {task && <TaskDrawerReleaseSelector task={task} disabled={isReadOnly} />}
-          </DetailsField>
-          {priorityField}
-          <DetailsField name="labels">
-            {task && <TaskDrawerLabels task={task} t={t} isGuest={isReadOnly} />}
-          </DetailsField>
-          <DetailsField name="storyPoints">
-            {task && <TaskDrawerStoryPoints task={task} disabled={isReadOnly} />}
-          </DetailsField>
-          <DetailsField name="blocked">
-            {task && <TaskDrawerBlocked task={task} disabled={isReadOnly} />}
-          </DetailsField>
+          {orderFields(
+            isSummary ? SOFTWARE_SUMMARY_ORDER : SOFTWARE_EXPANDED_ORDER,
+            softwareFields
+          )}
         </Form>
         </TaskDetailsModeContext.Provider>
       </ConfigProvider>
     );
   }
+
+  const standardFields: Record<string, React.ReactNode> = {
+    taskKey: (
+      <DetailsField id="taskKey">
+        <TaskDrawerKey
+          taskKey={taskFormViewModel?.task?.task_key || 'NEW-TASK'}
+          label={t('taskInfoTab.details.task-key', { defaultValue: 'Task Key' })}
+        />
+      </DetailsField>
+    ),
+    phase: phaseField,
+    assignees: assigneeField,
+    due: task ? <TaskDrawerDueDate task={task} t={t} form={form} disabled={isReadOnly} /> : null,
+    estimation: (
+      <DetailsField name="estimation">
+        {task && <TaskDrawerEstimation t={t} task={task} form={form} disabled={isReadOnly} />}
+      </DetailsField>
+    ),
+    progress: (
+      <DetailsField id="progress">
+        {task && <ConditionalProgressInput task={task} form={form} />}
+      </DetailsField>
+    ),
+    priority: priorityField,
+    labels: (
+      <DetailsField name="labels">
+        {task && <TaskDrawerLabels task={task} t={t} isGuest={isReadOnly} />}
+      </DetailsField>
+    ),
+    billable: (
+      <DetailsField name="billable">
+        <Form.Item
+          name="billable"
+          label={t('taskInfoTab.details.billable', { defaultValue: 'Billable' })}
+        >
+          {task && <TaskDrawerBillable task={task} disabled={isReadOnly} />}
+        </Form.Item>
+      </DetailsField>
+    ),
+    recurring: (
+      <DetailsField name="recurring">
+        <Form.Item
+          name="recurring"
+          label={t('taskInfoTab.details.recurring', { defaultValue: 'Recurring' })}
+        >
+          {task && <TaskDrawerRecurringConfig task={task} disabled={isReadOnly} />}
+        </Form.Item>
+      </DetailsField>
+    ),
+    notify: (
+      <DetailsField id="notify">
+        <Form.Item
+          name="notify"
+          label={t('taskInfoTab.details.notify', { defaultValue: 'Notify' })}
+          tooltip={{
+            title: t('taskInfoTab.details.notify-tooltip', {
+              defaultValue:
+                'Selected members will receive an in-app and email notification when this task is marked as Done.',
+            }),
+            icon: (
+              <InfoCircleOutlined
+                tabIndex={0}
+                role="button"
+                aria-label={t('taskInfoTab.details.notify', { defaultValue: 'Notify' })}
+              />
+            ),
+          }}
+        >
+          {task && <NotifyMemberSelector task={task} t={t} disabled={isReadOnly} />}
+        </Form.Item>
+      </DetailsField>
+    ),
+  };
 
   return (
     <ConfigProvider theme={getPropertyControlTheme(themeMode)}>
@@ -343,65 +493,7 @@ const TaskDetailsForm = ({
           onFinish={handleSubmit}
           disabled={isReadOnly}
         >
-          <DetailsField id="taskKey">
-            <TaskDrawerKey
-              taskKey={taskFormViewModel?.task?.task_key || 'NEW-TASK'}
-              label={t('taskInfoTab.details.task-key', { defaultValue: 'Task Key' })}
-            />
-          </DetailsField>
-          {phaseField}
-          {assigneeField}
-          {task && <TaskDrawerDueDate task={task} t={t} form={form} disabled={isReadOnly} />}
-          <DetailsField name="estimation">
-            {task && <TaskDrawerEstimation t={t} task={task} form={form} disabled={isReadOnly} />}
-          </DetailsField>
-          <DetailsField id="progress">
-            {task && <ConditionalProgressInput task={task} form={form} />}
-          </DetailsField>
-          {priorityField}
-          <DetailsField name="labels">
-            {task && <TaskDrawerLabels task={task} t={t} isGuest={isReadOnly} />}
-          </DetailsField>
-
-          <DetailsField name="billable">
-            <Form.Item
-              name="billable"
-              label={t('taskInfoTab.details.billable', { defaultValue: 'Billable' })}
-            >
-              {task && <TaskDrawerBillable task={task} disabled={isReadOnly} />}
-            </Form.Item>
-          </DetailsField>
-
-          <DetailsField name="recurring">
-            <Form.Item
-              name="recurring"
-              label={t('taskInfoTab.details.recurring', { defaultValue: 'Recurring' })}
-            >
-              {task && <TaskDrawerRecurringConfig task={task} disabled={isReadOnly} />}
-            </Form.Item>
-          </DetailsField>
-
-          <DetailsField id="notify">
-            <Form.Item
-              name="notify"
-              label={t('taskInfoTab.details.notify', { defaultValue: 'Notify' })}
-              tooltip={{
-                title: t('taskInfoTab.details.notify-tooltip', {
-                  defaultValue:
-                    'Selected members will receive an in-app and email notification when this task is marked as Done.',
-                }),
-                icon: (
-                  <InfoCircleOutlined
-                    tabIndex={0}
-                    role="button"
-                    aria-label={t('taskInfoTab.details.notify', { defaultValue: 'Notify' })}
-                  />
-                ),
-              }}
-            >
-              {task && <NotifyMemberSelector task={task} t={t} disabled={isReadOnly} />}
-            </Form.Item>
-          </DetailsField>
+          {orderFields(isSummary ? STANDARD_SUMMARY_ORDER : STANDARD_EXPANDED_ORDER, standardFields)}
         </Form>
       </TaskDetailsModeContext.Provider>
     </ConfigProvider>

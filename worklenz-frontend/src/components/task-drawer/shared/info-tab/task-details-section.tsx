@@ -54,9 +54,12 @@ const TaskDetailsSection = ({
   // Expanded state is keyed by task id: it survives re-renders and socket updates of the same
   // task, and resets to collapsed when another task opens or the drawer closes.
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
-  useEffect(() => {
+  const [trackedTaskId, setTrackedTaskId] = useState<string | null>(taskId);
+  if (trackedTaskId !== taskId) {
+    // Another task opened (or the drawer closed): drop the old expanded state during render.
+    setTrackedTaskId(taskId);
     setExpandedTaskId(null);
-  }, [taskId]);
+  }
   const isExpanded = !!taskId && expandedTaskId === taskId;
   const mode = isExpanded ? 'expanded' : 'summary';
 
@@ -75,12 +78,12 @@ const TaskDetailsSection = ({
   const signature = `${taskId}|${Object.values(summaryState).map(Number).join('')}`;
   const { hiddenCount } = useChipBarFit(bodyRef, mode === 'summary' && hasChips, signature);
 
-  const [pendingFocus, setPendingFocus] = useState<DetailsChipField | null>(null);
+  const pendingFocusRef = useRef<DetailsChipField | null>(null);
   const requestExpand = useCallback(
     (field?: DetailsChipField) => {
       if (!taskId) return;
       setExpandedTaskId(taskId);
-      setPendingFocus(field ?? null);
+      pendingFocusRef.current = field ?? null;
     },
     [taskId]
   );
@@ -91,7 +94,9 @@ const TaskDetailsSection = ({
 
   // After a chip expanded Details, move focus to the field it stands for.
   useEffect(() => {
+    const pendingFocus = pendingFocusRef.current;
     if (!pendingFocus || !isExpanded) return;
+    pendingFocusRef.current = null;
     const field = bodyRef.current?.querySelector<HTMLElement>(
       `[data-details-field="${pendingFocus}"]`
     );
@@ -99,8 +104,7 @@ const TaskDetailsSection = ({
       FOCUS_SELECTORS[pendingFocus] ?? 'button, input, [tabindex]'
     );
     control?.focus({ preventScroll: true });
-    setPendingFocus(null);
-  }, [pendingFocus, isExpanded]);
+  }, [isExpanded]);
 
   const title = t('taskInfoTab.details.title', { defaultValue: 'Details' });
   const showEmptyState = mode === 'summary' && !hasChips;

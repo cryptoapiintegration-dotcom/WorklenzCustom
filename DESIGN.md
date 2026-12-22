@@ -48,9 +48,23 @@ AntD component tokens for sidebar menus and property controls live in `config/th
 | `--wl-icon-size` / `--wl-icon-size-lg` | `14px` / `16px` |
 | `--wl-motion-fast` | `120ms` (`background-color`/`color`/`opacity` only; none under `prefers-reduced-motion`) |
 | `--wl-fill-hover` / `--wl-fill-active` / `--wl-fill-selected` | themed (see file) |
+| `--wl-chip-height` / `--wl-chip-gap` / `--wl-chip-radius` | `24px` / `6px` / `12px` (collapsed Details summary bar) |
+| `--wl-chip-pad` / `--wl-chip-pad-avatar` / `--wl-chip-icon-gap` | `0 8px 0 6px` / `0 8px 0 4px` / `4px` |
+| `--wl-chip-icon-size` / `--wl-chip-avatar-size` / `--wl-chip-max-width` | `12px` / `16px` / `180px` |
+| `--wl-chip-bg` / `-bg-hover` / `-bg-open` / `-border` / `-border-hover` / `-border-open` | themed (see file) |
 
-Shared classes: `.wl-nav-item` (sidebar rows), `.wl-prop` (property control), `.wl-subtask-row` (sub-task row).
+Shared classes: `.wl-nav-item` (sidebar rows), `.wl-prop` (property control), `.wl-subtask-row` (sub-task row),
+`.wl-details-*` / `.wl-chip*` (Task Drawer Details toggle and summary chip bar, `styles/task-details-summary.css`).
 Do not add hex/rgb literals or `transition: all` in components that use them.
+
+**Task Drawer Details (TAS-19).** Details is collapsed by default on every task open (the expanded state is
+per task and not persisted) and shows a one-line bar of non-default fields only: 24px chips, 6px gap,
+left-aligned, fixed order Priority, Assignees, Labels, Phase, Due Date, Due Time, Time Estimation, Billable,
+Recurring. Medium is the default priority (`DEFAULT_PRIORITY_VALUE`) and gets no chip. Every chip is the real
+picker trigger, so one click opens its picker. The bar is the same mounted form as the expanded view, restyled
+by `mode`, so there is a single set of pickers and handlers. At narrow widths the bar steps through measured
+compaction levels (`data-compact` 0-4: icon-only 24x24 chips) and finally a `+N` chip, never wrapping or
+scrolling. In the expanded view keys are left-aligned in one column and every value ends on one right axis.
 
 ## 3. Typography
 
