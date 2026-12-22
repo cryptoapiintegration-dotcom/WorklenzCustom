@@ -153,14 +153,15 @@ button.wl-prop {
 }
 
 /* ── AntD Select / pickers rendered as ghost controls ───────────────────── */
-.wl-task-details .ant-select.wl-prop-select,
 .ant-select.wl-prop-select {
-  width: auto;
+  width: fit-content;
   max-width: 100%;
   padding: 0;
 }
 
 .ant-select.wl-prop-select .ant-select-selector {
+  flex: 1 1 auto;
+  min-width: 0;
   height: var(--wl-prop-height);
   padding: 0 var(--wl-prop-pad-end) 0 var(--wl-prop-pad-start);
   border: 0;

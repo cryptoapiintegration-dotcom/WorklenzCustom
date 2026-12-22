@@ -60,10 +60,23 @@ export const StatusIcon: React.FC<StatusIconProps> = ({ category, color, label, 
   );
 };
 
-/** Maps optional category data, falling back to `completed_at` (done) vs. ring (todo). */
+/** Maps optional `status_category` flags (when the API provides them), falling back to
+ *  `completed_at` (done) vs. ring (todo). */
 export const resolveStatusCategory = (input: {
-  status_category?: StatusCategory;
+  status_category?: {
+    is_todo?: boolean;
+    is_doing?: boolean;
+    is_done?: boolean;
+    is_cancelled?: boolean;
+  };
   completed_at?: string | null;
-}): StatusCategory => input.status_category ?? (input.completed_at ? 'done' : 'todo');
+}): StatusCategory => {
+  const category = input.status_category;
+  if (category?.is_done) return 'done';
+  if (category?.is_cancelled) return 'cancelled';
+  if (category?.is_doing) return 'doing';
+  if (category?.is_todo) return 'todo';
+  return input.completed_at ? 'done' : 'todo';
+};
 
 export default StatusIcon;

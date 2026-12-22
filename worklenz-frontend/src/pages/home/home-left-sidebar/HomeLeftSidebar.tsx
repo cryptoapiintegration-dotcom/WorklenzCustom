@@ -185,8 +185,10 @@ const HomeLeftSidebar: React.FC<HomeLeftSidebarProps> = ({ activeView, onViewCha
               className={`wl-nav-item is-danger${resolved.collapsed ? ' is-collapsed' : ''}`}
             >
               <span className="wl-nav-item__label">
-                {tCommon('sidebarTrialDays', { count: trialDaysLeft, defaultValue: '{{count}} days' })}{' '}
-                {tCommon('sidebarTrialLabel', { defaultValue: 'Trial' })}
+                <span>
+                  {tCommon('sidebarTrialDays', { count: trialDaysLeft, defaultValue: '{{count}} days' })}
+                </span>{' '}
+                <span>{tCommon('sidebarTrialLabel', { defaultValue: 'Trial' })}</span>
               </span>
               {resolved.collapsed && (
                 <span className="wl-nav-item__icon" aria-hidden="true">

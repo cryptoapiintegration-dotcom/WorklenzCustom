@@ -120,7 +120,8 @@
       "deleteSubTask": "Delete Sub Task",
       "loadError": "Failed to load subtasks",
       "maxDepthReached": "Maximum nesting depth ({{count}} levels) reached",
-      "loadingSubTasks": "Loading subtasks..."
+      "loadingSubTasks": "Loading subtasks...",
+      "phaseLabel": "Phase"
     },
     "dependencies": {
       "title": "Dependencies",
