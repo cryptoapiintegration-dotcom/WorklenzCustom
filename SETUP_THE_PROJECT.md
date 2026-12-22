@@ -63,7 +63,8 @@ The repository has three packages: `worklenz-backend` (API, port `3000`), `workl
 
    - Create a copy of the `.env.template` file and name it `.env`.
    - Update the required fields in `.env` with your specific configuration. At minimum set the `DB_*` connection values, `SESSION_SECRET`, `COOKIE_SECRET`, and `JWT_SECRET` (the server refuses to start without `JWT_SECRET`).
-   - The template assumes the Docker frontend on port `5000`. For manual development with the Vite server on `5173`, change `SOCKET_IO_CORS`, `FRONTEND_URL`, `HOSTNAME`, `LOGIN_SUCCESS_REDIRECT`, `LOGIN_FAILURE_REDIRECT`, `GOOGLE_CALLBACK_URL`, and `APPLE_CALLBACK_URL` to use `localhost:5173`; otherwise socket connections and post-login redirects point at a port where nothing listens.
+   - The template assumes the Docker frontend on port `5000`. For manual development with the Vite server on `5173`, change `SOCKET_IO_CORS`, `FRONTEND_URL`, `HOSTNAME`, `LOGIN_SUCCESS_REDIRECT`, and `LOGIN_FAILURE_REDIRECT` to use `localhost:5173`; otherwise socket connections and post-login redirects point at a port where nothing listens.
+   - For Google or Apple login, set `GOOGLE_CALLBACK_URL` and `APPLE_CALLBACK_URL` to the backend origin (`http://localhost:3000/secure/google/verify` and `http://localhost:3000/secure/apple/verify`). The Vite dev server does not proxy `/secure`. `.env.template` defines `APPLE_CALLBACK_URL` twice; keep a single entry in your `.env`.
 
 4. **Set up Database**
    - Create a new database named `worklenz_db` on your local PostgreSQL server. 

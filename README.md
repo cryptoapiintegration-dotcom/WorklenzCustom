@@ -284,32 +284,10 @@ cp worklenz-backend/.env.template worklenz-backend/.env
    - `FRONTEND_URL`
    - `HOSTNAME` (`localhost:5173`)
    - `LOGIN_SUCCESS_REDIRECT` and `LOGIN_FAILURE_REDIRECT` (when using Google login)
-   - `GOOGLE_CALLBACK_URL` and `APPLE_CALLBACK_URL` (when using Google or Apple login)
+
+   When using Google or Apple login, point `GOOGLE_CALLBACK_URL` and `APPLE_CALLBACK_URL` at the **backend** origin, not the Vite server: `http://localhost:3000/secure/google/verify` and `http://localhost:3000/secure/apple/verify`. The Vite dev server proxies only `/api`, `/storage`, `/socket.io` and the `/worklenz/c` and `/worklenz/t` short links, not `/secure`, and the backend serves the OAuth routes under `/secure`. The frontend also starts the login at `VITE_API_URL/secure/google` (backend). Register the same URLs in the Google and Apple developer consoles (`worklenz-backend/.env.template` lists `APPLE_CALLBACK_URL` twice, so keep a single entry in your `.env`).
 
    `GOOGLE_ONE_TAP_ALLOWED_ORIGINS` already uses `5173`. Without these changes the frontend loads but socket connections and post-login redirects point at port `5000`, where nothing is listening. Also set `JWT_SECRET`, `SESSION_SECRET`, and `COOKIE_SECRET`; the server refuses to start without `JWT_SECRET`.
-
-#### Self-hosted features and email
-
-The OSS distribution is self-hosted by default. Planner, Finance, and Client
-Portal are included for every organization; do not change
-`WORKLENZ_DEPLOYMENT_MODE=self_hosted`.
-
-Email invitations use the SMTP relay you configure in
-`worklenz-backend/.env`:
-
-```env
-EMAIL_PROVIDER=smtp
-EMAIL_FROM="Worklenz <noreply@your-domain.com>"
-SMTP_HOST=smtp.your-provider.com
-SMTP_PORT=587
-SMTP_SECURE=false
-SMTP_USER=your-smtp-username
-SMTP_PASSWORD=your-smtp-password
-CLIENT_PORTAL_HOSTNAME=client.your-domain.com
-```
-
-Use `SMTP_SECURE=true` for an implicit-TLS SMTP service (normally port 465).
-For submission with STARTTLS, use port 587 and leave it `false`.
 
 3. 📦 Install dependencies:
 ```bash
@@ -368,7 +346,30 @@ npm run dev
    - Client Portal: http://localhost:5174
    - Backend API: http://localhost:3000
 
-7. 👤 Create your first account. No account is seeded, so open http://localhost:5173/auth/signup and register. A test client-portal user can be created with `worklenz-backend/database/create-test-client-user.sql`; to invite real clients, configure SMTP and `CLIENT_PORTAL_HOSTNAME` as described above, and add any extra browser origins to `CLIENT_PORTAL_ALLOWED_ORIGINS`.
+7. 👤 Create your first account. No account is seeded, so open http://localhost:5173/auth/signup and register. A test client-portal user can be created with `worklenz-backend/database/create-test-client-user.sql`; to invite real clients, configure SMTP and `CLIENT_PORTAL_HOSTNAME` as described in [Self-hosted features and email](#self-hosted-features-and-email-optional), and add any extra browser origins to `CLIENT_PORTAL_ALLOWED_ORIGINS`.
+
+#### Self-hosted features and email (optional)
+
+The OSS distribution is self-hosted by default. Planner, Finance, and Client
+Portal are included for every organization; do not change
+`WORKLENZ_DEPLOYMENT_MODE=self_hosted`.
+
+Email invitations use the SMTP relay you configure in
+`worklenz-backend/.env`:
+
+```env
+EMAIL_PROVIDER=smtp
+EMAIL_FROM="Worklenz <noreply@your-domain.com>"
+SMTP_HOST=smtp.your-provider.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=your-smtp-username
+SMTP_PASSWORD=your-smtp-password
+CLIENT_PORTAL_HOSTNAME=client.your-domain.com
+```
+
+Use `SMTP_SECURE=true` for an implicit-TLS SMTP service (normally port 465).
+For submission with STARTTLS, use port 587 and leave it `false`.
 
 #### Backend commands
 
@@ -388,13 +389,15 @@ See `worklenz-backend/package.json` for the complete list.
 
 #### Testing and linting
 
-These are the commands that `.github/workflows/fork-ci.yaml` runs:
+Run these locally from each package directory. They are not an exact copy of CI: the workflows run a subset or a variation, as noted below.
 
-| Package | Commands |
-|---------|----------|
-| `worklenz-backend` | `npm test` (Jest; needs the PostgreSQL schema from step 4) |
-| `worklenz-frontend` | `npm run test:run`, `npm run lint` (oxlint), `npm run type-check`, `npm run format:check`, `npm run locales:validate` |
-| `worklenz-client-portal` | `npm run lint` (`--max-warnings 0`), `npm run test:run` |
+| Package | Local commands | What CI runs |
+|---------|----------------|--------------|
+| `worklenz-backend` | `npm test` (Jest; needs the PostgreSQL schema from step 4) | `fork-ci.yaml` (Backend Tests) runs `npx jest --coverage=false --ci` with a `--testPathIgnorePatterns` list that skips known failing specs, against a prepared PostgreSQL service. |
+| `worklenz-frontend` | `npm run test:run`, `npm run lint` (oxlint), `npm run type-check`, `npm run format:check`, `npm run locales:validate` | `fork-ci.yaml` (Frontend Tests) runs only `npx vitest run` with about 22 `--exclude` test files. Lint runs in `ci.yaml`; `type-check`, `format:check` and `locales:validate` are not run in `fork-ci.yaml` (the frontend `prebuild` hook validates locales during builds). |
+| `worklenz-client-portal` | `npm run lint` (`--max-warnings 0`), `npm run test:run` | `fork-ci.yaml` (Client Portal Lint & Tests) runs `npm run lint` and `npm run test:run`, the same commands. |
+
+Because of the ignore and exclude lists, a full local run can report failures that CI skips. Check `.github/workflows/fork-ci.yaml` and `.github/workflows/ci.yaml` for the exact invocations.
 
 #### Production server (without Docker)
 
