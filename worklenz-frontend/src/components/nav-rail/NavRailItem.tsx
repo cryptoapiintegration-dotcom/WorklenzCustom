@@ -180,6 +180,7 @@ const NavRailItem: React.FC<NavRailItemProps> = ({
       <Tooltip
         title={tooltipTitle}
         placement="right"
+        trigger={['hover', 'focus']}
         mouseEnterDelay={0.3}
         mouseLeaveDelay={0}
         {...tooltipProps}
