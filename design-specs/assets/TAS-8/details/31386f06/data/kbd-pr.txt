@@ -1,0 +1,33 @@
+== width 720 compact 1
+   priority INPUT w=47 | ring(wrap) solid 2px rgb(9, 88, 217) | el none 3px rgba(0, 0, 0, 0.88)
+   assignees BUTTON w=42 | ring(wrap) solid 2px rgb(9, 88, 217) | el solid 2px rgb(9, 88, 217)
+   labels BUTTON w=95 | ring(wrap) solid 2px rgb(9, 88, 217) | el solid 2px rgb(9, 88, 217)
+   phase INPUT w=145 | ring(wrap) solid 2px rgb(9, 88, 217) | el none 3px rgba(0, 0, 0, 0.88)
+   dueDate INPUT w=49 | ring(wrap) solid 2px rgb(9, 88, 217) | el none 0px rgb(9, 88, 217)
+   dueTime INPUT w=22 | ring(wrap) solid 2px rgb(9, 88, 217) | el none 0px rgb(9, 88, 217)
+   estimation BUTTON w=22 | ring(wrap) solid 2px rgb(9, 88, 217) | el solid 2px rgb(9, 88, 217)
+   billable BUTTON w=24 | ring(wrap) solid 2px rgb(9, 88, 217) | el solid 2px rgb(9, 88, 217)
+   recurring BUTTON w=24 | ring(wrap) solid 2px rgb(9, 88, 217) | el solid 2px rgb(9, 88, 217)
+   tab order: priority > assignees > labels > phase > dueDate > dueTime > estimation > billable > recurring > DIV
+== width 414 compact 3
+   priority INPUT w=47 | ring(wrap) solid 2px rgb(9, 88, 217) | el none 3px rgba(0, 0, 0, 0.88)
+   assignees BUTTON w=42 | ring(wrap) solid 2px rgb(9, 88, 217) | el solid 2px rgb(9, 88, 217)
+   labels BUTTON w=24 | ring(wrap) solid 2px rgb(9, 88, 217) | el solid 2px rgb(9, 88, 217)
+   phase INPUT w=5 | ring(wrap) solid 2px rgb(9, 88, 217) | el none 3px rgba(0, 0, 0, 0.88)
+   dueDate INPUT w=22 | ring(wrap) solid 2px rgb(9, 88, 217) | el none 0px rgb(9, 88, 217)
+   dueTime INPUT w=22 | ring(wrap) solid 2px rgb(9, 88, 217) | el none 0px rgb(9, 88, 217)
+   estimation BUTTON w=22 | ring(wrap) solid 2px rgb(9, 88, 217) | el solid 2px rgb(9, 88, 217)
+   billable BUTTON w=24 | ring(wrap) solid 2px rgb(9, 88, 217) | el solid 2px rgb(9, 88, 217)
+   recurring BUTTON w=24 | ring(wrap) solid 2px rgb(9, 88, 217) | el solid 2px rgb(9, 88, 217)
+   tab order: priority > assignees > labels > phase > dueDate > dueTime > estimation > billable > recurring > DIV
+== width 360 compact 4
+   priority INPUT w=5 | ring(wrap) solid 2px rgb(9, 88, 217) | el none 3px rgba(0, 0, 0, 0.88)
+   assignees BUTTON w=24 | ring(wrap) solid 2px rgb(9, 88, 217) | el solid 2px rgb(9, 88, 217)
+   labels BUTTON w=24 | ring(wrap) solid 2px rgb(9, 88, 217) | el solid 2px rgb(9, 88, 217)
+   phase INPUT w=5 | ring(wrap) solid 2px rgb(9, 88, 217) | el none 3px rgba(0, 0, 0, 0.88)
+   dueDate INPUT w=22 | ring(wrap) solid 2px rgb(9, 88, 217) | el none 0px rgb(9, 88, 217)
+   dueTime INPUT w=22 | ring(wrap) solid 2px rgb(9, 88, 217) | el none 0px rgb(9, 88, 217)
+   estimation BUTTON w=22 | ring(wrap) solid 2px rgb(9, 88, 217) | el solid 2px rgb(9, 88, 217)
+   billable BUTTON w=24 | ring(wrap) solid 2px rgb(9, 88, 217) | el solid 2px rgb(9, 88, 217)
+   recurring BUTTON w=24 | ring(wrap) solid 2px rgb(9, 88, 217) | el solid 2px rgb(9, 88, 217)
+   tab order: priority > assignees > labels > phase > dueDate > dueTime > estimation > billable > recurring > DIV

@@ -1,0 +1,66 @@
+light 720  row glyph priority           64.84375 box -19.42 0 ink undefined undefined gapL undefined gapR undefined
+light 720  row glyph priority           64.84375 box -19.42 0 ink -19.58 -0.23 gapL 7.18 gapR 46.33
+light 720  select arrow phase           180.15625 box 85.08 0 ink undefined undefined gapL undefined gapR undefined
+light 720  select arrow priority        64.84375 box 27.42 0 ink undefined undefined gapL undefined gapR undefined
+light 720  picker icon dueDate0            112 box 41 -0.02 ink 41 -0.23 gapL 93.33 gapR 11.33
+light 720  picker icon dueTime0             72 box 21 -0.02 ink 20.83 -0.07 gapL 53 gapR 11.33
+light 720  label close icon 0            98.75 box 38.38 0 ink undefined undefined gapL undefined gapR undefined
+light 720  label close icon 1              140 box 59 0 ink undefined undefined gapL undefined gapR undefined
+light 720  icon button 1                    28 box 0 0 ink 0 -0.23 gapL 8.33 gapR 8.33
+light 720  details toggle chevron          672 box -315 0 ink -315 0.1 gapL 16.67 gapR 646.67
+light 720 picker clearance [["dueDate","Dec 30, 2026","end",-9],["dueTime","14:30","end",-9]]
+light 360  row glyph priority           64.84375 box -19.42 0 ink undefined undefined gapL undefined gapR undefined
+light 360  row glyph priority           64.84375 box -19.42 0 ink -19.58 -0.23 gapL 7.18 gapR 46.33
+light 360  select arrow phase           180.15625 box 85.08 0 ink undefined undefined gapL undefined gapR undefined
+light 360  select arrow priority        64.84375 box 27.42 0 ink undefined undefined gapL undefined gapR undefined
+light 360  picker icon dueDate0            112 box 41 -0.02 ink 41 -0.23 gapL 93.33 gapR 11.33
+light 360  picker icon dueTime0             72 box 21 -0.02 ink 20.83 -0.07 gapL 53 gapR 11.33
+light 360  label close icon 0           56.234375 box 17.12 0 ink undefined undefined gapL undefined gapR undefined
+light 360  label close icon 1           126.75 box 52.38 0 ink undefined undefined gapL undefined gapR undefined
+light 360  icon button 1                    28 box 0 0 ink 0 -0.23 gapL 8.33 gapR 8.33
+light 360  details toggle chevron          312 box -139 0 ink -139 0.1 gapL 12.67 gapR 290.67
+light 360 picker clearance [["dueDate","Dec 30, 2026","end",-9],["dueTime","14:30","end",-9]]
+light 320  row glyph priority           64.84375 box -19.42 0 ink undefined undefined gapL undefined gapR undefined
+light 320  row glyph priority           64.84375 box -19.42 0 ink -19.58 -0.23 gapL 7.18 gapR 46.33
+light 320  select arrow phase           158.546875 box 74.27 0 ink undefined undefined gapL undefined gapR undefined
+light 320  select arrow priority        64.84375 box 27.42 0 ink undefined undefined gapL undefined gapR undefined
+light 320  picker icon dueDate0            112 box 41 -0.02 ink 41 -0.23 gapL 93.33 gapR 11.33
+light 320  picker icon dueTime0             72 box 21 -0.02 ink 20.83 -0.07 gapL 53 gapR 11.33
+light 320  label close icon 0           48.046875 box 13.98 0 ink undefined undefined gapL undefined gapR undefined
+light 320  label close icon 1            105.5 box 41.75 0 ink undefined undefined gapL undefined gapR undefined
+light 320  icon button 1                    28 box 0 0 ink 0 -0.23 gapL 8.33 gapR 8.33
+light 320  details toggle chevron          272 box -119 0 ink -119 0.1 gapL 12.67 gapR 250.67
+light 320 picker clearance [["dueDate","Dec 30, 2026","end",-9],["dueTime","14:30","end",-9]]
+dark 720  row glyph priority           64.84375 box -19.42 0 ink undefined undefined gapL undefined gapR undefined
+dark 720  row glyph priority           64.84375 box -19.42 0 ink -19.58 -0.23 gapL 7.18 gapR 46.33
+dark 720  select arrow phase           180.15625 box 85.08 0 ink undefined undefined gapL undefined gapR undefined
+dark 720  select arrow priority        64.84375 box 27.42 0 ink undefined undefined gapL undefined gapR undefined
+dark 720  picker icon dueDate0            112 box 41 -0.02 ink 41 -0.23 gapL 93.33 gapR 11.33
+dark 720  picker icon dueTime0             72 box 21 -0.02 ink 21 -0.23 gapL 53 gapR 11
+dark 720  label close icon 0            98.75 box 38.38 0 ink undefined undefined gapL undefined gapR undefined
+dark 720  label close icon 1              140 box 59 0 ink undefined undefined gapL undefined gapR undefined
+dark 720  icon button 1                    28 box 0 0 ink 0 -0.23 gapL 8.33 gapR 8.33
+dark 720  details toggle chevron          672 box -315 0 ink -315 0.1 gapL 16.67 gapR 646.67
+dark 720 picker clearance [["dueDate","Dec 30, 2026","end",-9],["dueTime","14:30","end",-9]]
+dark 360  row glyph priority           64.84375 box -19.42 0 ink undefined undefined gapL undefined gapR undefined
+dark 360  row glyph priority           64.84375 box -19.42 0 ink -19.58 -0.23 gapL 7.18 gapR 46.33
+dark 360  select arrow phase           180.15625 box 85.08 0 ink undefined undefined gapL undefined gapR undefined
+dark 360  select arrow priority        64.84375 box 27.42 0 ink undefined undefined gapL undefined gapR undefined
+dark 360  picker icon dueDate0            112 box 41 -0.02 ink 41 -0.23 gapL 93.33 gapR 11.33
+dark 360  picker icon dueTime0             72 box 21 -0.02 ink 21 -0.23 gapL 53 gapR 11
+dark 360  label close icon 0           56.234375 box 17.12 0 ink undefined undefined gapL undefined gapR undefined
+dark 360  label close icon 1           126.75 box 52.38 0 ink undefined undefined gapL undefined gapR undefined
+dark 360  icon button 1                    28 box 0 0 ink 0 -0.23 gapL 8.33 gapR 8.33
+dark 360  details toggle chevron          312 box -139 0 ink -139 0.1 gapL 12.67 gapR 290.67
+dark 360 picker clearance [["dueDate","Dec 30, 2026","end",-9],["dueTime","14:30","end",-9]]
+dark 320  row glyph priority           64.84375 box -19.42 0 ink undefined undefined gapL undefined gapR undefined
+dark 320  row glyph priority           64.84375 box -19.42 0 ink -19.58 -0.23 gapL 7.18 gapR 46.33
+dark 320  select arrow phase           158.546875 box 74.27 0 ink undefined undefined gapL undefined gapR undefined
+dark 320  select arrow priority        64.84375 box 27.42 0 ink undefined undefined gapL undefined gapR undefined
+dark 320  picker icon dueDate0            112 box 41 -0.02 ink 41 -0.23 gapL 93.33 gapR 11.33
+dark 320  picker icon dueTime0             72 box 21 -0.02 ink 21 -0.23 gapL 53 gapR 11
+dark 320  label close icon 0           48.046875 box 13.98 0 ink undefined undefined gapL undefined gapR undefined
+dark 320  label close icon 1            105.5 box 41.75 0 ink undefined undefined gapL undefined gapR undefined
+dark 320  icon button 1                    28 box 0 0 ink 0 -0.23 gapL 8.33 gapR 8.33
+dark 320  details toggle chevron          272 box -119 0 ink -119 0.1 gapL 12.67 gapR 250.67
+dark 320 picker clearance [["dueDate","Dec 30, 2026","end",-9],["dueTime","14:30","end",-9]]
