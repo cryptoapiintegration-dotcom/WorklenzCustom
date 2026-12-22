@@ -50,7 +50,7 @@ describe('TaskDrawerBillable (collapsed summary chip)', () => {
 
   it('opens a small popover holding the existing Switch on click; toggling emits the existing event', async () => {
     renderBillable();
-    const chip = screen.getByRole('button', { name: 'Billable: on' });
+    const chip = screen.getByRole('button', { name: 'Billable' });
     expect(chip).toHaveAttribute('aria-expanded', 'false');
 
     fireEvent.click(chip);
@@ -64,7 +64,7 @@ describe('TaskDrawerBillable (collapsed summary chip)', () => {
 
   it('closes the popover on Escape', async () => {
     renderBillable();
-    const chip = screen.getByRole('button', { name: 'Billable: on' });
+    const chip = screen.getByRole('button', { name: 'Billable' });
     fireEvent.click(chip);
     await waitFor(() => expect(chip).toHaveAttribute('aria-expanded', 'true'));
     fireEvent.keyDown(chip, { key: 'Escape' });
@@ -74,7 +74,7 @@ describe('TaskDrawerBillable (collapsed summary chip)', () => {
   it('is a static chip with no popup for read-only users', () => {
     renderBillable({ disabled: true });
     expect(screen.queryByRole('button', { name: /Billable/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Billable: on' })).toHaveClass('is-static');
+    expect(screen.getByRole('group', { name: 'Billable' })).toHaveClass('is-static');
   });
 
   it('renders no chip on restricted plans (the upsell stays in the expanded view)', () => {

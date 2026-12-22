@@ -86,7 +86,8 @@ const TaskDrawerBillable = ({ task = null, disabled = false }: TaskDrawerBillabl
     // Restricted (free / expired) plans keep the upsell in the expanded view only.
     if (isRestricted) return null;
     const billableLabel = tDetails('taskInfoTab.details.billable', { defaultValue: 'Billable' });
-    const chipAria = `${billableLabel}: ${localBillable ? 'on' : 'off'}`;
+    // The on/off state lives in the popover's Switch (aria-checked); no hard-coded state words here.
+    const chipAria = billableLabel;
     const chipContent = (
       <>
         <DollarOutlined className="wl-chip__icon" aria-hidden="true" />

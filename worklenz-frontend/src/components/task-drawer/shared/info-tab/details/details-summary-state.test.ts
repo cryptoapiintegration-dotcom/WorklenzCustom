@@ -97,6 +97,12 @@ describe('getDetailsSummaryState', () => {
     expect(getDetailsSummaryState(baseTask({ total_hours: 0, total_minutes: 30 })).estimation).toBe(true);
   });
 
+  it('never reports billable on a restricted plan (the chip renders nothing there)', () => {
+    expect(
+      getDetailsSummaryState(baseTask({ billable: true }), { isBillableRestricted: true }).billable
+    ).toBe(false);
+  });
+
   it('shows billable only when it is exactly true', () => {
     expect(getDetailsSummaryState(baseTask({ billable: false })).billable).toBe(false);
     expect(getDetailsSummaryState(baseTask({ billable: true })).billable).toBe(true);

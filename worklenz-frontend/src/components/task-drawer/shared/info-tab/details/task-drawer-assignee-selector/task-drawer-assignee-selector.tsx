@@ -232,7 +232,7 @@ const TaskDrawerAssigneeSelector = ({
       <button
         ref={triggerRef}
         type="button"
-        className={`wl-prop wl-prop-trigger${triggerClassName ? ` ${triggerClassName}` : ''}`}
+        className={`wl-prop wl-prop-trigger${triggerClassName ? ` ${triggerClassName}` : ''}${isOpen ? ' is-keep-visible' : ''}`}
         aria-label={ariaLabel}
         title={triggerTitle}
         aria-haspopup="listbox"

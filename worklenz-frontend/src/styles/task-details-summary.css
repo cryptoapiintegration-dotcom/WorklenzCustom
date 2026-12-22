@@ -177,7 +177,7 @@
    the popup does not pull the anchor out from under it. */
 .wl-task-details--summary
   .wl-details-field[data-details-set='false']:not(
-    :has(.is-keep-visible, .ant-select-open, .ant-picker-focused, .ant-input-number-focused)
+    :has(.is-keep-visible, [aria-expanded='true'], .ant-select-open, .ant-picker-focused, .ant-input-number-focused)
   ),
 .wl-task-details--summary .wl-details-field[data-overflow-hidden='true'] {
   display: none;
@@ -516,6 +516,32 @@
   .wl-details-field[data-details-field='assignees']
   :is(.wl-chip__text, .ant-avatar-group > :not(:first-child)) {
   display: none;
+}
+
+/* Collapsed time-estimation chip: a real button that fills the 24x24 chip so it is reachable by
+   keyboard (Tab, Enter / Space) once the hours / minutes inputs are hidden. It does not exist for
+   assistive tech at level 0 (display: none), where the inputs themselves are focusable. */
+.wl-task-details--summary .wl-estimation-group__expand {
+  display: none;
+}
+
+.wl-details-body:is([data-compact='1'], [data-compact='2'], [data-compact='3'], [data-compact='4'])
+  .wl-details-field[data-details-field='estimation'] .wl-estimation-group {
+  position: relative;
+}
+
+.wl-details-body:is([data-compact='1'], [data-compact='2'], [data-compact='3'], [data-compact='4'])
+  .wl-details-field[data-details-field='estimation'] .wl-estimation-group__expand {
+  position: absolute;
+  inset: 0;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
 }
 
 /* Icon-only chips: a 24x24 square. */

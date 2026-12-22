@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const formProps = vi.hoisted(() => ({ current: null as null | Record<string, any> }));
 const isFreeUserMock = vi.hoisted(() => vi.fn(() => false));
+const restrictBillableMock = vi.hoisted(() => vi.fn(() => false));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -18,7 +19,10 @@ vi.mock('@/hooks/useAppSelector', () => ({
   useAppSelector: (selector: (state: unknown) => unknown) =>
     selector({ projectReducer: { project: { project_type: 'standard' } } }),
 }));
-vi.mock('@/utils/subscription-utils', () => ({ isFreeUser: isFreeUserMock }));
+vi.mock('@/utils/subscription-utils', () => ({
+  isFreeUser: isFreeUserMock,
+  shouldRestrictBillableFeature: restrictBillableMock,
+}));
 vi.mock('@/lib/project/software-project', () => ({
   isSoftwareProjectType: (type?: string) => type === 'software',
 }));
@@ -55,6 +59,7 @@ describe('TaskDetailsSection', () => {
   beforeEach(() => {
     formProps.current = null;
     isFreeUserMock.mockReturnValue(false);
+    restrictBillableMock.mockReturnValue(false);
   });
 
   it('is collapsed by default and exposes aria-expanded / aria-controls on the header toggle', () => {
@@ -185,6 +190,13 @@ describe('TaskDetailsSection', () => {
       />
     );
     expect(formProps.current?.summaryState?.recurring).toBe(false);
+  });
+
+  it('does not count billable as a chip on a restricted plan, so the empty state shows', () => {
+    restrictBillableMock.mockReturnValue(true);
+    render(<TaskDetailsSection taskFormViewModel={viewModel({ billable: true })} canCreateTask />);
+    expect(formProps.current?.summaryState?.billable).toBe(false);
+    expect(screen.getByRole('button', { name: 'Add details' })).toBeInTheDocument();
   });
 
   it('lets an icon-only chip expand Details', () => {

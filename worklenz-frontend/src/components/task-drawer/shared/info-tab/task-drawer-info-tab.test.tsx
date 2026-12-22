@@ -74,6 +74,7 @@ vi.mock('@/socket/socketContext', () => ({
 vi.mock('@/utils/subscription-utils', () => ({
   hasBusinessFeatureAccess: () => true,
   isFreeUser: () => false,
+  shouldRestrictBillableFeature: () => false,
 }));
 
 vi.mock('@/features/tasks/tasks.slice', () => ({ fetchTask: vi.fn(() => ({ type: 'tasks/fetchTask' })) }));

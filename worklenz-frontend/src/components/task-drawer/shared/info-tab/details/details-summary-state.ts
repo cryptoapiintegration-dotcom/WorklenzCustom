@@ -52,6 +52,8 @@ export interface DetailsSummaryOptions {
   isSoftwareProject?: boolean;
   /** Free plan: the recurring chip is never shown (the expanded view keeps the upsell). */
   isFreePlan?: boolean;
+  /** Restricted billable plan: the billable chip renders nothing, so it must not count as a chip. */
+  isBillableRestricted?: boolean;
 }
 
 type PriorityAwareTask = ITaskViewModel & { priority_value?: number | string | null };
@@ -96,7 +98,12 @@ export const getDetailsSummaryState = (
   options: DetailsSummaryOptions = {}
 ): DetailsSummaryState => {
   if (!task) return { ...EMPTY_STATE };
-  const { priorities, isSoftwareProject = false, isFreePlan = false } = options;
+  const {
+    priorities,
+    isSoftwareProject = false,
+    isFreePlan = false,
+    isBillableRestricted = false,
+  } = options;
   const priorityValue = resolvePriorityValue(task as PriorityAwareTask, priorities);
 
   return {
@@ -112,7 +119,7 @@ export const getDetailsSummaryState = (
     dueDate: isValidDate(task.end_date),
     dueTime: !!task.due_time,
     estimation: (task.total_hours ?? 0) > 0 || (task.total_minutes ?? 0) > 0,
-    billable: task.billable === true,
+    billable: !isBillableRestricted && task.billable === true,
     recurring: !isFreePlan && (!!task.schedule_id || task.recurring === true),
   };
 };

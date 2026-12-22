@@ -66,13 +66,11 @@ const TaskDrawerEstimation = ({ t, task, form, disabled = false }: TaskDrawerEst
     );
   };
 
-  // Icon-only chips (compaction level >= 1, read from the bar's `data-compact`) cannot be edited
-  // in place, so a click expands Details and focuses the hours input instead.
+  // Icon-only chips (compaction level >= 1) cannot be edited in place, so the collapsed chip
+  // exposes a real <button> (shown by CSS only at that level) that expands Details and focuses
+  // the hours input. Enter / Space activate it natively.
   const handleSummaryClick = () => {
-    const level = Number(
-      estimationGroupRef.current?.closest('[data-compact]')?.getAttribute('data-compact') ?? 0
-    );
-    if (level >= 1) requestExpand?.('estimation');
+    requestExpand?.('estimation');
   };
 
   const estimationLabel = t('taskInfoTab.details.time-estimation', {
@@ -100,9 +98,17 @@ const TaskDrawerEstimation = ({ t, task, form, disabled = false }: TaskDrawerEst
         role="group"
         aria-label={isSummary ? `${estimationLabel}: ${summaryText}` : estimationLabel}
         title={isSummary ? summaryText : undefined}
-        onClick={isSummary ? handleSummaryClick : undefined}
       >
         <FieldTimeOutlined className="wl-estimation-group__icon" aria-hidden="true" />
+        {isSummary && (
+          <button
+            type="button"
+            className="wl-estimation-group__expand"
+            aria-label={`${estimationLabel}: ${summaryText}`}
+            title={summaryText}
+            onClick={handleSummaryClick}
+          />
+        )}
         <Form.Item
           name={'hours'}
           className={`wl-estimation-unit${totalHours > 0 ? '' : ' is-zero'}`}

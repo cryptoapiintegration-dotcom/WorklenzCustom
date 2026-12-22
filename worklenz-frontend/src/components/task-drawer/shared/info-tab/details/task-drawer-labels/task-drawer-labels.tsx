@@ -266,7 +266,7 @@ const TaskDrawerLabels = ({ task, t, isGuest = false }: TaskDrawerLabelsProps) =
             <button
               ref={triggerRef}
               type="button"
-              className="wl-prop wl-chip"
+              className={`wl-prop wl-chip${isDropdownOpen ? ' is-keep-visible' : ''}`}
               title={allNames}
               aria-label={chipAriaLabel}
               aria-haspopup="listbox"

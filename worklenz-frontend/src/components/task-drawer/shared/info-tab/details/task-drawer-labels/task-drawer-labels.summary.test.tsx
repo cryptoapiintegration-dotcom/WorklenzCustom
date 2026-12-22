@@ -90,6 +90,24 @@ describe('TaskDrawerLabels (collapsed summary chip)', () => {
     await waitFor(() => expect(chip).toHaveFocus());
   });
 
+  it('keeps the chip marked keep-visible while the dropdown is open, so the bar cannot hide it', async () => {
+    const view = renderLabels('summary');
+    const chip = screen.getByRole('button', { name: 'Labels: Bug, UI, Q4' });
+    expect(chip).not.toHaveClass('is-keep-visible');
+    fireEvent.click(chip);
+    await waitFor(() => expect(chip).toHaveClass('is-keep-visible'));
+    // Removing the last value with the dropdown open keeps the same, still-open trigger mounted.
+    view.rerender(
+      <TaskDetailsModeContext.Provider value={{ mode: 'summary', summary: null }}>
+        <TaskDrawerLabels task={{ ...task, labels: [] }} t={t} isGuest={false} />
+      </TaskDetailsModeContext.Provider>
+    );
+    const sameChip = screen.getByRole('button', { name: /Labels/ });
+    expect(sameChip).toBe(chip);
+    expect(sameChip).toHaveAttribute('aria-expanded', 'true');
+    expect(sameChip).toHaveClass('is-keep-visible');
+  });
+
   it('renders a static, non-interactive chip for guests', () => {
     renderLabels('summary', true);
     expect(screen.queryByRole('button', { name: /Labels:/ })).not.toBeInTheDocument();
