@@ -17,11 +17,11 @@ To get started with the project, follow these steps:
 
 1. **Clone the repository**:
    ```bash
-   git clone https://github.com/Worklenz/worklenz.git
+   git clone https://github.com/cryptoapiintegration-dotcom/WorklenzCustom.git
    ```
 2. **Navigate to the project directory**:
    ```bash
-   cd worklenz/worklenz-frontend
+   cd WorklenzCustom/worklenz-frontend
    ```
 3. **Install dependencies**:
    ```bash
@@ -31,7 +31,7 @@ To get started with the project, follow these steps:
    ```bash
    npm run dev
    ```
-5. Open [http://localhost:5000](http://localhost:5000) in your browser to view the application.
+5. Open [http://localhost:5173](http://localhost:5173) in your browser to view the application. The dev server proxies API calls to the backend on `http://localhost:3000`; start the backend first (see the [root README](../README.md#manual-installation)). Port `5000` is only used by the Docker image.
 
 ## Available Scripts
 
@@ -40,14 +40,14 @@ In the project directory, you can run:
 ### `npm run dev`
 
 Runs the app in the development mode.\
-Open [http://localhost:5000](http://localhost:5000) to view it in the browser.
+Open [http://localhost:5173](http://localhost:5173) to view it in the browser.
 
 The page will reload if you make edits.\
 You will also see any lint errors in the console.
 
 ### `npm run build`
 
-Builds the app for production to the `dist` folder.\
+Builds the app for production to the `build` folder (or `VITE_BUILD_OUTDIR` if set). A `prebuild` hook validates the locale files first, and the build allows up to 4 GiB of Node heap.\
 It correctly bundles React in production mode and optimizes the build for the best performance.
 
 The build is minified and the filenames include the hashes.\

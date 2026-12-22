@@ -7,7 +7,7 @@
 <h3 align="center">All-in-one open-source project management for efficient teams</h3>
 
 <p align="center">
-    <a href="https://github.com/Worklenz/worklenz/blob/main/LICENSE">
+    <a href="LICENSE">
         <img src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg" alt="License">
     </a>
     <a href="https://github.com/Worklenz/worklenz/releases">
@@ -42,7 +42,9 @@ Meet [Worklenz](https://worklenz.com), a powerful, open-source project managemen
 
 ## What's Different in WorklenzCustom
 
-This fork extends upstream Worklenz (v3.4.5, commit `c5a6371a`) with the following additions:
+This fork extends upstream Worklenz (release 3.4.5, commit `c5a6371a`) with the following additions.
+
+> **Version note:** `c5a6371a` is the upstream commit "Chore/deps security 3.4.5". Upstream did not bump the manifests in that commit, so the `version` field in all three `package.json` files and the published image tags pinned in `docker-compose.yml` still read `3.4.4`. The `3.4.4` values are not an error in this fork; they simply trail the upstream release name.
 
 - **9-level subtask nesting (L1–L9)** in the task list and task drawer (lazy loading, breadcrumbs, localization, and light/dark themes) with performance benchmarks and Hallmark UI checks — see [scripts/perf/README.md](scripts/perf/README.md).
 - **Asana hierarchy import up to 9 levels** and protection against silent depth loss when saving or applying task templates.
@@ -51,7 +53,7 @@ This fork extends upstream Worklenz (v3.4.5, commit `c5a6371a`) with the followi
 - **Outgoing webhooks & Emplair connector auth** — signed (`X-Worklenz-Signature-256` HMAC-SHA256) workspace/project webhook subscriptions with outbox worker, SSRF protection, delivery history, long-lived Service API tokens, and Hallmark-compliant management UI in `Settings -> Integrations -> Webhooks` — see [WEBHOOKS.md](WEBHOOKS.md).
 - **Task checklists with 1-level sub-items & progress badges** — multiple named checklists per task in the Task Drawer (`@dnd-kit` drag-and-drop reordering, inline editing, quick-add on Enter, member assignment, light/dark themes, and 9-locale i18n) with aggregated `resolved/total` progress badges in the Task List and Kanban Board.
 - **GFM Markdown in task descriptions & comments** — both `DescriptionEditor` and `RichCommentEditor` run on TipTap 3 with live Markdown shortcuts (`#`–`######`, `**bold**`, `*italic*`, `~~strike~~`, `` `code` ``, fenced code blocks, `> ` quotes, `- [ ]` / `- [x]` checklists, `---` dividers, `[text](url)` links), GFM tables, smart Markdown paste, a `Visual / Markdown` (+ `Preview`) mode switch, `@mentions`, legacy Quill HTML compatibility, light/dark Ant Design token theming, and synchronized backend/frontend XSS sanitization.
-- **Fork CI pipeline in GitHub Actions** (`.github/workflows/fork-ci.yaml`) running tests and linters for `backend`, `frontend`, and `client-portal`.
+- **Fork CI pipeline in GitHub Actions** (`.github/workflows/fork-ci.yaml`) running tests and linters for `backend`, `frontend`, and `client-portal`. Other workflows in `.github/workflows/`: `ci.yaml`, `build-images.yaml`, `codeql.yaml`, `local-dev-verify.yaml` (runs the command blocks in `LOCAL_DEVELOPMENT.md` for pull requests that touch Compose, Dockerfile, nginx, SQL, or that guide), and the `*-hallmark.yaml` UI checks.
 
 
 ## 🚀 Getting Started
@@ -136,17 +138,42 @@ _**Client Portal**_
 
 | Layer | Technology |
 |-------|-----------|
-| **Frontend** | React + Ant Design |
-| **Backend** | TypeScript + Express.js |
+| **Frontend** (`worklenz-frontend`) | React 19, TypeScript, Vite, Ant Design, Redux Toolkit, Tailwind CSS, i18next, socket.io-client, TipTap 3 |
+| **Client Portal** (`worklenz-client-portal`) | Separate Vite + React 19 + Ant Design app (React Router 7, Redux Toolkit / RTK Query) |
+| **Backend** (`worklenz-backend`) | TypeScript + Express.js, Socket.IO |
 | **Database** | PostgreSQL |
 | **Storage** | SeaweedFS (S3-compatible), AWS S3, or Azure Blob |
 | **Proxy** | Nginx |
 
 ### Requirements
 
-- Node.js version v22.12.0 or newer
-- PostgreSQL version v15 or newer
+- Node.js v22.12.0 or newer (matches the `engines` field of the backend, the Dockerfiles, and CI)
+- PostgreSQL v15 or newer, including the `psql` client tools for the manual database setup
 - Docker and Docker Compose (for containerized setup)
+- Docker needs at least 6 GiB of RAM (8 GiB recommended) for a from-source build; see [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md#prerequisites). The frontend and client portal builds each allow Node up to 4 GiB of heap (`--max-old-space-size=4096`), so a manual production build needs a comparable amount of free memory.
+
+### Repository Layout
+
+| Path | Purpose |
+|------|---------|
+| `worklenz-backend/` | Express + Socket.IO API, SQL schema (`database/sql/`), versioned migrations (`database/pg-migrations/`) |
+| `worklenz-frontend/` | Main web application (Vite) |
+| `worklenz-client-portal/` | Separate client-facing web application (Vite) |
+| `addons/` | Installation target for optional addons; see [addons/README.md](addons/README.md) |
+| `nginx/` | Reverse proxy configuration and the `ssl/` directory for certificates used by Docker Compose |
+| `docker/`, `docker-compose.yml`, `docker-compose.local.yml` | Docker Compose stack (published images) and the from-source override |
+| `scripts/` | Repository-level helpers (i18n checks, performance and Hallmark tooling, export tooling) |
+| `security/` | Security-related material for the repository |
+| `docs/` | Git submodule that points to `github.com/Worklenz/worklenz-internal-docs`. It is empty after a normal `git clone`; this is expected, and nothing in the build depends on it. |
+
+### Ports by Mode
+
+| Service | Manual development | Docker Compose |
+|---------|--------------------|----------------|
+| Backend API | `3000` | `3000` |
+| Main frontend | `5173` (Vite dev server) | `5000` (`serve`), or `https://localhost` through nginx (`80`/`443`) |
+| Client Portal | `5174` (Vite dev server) | `5174` (`serve`) |
+| SeaweedFS S3 API | not provided | `8333` |
 
 
 ## 📝 Documentation
@@ -164,8 +191,9 @@ Explore Worklenz's [product documentation](https://docs.worklenz.com/en/start/in
 The fastest way to get Worklenz running locally with all dependencies included. The supplied Compose file runs PostgreSQL, SeaweedFS, the application services, nginx, and a database backup container.
 
 **📋 Prerequisites:**
-- Docker Engine and Docker Compose plugin installed on your system
+- Docker Engine and Docker Compose plugin installed on your system (at least 6 GiB RAM allocated to Docker for a from-source build)
 - Git and OpenSSL
+- Free host ports `80`, `443`, `3000`, `5000`, `5174`, and `8333`
 
 **🪜 Steps:**
 
@@ -173,25 +201,39 @@ The fastest way to get Worklenz running locally with all dependencies included. 
 # 📥 Clone the repository
 git clone https://github.com/cryptoapiintegration-dotcom/WorklenzCustom.git
 cd WorklenzCustom
-
-# Follow LOCAL_DEVELOPMENT.md to generate .env, create a self-signed certificate,
-# and build/start the stack from source:
-#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
 ```
 
-For self-hosting with published images, see [DOCKER_SETUP.md](DOCKER_SETUP.md).
+1. **Generate `.env`** from `.env.example` with fresh random secrets, using the command block in [LOCAL_DEVELOPMENT.md, section 2](LOCAL_DEVELOPMENT.md#2-configure-environment-variables). Compose refuses to start without `S3_SECRET_ACCESS_KEY`, and that block sets it.
+2. **Create the TLS certificate.** nginx mounts `./nginx/ssl` and does not start without `nginx/ssl/cert.pem` and `nginx/ssl/key.pem`. For localhost, generate a self-signed pair with the command in [LOCAL_DEVELOPMENT.md, section 3](LOCAL_DEVELOPMENT.md#3-generate-a-self-signed-tls-certificate).
+3. **Build and start the stack from source:**
+
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+   ```
+
+   The first build takes several minutes. To run the published images instead, follow [DOCKER_SETUP.md](DOCKER_SETUP.md).
+
+[LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) is the canonical, CI-verified copy of these commands.
 
 **🌐 Access the application:**
-- **Application**: https://localhost (HTTP redirects to HTTPS; register your first account at `https://localhost/auth/signup`)
-- **Client Portal**: http://localhost:5174
-- **SeaweedFS S3 API**: http://localhost:8333
 
-**🛠️ Common Docker Compose commands:**
-```bash
-docker compose -f docker-compose.yml -f docker-compose.local.yml ps
-docker compose -f docker-compose.yml -f docker-compose.local.yml logs -f
-docker compose -f docker-compose.yml -f docker-compose.local.yml down
-```
+| Service | URL |
+|---------|-----|
+| Application (through nginx; HTTP redirects to HTTPS, accept the self-signed certificate warning) | https://localhost |
+| Frontend container (direct) | http://localhost:5000 |
+| Backend API (direct) | http://localhost:3000 |
+| Client Portal | http://localhost:5174 |
+| SeaweedFS S3 API | http://localhost:8333 |
+
+There is no pre-seeded account. Register your first account at `https://localhost/auth/signup`.
+
+> **Client Portal note:** `docker-compose.local.yml` builds the portal with `VITE_API_BASE_URL=${VITE_API_URL:-https://localhost}/api/client-portal`, so the portal served from `http://localhost:5174` calls the API over HTTPS on `https://localhost`. This has been read from the configuration but not exercised end to end; if portal requests fail in the browser, check that you have accepted the self-signed certificate for `https://localhost` and review `CLIENT_PORTAL_ALLOWED_ORIGINS`.
+
+**Troubleshooting:**
+- nginx exits immediately: `nginx/ssl/cert.pem` or `nginx/ssl/key.pem` is missing (step 2).
+- `docker compose` reports `Set S3_SECRET_ACCESS_KEY in .env`: `.env` was not generated or lacks that value (step 1).
+- A port is already in use: free the ports listed under Prerequisites, or stop the other service.
+- The `migrate` service refuses to run against an existing database: `worklenz-backend/scripts/compose-migrate.js` only runs on a fresh install or on a database that already has `pgmigrations` history. For databases created by older releases see `npm run migrate:bootstrap` in [Backend commands](#backend-commands).
 
 **For detailed documentation**, see [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) (local source builds) and [DOCKER_SETUP.md](DOCKER_SETUP.md) (self-hosting with published images).
 
@@ -200,13 +242,12 @@ docker compose -f docker-compose.yml -f docker-compose.local.yml down
 <a id="manual-installation"></a>
 ### 🛠️ Manual Installation (For Development)
 
-Use this path to run the services individually, either for development or on a
-server that does not use Docker.
+Use this path to run the three packages (backend, frontend, client portal) individually on your host, either for development or on a server that does not use Docker.
 
 **📋 Prerequisites:**
-- Node.js (version 22.12.0 or higher)
-- PostgreSQL (version 15 or higher)
-- An S3-compatible storage service (SeaweedFS is bundled) or Azure Blob Storage
+- Node.js 22.12.0 or newer and npm (see [Requirements](#requirements))
+- PostgreSQL 15 or newer with the `psql` client on your `PATH`
+- Object storage for attachments: an S3-compatible service (for example SeaweedFS, which this repository only bundles in `docker-compose.yml`), AWS S3, or Azure Blob Storage. Docker creates the `worklenz-bucket` bucket for you; for a manual setup, create the bucket yourself and point the `STORAGE_PROVIDER` and `S3_*` (or `AZURE_STORAGE_*`) variables in `worklenz-backend/.env` at it.
 
 **🪜 Steps:**
 
@@ -225,6 +266,27 @@ git switch main
 cp worklenz-backend/.env.template worklenz-backend/.env
 # Update the environment variables with your configuration
 ```
+
+   The backend `.env` is required. The frontend and client portal files are optional in development because they fall back to the backend on `localhost:3000`:
+
+   | Mode | File | Used by |
+   |------|------|---------|
+   | Docker Compose | `.env` in the repository root (generated from `.env.example`) | all Compose services |
+   | Manual development | `worklenz-backend/.env` (from `.env.template`) | backend (required) |
+   | Manual development | `worklenz-frontend/.env` (from `.env.example`), optional | Vite dev server and build |
+   | Manual development | `worklenz-client-portal/.env` (from `.env.example`), optional | Vite dev server and build |
+
+   The frontend `VITE_*` variables are read **at build time**. The Docker image additionally writes `VITE_API_URL`, `VITE_SOCKET_URL`, and `VITE_APP_VERSION` into `env-config.js` when the container starts. The client portal reads `VITE_API_BASE_URL` at build time (default `http://localhost:3000/api/client-portal`).
+
+   **Align the backend URLs with the Vite dev server.** `worklenz-backend/.env.template` assumes port `5000`, which is the frontend port inside Docker. In manual development the frontend runs on `5173` and the client portal on `5174`, so set these variables to `http://localhost:5173` (or the matching host and path) before starting the backend:
+
+   - `SOCKET_IO_CORS` (browser origin allowed to open the Socket.IO connection)
+   - `FRONTEND_URL`
+   - `HOSTNAME` (`localhost:5173`)
+   - `LOGIN_SUCCESS_REDIRECT` and `LOGIN_FAILURE_REDIRECT` (when using Google login)
+   - `GOOGLE_CALLBACK_URL` and `APPLE_CALLBACK_URL` (when using Google or Apple login)
+
+   `GOOGLE_ONE_TAP_ALLOWED_ORIGINS` already uses `5173`. Without these changes the frontend loads but socket connections and post-login redirects point at port `5000`, where nothing is listening. Also set `JWT_SECRET`, `SESSION_SECRET`, and `COOKIE_SECRET`; the server refuses to start without `JWT_SECRET`.
 
 #### Self-hosted features and email
 
@@ -258,14 +320,19 @@ npm install
 # 🖥️ Frontend dependencies
 cd ../worklenz-frontend
 npm install
+
+# 👥 Client portal dependencies
+cd ../worklenz-client-portal
+npm install
 ```
 
 4. 🗄️ Set up the database:
 ```bash
 # Create a PostgreSQL database named worklenz_db
-cd worklenz-backend
+cd ../worklenz-backend
 
-# Execute the SQL setup files in the correct order
+# Execute the SQL setup files in this exact order.
+# The order is intentional and is not numeric; it matches database/00_init.sh and CI.
 psql -U your_username -d worklenz_db -f database/sql/0_extensions.sql
 psql -U your_username -d worklenz_db -f database/sql/1_tables.sql
 psql -U your_username -d worklenz_db -f database/sql/indexes.sql
@@ -279,18 +346,55 @@ psql -U your_username -d worklenz_db -f database/sql/5_database_user.sql
 npm run migrate:up
 ```
 
-5. ▶️ Start the development servers:
+   `npm run migrate:up` (migrations in `worklenz-backend/database/pg-migrations/`, run by `node-pg-migrate`) is the authoritative migration mechanism. The loose SQL files in `database/sql/migrations/` are not part of this flow. In Docker, the `db` container runs `database/00_init.sh` once on an empty volume and the `migrate` service then runs the same `pg-migrations`.
+
+5. ▶️ Start the development servers (one terminal each):
 ```bash
-# Backend (builds, watches, and auto-restarts)
+# Backend (builds, watches, and auto-restarts) - http://localhost:3000
 cd worklenz-backend
 npm run dev
 
-# Frontend (in another terminal)
+# Frontend - http://localhost:5173
 cd worklenz-frontend
+npm run dev
+
+# Client portal - http://localhost:5174
+cd worklenz-client-portal
 npm run dev
 ```
 
-6. 🌐 Access the application at http://localhost:5173 (Vite dev server)
+6. 🌐 Access the applications:
+   - Main application: http://localhost:5173 (Vite dev server, proxies `/api`, `/socket.io`, and `/storage` to the backend on `3000`)
+   - Client Portal: http://localhost:5174
+   - Backend API: http://localhost:3000
+
+7. 👤 Create your first account. No account is seeded, so open http://localhost:5173/auth/signup and register. A test client-portal user can be created with `worklenz-backend/database/create-test-client-user.sql`; to invite real clients, configure SMTP and `CLIENT_PORTAL_HOSTNAME` as described above, and add any extra browser origins to `CLIENT_PORTAL_ALLOWED_ORIGINS`.
+
+#### Backend commands
+
+Run these from `worklenz-backend`:
+
+| Command | Purpose |
+|---------|---------|
+| `npm run dev` | Compile, watch, and auto-restart the API |
+| `npm run build` / `npm start` | Production build into `build/` and start from `build/bin/www.js` |
+| `npm run migrate:up` / `migrate:down` | Apply all pending migrations / roll back one |
+| `npm run migrate:create` | Create a new migration |
+| `npm run migrate:bootstrap` | One-time step for databases created before `node-pg-migrate` was adopted: re-seeds the `pgmigrations` table from the files in `database/pg-migrations/`. Back up first and read the header of `scripts/migrate-bootstrap.js`. |
+| `npm run migrate:addons`, `npm run build:addons` | Migrate and build addons installed in `addons/` |
+| `npm test` | Backend tests (Jest) |
+
+See `worklenz-backend/package.json` for the complete list.
+
+#### Testing and linting
+
+These are the commands that `.github/workflows/fork-ci.yaml` runs:
+
+| Package | Commands |
+|---------|----------|
+| `worklenz-backend` | `npm test` (Jest; needs the PostgreSQL schema from step 4) |
+| `worklenz-frontend` | `npm run test:run`, `npm run lint` (oxlint), `npm run type-check`, `npm run format:check`, `npm run locales:validate` |
+| `worklenz-client-portal` | `npm run lint` (`--max-warnings 0`), `npm run test:run` |
 
 #### Production server (without Docker)
 
@@ -300,24 +404,36 @@ an SSH session.
 
 ```bash
 cd worklenz-backend
-npm run build
+npm run build        # requires worklenz-backend/.env to exist: the build copies it into build/
 npm run migrate:up
 
 cd ../worklenz-frontend
 npm run build
+
+cd ../worklenz-client-portal
+npm run build
 ```
 
-The frontend production files are written to `worklenz-frontend/build`. Configure
-your web server to serve that directory and proxy `/api` and `/socket.io` to the
-backend. Configure the process manager to run `npm start` from the
-`worklenz-backend` directory.
+Notes on the builds:
+
+- The backend build copies `.env` into `build/` (`copy:config`), so create and fill `worklenz-backend/.env` first.
+- The frontend `prebuild` hook validates the locale files (`locales:validate`, `locales:usage`, `locales:compare --strict`, `locales:untranslated --strict`, `locales:interpolation --strict`, `locales:test`). A build fails if a locale check fails.
+- Set `VITE_*` values (for example `VITE_API_URL`) before running the frontend and portal builds; they are baked into the output.
+- The frontend and portal builds allow up to 4 GiB of Node heap (`--max-old-space-size=4096`).
+
+The frontend production files are written to `worklenz-frontend/build`, and the
+client portal files to `worklenz-client-portal/dist`. Configure your web server
+to serve both directories (for example the portal on its own hostname, matching
+`CLIENT_PORTAL_HOSTNAME`) and proxy `/api` and `/socket.io` to the backend.
+Configure the process manager to run `npm start` from the `worklenz-backend`
+directory.
 
 To update a manual deployment, back up the database, then pull the latest
-`main` branch, rebuild both applications, apply migrations, and restart the
+`main` branch, rebuild all three applications, apply migrations, and restart the
 backend process:
 
 ```bash
-cd /path/to/your/projects/worklenz
+cd /path/to/your/projects/WorklenzCustom
 git pull --ff-only origin main
 
 cd worklenz-backend
@@ -326,6 +442,10 @@ npm run build
 npm run migrate:up
 
 cd ../worklenz-frontend
+npm ci
+npm run build
+
+cd ../worklenz-client-portal
 npm ci
 npm run build
 ```
@@ -349,7 +469,10 @@ SeaweedFS data separately.
 
 ### Environment Variables
 
-Worklenz uses a comprehensive environment configuration system. Copy `.env.example` to `.env` and configure according to your needs.
+Which file you edit depends on how you run Worklenz (see the table under [Manual Installation](#manual-installation)):
+
+- **Docker Compose:** the root `.env`, generated from the root `.env.example`. Follow [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) (from source) or [DOCKER_SETUP.md](DOCKER_SETUP.md) (published images).
+- **Manual development:** `worklenz-backend/.env` from `worklenz-backend/.env.template`, plus the optional `worklenz-frontend/.env` and `worklenz-client-portal/.env` from their `.env.example` files.
 
 **📂 Key Configuration Areas:**
 
@@ -358,7 +481,7 @@ Worklenz uses a comprehensive environment configuration system. Copy `.env.examp
   Planner, Finance, and Client Portal for all organizations
 - **Domain & URLs**: Configure for localhost or production domain
 - **Database**: PostgreSQL credentials and connection settings
-- **Security Secrets**: Session, cookie, and JWT secrets (auto-generated by setup scripts)
+- **Security Secrets**: Session, cookie, and JWT secrets (generated by `quick-setup.sh` or `./manage.sh auto-configure`, or with the `openssl` commands in [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md))
 - **Storage**: SeaweedFS (default), AWS S3, or Azure Blob Storage
 - **SSL/TLS**: Externally provisioned certificate for production, self-signed for localhost
 - **Backups**: The Compose database backup retains SQL files for 30 days; back up attachments separately
@@ -376,7 +499,7 @@ Worklenz uses a comprehensive environment configuration system. Copy `.env.examp
 **⚡ Quick Configuration:**
 
 ```bash
-# Auto-generate all secrets and configure based on domain
+# Auto-generate all secrets and configure based on DOMAIN in .env (Docker Compose setups)
 ./manage.sh auto-configure
 
 # Or manually generate secrets
@@ -390,7 +513,20 @@ openssl rand -hex 32  # Use for SESSION_SECRET, COOKIE_SECRET, JWT_SECRET
 - `STORAGE_PROVIDER`: s3 (SeaweedFS/AWS) or azure
 - `S3_PUBLIC_URL`: externally reachable bucket URL used in attachment links
 
-For a complete list of variables with detailed documentation, see `.env.example`.
+For a complete list of variables with detailed documentation, see the root `.env.example` (Docker) or `worklenz-backend/.env.template` (manual).
+
+### Helper Scripts
+
+| Script | Purpose |
+|--------|---------|
+| `quick-setup.sh` | Checks for `.env`, generates secrets, configures URLs from `DOMAIN`, prepares the certificate, and starts the stack (see [DOCKER_SETUP.md](DOCKER_SETUP.md)) |
+| `manage.sh` | Interactive management menu; also accepts commands such as `auto-configure` (run `./manage.sh help` for the list) |
+| `deploy.sh` | Non-Docker deployment helper: `git pull`, `npm ci`, and build for `--frontend`, `--client-portal`, `--backend`, or `--all` (default); `--skip-git` skips the pull (run `./deploy.sh --help`) |
+| `start.sh`, `stop.sh` (and `.bat` variants) | Start and stop the Docker Compose stack |
+| `update-docker-env.sh [hostname] [use_ssl]` | Updates the root environment file used by Docker Compose |
+| `backup.sh` | Writes a database dump into `./pg_backups` |
+
+`./manage.sh help` and the header comment of each script describe their options. The from-source flow in [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) uses none of them and is the one verified by CI.
 
 ## 🪣 SeaweedFS Integration
 
@@ -459,18 +595,18 @@ Worklenz-operated deployments use Google Analytics, Mixpanel, and Microsoft Clar
 ## 🤝 Contributing
 We love contributions from the community! Here's how you can help:
 
-- 🐛 [Report bugs](https://github.com/Worklenz/worklenz/issues/new)
-- ✨ [Request features](https://github.com/Worklenz/worklenz/issues/new)
+- 🐛 [Report bugs](https://github.com/cryptoapiintegration-dotcom/WorklenzCustom/issues/new)
+- ✨ [Request features](https://github.com/cryptoapiintegration-dotcom/WorklenzCustom/issues/new)
 - 📖 Improve the documentation
 - 💬 Share Worklenz with your team or write about it
 
-Please read [CONTRIBUTING.md](https://github.com/Worklenz/worklenz/blob/main/CONTRIBUTING.md) before submitting a pull request.
+Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting a pull request. Pull requests target the `main` branch.
 <br>
 
 ## Contributors
 Thanks to everyone who has contributed to Worklenz! 💙
 
-[![Contributors](https://contrib.rocks/image?repo=Worklenz/worklenz)](https://github.com/Worklenz/worklenz/graphs/contributors)
+[![Contributors](https://contrib.rocks/image?repo=cryptoapiintegration-dotcom/WorklenzCustom)](https://github.com/cryptoapiintegration-dotcom/WorklenzCustom/graphs/contributors)
 <br>
 
 ## 💙 Community
@@ -480,12 +616,12 @@ Join the Worklenz community:
 - 🐙 [GitHub Discussions](https://github.com/Worklenz/worklenz/discussions) - longer form conversations
 - 🐦 Follow updates on our [website](https://worklenz.com)
 
-We follow a [Code of Conduct](https://github.com/Worklenz/worklenz/blob/main/CODE_OF_CONDUCT.md) across all community spaces.
+We follow a [Code of Conduct](CODE_OF_CONDUCT.md) across all community spaces.
 <br>
 
 ## 📄 License
 
-Worklenz is open source, released under the [GNU Affero General Public License v3.0](https://github.com/Worklenz/worklenz/blob/main/LICENSE).
+Worklenz is open source, released under the [GNU Affero General Public License v3.0](LICENSE).
 
 By contributing to Worklenz, you agree your contributions will be licensed under AGPL v3.0.
 <br>
