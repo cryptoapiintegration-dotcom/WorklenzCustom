@@ -155,7 +155,17 @@ const TaskDrawerAssigneeSelector = ({
   };
 
   const membersDropdownContent = (
-    <Card className="custom-card" styles={{ body: { padding: 8 } }}>
+    <Card
+      className="custom-card"
+      styles={{ body: { padding: 8 } }}
+      onKeyDown={e => {
+        // Esc closes the picker (and not the drawer behind it); focus returns to the chip.
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          setIsOpen(false);
+        }
+      }}
+    >
       <Flex vertical>
         <Input
           ref={membersInputRef}

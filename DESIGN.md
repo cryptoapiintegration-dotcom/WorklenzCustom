@@ -165,3 +165,10 @@ scrolling. In the expanded view keys are left-aligned in one column and every va
 - [ ] Responsive behavior verified
 - [ ] Loading, empty, and error states covered
 - [ ] No obvious layout shift or performance regressions
+
+**Browser layout check (TAS-25).** `worklenz-frontend/e2e/details-layout.mjs` drives the real Details
+components in headless Chromium (harness: `e2e/details-harness.html`). Run `npx vite --port 5199 --host 127.0.0.1`
+and `npm run test:e2e-layout` (set `CHROMIUM_PATH` if Chromium is not at `/usr/bin/chromium`). It sweeps 1280px down to
+240px (`data-compact`, no overlap, one line, `+N`), measures the expanded right axis at 1280/720/360/320px (limit 0.5px),
+checks estimation digits, Tab reach and the 2px token focus ring of compacted chips, Esc on the assignees popup and focus
+fallback when the last label is removed.

@@ -2,7 +2,7 @@
 // Served by Vite at /e2e/details-harness.html and driven by e2e/details-layout.mjs. Not part of the
 // production bundle (only index.html is a build entry).
 import '@ant-design/v5-patch-for-react-19';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import '../src/index.css';
 import '../src/styles/design-tokens.css';
@@ -65,6 +65,10 @@ const scenarios: Record<string, Record<string, unknown>> = {
     recurring: true,
     schedule_id: 'sched-1',
   },
+  oneLabel: {
+    priority_id: 'p-high',
+    labels: [{ id: 'l1', name: 'Frontend', color_code: '#1677ff' }],
+  },
   few: { priority_id: 'p-high', assignee_names: members.slice(0, 1), total_hours: 1, total_minutes: 5 },
 };
 
@@ -81,21 +85,29 @@ const viewModel = {
 const priorities = viewModel.priorities ?? [];
 store.dispatch({ type: fetchPriorities.fulfilled.type, payload: priorities });
 
-const App = () => (
-  <ConfigProvider theme={getThemeConfig('light')}>
-    <Provider store={store}>
-      <MemoryRouter>
-      <SocketProvider>
-        <div
-          id="harness-drawer"
-          style={{ width: width || '100%', boxSizing: 'border-box', padding: '0 0 24px' }}
-        >
-          <TaskDetailsSection taskFormViewModel={viewModel} canCreateTask />
-        </div>
-      </SocketProvider>
-      </MemoryRouter>
-    </Provider>
-  </ConfigProvider>
-);
+const App = () => {
+  const [model, setModel] = useState(viewModel);
+  // Lets the browser test change the task like a socket update would (e.g. remove the last label).
+  useEffect(() => {
+    (window as unknown as { __patchTask: (patch: Record<string, unknown>) => void }).__patchTask =
+      patch => setModel(previous => ({ ...previous, task: { ...previous.task, ...patch } }) as never);
+  }, []);
+  return (
+    <ConfigProvider theme={getThemeConfig('light')}>
+      <Provider store={store}>
+        <MemoryRouter>
+          <SocketProvider>
+            <div
+              id="harness-drawer"
+              style={{ width: width || '100%', boxSizing: 'border-box', padding: '0 0 24px' }}
+            >
+              <TaskDetailsSection taskFormViewModel={model} canCreateTask />
+            </div>
+          </SocketProvider>
+        </MemoryRouter>
+      </Provider>
+    </ConfigProvider>
+  );
+};
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(<App />);

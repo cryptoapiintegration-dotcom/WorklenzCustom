@@ -63,4 +63,18 @@ describe('TaskDrawerAssigneeSelector trigger', () => {
     expect(sameTrigger).toHaveAttribute('aria-expanded', 'true');
     expect(sameTrigger).toHaveClass('is-keep-visible');
   });
+
+  it('closes on Esc and returns focus to the chip', async () => {
+    render(renderSelector([{ name: 'A' }]));
+    const trigger = screen.getByRole('button', { name: 'Assignees' });
+    fireEvent.click(trigger);
+    await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'true'));
+
+    const search = await screen.findByPlaceholderText('searchInputPlaceholder');
+    search.focus();
+    fireEvent.keyDown(search, { key: 'Escape' });
+
+    await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
 });

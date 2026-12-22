@@ -103,7 +103,8 @@
 .wl-details-more {
   position: absolute;
   inset-inline-end: 16px;
-  top: 0;
+  /* Same row as the chips: the bar's 3px focus-ring padding is cancelled by its negative margin. */
+  top: 3px;
   justify-content: center;
   min-width: var(--wl-chip-height);
   padding: 0 6px;
@@ -376,6 +377,7 @@
   display: none;
 }
 
+
 .wl-task-details--summary .ant-select.wl-prop-select .ant-select-prefix {
   margin-inline-end: var(--wl-chip-icon-gap);
 }
@@ -493,19 +495,41 @@
   .wl-details-field:is([data-details-field='recurring'], [data-details-field='billable'])
   .wl-chip__text,
 .wl-details-body:is([data-compact='1'], [data-compact='2'], [data-compact='3'], [data-compact='4'])
-  .wl-details-field:is([data-details-field='estimation'], [data-details-field='dueTime'])
-  :is(.wl-estimation-unit, .ant-picker-input) {
+  .wl-details-field[data-details-field='estimation']
+  .wl-estimation-unit {
   display: none;
+}
+
+/* Icon-only pickers (due time from level 1, due date from level 3) keep their real (read-only)
+   input: it stretches over the 24x24 chip, transparent, so it stays in the Tab order and the
+   chip's focus ring (`:has(:focus-visible)`) and click-to-open keep working. */
+.wl-details-body:is([data-compact='1'], [data-compact='2'], [data-compact='3'], [data-compact='4'])
+  .wl-details-field[data-details-field='dueTime']
+  .ant-picker-input,
+.wl-details-body:is([data-compact='3'], [data-compact='4'])
+  .wl-details-field[data-details-field='dueDate']
+  .ant-picker-input {
+  position: absolute;
+  inset: 0;
+}
+
+.wl-details-body:is([data-compact='1'], [data-compact='2'], [data-compact='3'], [data-compact='4'])
+  .wl-details-field[data-details-field='dueTime']
+  .ant-picker-input
+  input,
+.wl-details-body:is([data-compact='3'], [data-compact='4'])
+  .wl-details-field[data-details-field='dueDate']
+  .ant-picker-input
+  input {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  opacity: 0;
 }
 
 .wl-details-body:is([data-compact='2'], [data-compact='3'], [data-compact='4'])
   .wl-details-field:is([data-details-field='labels'], [data-details-field='phase'])
   :is(.wl-chip__text, .wl-chip__more, .ant-select-selection-item) {
-  display: none;
-}
-
-.wl-details-body:is([data-compact='3'], [data-compact='4'])
-  .wl-details-field[data-details-field='dueDate'] .ant-picker-input {
   display: none;
 }
 
@@ -547,6 +571,12 @@
   cursor: pointer;
 }
 
+/* Keyboard focus ring of the real expand button: same tokens as every other chip. */
+.wl-task-details--summary .wl-estimation-group__expand:focus-visible {
+  outline: var(--wl-focus-ring-width) solid var(--wl-focus-ring);
+  outline-offset: var(--wl-focus-ring-offset);
+}
+
 /* Icon-only chips: a 24x24 square. */
 .wl-details-body:is([data-compact='1'], [data-compact='2'], [data-compact='3'], [data-compact='4'])
   .wl-details-field:is([data-details-field='recurring'], [data-details-field='billable'])
@@ -568,6 +598,22 @@
   justify-content: center;
   width: var(--wl-chip-height);
   padding: 0;
+}
+
+/* Icon-only phase chip: the (focusable, transparent) search input overlays the chip instead of
+   sitting in a 10px wrap that spills past the 24px box. */
+.wl-details-body:is([data-compact='2'], [data-compact='3'], [data-compact='4'])
+  .wl-details-field[data-details-field='phase']
+  .ant-select-selection-wrap {
+  position: absolute;
+  inset: 0;
+}
+
+.wl-details-body:is([data-compact='2'], [data-compact='3'], [data-compact='4'])
+  .wl-details-field[data-details-field='phase']
+  .ant-select-selection-search {
+  inset: 0;
+  width: 100%;
 }
 
 .wl-details-body:is([data-compact='3'], [data-compact='4'])

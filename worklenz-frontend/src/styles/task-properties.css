@@ -108,6 +108,12 @@
   margin-inline-end: 0;
 }
 
+/* antd gives the inner input `4px 11px`; with our outer padding only ~4px was left for the digits
+   ("2" / "30" rendered as half glyphs). The outer box owns the padding. */
+.wl-task-details .ant-input-number.wl-prop-picker--number .ant-input-number-input {
+  padding-inline: 0;
+}
+
 .wl-task-details .ant-input-number.wl-prop-picker--number input,
 .wl-task-details .ant-picker.wl-prop-picker--end-aligned input {
   text-align: end;
@@ -292,6 +298,25 @@ button.wl-prop {
   padding-inline-end: var(--wl-prop-pad-end);
 }
 
+/* antd reserves 18px after the value for the arrow (`.ant-select-show-arrow`); ours floats inside
+   the bled end padding, so the value text must reach the right axis. The collapsed chips keep the
+   reserved space: it is their end padding. */
+.wl-task-details:not(.wl-task-details--summary) .ant-select.wl-prop-select .ant-select-selection-item,
+.wl-task-details:not(.wl-task-details--summary) .ant-select.wl-prop-select .ant-select-selection-placeholder {
+  padding-inline-end: 0;
+}
+
+/* antd appends `:` + a non-breaking space with 2px / 8px margins to every label (even with
+   `colon={false}`); after the `h` / `m` unit it pushed the unit 14px off the axis. */
+.wl-task-details:not(.wl-task-details--summary) .wl-estimation-unit .ant-form-item-label > label::after {
+  display: none;
+}
+
+/* The Task Key tag carries antd's 8px trailing margin; the box edge belongs on the axis. */
+.wl-task-details .wl-details-field[data-details-field='taskKey'] .ant-tag {
+  margin-inline-end: 0;
+}
+
 .wl-task-details .ant-select.wl-prop-select .ant-select-arrow,
 .wl-task-details .ant-picker.wl-prop-picker .ant-picker-suffix,
 .wl-task-details .ant-picker.wl-prop-picker .ant-picker-clear {
@@ -378,6 +403,11 @@ button.wl-prop {
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
+}
+
+/* The "+" keeps its full hit box: shrunk, its glyph drifted off the axis and was clipped at 320px. */
+.wl-label-list > .wl-prop-icon-button {
+  flex: none;
 }
 
 .ant-tag.wl-label-chip,
