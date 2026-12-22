@@ -1,0 +1,208 @@
+/* Shared sidebar row (.wl-nav-item) — TAS-9 §4.1. Every sidebar adopts this
+   class; values come from styles/design-tokens.css. */
+.wl-nav-item {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--wl-nav-icon-gap);
+  width: 100%;
+  min-width: 0;
+  height: var(--wl-nav-item-height);
+  padding: 0 var(--wl-nav-item-pad-end) 0 var(--wl-nav-item-pad-start);
+  border: 0;
+  border-radius: var(--wl-radius-control);
+  background-color: transparent;
+  color: var(--wl-text-secondary);
+  font-size: var(--wl-font-size-control);
+  font-weight: var(--wl-font-weight-control);
+  line-height: var(--wl-line-height-control);
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--wl-motion-fast) ease,
+    color var(--wl-motion-fast) ease;
+}
+
+.wl-nav-item__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--wl-icon-size);
+  height: var(--wl-icon-size);
+  font-size: var(--wl-icon-size);
+  color: var(--wl-icon);
+  transition: color var(--wl-motion-fast) ease;
+}
+
+.wl-nav-item__icon svg {
+  width: 1em;
+  height: 1em;
+}
+
+.wl-nav-item__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.wl-nav-item__trail {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+
+.wl-nav-item__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background-color: var(--wl-fill-active);
+  color: var(--wl-text);
+  font-size: var(--wl-font-size-group);
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.wl-nav-item__count--urgent {
+  background-color: var(--wl-danger);
+  color: var(--wl-rail-bg);
+}
+
+.wl-nav-item__tag {
+  font-size: var(--wl-font-size-group);
+  font-weight: 600;
+  line-height: var(--wl-line-height-control);
+  color: var(--wl-text-secondary);
+}
+
+.wl-nav-item__tag--new {
+  color: var(--wl-selected-text);
+}
+
+.wl-nav-item:hover,
+.nav-rail-item-wrapper:hover .wl-nav-item {
+  background-color: var(--wl-fill-hover);
+  color: var(--wl-text);
+}
+
+.wl-nav-item:active {
+  background-color: var(--wl-fill-active);
+}
+
+.wl-nav-item[aria-current='page'],
+.wl-nav-item.is-selected {
+  background-color: var(--wl-fill-selected);
+  color: var(--wl-selected-text);
+}
+
+.wl-nav-item[aria-current='page'] .wl-nav-item__icon,
+.wl-nav-item.is-selected .wl-nav-item__icon {
+  color: var(--wl-selected-text);
+}
+
+.wl-nav-item[aria-disabled='true'],
+.wl-nav-item.is-disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.wl-nav-item[aria-disabled='true']:hover,
+.wl-nav-item.is-disabled:hover {
+  background-color: transparent;
+}
+
+.wl-nav-item.is-danger,
+.wl-nav-item.is-danger .wl-nav-item__icon {
+  color: var(--wl-danger);
+}
+
+.wl-nav-item:focus-visible,
+.wl-nav-icon-button:focus-visible {
+  outline: var(--wl-focus-ring-width) solid var(--wl-focus-ring);
+  outline-offset: calc(var(--wl-focus-ring-width) * -1);
+}
+
+/* Collapsed: icon only, centred; the Tooltip carries the label. */
+.wl-nav-item.is-collapsed {
+  justify-content: center;
+  padding: 0;
+}
+
+.wl-nav-item.is-collapsed .wl-nav-item__label,
+.wl-nav-item.is-collapsed .wl-nav-item__trail {
+  display: none;
+}
+
+.wl-nav-group-label {
+  margin: 12px 8px 4px;
+  overflow: hidden;
+  font-size: var(--wl-font-size-group);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: var(--wl-line-height-control);
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--wl-text-secondary);
+}
+
+.wl-nav-group-divider {
+  height: 1px;
+  margin: 4px 8px;
+  background-color: var(--wl-rail-divider);
+}
+
+/* Trailing icon button (pin / collapse toggle) */
+.wl-nav-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--wl-radius-chip);
+  background-color: transparent;
+  color: var(--wl-icon);
+  font-size: var(--wl-icon-size);
+  cursor: pointer;
+  transition:
+    background-color var(--wl-motion-fast) ease,
+    color var(--wl-motion-fast) ease,
+    opacity var(--wl-motion-fast) ease;
+}
+
+.wl-nav-icon-button:hover {
+  background-color: var(--wl-fill-hover);
+  color: var(--wl-text);
+}
+
+.wl-nav-icon-button--lg {
+  width: 28px;
+  height: 28px;
+  font-size: var(--wl-icon-size-lg);
+  border-radius: var(--wl-radius-control);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-nav-item,
+  .wl-nav-item__icon,
+  .wl-nav-icon-button {
+    transition: none;
+  }
+}
+
+.wl-nav-group-spacer {
+  height: 8px;
+}

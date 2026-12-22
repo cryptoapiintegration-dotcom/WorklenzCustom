@@ -60,90 +60,33 @@ const NavRailItem: React.FC<NavRailItemProps> = ({
   const showNewBadge =
     !!item.newUntil && !item.soon && Date.parse(item.newUntil) > Date.now();
 
-  const tooltipTitle = isPinned ? `${label} (Pinned)` : label;
-  const iconColor = active
-    ? token.colorPrimary
-    : isDark
-      ? 'rgba(255,255,255,.45)'
-      : 'rgba(0,0,0,.45)';
+  const pinLabel = isPinned
+    ? t('nav.unpinView', { defaultValue: 'Unpin this view' })
+    : t('nav.pinView', { defaultValue: 'Pin as default view' });
+  const tooltipTitle = isPinned
+    ? `${label} (${t('nav.pinned', { defaultValue: 'Pinned' })})`
+    : label;
 
-  // ─── Memoized styles ────────────────────────────────────────────────────────
-
+  // Only the values that change per frame stay inline; everything else is CSS.
   const wrapperStyle = useMemo(
-    () => ({
-      position: 'relative' as const,
-      width: '100%',
-      transform: CSS.Transform.toString(transform),
-      transition,
-      opacity: isDragging ? 0.5 : 1,
-      zIndex: isDragging ? 1 : undefined,
-      borderLeft: active ? `3px solid ${token.colorPrimary}` : '3px solid transparent',
-      // Pass token colors to CSS for pure-CSS hover glow (zero JS re-renders on hover)
-      '--nav-rail-color-primary': token.colorPrimary,
-      '--nav-rail-glow': token.colorPrimary,
-    } as React.CSSProperties),
-    [transform, transition, isDragging, token.colorPrimary, active],
-  );
-
-  const buttonStyle = useMemo(
-    () => ({
-      display: 'flex',
-      flexDirection: 'column' as const,
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 3,
-      width: '100%',
-      padding: collapsed ? '3px 2px' : '6px 4px 6px',
-      cursor: clickDisabled ? 'default' : 'pointer',
-      opacity: item.soon ? 0.45 : 1,
-      position: 'relative' as const,
-      background: 'transparent',
-    }),
-    [collapsed, clickDisabled, item.soon],
-  );
-
-  // Pin icon colour: primary when already pinned, muted otherwise.
-  // The :hover glow and color are handled in CSS without re-renders.
-  const pinIconColor = useMemo(
-    () => (isPinned ? token.colorPrimary : isDark ? 'rgba(255,255,255,.40)' : 'rgba(0,0,0,.35)'),
-    [isPinned, isDark, token.colorPrimary],
-  );
-
-  const pinIconStyle = useMemo(
-    () => ({
-      fontSize: 10,
-      color: pinIconColor,
-      transition: 'color .15s',
-    }),
-    [pinIconColor],
-  );
-
-  const pinWrapperStyle = useMemo(
-    () => ({
-      position: 'absolute' as const,
-      // Top-left corner — clear of badge (top-right) and Soon tag (right side)
-      top: 4,
-      left: 4,
-      width: 16,
-      height: 16,
-      borderRadius: token.borderRadiusSM,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 3,
-      cursor: 'pointer',
-    }),
-    [token.borderRadiusSM],
+    () =>
+      ({
+        transform: CSS.Transform.toString(transform),
+        transition,
+        opacity: isDragging ? 0.5 : 1,
+        zIndex: isDragging ? 1 : undefined,
+      }) as React.CSSProperties,
+    [transform, transition, isDragging],
   );
 
   const tooltipProps = useMemo(
     () => ({
-      color: isDark ? undefined : '#fff',
+      color: isDark ? undefined : token.colorBgElevated,
       styles: {
-        body: isDark ? undefined : { color: token.colorText, boxShadow: '0 2px 8px rgba(0,0,0,.15)' },
+        body: isDark ? undefined : { color: token.colorText, boxShadow: token.boxShadowSecondary },
       },
     }),
-    [isDark, token.colorText],
+    [isDark, token.colorText, token.colorBgElevated, token.boxShadowSecondary],
   );
 
   // ─── Stable callbacks ────────────────────────────────────────────────────────
@@ -197,26 +140,28 @@ const NavRailItem: React.FC<NavRailItemProps> = ({
     name: typeof item.label === 'string' ? item.label : item.label.defaultValue,
   });
 
+  const hasBadge = typeof badgeValue === 'number' && badgeValue > 0;
+  const pinVisible = active || isPinned;
+
   return (
-    <div ref={setNodeRef} style={wrapperStyle} className="nav-rail-item-wrapper">
-      {/* ── Pin affordance (top-left, visible when active/pinned or hovered) ──
-          Positioned as an independent sibling outside the interactive sortable item. */}
+    <div
+      ref={setNodeRef}
+      style={wrapperStyle}
+      className={`nav-rail-item-wrapper${collapsed ? ' is-collapsed' : ''}${pinVisible ? ' has-pin-visible' : ''}`}
+    >
+      {/* Pin affordance: independent sibling outside the interactive row so it
+          never nests inside the sortable item. */}
       <span
         role="button"
         tabIndex={0}
-        aria-label={isPinned ? 'Unpin this view' : 'Pin as default view'}
-        title={isPinned ? 'Pinned as default' : 'Pin as default view'}
-        className={`nav-rail-pin-affordance ${active || isPinned ? 'nav-rail-pin-visible' : ''}`}
+        aria-label={pinLabel}
+        title={pinLabel}
+        className={`wl-nav-icon-button nav-rail-pin-affordance${pinVisible ? ' nav-rail-pin-visible' : ''}${isPinned ? ' is-pinned' : ''}`}
         onClick={handlePinClick}
         onKeyDown={handlePinKeyDown}
         onPointerDown={handlePinPointerDown}
-        style={pinWrapperStyle}
       >
-        {isPinned ? (
-          <PushpinFilled style={pinIconStyle} />
-        ) : (
-          <PushpinOutlined style={pinIconStyle} />
-        )}
+        {isPinned ? <PushpinFilled /> : <PushpinOutlined />}
       </span>
 
       {draggable && (
@@ -228,23 +173,10 @@ const NavRailItem: React.FC<NavRailItemProps> = ({
           title={reorderLabel}
           className="nav-rail-affordance"
           onKeyDown={handleReorderKeyDown}
-          style={{
-            ...pinWrapperStyle,
-            top: 'auto',
-            left: 'auto',
-            bottom: 4,
-            right: 4,
-            border: 'none',
-            padding: 0,
-            background: 'transparent',
-            color: isDark ? 'rgba(255,255,255,.40)' : 'rgba(0,0,0,.35)',
-            fontSize: 10,
-            cursor: 'grab',
-          }}
         />
       )}
 
-      {/* ── Navigation item (navigates on click/Enter/Space; whole item supports mouse drag) ── */}
+      {/* Navigation row (navigates on click/Enter/Space; whole row supports mouse drag) */}
       <Tooltip
         title={tooltipTitle}
         placement="right"
@@ -256,103 +188,38 @@ const NavRailItem: React.FC<NavRailItemProps> = ({
           role="button"
           tabIndex={clickDisabled ? -1 : 0}
           aria-disabled={clickDisabled}
+          aria-current={active ? 'page' : undefined}
+          aria-label={collapsed && typeof label === 'string' ? label : undefined}
           onClick={handleSelect}
           onKeyDown={handleKeyDown}
           onPointerDown={draggable && listeners ? e => listeners.onPointerDown(e) : undefined}
-          style={buttonStyle}
+          className={`wl-nav-item${collapsed ? ' is-collapsed' : ''}${item.soon ? ' is-disabled' : ''}`}
         >
-          {/* ── Unread badge ───────────────────────────────────────────────── */}
-          {typeof badgeValue === 'number' && badgeValue > 0 && (
-            <span
-              style={{
-                position: 'absolute',
-                top: 4,
-                right: 5,
-                minWidth: 15,
-                height: 15,
-                borderRadius: 8,
-                background: '#ff4d4f',
-                color: '#fff',
-                fontSize: 9,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontWeight: 700,
-                padding: '0 3px',
-                zIndex: 2,
-                pointerEvents: 'none',
-              }}
-            >
-              {badgeValue > 99 ? '99+' : badgeValue}
-            </span>
-          )}
+          <span className="wl-nav-item__icon">{item.icon}</span>
 
-          {/* ── Soon / NEW tag ─────────────────────────────────────────────── */}
-          {item.soon && (
-            <span
-              style={{
-                position: 'absolute',
-                top: 22,
-                right: 4,
-                fontSize: 8,
-                background: 'rgba(250,173,20,.15)',
-                color: '#d46b08',
-                borderRadius: token.borderRadiusSM,
-                padding: '1px 4px',
-                fontWeight: 600,
-                zIndex: 2,
-                pointerEvents: 'none',
-              }}
-            >
-              Soon
-            </span>
-          )}
-          {showNewBadge && (
-            <span
-              style={{
-                position: 'absolute',
-                top: 22,
-                right: 4,
-                fontSize: 8,
-                background: 'rgba(24,144,255,.15)',
-                color: token.colorPrimary,
-                borderRadius: token.borderRadiusSM,
-                padding: '1px 4px',
-                fontWeight: 700,
-                letterSpacing: 0.2,
-                zIndex: 2,
-                pointerEvents: 'none',
-              }}
-            >
-              {t('newBadge', { defaultValue: 'NEW', ns: 'reporting-sidebar' })}
-            </span>
-          )}
+          {!collapsed && <span className="wl-nav-item__label">{label}</span>}
 
-          {/* ── Nav icon (glows on hover via CSS drop-shadow, no background box) ── */}
-          <span
-            className="nav-rail-item-icon"
-            style={{
-              color: iconColor,
-            }}
-          >
-            {item.icon}
-          </span>
-
-          {/* ── Label ─────────────────────────────────────────────────────── */}
-          {!collapsed && (
-            <span
-              className="nav-rail-item-label"
-              style={{
-                fontWeight: active ? 600 : 500,
-                color: iconColor,
-              }}
-            >
-              {label}
+          {!collapsed && (hasBadge || item.soon || showNewBadge) && (
+            <span className="wl-nav-item__trail">
+              {item.soon && (
+                <span className="wl-nav-item__tag">
+                  {t('nav.soon', { defaultValue: 'Soon' })}
+                </span>
+              )}
+              {showNewBadge && (
+                <span className="wl-nav-item__tag wl-nav-item__tag--new">
+                  {t('newBadge', { defaultValue: 'NEW', ns: 'reporting-sidebar' })}
+                </span>
+              )}
+              {hasBadge && (
+                <span className="wl-nav-item__count wl-nav-item__count--urgent">
+                  {badgeValue > 99 ? '99+' : badgeValue}
+                </span>
+              )}
             </span>
           )}
         </div>
       </Tooltip>
-
     </div>
   );
 };
