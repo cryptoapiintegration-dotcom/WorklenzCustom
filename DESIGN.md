@@ -29,7 +29,28 @@ Baseline repo tokens currently include:
 ### Rules
 - Do not hardcode one-off hex colors inside components when an existing token can express the same intent.
 - For conditional theme values, prefer token-driven variants or centralized helper utilities.
-- Keep component radii aligned with the system (`6` for controls, `8` for larger containers/cards/tables).
+- Keep component radii aligned with the system (`8` for sidebar rows, property controls and sub-task row hover, `6` for chips and icon buttons, `8` for larger containers/cards/tables).
+
+### Density tokens
+
+Dense surfaces (sidebar rows, task properties, sub-task rows) read their metrics from CSS custom properties in
+`worklenz-frontend/src/styles/design-tokens.css` (light in `:root`, dark in `html.dark, html[data-theme='dark']`).
+AntD component tokens for sidebar menus and property controls live in `config/theme.config.ts`
+(`getSidebarMenuTheme`, `getPropertyControlTheme`, `DENSITY`) and must mirror the same numbers.
+
+| Token | Value |
+|---|---|
+| `--wl-nav-item-height` / `--wl-prop-height` | `28px` |
+| `--wl-subtask-row-height` | `36px` |
+| `--wl-nav-width` / `--wl-nav-width-collapsed` | `216px` / `52px` |
+| `--wl-font-size-control` / `--wl-font-weight-control` / `--wl-line-height-control` | `0.8125rem` / `500` / `16px` |
+| `--wl-radius-control` / `--wl-radius-chip` | `8px` / `6px` |
+| `--wl-icon-size` / `--wl-icon-size-lg` | `14px` / `16px` |
+| `--wl-motion-fast` | `120ms` (`background-color`/`color`/`opacity` only; none under `prefers-reduced-motion`) |
+| `--wl-fill-hover` / `--wl-fill-active` / `--wl-fill-selected` | themed (see file) |
+
+Shared classes: `.wl-nav-item` (sidebar rows), `.wl-prop` (property control), `.wl-subtask-row` (sub-task row).
+Do not add hex/rgb literals or `transition: all` in components that use them.
 
 ## 3. Typography
 
@@ -37,7 +58,7 @@ Baseline repo tokens currently include:
 - Maintain readable hierarchy:
   - Page title: `20-28px`
   - Section title: `16-20px`
-  - Body text: `13-15px`
+  - Body text: `13-15px` (dense controls — sidebar rows, task properties, sub-task titles — use `13px/500`, line-height `16px`)
   - Meta/helper text: `12-13px`
 - Avoid ultra-light weights for core information.
 - Keep line-length practical for data-heavy screens.

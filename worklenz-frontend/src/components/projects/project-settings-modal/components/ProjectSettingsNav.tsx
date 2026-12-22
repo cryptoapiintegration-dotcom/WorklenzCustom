@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfigProvider, Menu, MenuProps, theme } from '@/shared/antd-imports';
 import { getSidebarMenuTheme } from '@/config/theme.config';
-import { useAppSelector } from '@/hooks/useAppSelector';
+import { useThemeMode } from '@/hooks/useThemeMode';
 
 import {
   PROJECT_GROUP_KEYS,
@@ -24,7 +24,7 @@ const groupOf = (key: string): SettingsSectionGroup =>
 export const ProjectSettingsNav = ({ sections, activeKey, onSelect }: ProjectSettingsNavProps) => {
   const { t } = useTranslation('project-drawer');
   const { token } = theme.useToken();
-  const themeMode = useAppSelector(state => state.themeReducer.mode);
+  const themeMode = useThemeMode();
 
   const menuItems = useMemo<MenuProps['items']>(() => {
     const groupLabels: Record<SettingsSectionGroup, string | null> = {

@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { adminCenterItems } from '../../../lib/admin-center-constants';
 import { getSidebarMenuTheme } from '@/config/theme.config';
-import { useAppSelector } from '@/hooks/useAppSelector';
+import { useThemeMode } from '@/hooks/useThemeMode';
 import { useAuthService } from '@/hooks/useAuth';
 import { isBusinessPlan } from '@/utils/subscription-utils';
 import { ISUBSCRIPTION_TYPE } from '@/shared/constants';
@@ -12,7 +12,7 @@ import { ISUBSCRIPTION_TYPE } from '@/shared/constants';
 const AdminCenterSidebar: React.FC = () => {
   const { t } = useTranslation('admin-center/sidebar');
   const location = useLocation();
-  const themeMode = useAppSelector(state => state.themeReducer.mode);
+  const themeMode = useThemeMode();
   const authService = useAuthService();
   const currentSession = authService.getCurrentSession();
 
