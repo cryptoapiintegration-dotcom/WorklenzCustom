@@ -1,0 +1,22 @@
+
+Compaction (all-set task, 9 chips):
+width  data-compact  visible  +N  overlaps  sizes
+ 1280             0        9   -         0  {"priority":62.6,"assignees":54,"labels":98.7,"phase":75.4,"dueDate":76.3,"dueTime":72.8,"estimation":115.3,"billable":73.3,"recurring":88}
+ 1024             0        9   -         0  {"priority":62.6,"assignees":54,"labels":98.7,"phase":75.4,"dueDate":76.3,"dueTime":72.8,"estimation":115.3,"billable":73.3,"recurring":88}
+  720             1        9   -         0  {"priority":62.6,"assignees":54,"labels":98.7,"phase":75.4,"dueDate":76.3,"dueTime":24,"estimation":24,"billable":24,"recurring":24}
+  540             2        9   -         0  {"priority":62.6,"assignees":54,"labels":24,"phase":24,"dueDate":76.3,"dueTime":24,"estimation":24,"billable":24,"recurring":24}
+  480             2        9   -         0  {"priority":62.6,"assignees":54,"labels":24,"phase":24,"dueDate":76.3,"dueTime":24,"estimation":24,"billable":24,"recurring":24}
+  420             2        9   -         0  {"priority":62.6,"assignees":54,"labels":24,"phase":24,"dueDate":76.3,"dueTime":24,"estimation":24,"billable":24,"recurring":24}
+  400             3        9   -         0  {"priority":62.6,"assignees":54,"labels":24,"phase":24,"dueDate":24,"dueTime":24,"estimation":24,"billable":24,"recurring":24}
+  380             3        9   -         0  {"priority":62.6,"assignees":54,"labels":24,"phase":24,"dueDate":24,"dueTime":24,"estimation":24,"billable":24,"recurring":24}
+  360             3        9   -         0  {"priority":62.6,"assignees":54,"labels":24,"phase":24,"dueDate":24,"dueTime":24,"estimation":24,"billable":24,"recurring":24}
+  340             4        9   -         0  {"priority":24,"assignees":24,"labels":24,"phase":24,"dueDate":24,"dueTime":24,"estimation":24,"billable":24,"recurring":24}
+  320             4        9   -         0  {"priority":24,"assignees":24,"labels":24,"phase":24,"dueDate":24,"dueTime":24,"estimation":24,"billable":24,"recurring":24}
+  240             4        6  +3         0  {"priority":24,"assignees":24,"labels":24,"phase":24,"dueDate":24,"dueTime":24}
+
+Right axis (value edge minus row edge, px):
+1280px: taskKey=0  phase=0  assignees=0  dueDate=0  dueTime=0  estimation=0  priority=0  labels=0  billable=0  recurring=0  notify=0
+720px: taskKey=0  phase=0  assignees=0  dueDate=0  dueTime=0  estimation=0  priority=0  labels=0  billable=0  recurring=0  notify=0
+360px: taskKey=0  phase=0  assignees=0  dueDate=0  dueTime=0  estimation=0  priority=0  labels=0  billable=0  recurring=0  notify=0
+320px: taskKey=0  phase=0  assignees=0  dueDate=0  dueTime=0  estimation=0  priority=0  labels=0  billable=0  recurring=0  notify=0
+details-layout: all checks passed
