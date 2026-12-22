@@ -1,4 +1,4 @@
-import React, { useMemo, useCallback } from 'react';
+import React, { useMemo, useCallback, useEffect, useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +19,9 @@ interface NavRailItemProps {
   onSelect: () => void;
   onTogglePin: () => void;
 }
+
+// Closer of the rail tooltip that is currently open, so a newly opened one closes it.
+let closeActiveTooltip: (() => void) | null = null;
 
 // Fires `action` on Enter/Space, mirroring a native <button>'s keyboard
 // behavior for the plain <span role="button"> affordances below.
@@ -77,6 +80,28 @@ const NavRailItem: React.FC<NavRailItemProps> = ({
         zIndex: isDragging ? 1 : undefined,
       }) as React.CSSProperties,
     [transform, transition, isDragging],
+  );
+
+  const [tooltipOpen, setTooltipOpen] = useState(false);
+  const closeTooltip = useCallback(() => setTooltipOpen(false), []);
+  const handleTooltipOpenChange = useCallback(
+    (open: boolean) => {
+      if (open) {
+        // Only one rail tooltip at a time: a hover on another row closes the focus tooltip.
+        if (closeActiveTooltip && closeActiveTooltip !== closeTooltip) closeActiveTooltip();
+        closeActiveTooltip = closeTooltip;
+      } else if (closeActiveTooltip === closeTooltip) {
+        closeActiveTooltip = null;
+      }
+      setTooltipOpen(open);
+    },
+    [closeTooltip],
+  );
+  useEffect(
+    () => () => {
+      if (closeActiveTooltip === closeTooltip) closeActiveTooltip = null;
+    },
+    [closeTooltip],
   );
 
   const tooltipProps = useMemo(
@@ -181,6 +206,8 @@ const NavRailItem: React.FC<NavRailItemProps> = ({
         title={tooltipTitle}
         placement="right"
         trigger={['hover', 'focus']}
+        open={tooltipOpen}
+        onOpenChange={handleTooltipOpenChange}
         mouseEnterDelay={0.3}
         mouseLeaveDelay={0}
         {...tooltipProps}

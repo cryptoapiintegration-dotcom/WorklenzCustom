@@ -63,8 +63,8 @@ const TaskDrawerEstimation = ({ t, task, form, disabled = false }: TaskDrawerEst
   };
 
   return (
-    <Form.Item name="timeEstimation" label={t('taskInfoTab.details.time-estimation', { defaultValue: 'Time Estimation' })}>
-      <Flex gap={8} ref={estimationGroupRef}>
+    <Form.Item className="wl-task-details__estimation" name="timeEstimation" label={t('taskInfoTab.details.time-estimation', { defaultValue: 'Time Estimation' })}>
+      <Flex className="wl-estimation-group" gap={8} wrap="wrap" ref={estimationGroupRef}>
         <Form.Item
           name={'hours'}
           label={

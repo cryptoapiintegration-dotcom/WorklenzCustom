@@ -46,6 +46,38 @@
   min-width: 0;
 }
 
+/* Time Estimation holds two labelled inputs; let the pair wrap instead of overflowing. */
+.wl-task-details .wl-estimation-group {
+  min-width: 0;
+  max-width: 100%;
+  row-gap: 4px;
+}
+
+/* Narrow drawers (≤480px): stack the Time Estimation label above its controls so the
+   fixed label column no longer eats the width (inline flex from labelCol needs !important). */
+@media (max-width: 480px) {
+  .wl-task-details .wl-task-details__estimation > .ant-form-item-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .wl-task-details .wl-task-details__estimation > .ant-form-item-row > .ant-form-item-label {
+    flex: 0 0 100% !important;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .wl-task-details .wl-task-details__estimation > .ant-form-item-row > .ant-form-item-label > label {
+    height: auto;
+    min-height: var(--wl-prop-height);
+  }
+
+  .wl-task-details .wl-task-details__estimation > .ant-form-item-row > .ant-form-item-control {
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+}
+
 /* ── Control (.wl-prop) ─────────────────────────────────────────────────── */
 .wl-prop {
   box-sizing: border-box;
@@ -284,6 +316,10 @@ button.wl-prop {
   font-size: var(--wl-font-size-chip);
   font-weight: var(--wl-font-weight-control);
   line-height: 20px;
+  /* antd Tag ships `transition: all .2s`; keep only the properties that change. */
+  transition:
+    background-color var(--wl-motion-fast) ease,
+    color var(--wl-motion-fast) ease;
 }
 
 .wl-label-chip::before {
@@ -338,6 +374,8 @@ button.wl-prop {
 
 @media (prefers-reduced-motion: reduce) {
   .wl-prop,
+  .ant-tag.wl-label-chip,
+  .wl-label-chip,
   .ant-select.wl-prop-select .ant-select-arrow,
   .wl-label-chip .ant-tag-close-icon {
     transition: none;

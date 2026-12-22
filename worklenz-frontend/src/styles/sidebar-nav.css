@@ -95,7 +95,8 @@
   color: var(--wl-text);
 }
 
-.wl-nav-item:active {
+.wl-nav-item:active,
+.nav-rail-item-wrapper:hover .wl-nav-item:active {
   background-color: var(--wl-fill-active);
 }
 
@@ -253,7 +254,8 @@
   outline-offset: calc(var(--wl-focus-ring-width) * -1);
 }
 
-.wl-sidebar-menu .ant-menu-item {
+.wl-sidebar-menu.ant-menu .ant-menu-item {
+  padding-inline: var(--wl-nav-item-pad-start) var(--wl-nav-item-pad-end);
   font-weight: var(--wl-font-weight-control);
   line-height: var(--wl-line-height-control);
   transition:
@@ -262,7 +264,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wl-sidebar-menu .ant-menu-item {
+  .wl-sidebar-menu.ant-menu .ant-menu-item {
     transition: none;
   }
 }
