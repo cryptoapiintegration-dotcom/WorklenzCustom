@@ -120,7 +120,8 @@
       "deleteSubTask": "Elimina attività secondaria",
       "loadError": "Impossibile caricare le sottoattività",
       "maxDepthReached": "Profondità massima di nidificazione ({{count}} livelli) raggiunta",
-      "loadingSubTasks": "Caricamento sottoattività..."
+      "loadingSubTasks": "Caricamento sottoattività...",
+      "phaseLabel": "Fase"
     },
     "dependencies": {
       "title": "Dipendenze",

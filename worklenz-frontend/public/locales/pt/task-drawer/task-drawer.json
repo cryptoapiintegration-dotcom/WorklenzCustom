@@ -120,7 +120,8 @@
       "deleteSubTask": "Excluir subtarefa",
       "loadError": "Falha ao carregar subtarefas",
       "maxDepthReached": "Profundidade máxima de aninhamento ({{count}} níveis) atingida",
-      "loadingSubTasks": "Carregando subtarefas..."
+      "loadingSubTasks": "Carregando subtarefas...",
+      "phaseLabel": "Fase"
     },
     "dependencies": {
       "title": "Dependências",

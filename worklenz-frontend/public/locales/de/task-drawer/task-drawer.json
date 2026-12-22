@@ -120,7 +120,8 @@
       "deleteSubTask": "Unteraufgabe löschen",
       "loadError": "Unteraufgaben konnten nicht geladen werden",
       "maxDepthReached": "Maximale Verschachtelungstiefe ({{count}} Ebenen) erreicht",
-      "loadingSubTasks": "Unteraufgaben werden geladen..."
+      "loadingSubTasks": "Unteraufgaben werden geladen...",
+      "phaseLabel": "Phase"
     },
     "dependencies": {
       "title": "Abhängigkeiten",

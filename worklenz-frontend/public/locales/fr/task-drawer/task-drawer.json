@@ -120,7 +120,8 @@
       "deleteSubTask": "Supprimer la sous-tâche",
       "loadError": "Échec du chargement des sous-tâches",
       "maxDepthReached": "Profondeur maximale d'imbrication ({{count}} niveaux) atteinte",
-      "loadingSubTasks": "Chargement des sous-tâches..."
+      "loadingSubTasks": "Chargement des sous-tâches...",
+      "phaseLabel": "Phase"
     },
     "dependencies": {
       "title": "Dépendances",

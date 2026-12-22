@@ -120,7 +120,8 @@
       "deleteSubTask": "Usuń zadanie podrzędne",
       "loadError": "Nie udało się załadować podzadań",
       "maxDepthReached": "Osiągnięto maksymalną głębokość zagnieżdżenia ({{count}} poziomów)",
-      "loadingSubTasks": "Ładowanie podzadań..."
+      "loadingSubTasks": "Ładowanie podzadań...",
+      "phaseLabel": "Faza"
     },
     "dependencies": {
       "title": "Zależności",

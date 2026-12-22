@@ -120,7 +120,8 @@
       "deleteSubTask": "Fshi nëndetyrën",
       "loadError": "Dështoi ngarkimi i nëndetyrave",
       "maxDepthReached": "U arrit thellësia maksimale e ndërthurjes ({{count}} nivele)",
-      "loadingSubTasks": "Duke ngarkuar nëndetyrat..."
+      "loadingSubTasks": "Duke ngarkuar nëndetyrat...",
+      "phaseLabel": "Faza"
     },
     "dependencies": {
       "title": "Varësitë",

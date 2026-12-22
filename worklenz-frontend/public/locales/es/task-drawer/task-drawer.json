@@ -120,7 +120,8 @@
       "deleteSubTask": "Eliminar subtarea",
       "loadError": "No se pudieron cargar las subtareas",
       "maxDepthReached": "Se alcanzó la profundidad máxima de anidación ({{count}} niveles)",
-      "loadingSubTasks": "Cargando subtareas..."
+      "loadingSubTasks": "Cargando subtareas...",
+      "phaseLabel": "Fase"
     },
     "dependencies": {
       "title": "Dependencias",
