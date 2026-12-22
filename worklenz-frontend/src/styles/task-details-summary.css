@@ -360,6 +360,10 @@
 }
 
 .wl-task-details--summary .ant-select.wl-prop-select .ant-select-selector {
+  /* antd animates the selector (`transition: all .2s`): stepping the compaction level changed the
+     padding gradually, so the fit measured a chip that was still growing, accepted a level that
+     stopped fitting 200ms later and flipped back and forth (TAS-34). Chip geometry is never animated. */
+  transition: none;
   height: calc(var(--wl-chip-height) - 2px);
   /* Same leading / trailing inset as every other chip (TAS-31): the glyph used to touch the border. */
   padding: var(--wl-chip-pad);
