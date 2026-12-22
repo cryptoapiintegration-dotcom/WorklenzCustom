@@ -641,8 +641,83 @@
 
 .wl-details-body:is([data-compact='3'], [data-compact='4'])
   .wl-details-field[data-details-field='dueDate']
+  .ant-picker-prefix,
+.wl-details-body:is([data-compact='1'], [data-compact='2'], [data-compact='3'], [data-compact='4'])
+  .wl-details-field[data-details-field='dueTime']
   .ant-picker-prefix {
   margin-inline-end: 0;
+}
+
+/* ── Glyph centering (TAS-28) ─────────────────────────────────────────────
+   Every glyph sits in a box of its own size (`line-height: 0`, no baseline drop) and every host
+   centres that box on both axes, so an icon-only chip has the glyph at the centre of its 24x24
+   box and a chip with text has it on the text's centre line. */
+.wl-task-details--summary .wl-prop .anticon,
+.wl-task-details--summary .wl-estimation-group__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+  vertical-align: 0;
+}
+
+.wl-task-details--summary .wl-prop .anticon > svg {
+  display: block;
+}
+
+.wl-task-details--summary .ant-select.wl-prop-select .ant-select-selection-wrap,
+.wl-task-details--summary .ant-select.wl-prop-select .ant-select-prefix,
+.wl-task-details--summary .ant-picker.wl-prop-picker .ant-picker-prefix,
+.wl-task-details--summary .ant-picker.wl-prop-picker .ant-picker-input {
+  display: flex;
+  align-items: center;
+}
+
+.wl-task-details--summary .ant-select.wl-prop-select .ant-select-selection-item {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.wl-task-details--summary .wl-prop-value {
+  height: 100%;
+}
+
+.wl-task-details--summary .wl-chip__avatars,
+.wl-task-details--summary .wl-chip__avatars .ant-avatar-group,
+.wl-task-details--summary .wl-chip__avatars .ant-avatar {
+  line-height: 0;
+}
+
+/* Icon-only selects (phase from level 2, priority at level 4): the selector, its value wrapper and
+   the value all centre the glyph; the hidden search input overlays the chip. */
+.wl-details-body:is([data-compact='2'], [data-compact='3'], [data-compact='4'])
+  .wl-details-field[data-details-field='phase']
+  .ant-select-selector,
+.wl-details-body[data-compact='4']
+  .wl-details-field[data-details-field='priority']
+  .ant-select-selector {
+  justify-content: center;
+}
+
+.wl-details-body[data-compact='4']
+  .wl-details-field[data-details-field='priority']
+  .ant-select-selection-wrap {
+  flex: none;
+  justify-content: center;
+}
+
+.wl-details-body[data-compact='4']
+  .wl-details-field[data-details-field='priority']
+  .ant-select-selection-item {
+  justify-content: center;
+  padding: 0;
+}
+
+.wl-details-body[data-compact='4']
+  .wl-details-field[data-details-field='priority']
+  .wl-prop-value {
+  gap: 0;
 }
 
 /* ── Reduced motion ─────────────────────────────────────────────────────── */
