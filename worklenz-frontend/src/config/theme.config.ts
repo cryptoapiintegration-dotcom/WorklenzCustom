@@ -1,6 +1,73 @@
 import { theme } from '@/shared/antd-imports';
 import type { ThemeConfig } from 'antd';
 
+// Density constants — keep in sync with styles/design-tokens.css (TAS-9 §3).
+export const DENSITY = {
+  controlHeight: 28,
+  fontSize: 13,
+  iconSize: 14,
+  radiusControl: 8,
+  navItemGap: 1,
+  navItemPadStart: 8,
+  navIconGap: 6,
+  groupTitleFontSize: 11,
+  propRowGap: 4,
+} as const;
+
+const DENSITY_FILLS = {
+  light: {
+    hover: 'rgba(0, 0, 0, 0.04)',
+    active: 'rgba(0, 0, 0, 0.07)',
+    selected: 'rgba(24, 144, 255, 0.08)',
+    selectedText: '#0958d9',
+  },
+  dark: {
+    hover: 'rgba(255, 255, 255, 0.06)',
+    active: 'rgba(255, 255, 255, 0.1)',
+    selected: 'rgba(23, 125, 220, 0.16)',
+    selectedText: '#69b1ff',
+  },
+} as const;
+
+/** Dense Menu tokens for the sidebar-style menus only (Admin Center, Project settings).
+ *  The global `Menu` block below also drives the top navbar and must stay untouched. */
+export const getSidebarMenuTheme = (mode: 'light' | 'dark'): ThemeConfig => ({
+  components: {
+    Menu: {
+      itemHeight: DENSITY.controlHeight,
+      itemMarginBlock: DENSITY.navItemGap,
+      itemMarginInline: 0,
+      itemPaddingInline: DENSITY.navItemPadStart,
+      itemBorderRadius: DENSITY.radiusControl,
+      fontSize: DENSITY.fontSize,
+      iconSize: DENSITY.iconSize,
+      collapsedIconSize: DENSITY.iconSize,
+      iconMarginInlineEnd: DENSITY.navIconGap,
+      itemHoverBg: DENSITY_FILLS[mode].hover,
+      itemSelectedBg: DENSITY_FILLS[mode].selected,
+      itemSelectedColor: DENSITY_FILLS[mode].selectedText,
+      itemActiveBg: DENSITY_FILLS[mode].active,
+      groupTitleFontSize: DENSITY.groupTitleFontSize,
+    },
+  },
+});
+
+/** Dense, borderless-friendly Select/Form tokens for the task details form. */
+export const getPropertyControlTheme = (_mode: 'light' | 'dark'): ThemeConfig => ({
+  components: {
+    Select: {
+      controlHeight: DENSITY.controlHeight,
+      fontSize: DENSITY.fontSize,
+      borderRadius: DENSITY.radiusControl,
+      paddingSM: 6,
+    },
+    Form: {
+      itemMarginBottom: DENSITY.propRowGap,
+      verticalLabelPadding: 0,
+    },
+  },
+});
+
 export const getThemeConfig = (currentTheme: 'light' | 'dark'): ThemeConfig => ({
   algorithm: currentTheme === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm,
   token: {

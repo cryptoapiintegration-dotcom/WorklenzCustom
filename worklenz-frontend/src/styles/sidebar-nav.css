@@ -206,3 +206,79 @@
 .wl-nav-group-spacer {
   height: 8px;
 }
+
+/* Settings sidebar: collapse headers use the shared group label; search input is dense. */
+.wl-settings-sidebar.wl-settings-sidebar .ant-collapse > .ant-collapse-item > .ant-collapse-header {
+  padding: 0;
+  align-items: center;
+}
+
+.wl-settings-sidebar.wl-settings-sidebar .ant-collapse > .ant-collapse-item > .ant-collapse-content > .ant-collapse-content-box {
+  padding: 0;
+}
+
+.wl-settings-sidebar .ant-collapse-header-text {
+  min-width: 0;
+}
+
+.wl-settings-sidebar .wl-nav-group-label {
+  margin-inline: 0;
+}
+
+.wl-settings-sidebar .wl-nav-group-label.is-danger {
+  color: var(--wl-danger);
+}
+
+.wl-settings-sidebar .ant-collapse-header:focus-visible {
+  outline: var(--wl-focus-ring-width) solid var(--wl-focus-ring);
+  outline-offset: var(--wl-focus-ring-offset);
+}
+
+.wl-settings-sidebar__search.ant-input-affix-wrapper {
+  height: var(--wl-nav-item-height);
+  font-size: var(--wl-font-size-control);
+  border-radius: var(--wl-radius-control);
+}
+
+/* AntD Menu used as a sidebar (Admin Center, Project settings): make the whole row the link target. */
+.wl-sidebar-menu .ant-menu-item > a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.wl-sidebar-menu .ant-menu-item:focus-visible,
+.wl-sidebar-menu .ant-menu-submenu-title:focus-visible {
+  outline: var(--wl-focus-ring-width) solid var(--wl-focus-ring);
+  outline-offset: calc(var(--wl-focus-ring-width) * -1);
+}
+
+.wl-sidebar-menu .ant-menu-item {
+  font-weight: var(--wl-font-weight-control);
+  line-height: var(--wl-line-height-control);
+  transition:
+    background-color var(--wl-motion-fast) ease,
+    color var(--wl-motion-fast) ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-sidebar-menu .ant-menu-item {
+    transition: none;
+  }
+}
+
+/* Planner upgrade call-to-action: flat, tinted with the danger token. */
+.wl-nav-item.wl-nav-item--upgrade {
+  background-color: color-mix(in srgb, var(--wl-danger) 14%, transparent);
+  color: var(--wl-danger);
+  font-weight: 600;
+}
+
+.wl-nav-item.wl-nav-item--upgrade .wl-nav-item__icon {
+  color: inherit;
+}
+
+.wl-nav-item.wl-nav-item--upgrade:hover {
+  background-color: color-mix(in srgb, var(--wl-danger) 22%, transparent);
+  color: var(--wl-danger);
+}

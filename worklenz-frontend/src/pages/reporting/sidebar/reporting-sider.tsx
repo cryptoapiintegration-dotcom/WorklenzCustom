@@ -6,9 +6,7 @@ import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   Tooltip,
-  theme,
 } from '@/shared/antd-imports';
-import { useAppSelector } from '@/hooks/useAppSelector';
 import { reportingsItems, type ReportingMenuItems } from '@/lib/reporting/reporting-constants';
 import { ReportingModePaddle } from '@/components/reporting/ReportingModePaddle';
 import '@/components/reporting/analytics/analytics-sidebar.css';
@@ -39,44 +37,32 @@ const readCollapsedPreference = (): boolean => {
 interface ClassicNavLinkProps {
   item: ReportingMenuItems;
   active: boolean;
-  isDark: boolean;
   collapsed: boolean;
 }
 
 const ClassicSidebarLink: React.FC<ClassicNavLinkProps> = ({
   item,
   active,
-  isDark,
   collapsed,
 }) => {
   const { t } = useTranslation('reporting-sidebar');
-  const { token } = theme.useToken();
   const to = `${CLASSIC_BASE_PATH}/${item.endpoint}`;
   const label = t(item.name, { defaultValue: item.defaultValue });
 
-  const cssVars = {
-    '--analytics-sider-active-bg': isDark ? 'rgba(24, 144, 255, 0.18)' : 'rgba(24, 144, 255, 0.1)',
-    '--analytics-sider-active-color': token.colorPrimary,
-    '--analytics-sider-hover-bg': isDark ? 'rgba(24, 144, 255, 0.12)' : 'rgba(24, 144, 255, 0.08)',
-    '--analytics-sider-hover-color': token.colorPrimary,
-    '--analytics-sider-text': isDark ? 'rgba(255,255,255,0.65)' : 'rgba(0,0,0,0.65)',
-  } as React.CSSProperties;
-
   const content = (
     <>
-      <span className="analytics-sider-link-icon" aria-hidden>
+      <span className="wl-nav-item__icon analytics-sider-link-icon" aria-hidden>
         {item.icon}
       </span>
-      {!collapsed && <span className="analytics-sider-link-label">{label}</span>}
+      {!collapsed && <span className="wl-nav-item__label analytics-sider-link-label">{label}</span>}
     </>
   );
 
   const link = (
     <NavLink
       to={to}
-      className={`analytics-sider-link${active ? ' is-active' : ''}${collapsed ? ' is-collapsed' : ''}`}
+      className={`wl-nav-item analytics-sider-link${active ? ' is-selected' : ''}${collapsed ? ' is-collapsed' : ''}`}
       aria-label={label}
-      style={cssVars}
     >
       {content}
     </NavLink>
@@ -97,9 +83,6 @@ const ClassicSidebarLink: React.FC<ClassicNavLinkProps> = ({
  */
 const ReportingSider = () => {
   const { t } = useTranslation('reporting-sidebar');
-  const { token } = theme.useToken();
-  const themeMode = useAppSelector(state => state.themeReducer.mode);
-  const isDark = themeMode === 'dark';
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(readCollapsedPreference);
 
@@ -149,15 +132,10 @@ const ReportingSider = () => {
     <nav
       className={`analytics-sider${collapsed ? ' is-collapsed' : ''}`}
       aria-label={t('classicNavAria', { defaultValue: 'Classic reports navigation' })}
-      style={{
-        background: isDark ? '#141414' : '#fafafa',
-        borderRightColor: isDark ? '#303030' : '#f0f0f0',
-        color: token.colorText,
-      }}
     >
       <div className="analytics-sider-toolbar">
         {!collapsed && (
-          <span className="analytics-sider-toolbar-title" style={{ color: token.colorTextSecondary }}>
+          <span className="analytics-sider-toolbar-title">
             {t('reportsTitle', { defaultValue: 'Reports' })}
           </span>
         )}
@@ -186,7 +164,6 @@ const ReportingSider = () => {
             key={item.key}
             item={item}
             active={activeKey === item.endpoint || activeKey === item.key}
-            isDark={isDark}
             collapsed={collapsed}
           />
         ))}
@@ -196,7 +173,6 @@ const ReportingSider = () => {
             {!collapsed && (
               <h4
                 className="analytics-sider-group-label"
-                style={{ color: isDark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.35)' }}
               >
                 {t(group.labelKey, { defaultValue: group.defaultLabel })}
               </h4>
@@ -207,8 +183,7 @@ const ReportingSider = () => {
                 key={item.key}
                 item={item}
                 active={activeKey === item.endpoint || activeKey === item.key}
-                isDark={isDark}
-                collapsed={collapsed}
+                    collapsed={collapsed}
               />
             ))}
           </div>
