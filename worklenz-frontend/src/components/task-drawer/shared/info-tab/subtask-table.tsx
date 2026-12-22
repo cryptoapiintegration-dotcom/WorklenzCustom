@@ -203,7 +203,7 @@ const SortableSubtaskRow = ({
                 onToggleExpand(subtask.id);
               }
             }}
-            className="wl-subtask-expand"
+            className="wl-subtask-expand focus-visible:outline focus-visible:outline-[length:var(--wl-focus-ring-width)] focus-visible:outline-[color:var(--wl-focus-ring)] focus-visible:outline-offset-[var(--wl-focus-ring-offset)]"
           >
             {isLoadingChildren ? (
               <LoadingOutlined style={{ fontSize: 10 }} />
