@@ -37,6 +37,7 @@ const DETAILS_COLLAPSED = [
 ];
 const DETAILS_EXPANDED = [
   { name: 'row glyph (status/priority/…)', host: '.wl-task-details:not(.wl-task-details--summary) .wl-prop', icon: '.wl-prop-value svg, .wl-prop-value .anticon', axes: 'y' },
+  { name: 'avatar (14px)', host: '.wl-task-details:not(.wl-task-details--summary) .wl-prop', icon: '.ant-avatar', axes: 'y' },
   { name: 'select arrow', host: '.wl-task-details:not(.wl-task-details--summary) .ant-select.wl-prop-select', icon: '.ant-select-arrow svg', axes: 'y' },
   { name: 'picker prefix/suffix icon', host: '.wl-task-details:not(.wl-task-details--summary) .ant-picker.wl-prop-picker', icon: '.ant-picker-prefix svg, .ant-picker-suffix svg', axes: 'y' },
   { name: 'icon button (labels +)', host: '.wl-task-details:not(.wl-task-details--summary) .wl-prop-icon-button, .wl-task-details:not(.wl-task-details--summary) .wl-prop-trigger:has(> .anticon:only-child)', icon: 'svg', axes: 'xy' },
@@ -214,7 +215,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 
 const load = async (page, file, query, ready) => {
   await page.goto(`${ORIGIN}/${file}?${query}`, { waitUntil: 'domcontentloaded', timeout: 240000 });
-  await page.waitForSelector(ready, { timeout: 60000 });
+  await page.waitForSelector(ready, { state: 'attached', timeout: 60000 });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(500);
 };

@@ -24,6 +24,7 @@
     "test:coverage": "vitest run --coverage",
     "test:ui": "vitest --ui",
     "test:e2e-layout": "node e2e/details-layout.mjs --report",
+    "test:e2e-icons": "node e2e/icon-centering.mjs --report",
     "locales:usage": "node scripts/check-locale-usage.js",
     "locales:test": "node scripts/check-locale-usage.regression.js"
   },
