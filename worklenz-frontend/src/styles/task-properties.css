@@ -249,6 +249,11 @@ button.wl-prop {
   font-weight: var(--wl-font-weight-control);
 }
 
+/* Numeric text-entry fields keep a visible edge (Hallmark rule 40: field edge >= 3:1). */
+.ant-input-number.wl-prop-picker {
+  border: 1px solid var(--wl-field-border);
+}
+
 .ant-picker.wl-prop-picker:hover:not(.ant-picker-disabled),
 .ant-input-number.wl-prop-picker:hover:not(.ant-input-number-disabled) {
   background-color: var(--wl-fill-hover);

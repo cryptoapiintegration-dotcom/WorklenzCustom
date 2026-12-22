@@ -57,6 +57,7 @@
   --wl-text: rgba(0, 0, 0, 0.88);
   --wl-text-secondary: rgba(0, 0, 0, 0.65);
   --wl-icon: rgba(0, 0, 0, 0.55);
+  --wl-field-border: #8c8c8c; /* >=3:1 on white: visible edge for text-entry fields */
   --wl-selected-text: #0958d9;
   --wl-focus-ring: #0958d9;
   --wl-chip-text: rgba(0, 0, 0, 0.88);
@@ -77,6 +78,7 @@ html[data-theme='dark'] {
   --wl-text: rgba(255, 255, 255, 0.85);
   --wl-text-secondary: rgba(255, 255, 255, 0.65);
   --wl-icon: rgba(255, 255, 255, 0.55);
+  --wl-field-border: #737373; /* >=3:1 on #141414/#1f1f1f */
   --wl-selected-text: #69b1ff;
   --wl-focus-ring: #69b1ff;
   --wl-chip-text: rgba(255, 255, 255, 0.85);
