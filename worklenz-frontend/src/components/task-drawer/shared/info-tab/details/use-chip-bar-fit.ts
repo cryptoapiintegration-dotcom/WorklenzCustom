@@ -54,17 +54,32 @@ export const fitChipBar = (root: HTMLElement, bar: HTMLElement): ChipBarFit => {
 };
 
 /**
- * Everything `fitChipBar` reads, in the settled state: the room (root and bar widths) and the
- * width every chip takes at the chosen level. When it is unchanged, measuring again can only
- * reproduce the same answer, so it is skipped (TAS-34).
+ * What a chip says: its text plus the value of its inputs (a date picker keeps its text in an
+ * `<input>`, which `textContent` does not see). Independent of the compaction level, so a fit step
+ * never changes it.
+ */
+const chipText = (chip: HTMLElement): string =>
+  [
+    chip.textContent ?? '',
+    ...Array.from(chip.querySelectorAll('input')).map(input => input.value),
+  ].join('\u0001');
+
+/**
+ * Everything `fitChipBar` reads, in the settled state: the room (root and bar widths), the width
+ * every chip takes at the chosen level and the text of every chip. When it is unchanged, measuring
+ * again can only reproduce the same answer, so it is skipped (TAS-34). The text matters because at
+ * an icon-only level the chip widths no longer depend on it: a value that gets shorter (priority
+ * High -> Low, a renamed label, another locale) would otherwise leave every width unchanged and the
+ * bar stuck at a deeper level than needed until the next resize (TAS-37).
  */
 export const measureFitInputs = (root: HTMLElement, bar: HTMLElement): string =>
   [
     root.clientWidth,
     bar.clientWidth,
-    ...Array.from(bar.querySelectorAll<HTMLElement>('.wl-details-field')).map(
-      chip => chip.getBoundingClientRect().width
-    ),
+    ...Array.from(bar.querySelectorAll<HTMLElement>('.wl-details-field')).flatMap(chip => [
+      chip.getBoundingClientRect().width,
+      chipText(chip),
+    ]),
   ].join('|');
 
 /**
@@ -125,10 +140,18 @@ export const useChipBarFit = (
     void document.fonts?.ready.then(() => {
       if (!isDisposed) schedule();
     });
-    // Text edits (label rename, assignee name, date format) change widths without a resize.
+    // Text edits (label rename, assignee name, date format) change widths without a resize, and at an
+    // icon-only level they change no width at all, so the text is part of the measured inputs.
     const mutationObserver =
       typeof MutationObserver === 'undefined' ? null : new MutationObserver(schedule);
-    mutationObserver?.observe(bar, { childList: true, subtree: true, characterData: true });
+    // A controlled `<input>` mirrors its value into the `value` attribute, so date / time edits show up here.
+    mutationObserver?.observe(bar, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['value', 'title'],
+    });
 
     return () => {
       isDisposed = true;

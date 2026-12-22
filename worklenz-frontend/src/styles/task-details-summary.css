@@ -387,9 +387,13 @@
   margin-inline-end: var(--wl-chip-icon-gap);
 }
 
-/* Pickers as chips (due date, due time); `--wl-chip-picker-ch` is the natural text width. */
+/* Pickers as chips (due date, due time); `--wl-chip-picker-text` is the measured width of the text
+   (TAS-37). Chip = border + padding + icon + gap + text, so the text never clips. */
 .wl-task-details--summary .ant-picker.wl-prop-picker {
-  width: calc(var(--wl-chip-picker-ch, 12) * 1ch);
+  width: calc(
+    var(--wl-chip-picker-text, 12ch) + 2px + var(--wl-chip-pad-start) + var(--wl-chip-pad-end) +
+      var(--wl-chip-icon-size) + var(--wl-chip-icon-gap)
+  );
   min-width: 0;
   padding: var(--wl-chip-pad);
 }

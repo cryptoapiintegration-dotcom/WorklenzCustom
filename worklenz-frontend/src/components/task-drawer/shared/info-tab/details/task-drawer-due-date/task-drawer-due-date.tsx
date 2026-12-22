@@ -1,4 +1,4 @@
-import { useState, useCallback, type CSSProperties } from 'react';
+import { useState, useCallback, useRef, type CSSProperties } from 'react';
 import { CalendarOutlined, ClockCircleOutlined } from '@ant-design/icons';
 import {
   Flex,
@@ -36,6 +36,7 @@ import { store } from '@/app/store';
 import { useTaskDetailsMode } from '../task-details-mode-context';
 import { useIntentOpen } from '../use-intent-open';
 import { DetailsField } from '../details-field';
+import { useMeasuredChipTextWidth } from '../use-measured-chip-text-width';
 
 /** `MMM D` for the current year, `MMM D, YYYY` otherwise (collapsed summary chip). */
 const formatChipDate = (date: Dayjs) =>
@@ -201,6 +202,13 @@ const handleDueTimeChange = useCallback(
     ? `${showStartInChip && startDayjs ? `${formatChipDate(startDayjs)} – ` : ''}${formatChipDate(dueDayjs)}`
     : '';
   const dueTimeText = task?.due_time ?? '';
+  // Chip width comes from the real text width in the input's own font (TAS-37), not from a glyph guess.
+  const dueDateRef = useRef<HTMLSpanElement>(null);
+  const dueTimeRef = useRef<HTMLSpanElement>(null);
+  const dueDateInputText = isValidDueDate && dueDayjs ? formatChipDate(dueDayjs) : '';
+  const dueTimeInputText = timeValue ? timeValue.format('HH:mm') : '';
+  const dueDateTextWidth = useMeasuredChipTextWidth(dueDateRef, dueDateInputText, isSummary);
+  const dueTimeTextWidth = useMeasuredChipTextWidth(dueTimeRef, dueTimeInputText, isSummary);
 
   return (
     <>
@@ -234,7 +242,7 @@ const handleDueTimeChange = useCallback(
               <Typography.Text className="wl-details-expanded-only">-</Typography.Text>
             </>
           )}
-          <span className="wl-details-title-wrap" title={isSummary ? dueChipText : undefined}>
+          <span ref={dueDateRef} className="wl-details-title-wrap" title={isSummary ? dueChipText : undefined}>
           <DatePicker
             className={`wl-prop wl-prop-picker wl-prop-picker--end-aligned${
               isSummary ? ' wl-chip-picker' : ''
@@ -255,7 +263,7 @@ const handleDueTimeChange = useCallback(
                   suffixIcon: null,
                   allowClear: false,
                   inputReadOnly: true,
-                  style: chipPickerStyle(dueChipText),
+                  style: chipPickerStyle(dueDateInputText, dueDateTextWidth),
                   'aria-label': `${dueLabel}: ${dueChipText}`,
                 }
               : {})}
@@ -272,7 +280,7 @@ const handleDueTimeChange = useCallback(
         label={dueTimeLabel}
         getValueProps={() => ({ value: timeValue })}
       >
-        <span className="wl-details-title-wrap" title={isSummary ? dueTimeText : undefined}>
+        <span ref={dueTimeRef} className="wl-details-title-wrap" title={isSummary ? dueTimeText : undefined}>
         <TimePicker
           className={`wl-prop wl-prop-picker wl-prop-picker--end-aligned wl-prop-picker--time${
             isSummary ? ' wl-chip-picker' : ''
@@ -290,7 +298,7 @@ const handleDueTimeChange = useCallback(
                 prefix: <ClockCircleOutlined aria-hidden="true" />,
                 suffixIcon: null,
                 inputReadOnly: true,
-                style: chipPickerStyle(dueTimeText),
+                style: chipPickerStyle(dueTimeInputText, dueTimeTextWidth),
                 'aria-label': `${dueTimeLabel}: ${dueTimeText}`,
               }
             : {})}
@@ -305,24 +313,15 @@ const handleDueTimeChange = useCallback(
 };
 
 /**
- * Natural width of a chip picker, as a custom property: the stylesheet turns it into `width`, so
- * the icon-only compaction levels can override it (an inline `width` would always win).
+ * Natural text width of a chip picker, as a custom property: the stylesheet adds the chip's own
+ * chrome (border, padding, icon) and turns it into `width`, so the icon-only compaction levels can
+ * override it (an inline `width` would always win). `measuredPx` is the real width of the text in
+ * the input's font; until it is known (no canvas) every character is counted as a full digit width
+ * (`1ch`), which is wider than any date or time in the fonts we ship.
  */
-function chipPickerStyle(text: string): CSSProperties {
-  return { '--wl-chip-picker-ch': Math.round((textWidthInCh(text) + 5) * 100) / 100 } as CSSProperties;
-}
-
-/**
- * `1ch` is the width of a digit; letters and separators are narrower, and counting them as a full
- * `ch` left the Due Date chip with ~17px of empty space after "Dec 22, 2026" (TAS-34).
- */
-function textWidthInCh(text: string): number {
-  return Array.from(text).reduce((sum, char) => {
-    if (/\d/.test(char)) return sum + 1;
-    if (/[\s,.:\-/]/.test(char)) return sum + 0.4;
-    if (/[A-Z]/.test(char)) return sum + 0.95;
-    return sum + 0.75;
-  }, 0);
+function chipPickerStyle(text: string, measuredPx: number | null): CSSProperties {
+  const textWidth = measuredPx === null ? `${Math.max(text.length, 1)}ch` : `${measuredPx}px`;
+  return { '--wl-chip-picker-text': textWidth } as CSSProperties;
 }
 
 export default TaskDrawerDueDate;

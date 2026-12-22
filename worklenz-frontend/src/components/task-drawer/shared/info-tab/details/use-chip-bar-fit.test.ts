@@ -1,5 +1,6 @@
+import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { fitChipBar } from './use-chip-bar-fit';
+import { fitChipBar, measureFitInputs, useChipBarFit } from './use-chip-bar-fit';
 
 const CHIP_FIELDS = [
   'priority',
@@ -106,5 +107,65 @@ describe('fitChipBar', () => {
     expect(fitChipBar(root, bar)).toEqual({ level: 0, hiddenCount: 0 });
     expect(bar.querySelectorAll('[data-overflow-hidden]')).toHaveLength(0);
     expect(root.hasAttribute('data-overflow')).toBe(false);
+  });
+});
+
+describe('measureFitInputs', () => {
+  it('changes when a chip text changes although no width does (icon-only level)', () => {
+    const { root, bar } = buildBar(['priority', 'dueDate']);
+    const before = measureFitInputs(root, bar);
+    bar.querySelector('[data-details-field="priority"]')!.textContent = 'Low';
+    const afterText = measureFitInputs(root, bar);
+    expect(afterText).not.toBe(before);
+    const input = document.createElement('input');
+    input.value = 'Dec 22, 2025';
+    bar.querySelector('[data-details-field="dueDate"]')!.appendChild(input);
+    const withInput = measureFitInputs(root, bar);
+    input.value = 'Dec 2';
+    expect(measureFitInputs(root, bar)).not.toBe(withInput);
+  });
+
+  it('does not depend on the compaction level', () => {
+    const { root, bar } = buildBar(['priority']);
+    bar.querySelector('[data-details-field="priority"]')!.textContent = 'High';
+    root.setAttribute('data-compact', '0');
+    const level0 = measureFitInputs(root, bar);
+    root.setAttribute('data-compact', '4');
+    expect(measureFitInputs(root, bar)).toBe(level0);
+  });
+});
+
+describe('useChipBarFit', () => {
+  it('re-fits after a text shrink at a deep compaction level (TAS-37)', async () => {
+    const { root, bar } = buildBar(['priority', 'dueDate']);
+    const priority = bar.querySelector<HTMLElement>('[data-details-field="priority"]')!;
+    priority.textContent = 'High';
+    // Full chips need 300px with "High" and 260px with "Low"; the room is 288px. Icon-only chips
+    // (level 3 and up) are 48px wide whatever the text, so no width changes after the fit.
+    mockWidth(
+      bar,
+      root,
+      level => (level >= 3 ? 48 : priority.textContent === 'High' ? 300 : 260) - (level >= 3 ? 0 : level * 2),
+      288
+    );
+    const { result } = renderHook(() => useChipBarFit({ current: root }, true, 'task-1'));
+    expect(result.current.level).toBe(3);
+
+    priority.textContent = 'Low';
+    await waitFor(() => expect(result.current.level).toBe(0));
+    expect(root.getAttribute('data-compact')).toBe('0');
+  });
+
+  it('does not re-measure when nothing it reads has changed', async () => {
+    const { root, bar } = buildBar(['priority']);
+    let reads = 0;
+    mockWidth(bar, root, () => {
+      reads += 1;
+      return 100;
+    }, 288);
+    renderHook(() => useChipBarFit({ current: root }, true, 'task-1'));
+    const settledReads = reads;
+    await new Promise(resolve => setTimeout(resolve, 60));
+    expect(reads).toBe(settledReads);
   });
 });

@@ -40,7 +40,9 @@
   --wl-chip-height: 24px;
   --wl-chip-gap: 6px;
   --wl-chip-radius: 12px;
-  --wl-chip-pad: 0 8px 0 6px;
+  --wl-chip-pad-start: 6px;
+  --wl-chip-pad-end: 8px;
+  --wl-chip-pad: 0 var(--wl-chip-pad-end) 0 var(--wl-chip-pad-start);
   --wl-chip-pad-avatar: 0 8px 0 4px;
   --wl-chip-icon-gap: 4px;
   --wl-chip-icon-size: 12px;
