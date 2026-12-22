@@ -46,36 +46,96 @@
   min-width: 0;
 }
 
-/* Time Estimation holds two labelled inputs; let the pair wrap instead of overflowing. */
+/* ── Right axis (TAS-19 §1) ─────────────────────────────────────────────────
+   Keys are left-aligned in a fixed column; every value ends on the right edge of the row content
+   box. Ghost controls keep their end padding but bleed it outside the axis so the text / glyph
+   lands exactly on the axis and the hover fill extends into the section padding. */
+.wl-task-details .ant-form-item .ant-form-item-control-input-content {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  row-gap: var(--wl-prop-row-gap);
+}
+
+.wl-task-details .wl-prop {
+  margin-inline-end: calc(-1 * var(--wl-prop-pad-end));
+}
+
+.wl-task-details .wl-prop.wl-prop-icon-button,
+.wl-task-details .wl-prop.wl-prop-trigger:has(> .anticon:only-child) {
+  /* The glyph, not the 28px hit box, sits on the axis. */
+  margin-inline-end: calc((var(--wl-prop-height) - var(--wl-icon-size)) / -2);
+}
+
+/* Time Estimation: [2] h [30] m on one line at every width. */
 .wl-task-details .wl-estimation-group {
   min-width: 0;
   max-width: 100%;
-  row-gap: 4px;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
 }
 
-/* Narrow drawers (≤480px): stack the Time Estimation label above its controls so the
-   fixed label column no longer eats the width (inline flex from labelCol needs !important). */
-@media (max-width: 480px) {
-  .wl-task-details .wl-task-details__estimation > .ant-form-item-row {
-    flex-wrap: wrap;
-    align-items: flex-start;
-  }
+.wl-task-details .wl-estimation-group__icon {
+  display: none;
+}
 
-  .wl-task-details .wl-task-details__estimation > .ant-form-item-row > .ant-form-item-label {
-    flex: 0 0 100% !important;
-    width: 100%;
-    max-width: 100%;
-  }
+.wl-task-details .wl-estimation-unit.ant-form-item {
+  margin-bottom: 0;
+}
 
-  .wl-task-details .wl-task-details__estimation > .ant-form-item-row > .ant-form-item-label > label {
-    height: auto;
-    min-height: var(--wl-prop-height);
-  }
+.wl-task-details .wl-estimation-unit .ant-form-item-row {
+  flex-wrap: nowrap;
+}
 
-  .wl-task-details .wl-task-details__estimation > .ant-form-item-row > .ant-form-item-control {
-    flex: 1 1 100%;
-    max-width: 100%;
-  }
+.wl-task-details .wl-estimation-unit .ant-form-item-label {
+  flex: 0 0 auto;
+  width: auto;
+  order: 2;
+}
+
+.wl-task-details .wl-estimation-unit .ant-form-item-label > label {
+  height: var(--wl-prop-height);
+}
+
+.wl-task-details .wl-estimation-unit .ant-form-item-control {
+  flex: 0 0 auto;
+}
+
+.wl-task-details .ant-input-number.wl-prop-picker--number {
+  width: 3ch;
+  min-width: 44px;
+  /* The `h` / `m` unit sits last, so the number box itself does not bleed past the axis. */
+  margin-inline-end: 0;
+}
+
+.wl-task-details .ant-input-number.wl-prop-picker--number input,
+.wl-task-details .ant-picker.wl-prop-picker--end-aligned input {
+  text-align: end;
+}
+
+/* Due Date: [link] [start -] [end]; the group wraps so the link takes its own line when narrow. */
+.wl-task-details .wl-due-date-group {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.wl-task-details .ant-picker.wl-prop-picker--end-aligned {
+  width: 12ch;
+  min-width: 112px;
+}
+
+.wl-task-details .ant-picker.wl-prop-picker--time {
+  width: 6ch;
+  min-width: 72px;
+}
+
+.wl-task-details .wl-details-title-wrap {
+  display: contents;
+}
+
+/* Recurring: [Configure] [Switch]; no inline margin so the 4px row pitch holds. */
+.wl-task-details .wl-recurring-group {
+  justify-content: flex-end;
 }
 
 /* ── Control (.wl-prop) ─────────────────────────────────────────────────── */
@@ -215,11 +275,30 @@ button.wl-prop {
   color: var(--wl-text-secondary);
 }
 
-/* Arrow: hidden at rest, visible on hover / focus / open (stays mounted, no layout shift). */
+/* Arrow: hidden at rest, visible on hover / focus / open. It sits inside the bled end padding
+   (absolutely positioned) so it never pushes the value text off the right axis. */
+.ant-select.wl-prop-select .ant-select-selection-item {
+  text-align: end;
+}
+
 .ant-select.wl-prop-select .ant-select-arrow {
-  inset-inline-end: 4px;
+  inset-inline-end: 1px;
+  width: 8px;
   opacity: 0;
   transition: opacity var(--wl-motion-fast) ease;
+}
+
+.wl-task-details .ant-select.wl-prop-select .ant-select-selector {
+  padding-inline-end: var(--wl-prop-pad-end);
+}
+
+.wl-task-details .ant-select.wl-prop-select .ant-select-arrow,
+.wl-task-details .ant-picker.wl-prop-picker .ant-picker-suffix,
+.wl-task-details .ant-picker.wl-prop-picker .ant-picker-clear {
+  position: absolute;
+  inset-inline-end: 1px;
+  width: 8px;
+  font-size: 8px;
 }
 
 .ant-select.wl-prop-select:hover .ant-select-arrow,
@@ -379,6 +458,7 @@ button.wl-prop {
 
 @media (prefers-reduced-motion: reduce) {
   .wl-prop,
+  .wl-details-toggle,
   .ant-tag.wl-label-chip,
   .wl-label-chip,
   .ant-select.wl-prop-select .ant-select-arrow,

@@ -12,7 +12,7 @@ import {
   Tooltip,
   Typography,
 } from '@/shared/antd-imports';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { colors } from '@/styles/colors';
 import { ITaskLabel } from '@/types/label.type';
@@ -30,6 +30,8 @@ import { updateTaskLabel, addMissingLabelsToFilter } from '@/features/tasks/task
 import { updateEnhancedKanbanTaskLabels } from '@/features/enhanced-kanban/enhanced-kanban.slice';
 import { ILabelsChangeResponse } from '@/types/tasks/taskList.types';
 import { PlusOutlined, CloseOutlined } from '@/shared/antd-imports';
+import { useTaskDetailsMode } from '../task-details-mode-context';
+import { useReturnFocusOnClose } from '../use-return-focus-on-close';
 
 /** Labels shown inline before collapsing the rest into a `+N` chip. */
 const MAX_VISIBLE_LABELS = 3;
@@ -43,6 +45,10 @@ interface TaskDrawerLabelsProps {
 const TaskDrawerLabels = ({ task, t, isGuest = false }: TaskDrawerLabelsProps) => {
   const { socket } = useSocket();
   const dispatch = useAppDispatch();
+  const { mode } = useTaskDetailsMode();
+  const isSummary = mode === 'summary';
+  const { open: isDropdownOpen, setOpen: setDropdownOpen, triggerRef } =
+    useReturnFocusOnClose<HTMLButtonElement>();
   const labelInputRef = useRef<InputRef>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -196,6 +202,7 @@ const TaskDrawerLabels = ({ task, t, isGuest = false }: TaskDrawerLabelsProps) =
 
   // function to focus label input
   const handleLabelDropdownOpen = (open: boolean) => {
+    setDropdownOpen(open);
     if (open) {
       setTimeout(() => {
         labelInputRef.current?.focus();
@@ -206,9 +213,68 @@ const TaskDrawerLabels = ({ task, t, isGuest = false }: TaskDrawerLabelsProps) =
 
   const visibleLabels = task?.labels?.slice(0, MAX_VISIBLE_LABELS) ?? [];
   const hiddenLabels = task?.labels?.slice(MAX_VISIBLE_LABELS) ?? [];
+  const fieldLabel = t('taskInfoTab.details.labels', { defaultValue: 'Labels' });
+
+  // Collapsed summary bar: ONE merged chip (first label + `+N`) that is the dropdown trigger.
+  if (isSummary) {
+    const allLabels = task?.labels ?? [];
+    const firstLabel = allLabels[0];
+    const labelNames = allLabels.map(label => decodeHtmlEntities(label.name ?? ''));
+    const allNames = labelNames.join(', ');
+    const chipContent = (
+      <>
+        <span
+          className="wl-chip__dot"
+          aria-hidden="true"
+          style={{ '--wl-label-color': firstLabel?.color_code } as React.CSSProperties}
+        />
+        <span className="wl-chip__text wl-chip__text--label">{labelNames[0] ?? ''}</span>
+        {allLabels.length > 1 && (
+          <span className="wl-chip__more">+{allLabels.length - 1}</span>
+        )}
+      </>
+    );
+    const chipAriaLabel = `${fieldLabel}: ${allNames}`;
+
+    return (
+      <Form.Item name="labels" label={fieldLabel}>
+        {isGuest ? (
+          <Tooltip title={allNames} placement="top">
+            <span
+              className="wl-prop wl-chip is-static"
+              tabIndex={0}
+              role="group"
+              aria-label={chipAriaLabel}
+            >
+              {chipContent}
+            </span>
+          </Tooltip>
+        ) : (
+          <Dropdown
+            trigger={['click']}
+            open={isDropdownOpen}
+            popupRender={() => labelDropdownContent}
+            onOpenChange={handleLabelDropdownOpen}
+          >
+            <button
+              ref={triggerRef}
+              type="button"
+              className="wl-prop wl-chip"
+              title={allNames}
+              aria-label={chipAriaLabel}
+              aria-haspopup="listbox"
+              aria-expanded={isDropdownOpen}
+            >
+              {chipContent}
+            </button>
+          </Dropdown>
+        )}
+      </Form.Item>
+    );
+  }
 
   return (
-    <Form.Item name="labels" label={t('taskInfoTab.details.labels', { defaultValue: 'Labels' })}>
+    <Form.Item name="labels" label={fieldLabel}>
       <div className="wl-label-list">
         {visibleLabels.map(label => (
           <Tag
@@ -241,13 +307,17 @@ const TaskDrawerLabels = ({ task, t, isGuest = false }: TaskDrawerLabelsProps) =
         {!isGuest && (
           <Dropdown
             trigger={['click']}
+            open={isDropdownOpen}
             popupRender={() => labelDropdownContent}
             onOpenChange={handleLabelDropdownOpen}
           >
             <button
+              ref={triggerRef}
               type="button"
               className="wl-prop wl-prop-icon-button"
               aria-label={t('taskInfoTab.labels.addLabel', { defaultValue: 'Add label' })}
+              aria-haspopup="listbox"
+              aria-expanded={isDropdownOpen}
               title={t('taskInfoTab.labels.addLabel', { defaultValue: 'Add label' })}
             >
               <PlusOutlined aria-hidden="true" />

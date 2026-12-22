@@ -67,6 +67,8 @@
       "show-start-date": "Mostrar fecha de inicio",
       "hours": "Horas",
       "minutes": "Minutos",
+      "hours-short": "h",
+      "minutes-short": "min",
       "hoursMinError": "Las horas deben ser 0 o más",
       "minutesRangeError": "Los minutos deben estar entre 0 y 59",
       "progressValue": "Valor de progreso",
@@ -86,7 +88,12 @@
         "updateError": "Error al actualizar el campo personalizado",
         "enterText": "Ingresar texto"
       },
-      "recurring": "Recurrente"
+      "recurring": "Recurrente",
+      "due-time": "Hora de vencimiento",
+      "add-details": "Añadir detalles",
+      "no-details": "Sin detalles establecidos",
+      "summary-label": "Resumen de detalles",
+      "more-details": "{{count}} detalles más"
     },
     "customFields": {
       "title": "Campos personalizados",

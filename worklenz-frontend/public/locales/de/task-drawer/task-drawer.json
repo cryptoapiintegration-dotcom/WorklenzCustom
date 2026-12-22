@@ -67,6 +67,8 @@
       "show-start-date": "Startdatum anzeigen",
       "hours": "Stunden",
       "minutes": "Minuten",
+      "hours-short": "Std.",
+      "minutes-short": "Min.",
       "hoursMinError": "Stunden müssen 0 oder größer sein",
       "minutesRangeError": "Minuten müssen zwischen 0 und 59 liegen",
       "progressValue": "Fortschrittswert",
@@ -86,7 +88,12 @@
         "updateError": "Benutzerdefiniertes Feld konnte nicht aktualisiert werden",
         "enterText": "Text eingeben"
       },
-      "recurring": "Wiederkehrend"
+      "recurring": "Wiederkehrend",
+      "due-time": "Fälligkeitszeit",
+      "add-details": "Details hinzufügen",
+      "no-details": "Keine Details festgelegt",
+      "summary-label": "Detailübersicht",
+      "more-details": "{{count}} weitere Details"
     },
     "customFields": {
       "title": "Benutzerdefinierte Felder",

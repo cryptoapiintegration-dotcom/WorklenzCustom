@@ -1,0 +1,580 @@
+/* Task Drawer Details: header toggle + collapsed one-line chip bar (TAS-19 §2-§4).
+   Metrics and colours come from design-tokens.css; no hard-coded colours here. */
+
+/* ── Section header (toggle) ────────────────────────────────────────────── */
+.wl-details-section {
+  min-width: 0;
+}
+
+.wl-details-toggle {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  color: var(--wl-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.wl-details-toggle:hover {
+  background-color: var(--wl-fill-hover);
+}
+
+.wl-details-toggle:focus-visible {
+  outline: var(--wl-focus-ring-width) solid var(--wl-focus-ring);
+  outline-offset: calc(-1 * var(--wl-focus-ring-width));
+}
+
+.wl-details-toggle__chevron {
+  flex: none;
+  font-size: 10px;
+  color: var(--wl-icon);
+  /* transform only: expanding / collapsing itself is instant (no height animation). */
+  transition: transform var(--wl-motion-fast) ease;
+}
+
+.wl-details-toggle.is-expanded .wl-details-toggle__chevron {
+  transform: rotate(90deg);
+}
+
+/* ── Body ───────────────────────────────────────────────────────────────── */
+.wl-details-body {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0 16px 8px;
+}
+
+@media (max-width: 360px) {
+  .wl-details-toggle {
+    padding-inline: 12px;
+  }
+
+  .wl-details-body {
+    padding-inline: 12px;
+  }
+}
+
+.wl-details-body[data-has-chips='false'] .wl-task-details--summary {
+  display: none;
+}
+
+.wl-details-add,
+.wl-details-empty,
+.wl-details-more {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  height: var(--wl-chip-height);
+  font-size: var(--wl-font-size-chip);
+  font-weight: var(--wl-font-weight-control);
+  line-height: 16px;
+}
+
+.wl-details-add {
+  gap: var(--wl-chip-icon-gap);
+  padding: 0 8px 0 6px;
+  border: 1px dashed var(--wl-chip-border-hover);
+  border-radius: var(--wl-chip-radius);
+  background: transparent;
+  color: var(--wl-text-secondary);
+  cursor: pointer;
+  transition:
+    background-color var(--wl-motion-fast) ease,
+    border-color var(--wl-motion-fast) ease,
+    color var(--wl-motion-fast) ease;
+}
+
+.wl-details-add:hover {
+  background-color: var(--wl-chip-bg-hover);
+  color: var(--wl-text);
+}
+
+.wl-details-empty {
+  color: var(--wl-text-secondary);
+}
+
+.wl-details-more {
+  position: absolute;
+  inset-inline-end: 16px;
+  top: 0;
+  justify-content: center;
+  min-width: var(--wl-chip-height);
+  padding: 0 6px;
+  border: 1px solid var(--wl-chip-border);
+  border-radius: var(--wl-chip-radius);
+  background-color: var(--wl-chip-bg);
+  color: var(--wl-text-secondary);
+  cursor: pointer;
+}
+
+.wl-details-more:hover {
+  background-color: var(--wl-chip-bg-hover);
+  border-color: var(--wl-chip-border-hover);
+}
+
+.wl-details-add:focus-visible,
+.wl-details-more:focus-visible {
+  outline: var(--wl-focus-ring-width) solid var(--wl-focus-ring);
+  outline-offset: var(--wl-focus-ring-offset);
+}
+
+@media (max-width: 360px) {
+  .wl-details-more {
+    inset-inline-end: 12px;
+  }
+}
+
+/* ── Field wrappers ─────────────────────────────────────────────────────── */
+/* Expanded: transparent wrapper, the form lays out exactly as before. */
+.wl-details-field {
+  display: contents;
+}
+
+/* Fields that only make sense in the full form. */
+.wl-task-details--summary .wl-details-expanded-only {
+  display: none;
+}
+
+/* ── Bar container ──────────────────────────────────────────────────────── */
+/* 3px padding + negative margin keep the 2px + 1px focus ring inside the clip box. */
+.wl-task-details--summary {
+  box-sizing: content-box;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--wl-chip-gap);
+  height: var(--wl-chip-height);
+  min-width: 0;
+  margin: -3px -3px 6px;
+  padding: 3px;
+  overflow: hidden;
+}
+
+.wl-details-body[data-overflow='true'] .wl-task-details--summary {
+  /* Room for the trailing `+N` chip. */
+  padding-inline-end: calc(var(--wl-chip-height) + var(--wl-chip-gap) + 16px);
+}
+
+.wl-task-details--summary .wl-details-field {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
+  max-width: var(--wl-chip-max-width);
+  order: 50;
+}
+
+/* Hidden while collapsed but still mounted (handlers, sockets and the form instance stay alive).
+   A hidden field stays visible while its popup is open, so removing the last value from inside
+   the popup does not pull the anchor out from under it. */
+.wl-task-details--summary
+  .wl-details-field[data-details-set='false']:not(
+    :has(.is-keep-visible, .ant-select-open, .ant-picker-focused, .ant-input-number-focused)
+  ),
+.wl-task-details--summary .wl-details-field[data-overflow-hidden='true'] {
+  display: none;
+}
+
+.wl-task-details--summary .wl-details-field[data-details-field='status'] { order: 0; }
+.wl-task-details--summary .wl-details-field[data-details-field='priority'] { order: 1; }
+.wl-task-details--summary .wl-details-field[data-details-field='assignees'] { order: 2; }
+.wl-task-details--summary .wl-details-field[data-details-field='labels'] { order: 3; }
+.wl-task-details--summary .wl-details-field[data-details-field='phase'] { order: 4; }
+.wl-task-details--summary .wl-details-field[data-details-field='epic'] { order: 5; }
+.wl-task-details--summary .wl-details-field[data-details-field='release'] { order: 6; }
+.wl-task-details--summary .wl-details-field[data-details-field='storyPoints'] { order: 7; }
+.wl-task-details--summary .wl-details-field[data-details-field='blocked'] { order: 8; }
+.wl-task-details--summary .wl-details-field[data-details-field='dueDate'] { order: 9; }
+.wl-task-details--summary .wl-details-field[data-details-field='dueTime'] { order: 10; }
+.wl-task-details--summary .wl-details-field[data-details-field='estimation'] { order: 11; }
+.wl-task-details--summary .wl-details-field[data-details-field='billable'] { order: 12; }
+.wl-task-details--summary .wl-details-field[data-details-field='recurring'] { order: 13; }
+
+/* Flatten the form-item wrappers so the control itself is the chip. */
+.wl-task-details--summary .ant-form-item,
+.wl-task-details--summary .ant-form-item-row,
+.wl-task-details--summary .ant-form-item-control,
+.wl-task-details--summary .ant-form-item-control-input,
+.wl-task-details--summary .ant-form-item-control-input-content {
+  display: contents;
+}
+
+.wl-task-details--summary .ant-form-item-label,
+.wl-task-details--summary .ant-form-item-explain,
+.wl-task-details--summary .ant-form-item-extra {
+  display: none;
+}
+
+.wl-task-details--summary .wl-estimation-unit .ant-form-item-label {
+  display: block;
+}
+
+/* ── Chip skin ──────────────────────────────────────────────────────────── */
+.wl-task-details--summary .wl-prop {
+  box-sizing: border-box;
+  height: var(--wl-chip-height);
+  min-height: var(--wl-chip-height);
+  max-width: var(--wl-chip-max-width);
+  margin: 0;
+  padding: var(--wl-chip-pad);
+  gap: var(--wl-chip-icon-gap);
+  border: 1px solid var(--wl-chip-border);
+  border-radius: var(--wl-chip-radius);
+  background-color: var(--wl-chip-bg);
+  color: var(--wl-chip-text);
+  font-size: var(--wl-font-size-chip);
+  font-weight: var(--wl-font-weight-control);
+  line-height: 16px;
+  transition:
+    background-color var(--wl-motion-fast) ease,
+    border-color var(--wl-motion-fast) ease,
+    color var(--wl-motion-fast) ease;
+}
+
+.wl-task-details--summary .wl-prop:hover:not(:disabled):not(.is-static),
+.wl-task-details--summary .wl-prop.ant-select:hover:not(.ant-select-disabled),
+.wl-task-details--summary .wl-prop.ant-picker:hover:not(.ant-picker-disabled) {
+  border-color: var(--wl-chip-border-hover);
+  background-color: var(--wl-chip-bg-hover);
+}
+
+.wl-task-details--summary .wl-prop:active:not(:disabled):not(.is-static) {
+  background-color: var(--wl-fill-active);
+}
+
+/* Open: aria-expanded / .ant-select-open / .ant-picker-focused */
+.wl-task-details--summary .wl-prop[aria-expanded='true'],
+.wl-task-details--summary .wl-prop.ant-select-open,
+.wl-task-details--summary .wl-prop.ant-picker-focused {
+  border-color: var(--wl-chip-border-open);
+  background-color: var(--wl-chip-bg-open);
+  color: var(--wl-selected-text);
+}
+
+.wl-task-details--summary .wl-prop[aria-expanded='true'] .anticon,
+.wl-task-details--summary .wl-prop.ant-select-open .anticon,
+.wl-task-details--summary .wl-prop.ant-picker-focused .anticon {
+  color: var(--wl-selected-text);
+}
+
+/* Keyboard focus ring (never clipped: see the bar's 3px padding). */
+.wl-task-details--summary .wl-prop:focus-visible,
+.wl-task-details--summary .wl-prop.ant-select-focused:has(:focus-visible),
+.wl-task-details--summary .wl-prop.ant-picker:has(:focus-visible),
+.wl-task-details--summary .wl-estimation-group:has(:focus-visible) {
+  outline: var(--wl-focus-ring-width) solid var(--wl-focus-ring);
+  outline-offset: var(--wl-focus-ring-offset);
+}
+
+/* Read-only / guest: static chips, no hover change, text stays at full contrast. */
+.wl-task-details--summary .wl-prop.is-static,
+.wl-task-details--summary .wl-prop:disabled,
+.wl-task-details--summary .wl-prop.ant-select-disabled,
+.wl-task-details--summary .wl-prop.ant-picker-disabled {
+  cursor: default;
+  border-color: var(--wl-chip-border);
+  background-color: var(--wl-chip-bg);
+  color: var(--wl-chip-text);
+  opacity: 1;
+}
+
+.wl-task-details--summary .wl-prop.ant-select-disabled .ant-select-selection-item,
+.wl-task-details--summary .wl-prop.ant-picker-disabled input {
+  color: var(--wl-chip-text);
+  -webkit-text-fill-color: var(--wl-chip-text);
+}
+
+.wl-task-details--summary .wl-chip__icon,
+.wl-task-details--summary .wl-prop .anticon {
+  flex: none;
+  color: var(--wl-icon);
+  font-size: var(--wl-chip-icon-size);
+}
+
+.wl-task-details--summary .wl-chip__text {
+  min-width: 0;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wl-task-details--summary .wl-chip__text--label,
+.wl-task-details--summary .wl-chip__text--name {
+  max-width: 96px;
+}
+
+.wl-task-details--summary .wl-chip__more {
+  flex: none;
+  color: var(--wl-text-secondary);
+}
+
+.wl-task-details--summary .wl-chip__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--wl-label-color, var(--wl-icon));
+}
+
+.wl-task-details--summary .wl-chip__avatars {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.wl-task-details--summary .wl-chip__avatars .ant-avatar-group {
+  display: inline-flex;
+  align-items: center;
+}
+
+.wl-task-details--summary .wl-chip__avatars .ant-avatar-group > * + * {
+  margin-inline-start: -4px;
+}
+
+.wl-task-details--summary .wl-prop.wl-prop-trigger:has(.wl-chip__avatars) {
+  padding: var(--wl-chip-pad-avatar);
+}
+
+.wl-task-details--summary .wl-prop.wl-prop-trigger:has(> .anticon:only-child) {
+  width: var(--wl-chip-height);
+  padding: 0;
+}
+
+/* Selects as chips (priority, phase, epic, release, status ...) */
+.wl-task-details--summary .ant-select.wl-prop-select {
+  width: auto;
+  max-width: var(--wl-chip-max-width);
+  padding: 0;
+}
+
+.wl-task-details--summary .ant-select.wl-prop-select .ant-select-selector {
+  height: calc(var(--wl-chip-height) - 2px);
+  padding: 0;
+  align-items: center;
+}
+
+.wl-task-details--summary .ant-select.wl-prop-select .ant-select-selection-item,
+.wl-task-details--summary .ant-select.wl-prop-select .ant-select-selection-placeholder {
+  line-height: calc(var(--wl-chip-height) - 2px);
+  font-size: var(--wl-font-size-chip);
+  text-align: start;
+}
+
+.wl-task-details--summary .ant-select.wl-prop-select .ant-select-arrow,
+.wl-task-details--summary .ant-select.wl-prop-select .ant-select-clear {
+  display: none;
+}
+
+.wl-task-details--summary .ant-select.wl-prop-select .ant-select-prefix {
+  margin-inline-end: var(--wl-chip-icon-gap);
+}
+
+/* Pickers as chips (due date, due time) */
+.wl-task-details--summary .ant-picker.wl-prop-picker {
+  min-width: 0;
+  padding: var(--wl-chip-pad);
+}
+
+.wl-task-details--summary .ant-picker.wl-prop-picker .ant-picker-prefix {
+  margin-inline-end: var(--wl-chip-icon-gap);
+}
+
+.wl-task-details--summary .ant-picker.wl-prop-picker input {
+  min-width: 0;
+  font-size: var(--wl-font-size-chip);
+  text-align: start;
+  cursor: pointer;
+}
+
+.wl-task-details--summary .ant-picker.wl-prop-picker .ant-picker-suffix,
+.wl-task-details--summary .ant-picker.wl-prop-picker .ant-picker-clear {
+  display: none;
+}
+
+/* Time estimation: icon + the real number inputs ("2 h 30 m"); a zero part is hidden. */
+.wl-task-details--summary .wl-estimation-group {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  height: var(--wl-chip-height);
+  padding: var(--wl-chip-pad);
+  gap: var(--wl-chip-icon-gap);
+  border: 1px solid var(--wl-chip-border);
+  border-radius: var(--wl-chip-radius);
+  background-color: var(--wl-chip-bg);
+  color: var(--wl-chip-text);
+  font-size: var(--wl-font-size-chip);
+}
+
+.wl-task-details--summary .wl-estimation-group:hover {
+  border-color: var(--wl-chip-border-hover);
+  background-color: var(--wl-chip-bg-hover);
+}
+
+.wl-task-details--summary .wl-estimation-group:focus-within {
+  border-color: var(--wl-chip-border-open);
+  background-color: var(--wl-chip-bg-open);
+}
+
+.wl-task-details--summary .wl-estimation-group__icon {
+  display: inline-flex;
+  color: var(--wl-icon);
+  font-size: var(--wl-chip-icon-size);
+}
+
+.wl-task-details--summary .wl-estimation-unit.is-zero {
+  display: none;
+}
+
+.wl-task-details--summary .wl-estimation-unit .ant-form-item-row {
+  display: flex;
+  align-items: center;
+}
+
+.wl-task-details--summary .wl-estimation-unit .ant-form-item-label {
+  display: block;
+  padding: 0;
+}
+
+.wl-task-details--summary .wl-estimation-unit .ant-form-item-label > label {
+  height: auto;
+  color: var(--wl-text-secondary);
+  font-size: var(--wl-font-size-chip);
+}
+
+.wl-task-details--summary .wl-estimation-unit .ant-form-item-control {
+  display: block;
+}
+
+.wl-task-details--summary .wl-estimation-unit .ant-form-item-control-input,
+.wl-task-details--summary .wl-estimation-unit .ant-form-item-control-input-content {
+  display: flex;
+  min-height: 0;
+}
+
+.wl-task-details--summary .ant-input-number.wl-prop-picker--number {
+  width: 2ch;
+  min-width: 2ch;
+  min-height: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+}
+
+.wl-task-details--summary .ant-input-number.wl-prop-picker--number .ant-input-number-input {
+  height: auto;
+  padding: 0;
+  font-size: var(--wl-font-size-chip);
+  line-height: 16px;
+}
+
+.wl-task-details--summary .ant-input-number.wl-prop-picker--number .ant-input-number-handler-wrap {
+  display: none;
+}
+
+/* ── Compaction levels (set by useChipBarFit on .wl-details-body[data-compact]) ───────────
+   1: recurring, billable, time estimation, due time   2: labels, phase   3: due date
+   4: assignees (first avatar), priority.  Icon-only chips are 24x24 and never shrink. */
+.wl-details-body:is([data-compact='1'], [data-compact='2'], [data-compact='3'], [data-compact='4'])
+  .wl-details-field:is([data-details-field='recurring'], [data-details-field='billable'])
+  .wl-chip__text,
+.wl-details-body:is([data-compact='1'], [data-compact='2'], [data-compact='3'], [data-compact='4'])
+  .wl-details-field:is([data-details-field='estimation'], [data-details-field='dueTime'])
+  :is(.wl-estimation-unit, .ant-picker-input) {
+  display: none;
+}
+
+.wl-details-body:is([data-compact='2'], [data-compact='3'], [data-compact='4'])
+  .wl-details-field:is([data-details-field='labels'], [data-details-field='phase'])
+  :is(.wl-chip__text, .wl-chip__more, .ant-select-selection-item) {
+  display: none;
+}
+
+.wl-details-body:is([data-compact='3'], [data-compact='4'])
+  .wl-details-field[data-details-field='dueDate'] .ant-picker-input {
+  display: none;
+}
+
+.wl-details-body[data-compact='4']
+  .wl-details-field[data-details-field='priority']
+  :is(.wl-chip__text, .ant-select-selection-item .wl-prop-value__text) {
+  display: none;
+}
+
+.wl-details-body[data-compact='4']
+  .wl-details-field[data-details-field='assignees']
+  :is(.wl-chip__text, .ant-avatar-group > :not(:first-child)) {
+  display: none;
+}
+
+/* Icon-only chips: a 24x24 square. */
+.wl-details-body:is([data-compact='1'], [data-compact='2'], [data-compact='3'], [data-compact='4'])
+  .wl-details-field:is([data-details-field='recurring'], [data-details-field='billable'])
+  .wl-prop,
+.wl-details-body:is([data-compact='1'], [data-compact='2'], [data-compact='3'], [data-compact='4'])
+  .wl-details-field[data-details-field='dueTime'] .wl-prop,
+.wl-details-body:is([data-compact='1'], [data-compact='2'], [data-compact='3'], [data-compact='4'])
+  .wl-details-field[data-details-field='estimation'] .wl-estimation-group {
+  flex: none;
+  justify-content: center;
+  width: var(--wl-chip-height);
+  padding: 0;
+}
+
+.wl-details-body:is([data-compact='2'], [data-compact='3'], [data-compact='4'])
+  .wl-details-field:is([data-details-field='labels'], [data-details-field='phase'])
+  .wl-prop {
+  flex: none;
+  justify-content: center;
+  width: var(--wl-chip-height);
+  padding: 0;
+}
+
+.wl-details-body:is([data-compact='3'], [data-compact='4'])
+  .wl-details-field[data-details-field='dueDate'] .wl-prop {
+  flex: none;
+  justify-content: center;
+  width: var(--wl-chip-height);
+  padding: 0;
+}
+
+.wl-details-body[data-compact='4']
+  .wl-details-field:is([data-details-field='priority'], [data-details-field='assignees'])
+  .wl-prop {
+  flex: none;
+  justify-content: center;
+  width: var(--wl-chip-height);
+  padding: 0;
+}
+
+.wl-details-body:is([data-compact='2'], [data-compact='3'], [data-compact='4'])
+  .wl-details-field[data-details-field='phase']
+  .ant-select-prefix {
+  margin-inline-end: 0;
+}
+
+.wl-details-body:is([data-compact='3'], [data-compact='4'])
+  .wl-details-field[data-details-field='dueDate']
+  .ant-picker-prefix {
+  margin-inline-end: 0;
+}
+
+/* ── Reduced motion ─────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .wl-details-toggle__chevron,
+  .wl-details-add,
+  .wl-task-details--summary .wl-prop {
+    transition: none;
+  }
+}

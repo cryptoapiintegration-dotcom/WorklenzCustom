@@ -4,6 +4,8 @@ import './priority-dropdown.css';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useSocket } from '@/socket/socketContext';
+import { useTranslation } from 'react-i18next';
+import { useTaskDetailsMode } from '../task-details-mode-context';
 import { SocketEvents } from '@/shared/socket-events';
 import { ITaskViewModel } from '@/types/tasks/task.types';
 import { useAuthService } from '@/hooks/useAuth';
@@ -27,6 +29,9 @@ const PriorityDropdown = ({ task }: PriorityDropdownProps) => {
   const currentSession = useAuthService().getCurrentSession();
   const dispatch = useAppDispatch();
   const { tab } = useTabSearchParam();
+  const { t } = useTranslation('task-drawer/task-drawer');
+  const { mode } = useTaskDetailsMode();
+  const isSummary = mode === 'summary';
 
   useEffect(() => {
     if (!socket || !task?.id) return;
@@ -97,7 +102,12 @@ const PriorityDropdown = ({ task }: PriorityDropdownProps) => {
 
   return (
     <Select
-      className="wl-prop wl-prop-select"
+      className={`wl-prop wl-prop-select${isSummary ? ' wl-chip-select' : ''}`}
+      aria-label={
+        isSummary
+          ? `${t('taskInfoTab.details.priority', { defaultValue: 'Priority' })}: ${selectedPriority?.name ?? ''}`
+          : t('taskInfoTab.details.priority', { defaultValue: 'Priority' })
+      }
       variant="borderless"
       value={task?.priority_id}
       onChange={handlePriorityChange}
@@ -106,7 +116,7 @@ const PriorityDropdown = ({ task }: PriorityDropdownProps) => {
       labelRender={option => (
         <span className="wl-prop-value" title={String(option.label ?? '')}>
           <PriorityGlyph name={selectedPriority?.name} color={getPriorityColor(selectedPriority)} />
-          <span className="wl-prop-value__text">{option.label}</span>
+          <span className="wl-prop-value__text wl-chip__text">{option.label}</span>
         </span>
       )}
       optionRender={option => {

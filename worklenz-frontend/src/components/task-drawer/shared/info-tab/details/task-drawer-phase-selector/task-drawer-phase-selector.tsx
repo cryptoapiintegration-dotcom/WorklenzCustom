@@ -9,6 +9,8 @@ import { setTaskPhase } from '@/features/task-drawer/task-drawer.slice';
 import { isSoftwareProjectType } from '@/lib/project/software-project';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FlagOutlined } from '@ant-design/icons';
+import { useTaskDetailsMode } from '../task-details-mode-context';
 
 interface TaskDrawerPhaseSelectorProps {
   phases: ITaskPhase[];
@@ -19,6 +21,8 @@ const TaskDrawerPhaseSelector = ({ phases, task }: TaskDrawerPhaseSelectorProps)
   const { socket } = useSocket();
   const dispatch = useAppDispatch();
   const { t } = useTranslation('task-drawer/task-drawer');
+  const { mode } = useTaskDetailsMode();
+  const isSummary = mode === 'summary';
   const projectType = useAppSelector(state => state.projectReducer.project?.project_type);
   const isSoftwareProject = isSoftwareProjectType(projectType);
 
@@ -73,6 +77,7 @@ const TaskDrawerPhaseSelector = ({ phases, task }: TaskDrawerPhaseSelectorProps)
   const fieldLabel = isSoftwareProject
     ? t('taskInfoTab.details.sprint', { defaultValue: 'Sprint' })
     : t('taskInfoTab.details.phase', { defaultValue: 'Phase' });
+  const phaseName = phaseMenuItems?.find(item => item.value === selectedPhase)?.label;
   const placeholder = isSoftwareProject
     ? t('taskInfoTab.details.sprintPlaceholder', { defaultValue: 'Backlog' })
     : t('taskInfoTab.details.phasePlaceholder', { defaultValue: 'Select Phase' });
@@ -81,11 +86,12 @@ const TaskDrawerPhaseSelector = ({ phases, task }: TaskDrawerPhaseSelectorProps)
     <Form.Item name="phase" label={fieldLabel}>
       <Select
         allowClear
-        className="wl-prop wl-prop-select"
+        className={`wl-prop wl-prop-select${isSummary ? ' wl-chip-select' : ''}`}
         variant="borderless"
         popupMatchSelectWidth={false}
         placeholder={placeholder}
-        aria-label={fieldLabel}
+        aria-label={isSummary ? `${fieldLabel}: ${phaseName ?? ''}` : fieldLabel}
+        {...(isSummary ? { prefix: <FlagOutlined className="wl-chip__icon" aria-hidden="true" /> } : {})}
         value={selectedPhase}
         options={phaseMenuItems}
         onChange={handlePhaseChange}

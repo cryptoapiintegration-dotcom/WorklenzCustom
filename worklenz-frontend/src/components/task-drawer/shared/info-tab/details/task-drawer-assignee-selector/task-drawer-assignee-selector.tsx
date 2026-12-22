@@ -30,19 +30,28 @@ import { updateEnhancedKanbanTaskAssignees } from '@/features/enhanced-kanban/en
 import { useMixpanelTracking } from '@/hooks/useMixpanelTracking';
 import { evt_task_assigned } from '@/shared/worklenz-analytics-events';
 import useTaskCreationPermission from '@/hooks/useTaskCreationPermission';
+import { useReturnFocusOnClose } from '../use-return-focus-on-close';
 interface TaskDrawerAssigneeSelectorProps {
   task: ITaskViewModel;
   /** Content of the trigger control (avatars / placeholder). Defaults to a plus icon. */
   children?: React.ReactNode;
   /** Accessible name of the trigger. */
   ariaLabel?: string;
+  /** Extra class on the trigger (the collapsed Details bar skins it as a chip). */
+  triggerClassName?: string;
+  /** Tooltip text for the trigger (icon-only chips). */
+  triggerTitle?: string;
 }
 
 const TaskDrawerAssigneeSelector = ({
   task,
   children,
   ariaLabel,
+  triggerClassName,
+  triggerTitle,
 }: TaskDrawerAssigneeSelectorProps) => {
+  const { open: isOpen, setOpen: setIsOpen, triggerRef } =
+    useReturnFocusOnClose<HTMLButtonElement>();
   const membersInputRef = useRef<InputRef>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [teamMembers, setTeamMembers] = useState<ITeamMembersViewModel>({ data: [], total: 0 });
@@ -65,6 +74,7 @@ const TaskDrawerAssigneeSelector = ({
   }, [teamMembers, searchQuery]);
 
   const handleMembersDropdownOpen = (open: boolean) => {
+    setIsOpen(open);
     if (open) {
       const membersData = (members?.data || []).map(member => ({
         ...member,
@@ -215,14 +225,18 @@ const TaskDrawerAssigneeSelector = ({
       overlayClassName="custom-dropdown"
       trigger={['click']}
       popupRender={() => membersDropdownContent}
+      open={isOpen}
       onOpenChange={handleMembersDropdownOpen}
       disabled={!canCreateTask}
     >
       <button
+        ref={triggerRef}
         type="button"
-        className="wl-prop wl-prop-trigger"
+        className={`wl-prop wl-prop-trigger${triggerClassName ? ` ${triggerClassName}` : ''}`}
         aria-label={ariaLabel}
+        title={triggerTitle}
         aria-haspopup="listbox"
+        aria-expanded={isOpen}
         disabled={!canCreateTask}
       >
         {children ?? <PlusOutlined aria-hidden="true" />}

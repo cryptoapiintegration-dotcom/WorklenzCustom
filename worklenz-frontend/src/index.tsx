@@ -6,6 +6,7 @@ import './index.css';
 import './styles/design-tokens.css';
 import './styles/sidebar-nav.css';
 import './styles/task-properties.css';
+import './styles/task-details-summary.css';
 import './styles/performance-optimizations.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';

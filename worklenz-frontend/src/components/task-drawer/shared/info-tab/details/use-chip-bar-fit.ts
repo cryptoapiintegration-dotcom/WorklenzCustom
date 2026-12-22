@@ -1,0 +1,111 @@
+import { RefObject, useLayoutEffect, useState } from 'react';
+import { DETAILS_CHIP_ORDER } from './details-summary-state';
+
+/** Highest compaction level that still shows every chip (icon-only for all but nothing hidden). */
+export const MAX_COMPACT_LEVEL = 4;
+
+export interface ChipBarFit {
+  /** Compaction level, 0 = full chips ... 4 = icon-only chips. */
+  level: number;
+  /** Chips that did not fit even at the deepest level and are replaced by a `+N` chip. */
+  hiddenCount: number;
+}
+
+const FIT_TOLERANCE_PX = 1;
+const HIDDEN_ATTR = 'data-overflow-hidden';
+
+const fits = (bar: HTMLElement): boolean =>
+  bar.scrollWidth <= bar.clientWidth + FIT_TOLERANCE_PX;
+
+const chipOrderIndex = (element: Element): number => {
+  const index = DETAILS_CHIP_ORDER.indexOf(
+    (element.getAttribute('data-details-field') ?? '') as (typeof DETAILS_CHIP_ORDER)[number]
+  );
+  return index === -1 ? DETAILS_CHIP_ORDER.length : index;
+};
+
+/**
+ * Deterministic, measured compaction (TAS-19 §4): step `data-compact` on `root` from 0 upward
+ * until the chip bar fits on one line; if it still does not fit at the deepest level, hide the
+ * trailing chips and reserve room for a `+N` chip. Works on the DOM directly so that the result is
+ * settled before the browser paints.
+ */
+export const fitChipBar = (root: HTMLElement, bar: HTMLElement): ChipBarFit => {
+  const chips = Array.from(
+    bar.querySelectorAll<HTMLElement>('.wl-details-field[data-details-set="true"]')
+  ).sort((first, second) => chipOrderIndex(first) - chipOrderIndex(second));
+
+  bar.querySelectorAll(`[${HIDDEN_ATTR}]`).forEach(element => element.removeAttribute(HIDDEN_ATTR));
+  root.removeAttribute('data-overflow');
+
+  for (let level = 0; level <= MAX_COMPACT_LEVEL; level += 1) {
+    root.setAttribute('data-compact', String(level));
+    if (fits(bar)) return { level, hiddenCount: 0 };
+  }
+
+  // Overflow: reserve room for the `+N` chip, then drop chips from the end until the rest fits.
+  root.setAttribute('data-overflow', 'true');
+  let hiddenCount = 0;
+  for (let index = chips.length - 1; index > 0 && !fits(bar); index -= 1) {
+    chips[index].setAttribute(HIDDEN_ATTR, 'true');
+    hiddenCount += 1;
+  }
+  return { level: MAX_COMPACT_LEVEL, hiddenCount };
+};
+
+/**
+ * Keeps the collapsed chip bar on one line. `rootRef` is the element that carries `data-compact`;
+ * its first `form` descendant is the bar. Re-measures on width changes, content changes and when
+ * `signature` (non-default field set / task id) changes.
+ */
+export const useChipBarFit = (
+  rootRef: RefObject<HTMLElement | null>,
+  enabled: boolean,
+  signature: string
+): ChipBarFit => {
+  const [fit, setFit] = useState<ChipBarFit>({ level: 0, hiddenCount: 0 });
+
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const bar = root?.querySelector<HTMLElement>('.wl-task-details--summary') ?? null;
+    if (!enabled || !root || !bar) {
+      root?.removeAttribute('data-compact');
+      root?.removeAttribute('data-overflow');
+      bar?.querySelectorAll(`[${HIDDEN_ATTR}]`).forEach(element => element.removeAttribute(HIDDEN_ATTR));
+      setFit(previous => (previous.level === 0 && previous.hiddenCount === 0 ? previous : { level: 0, hiddenCount: 0 }));
+      return undefined;
+    }
+
+    const run = () => {
+      const next = fitChipBar(root, bar);
+      setFit(previous =>
+        previous.level === next.level && previous.hiddenCount === next.hiddenCount ? previous : next
+      );
+    };
+    run();
+
+    let frame = 0;
+    const schedule = () => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        run();
+      });
+    };
+    const resizeObserver =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
+    resizeObserver?.observe(root);
+    // Text edits (label rename, assignee name, date format) change widths without a resize.
+    const mutationObserver =
+      typeof MutationObserver === 'undefined' ? null : new MutationObserver(schedule);
+    mutationObserver?.observe(bar, { childList: true, subtree: true, characterData: true });
+
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
+    };
+  }, [rootRef, enabled, signature]);
+
+  return fit;
+};

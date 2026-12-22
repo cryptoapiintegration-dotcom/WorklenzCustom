@@ -67,6 +67,8 @@
       "show-start-date": "Show Start Date",
       "hours": "Hours",
       "minutes": "Minutes",
+      "hours-short": "h",
+      "minutes-short": "m",
       "hoursMinError": "Hours must be 0 or greater",
       "minutesRangeError": "Minutes must be between 0 and 59",
       "progressValue": "Progress Value",
@@ -86,7 +88,12 @@
         "updateError": "Failed to update custom field",
         "enterText": "Enter text"
       },
-      "recurring": "Recurring"
+      "recurring": "Recurring",
+      "due-time": "Due Time",
+      "add-details": "Add details",
+      "no-details": "No details set",
+      "summary-label": "Details summary",
+      "more-details": "{{count}} more details"
     },
     "customFields": {
       "title": "Custom Fields",

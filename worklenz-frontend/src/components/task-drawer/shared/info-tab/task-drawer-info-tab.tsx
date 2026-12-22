@@ -13,7 +13,7 @@ import MentionedInDocs from './mentioned-in-docs';
 import SubTaskTable from './subtask-table';
 import DependenciesTable from './dependencies-table';
 import { useAppSelector } from '@/hooks/useAppSelector';
-import TaskDetailsForm from './task-details-form';
+import TaskDetailsSection from './task-details-section';
 import { fetchTask } from '@/features/task-drawer/task-drawer.slice';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
@@ -102,7 +102,7 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
   const dragCounterRef = useRef(0);
 
   // Controlled collapse keys so we can auto-expand attachments on drop
-  const defaultCollapseKeys = ['details', 'description', 'subTasks', 'dependencies', 'attachments', 'development', 'comments'];
+  const defaultCollapseKeys = ['description', 'subTasks', 'dependencies', 'attachments', 'development', 'comments'];
   const [collapseActiveKeys, setCollapseActiveKeys] = useState<string[]>(defaultCollapseKeys);
   const [expandedCustomFieldsByTask, setExpandedCustomFieldsByTask] = useState<Record<string, boolean>>({});
 
@@ -477,13 +477,6 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
   const shouldShowCustomFieldsSection = hasSupportedCustomFields || (!isGuest && canCreateTask);
 
   const allInfoItems: CollapseProps['items'] = [
-    {
-      key: 'details',
-      label: <Typography.Text strong>{t('taskInfoTab.details.title', { defaultValue: 'Details' })}</Typography.Text>,
-      children: <TaskDetailsForm taskFormViewModel={taskFormViewModel} canCreateTask={canCreateTask} isGuest={isGuest} />,
-      style: panelStyle,
-      className: 'custom-task-drawer-info-collapse',
-    },
     ...(shouldShowCustomFieldsSection
       ? [
           {
@@ -680,6 +673,25 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
         .map(item => ({ ...item, label: <SoftwareSectionLabel>{item.label}</SoftwareSectionLabel> }))
     : levelInfoItems;
 
+  // Details is its own section (not a Collapse panel): a header button cannot host the
+  // interactive chips of the collapsed summary bar (TAS-19 §0.2). In the software drawer it keeps
+  // its position in SOFTWARE_SECTION_ORDER, so the panels are split around it.
+  const detailsSectionIndex = SOFTWARE_SECTION_ORDER.indexOf('details');
+  const itemsBeforeDetails = isSoftwareProject
+    ? infoItems.filter(item => SOFTWARE_SECTION_ORDER.indexOf(String(item.key)) < detailsSectionIndex)
+    : [];
+  const itemsAfterDetails = isSoftwareProject
+    ? infoItems.filter(item => SOFTWARE_SECTION_ORDER.indexOf(String(item.key)) > detailsSectionIndex)
+    : infoItems;
+  const detailsSection = (
+    <TaskDetailsSection
+      taskFormViewModel={taskFormViewModel}
+      canCreateTask={canCreateTask}
+      isGuest={isGuest}
+      headingClassName={isSoftwareProject ? 'uppercase tracking-wide text-xs opacity-70' : undefined}
+    />
+  );
+
   useEffect(() => {
     if (!selectedTaskId || !projectId) {
       prevTaskIdRef.current = null;
@@ -747,8 +759,17 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
             </div>
           </div>
         )}
+        {itemsBeforeDetails.length > 0 && (
+          <Collapse
+            items={itemsBeforeDetails}
+            bordered={false}
+            activeKey={collapseActiveKeys}
+            onChange={keys => setCollapseActiveKeys(keys as string[])}
+          />
+        )}
+        {detailsSection}
         <Collapse
-          items={infoItems}
+          items={itemsAfterDetails}
           bordered={false}
           activeKey={collapseActiveKeys}
           onChange={keys => setCollapseActiveKeys(keys as string[])}

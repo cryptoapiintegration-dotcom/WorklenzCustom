@@ -67,6 +67,8 @@
       "show-start-date": "Afficher la date de début",
       "hours": "Horaires",
       "minutes": "Procès-verbal",
+      "hours-short": "h",
+      "minutes-short": "min",
       "hoursMinError": "Les heures doivent être égales ou supérieures à 0",
       "minutesRangeError": "Les minutes doivent être comprises entre 0 et 59",
       "progressValue": "Valeur de progression",
@@ -86,7 +88,12 @@
         "updateError": "Échec de la mise à jour du champ personnalisé",
         "enterText": "Entrez du texte"
       },
-      "recurring": "Récurrent"
+      "recurring": "Récurrent",
+      "due-time": "Heure d'échéance",
+      "add-details": "Ajouter des détails",
+      "no-details": "Aucun détail défini",
+      "summary-label": "Résumé des détails",
+      "more-details": "{{count}} détails de plus"
     },
     "customFields": {
       "title": "Champs personnalisés",

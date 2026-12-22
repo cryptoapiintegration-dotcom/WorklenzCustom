@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import {
   ConfigProvider,
   Form,
@@ -32,6 +32,13 @@ import TaskDrawerStatusDropdown from '@/components/task-drawer/task-drawer-statu
 import { useTaskDrawerStatuses } from '@/hooks/useTaskDrawerStatuses';
 import { useAuthService } from '@/hooks/useAuth';
 import { getPropertyControlTheme } from '@/config/theme.config';
+import { DetailsField } from './details/details-field';
+import {
+  TaskDetailsMode,
+  TaskDetailsModeContext,
+  TaskDetailsModeValue,
+} from './details/task-details-mode-context';
+import type { DetailsChipField, DetailsSummaryState } from './details/details-summary-state';
 
 const FORM_INITIAL_VALUES = {
   priority: 'medium',
@@ -47,6 +54,12 @@ interface TaskDetailsFormProps {
   taskFormViewModel?: ITaskFormViewModel | null;
   canCreateTask?: boolean;
   isGuest?: boolean;
+  /** `summary` renders the same mounted fields as a one-line chip bar; `expanded` is the full form. */
+  mode?: TaskDetailsMode;
+  /** Which fields are non-default (drives the chip bar). Required for `summary` to show chips. */
+  summaryState?: DetailsSummaryState | null;
+  /** Expand Details and focus a field (icon-only chips that cannot be edited in place). */
+  onRequestExpand?: (field?: DetailsChipField) => void;
 }
 
 // Custom wrapper that enforces stricter rules for displaying progress input
@@ -88,7 +101,14 @@ const ConditionalProgressInput = ({ task, form }: ConditionalProgressInputProps)
   return null;
 };
 
-const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGuest = false }: TaskDetailsFormProps) => {
+const TaskDetailsForm = ({
+  taskFormViewModel = null,
+  canCreateTask = true,
+  isGuest = false,
+  mode = 'expanded',
+  summaryState = null,
+  onRequestExpand,
+}: TaskDetailsFormProps) => {
   const { t } = useTranslation('task-drawer/task-drawer');
   const [form] = Form.useForm();
   const { project } = useAppSelector(state => state.projectReducer);
@@ -101,6 +121,18 @@ const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGue
 
   // Guests cannot edit tasks - disable all fields
   const isReadOnly = isGuest || !canCreateTask;
+  const isSummary = mode === 'summary';
+  const modeValue = useMemo<TaskDetailsModeValue>(
+    () => ({ mode, summary: summaryState, requestExpand: onRequestExpand }),
+    [mode, summaryState, onRequestExpand]
+  );
+  const formClassName = `wl-task-details${isSummary ? ' wl-task-details--summary' : ''}`;
+  const summaryFormProps = isSummary
+    ? {
+        role: 'group',
+        'aria-label': t('taskInfoTab.details.summary-label', { defaultValue: 'Details summary' }),
+      }
+    : {};
 
   const assigneeMembers =
     taskFormViewModel?.task?.assignee_names ||
@@ -112,9 +144,36 @@ const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGue
     ? t('taskInfoTab.details.assignee', { defaultValue: 'Assignee' })
     : t('taskInfoTab.details.assignees', { defaultValue: 'Assignees' });
 
+  const assigneeNames = assigneeMembers
+    .map(member => (member.end && member.names ? member.names.join(', ') : member.name))
+    .filter(Boolean)
+    .join(', ');
+
+  // Collapsed bar: 1 assignee = avatar + name, 2+ = up to 3 overlapping avatars + `+N`;
+  // at the deepest compaction level CSS keeps only the first avatar.
+  const summaryAssigneeContent = (
+    <>
+      <span className="wl-chip__avatars">
+        <Avatars
+          members={assigneeMembers}
+          maxCount={assigneeMembers.length === 1 ? 1 : 3}
+          size={16}
+          allowClickThrough
+        />
+      </span>
+      {assigneeMembers.length === 1 && (
+        <span className="wl-chip__text wl-chip__text--name">{assigneeMembers[0].name}</span>
+      )}
+    </>
+  );
+
   // Whole control is one ghost property: avatars (or placeholder) + the same members dropdown.
   const assigneeSummary = hasAssignees ? (
-    <Avatars members={assigneeMembers} maxCount={3} size={14} allowClickThrough />
+    isSummary ? (
+      summaryAssigneeContent
+    ) : (
+      <Avatars members={assigneeMembers} maxCount={3} size={14} allowClickThrough />
+    )
   ) : (
     <>
       <span className="wl-prop-placeholder-avatar" aria-hidden="true">
@@ -127,20 +186,27 @@ const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGue
   );
 
   const assigneeField = (
+    <DetailsField name="assignees">
     <Form.Item name="assignees" label={assigneeLabel}>
       {isGuest ? (
-        <span className="wl-prop is-static">
+        <span
+          className={`wl-prop is-static${isSummary ? ' wl-chip' : ''}`}
+          {...(isSummary ? { role: 'group', 'aria-label': `${assigneeLabel}: ${assigneeNames}` } : {})}
+        >
           {assigneeSummary}
         </span>
       ) : (
         <TaskDrawerAssigneeSelector
           task={(taskFormViewModel?.task as ITaskViewModel) || null}
-          ariaLabel={assigneeLabel}
+          ariaLabel={isSummary ? `${assigneeLabel}: ${assigneeNames}` : assigneeLabel}
+          triggerClassName={isSummary ? 'wl-chip' : undefined}
+          triggerTitle={isSummary ? assigneeNames : undefined}
         >
           {assigneeSummary}
         </TaskDrawerAssigneeSelector>
       )}
     </Form.Item>
+    </DetailsField>
   );
 
   useEffect(() => {
@@ -195,23 +261,29 @@ const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGue
   const task = taskFormViewModel?.task as ITaskViewModel | undefined;
 
   const phaseField = task && (
-    <TaskDrawerPhaseSelector phases={taskFormViewModel?.phases || []} task={task} />
+    <DetailsField name="phase">
+      <TaskDrawerPhaseSelector phases={taskFormViewModel?.phases || []} task={task} />
+    </DetailsField>
   );
 
   const priorityField = (
-    <Form.Item name="priority" label={t('taskInfoTab.details.priority', { defaultValue: 'Priority' })}>
-      {task && <TaskDrawerPrioritySelector task={task} />}
-    </Form.Item>
+    <DetailsField name="priority">
+      <Form.Item name="priority" label={t('taskInfoTab.details.priority', { defaultValue: 'Priority' })}>
+        {task && <TaskDrawerPrioritySelector task={task} />}
+      </Form.Item>
+    </DetailsField>
   );
 
   if (isSoftwareProject) {
     return (
       <ConfigProvider theme={getPropertyControlTheme(themeMode)}>
+        <TaskDetailsModeContext.Provider value={modeValue}>
         <Form
           form={form}
           layout="horizontal"
           labelAlign="left"
-          className="wl-task-details"
+          className={formClassName}
+          {...summaryFormProps}
           labelCol={{ flex: 'var(--wl-prop-label-width)' }}
           wrapperCol={{ flex: 1 }}
           colon={false}
@@ -219,85 +291,119 @@ const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGue
           onFinish={handleSubmit}
           disabled={isReadOnly}
         >
-          <Form.Item label={t('taskInfoTab.details.status', { defaultValue: 'Status' })}>
-            {task && (
-              <TaskDrawerStatusDropdown
-                statuses={statuses}
-                task={task}
-                teamId={currentSession?.team_id ?? ''}
-                disabled={isGuest}
-              />
-            )}
-          </Form.Item>
+          <DetailsField name="status">
+            <Form.Item label={t('taskInfoTab.details.status', { defaultValue: 'Status' })}>
+              {task && (
+                <TaskDrawerStatusDropdown
+                  statuses={statuses}
+                  task={task}
+                  teamId={currentSession?.team_id ?? ''}
+                  disabled={isGuest}
+                />
+              )}
+            </Form.Item>
+          </DetailsField>
           {assigneeField}
           {phaseField}
-          {task && <TaskDrawerEpicSelector task={task} disabled={isReadOnly} />}
-          {task && <TaskDrawerReleaseSelector task={task} disabled={isReadOnly} />}
+          <DetailsField name="epic">
+            {task && <TaskDrawerEpicSelector task={task} disabled={isReadOnly} />}
+          </DetailsField>
+          <DetailsField name="release">
+            {task && <TaskDrawerReleaseSelector task={task} disabled={isReadOnly} />}
+          </DetailsField>
           {priorityField}
-          {task && <TaskDrawerLabels task={task} t={t} isGuest={isReadOnly} />}
-          {task && <TaskDrawerStoryPoints task={task} disabled={isReadOnly} />}
-          {task && <TaskDrawerBlocked task={task} disabled={isReadOnly} />}
+          <DetailsField name="labels">
+            {task && <TaskDrawerLabels task={task} t={t} isGuest={isReadOnly} />}
+          </DetailsField>
+          <DetailsField name="storyPoints">
+            {task && <TaskDrawerStoryPoints task={task} disabled={isReadOnly} />}
+          </DetailsField>
+          <DetailsField name="blocked">
+            {task && <TaskDrawerBlocked task={task} disabled={isReadOnly} />}
+          </DetailsField>
         </Form>
+        </TaskDetailsModeContext.Provider>
       </ConfigProvider>
     );
   }
 
   return (
-    <ConfigProvider
-      theme={getPropertyControlTheme(themeMode)}
-    >
-      <Form
-        form={form}
-        layout="horizontal"
-        className="wl-task-details"
-        labelAlign="left"
-        colon={false}
-        labelCol={{ flex: 'var(--wl-prop-label-width)' }}
-        wrapperCol={{ flex: 1 }}
-        initialValues={FORM_INITIAL_VALUES}
-        onFinish={handleSubmit}
-        disabled={isReadOnly}
-      >
-        <TaskDrawerKey
-          taskKey={taskFormViewModel?.task?.task_key || 'NEW-TASK'}
-          label={t('taskInfoTab.details.task-key', { defaultValue: 'Task Key' })}
-        />
-        {phaseField}
-        {assigneeField}
-        {task && <TaskDrawerDueDate task={task} t={t} form={form} disabled={isReadOnly} />}
-        {task && <TaskDrawerEstimation t={t} task={task} form={form} disabled={isReadOnly} />}
-        {task && <ConditionalProgressInput task={task} form={form} />}
-        {priorityField}
-        {task && <TaskDrawerLabels task={task} t={t} isGuest={isReadOnly} />}
-
-        <Form.Item name="billable" label={t('taskInfoTab.details.billable', { defaultValue: 'Billable' })}>
-          {task && <TaskDrawerBillable task={task} disabled={isReadOnly} />}
-        </Form.Item>
-
-        <Form.Item name="recurring" label={t('taskInfoTab.details.recurring', { defaultValue: 'Recurring' })}>
-          {task && <TaskDrawerRecurringConfig task={task} disabled={isReadOnly} />}
-        </Form.Item>
-
-        <Form.Item
-          name="notify"
-          label={t('taskInfoTab.details.notify', { defaultValue: 'Notify' })}
-          tooltip={{
-            title: t('taskInfoTab.details.notify-tooltip', {
-              defaultValue:
-                'Selected members will receive an in-app and email notification when this task is marked as Done.',
-            }),
-            icon: (
-              <InfoCircleOutlined
-                tabIndex={0}
-                role="button"
-                aria-label={t('taskInfoTab.details.notify', { defaultValue: 'Notify' })}
-              />
-            ),
-          }}
+    <ConfigProvider theme={getPropertyControlTheme(themeMode)}>
+      <TaskDetailsModeContext.Provider value={modeValue}>
+        <Form
+          form={form}
+          layout="horizontal"
+          className={formClassName}
+          {...summaryFormProps}
+          labelAlign="left"
+          colon={false}
+          labelCol={{ flex: 'var(--wl-prop-label-width)' }}
+          wrapperCol={{ flex: 1 }}
+          initialValues={FORM_INITIAL_VALUES}
+          onFinish={handleSubmit}
+          disabled={isReadOnly}
         >
-          {task && <NotifyMemberSelector task={task} t={t} disabled={isReadOnly} />}
-        </Form.Item>
-      </Form>
+          <DetailsField id="taskKey">
+            <TaskDrawerKey
+              taskKey={taskFormViewModel?.task?.task_key || 'NEW-TASK'}
+              label={t('taskInfoTab.details.task-key', { defaultValue: 'Task Key' })}
+            />
+          </DetailsField>
+          {phaseField}
+          {assigneeField}
+          {task && <TaskDrawerDueDate task={task} t={t} form={form} disabled={isReadOnly} />}
+          <DetailsField name="estimation">
+            {task && <TaskDrawerEstimation t={t} task={task} form={form} disabled={isReadOnly} />}
+          </DetailsField>
+          <DetailsField id="progress">
+            {task && <ConditionalProgressInput task={task} form={form} />}
+          </DetailsField>
+          {priorityField}
+          <DetailsField name="labels">
+            {task && <TaskDrawerLabels task={task} t={t} isGuest={isReadOnly} />}
+          </DetailsField>
+
+          <DetailsField name="billable">
+            <Form.Item
+              name="billable"
+              label={t('taskInfoTab.details.billable', { defaultValue: 'Billable' })}
+            >
+              {task && <TaskDrawerBillable task={task} disabled={isReadOnly} />}
+            </Form.Item>
+          </DetailsField>
+
+          <DetailsField name="recurring">
+            <Form.Item
+              name="recurring"
+              label={t('taskInfoTab.details.recurring', { defaultValue: 'Recurring' })}
+            >
+              {task && <TaskDrawerRecurringConfig task={task} disabled={isReadOnly} />}
+            </Form.Item>
+          </DetailsField>
+
+          <DetailsField id="notify">
+            <Form.Item
+              name="notify"
+              label={t('taskInfoTab.details.notify', { defaultValue: 'Notify' })}
+              tooltip={{
+                title: t('taskInfoTab.details.notify-tooltip', {
+                  defaultValue:
+                    'Selected members will receive an in-app and email notification when this task is marked as Done.',
+                }),
+                icon: (
+                  <InfoCircleOutlined
+                    tabIndex={0}
+                    role="button"
+                    aria-label={t('taskInfoTab.details.notify', { defaultValue: 'Notify' })}
+                  />
+                ),
+              }}
+            >
+              {task && <NotifyMemberSelector task={task} t={t} disabled={isReadOnly} />}
+            </Form.Item>
+          </DetailsField>
+        </Form>
+      </TaskDetailsModeContext.Provider>
     </ConfigProvider>
   );
 };

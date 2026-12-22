@@ -4,6 +4,8 @@ import { useSocket } from '@/socket/socketContext';
 import { colors } from '@/styles/colors';
 import { ITaskViewModel } from '@/types/tasks/task.types';
 import { Flex, Form, FormInstance, InputNumber, Typography } from '@/shared/antd-imports';
+import { FieldTimeOutlined } from '@ant-design/icons';
+import { useTaskDetailsMode } from '../task-details-mode-context';
 import { TFunction } from 'i18next';
 
 interface TaskDrawerEstimationProps {
@@ -15,6 +17,8 @@ interface TaskDrawerEstimationProps {
 
 const TaskDrawerEstimation = ({ t, task, form, disabled = false }: TaskDrawerEstimationProps) => {
   const { socket, connected } = useSocket();
+  const { mode, requestExpand } = useTaskDetailsMode();
+  const isSummary = mode === 'summary';
 
   // Tracks whether either input is actively being edited, so an external update (e.g. the
   // Planner Schedule grid's drag-to-resize, or another tab/user) arriving mid-edit doesn't
@@ -62,18 +66,51 @@ const TaskDrawerEstimation = ({ t, task, form, disabled = false }: TaskDrawerEst
     );
   };
 
+  // Icon-only chips (compaction level >= 1, read from the bar's `data-compact`) cannot be edited
+  // in place, so a click expands Details and focuses the hours input instead.
+  const handleSummaryClick = () => {
+    const level = Number(
+      estimationGroupRef.current?.closest('[data-compact]')?.getAttribute('data-compact') ?? 0
+    );
+    if (level >= 1) requestExpand?.('estimation');
+  };
+
+  const estimationLabel = t('taskInfoTab.details.time-estimation', {
+    defaultValue: 'Time Estimation',
+  });
+  const hoursLabel = t('taskInfoTab.details.hours', { defaultValue: 'Hours' });
+  const minutesLabel = t('taskInfoTab.details.minutes', { defaultValue: 'Minutes' });
+  const hoursShort = t('taskInfoTab.details.hours-short', { defaultValue: 'h' });
+  const minutesShort = t('taskInfoTab.details.minutes-short', { defaultValue: 'm' });
+  const totalHours = task?.total_hours || 0;
+  const totalMinutes = task?.total_minutes || 0;
+  const summaryText = [
+    totalHours > 0 ? `${totalHours} ${hoursShort}` : '',
+    totalMinutes > 0 ? `${totalMinutes} ${minutesShort}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
-    <Form.Item className="wl-task-details__estimation" name="timeEstimation" label={t('taskInfoTab.details.time-estimation', { defaultValue: 'Time Estimation' })}>
-      <Flex className="wl-estimation-group" gap={8} wrap="wrap" ref={estimationGroupRef}>
+    <Form.Item className="wl-task-details__estimation" name="timeEstimation" label={estimationLabel}>
+      <Flex
+        className="wl-estimation-group"
+        gap={4}
+        ref={estimationGroupRef}
+        role="group"
+        aria-label={isSummary ? `${estimationLabel}: ${summaryText}` : estimationLabel}
+        title={isSummary ? summaryText : undefined}
+        onClick={isSummary ? handleSummaryClick : undefined}
+      >
+        <FieldTimeOutlined className="wl-estimation-group__icon" aria-hidden="true" />
         <Form.Item
           name={'hours'}
+          className={`wl-estimation-unit${totalHours > 0 ? '' : ' is-zero'}`}
           label={
-            <Typography.Text className="wl-prop-sublabel">
-              {t('taskInfoTab.details.hours', { defaultValue: 'Hours' })}
-            </Typography.Text>
+            <Typography.Text className="wl-prop-sublabel">{hoursShort}</Typography.Text>
           }
           style={{ marginBottom: 0 }}
-          labelCol={{ flex: 'none', style: { paddingInlineEnd: 6 } }}
+          labelCol={{ flex: 'none', style: { paddingInlineStart: 2 } }}
           wrapperCol={{ flex: 'none' }}
           layout="horizontal"
           rules={[
@@ -92,11 +129,12 @@ const TaskDrawerEstimation = ({ t, task, form, disabled = false }: TaskDrawerEst
           ]}
         >
           <InputNumber
-            className="wl-prop wl-prop-picker"
             variant="borderless"
             min={0}
             precision={0}
-            placeholder={t('taskInfoTab.details.hours', { defaultValue: 'Hours' })}
+            className="wl-prop wl-prop-picker wl-prop-picker--end-aligned wl-prop-picker--number"
+            aria-label={hoursLabel}
+            placeholder={hoursLabel}
             onFocus={handleEstimationFocus}
             onBlur={handleTimeEstimationBlur}
             disabled={disabled}
@@ -104,13 +142,12 @@ const TaskDrawerEstimation = ({ t, task, form, disabled = false }: TaskDrawerEst
         </Form.Item>
         <Form.Item
           name={'minutes'}
+          className={`wl-estimation-unit${totalMinutes > 0 ? '' : ' is-zero'}`}
           label={
-            <Typography.Text className="wl-prop-sublabel">
-              {t('taskInfoTab.details.minutes', { defaultValue: 'Minutes' })}
-            </Typography.Text>
+            <Typography.Text className="wl-prop-sublabel">{minutesShort}</Typography.Text>
           }
           style={{ marginBottom: 0 }}
-          labelCol={{ flex: 'none', style: { paddingInlineEnd: 6 } }}
+          labelCol={{ flex: 'none', style: { paddingInlineStart: 2 } }}
           wrapperCol={{ flex: 'none' }}
           layout="horizontal"
           rules={[
@@ -130,12 +167,13 @@ const TaskDrawerEstimation = ({ t, task, form, disabled = false }: TaskDrawerEst
           ]}
         >
           <InputNumber
-            className="wl-prop wl-prop-picker"
             variant="borderless"
             min={0}
             max={59}
             precision={0}
-            placeholder={t('taskInfoTab.details.minutes', { defaultValue: 'Minutes' })}
+            className="wl-prop wl-prop-picker wl-prop-picker--end-aligned wl-prop-picker--number"
+            aria-label={minutesLabel}
+            placeholder={minutesLabel}
             onFocus={handleEstimationFocus}
             onBlur={handleTimeEstimationBlur}
             disabled={disabled}

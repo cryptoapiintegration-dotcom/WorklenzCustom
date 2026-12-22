@@ -14,6 +14,8 @@ import {
   Tooltip,
 } from '@/shared/antd-imports';
 import { SettingOutlined, CrownOutlined } from '@/shared/antd-imports';
+import { SyncOutlined } from '@ant-design/icons';
+import { useTaskDetailsMode } from '../task-details-mode-context';
 import { useSocket } from '@/socket/socketContext';
 import { SocketEvents } from '@/shared/socket-events';
 import {
@@ -50,6 +52,12 @@ const TaskDrawerRecurringConfig = ({ task, disabled = false }: { task: ITaskView
   const authService = useAuthService();
   const currentSession = authService.getCurrentSession();
   const isFree = isFreeUser(currentSession);
+  const { mode } = useTaskDetailsMode();
+  const isSummary = mode === 'summary';
+  const recurringLabel = useTranslation('task-drawer/task-drawer').t(
+    'taskInfoTab.details.recurring',
+    { defaultValue: 'Recurring' }
+  );
 
   const repeatOptions: IRepeatOption[] = [
     { label: t('daily'), value: ITaskRecurring.Daily },
@@ -344,28 +352,9 @@ const TaskDrawerRecurringConfig = ({ task, disabled = false }: { task: ITaskView
 
   return (
     <div>
-      <Form.Item className="w-100 mb-2 align-form-item" style={{ marginBottom: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
-          {isFree ? (
-            <Tooltip title={tCommon('upgrade-plan')} placement="top">
-              <div
-                style={{ display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}
-                onClick={() => dispatch(toggleUpgradeModal())}
-              >
-                <Switch checked={false} disabled />
-                <CrownOutlined style={{ fontSize: '14px', color: '#faad14' }} />
-              </div>
-            </Tooltip>
-          ) : (
-            <Switch
-              checked={recurring}
-              onChange={handleChange}
-              disabled={disabled || isTogglingRecurring}
-              loading={isTogglingRecurring}
-            />
-          )}
-          &nbsp;
-          {recurring && (
+      <Form.Item className="w-100 mb-2 align-form-item">
+        <div className="wl-recurring-group" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, width: '100%' }}>
+          {recurring && !(isFree && isSummary) && (
             <Popover
               title={t('recurringTaskConfiguration')}
               content={
@@ -531,11 +520,49 @@ const TaskDrawerRecurringConfig = ({ task, disabled = false }: { task: ITaskView
               onOpenChange={configVisibleChange}
               trigger="click"
             >
-              <Button type="link" loading={loadingData} style={{ padding: 0 }}>
-                {repeatOption.label} <SettingOutlined />
-              </Button>
+              {isSummary ? (
+                <button
+                  type="button"
+                  className={`wl-prop wl-chip${showConfig ? ' is-keep-visible' : ''}`}
+                  aria-label={`${recurringLabel}: ${repeatOption.label}`}
+                  title={`${recurringLabel}: ${repeatOption.label}`}
+                  aria-haspopup="dialog"
+                  aria-expanded={showConfig}
+                  disabled={disabled}
+                  onKeyDown={event => {
+                    if (event.key === 'Escape' && showConfig) configVisibleChange(false);
+                  }}
+                >
+                  <SyncOutlined className="wl-chip__icon" aria-hidden="true" />
+                  <span className="wl-chip__text">{recurringLabel}</span>
+                </button>
+              ) : (
+                <Button type="link" loading={loadingData} style={{ padding: 0 }}>
+                  {repeatOption.label} <SettingOutlined />
+                </Button>
+              )}
             </Popover>
           )}
+          <span className="wl-details-expanded-only wl-recurring-switch">
+          {isFree ? (
+              <Tooltip title={tCommon('upgrade-plan')} placement="top">
+                <div
+                  style={{ display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}
+                  onClick={() => dispatch(toggleUpgradeModal())}
+                >
+                  <Switch checked={false} disabled />
+                  <CrownOutlined style={{ fontSize: '14px', color: '#faad14' }} />
+                </div>
+              </Tooltip>
+            ) : (
+              <Switch
+                checked={recurring}
+                onChange={handleChange}
+                disabled={disabled || isTogglingRecurring}
+                loading={isTogglingRecurring}
+              />
+            )}
+          </span>
         </div>
       </Form.Item>
     </div>

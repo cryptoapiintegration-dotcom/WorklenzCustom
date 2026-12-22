@@ -22,6 +22,9 @@ const ALLOWED_SOURCE_VALUES = new Set([
   'TB',
   'URL',
   'ID',
+  // Unit symbols (hours / minutes suffix in the Task Drawer time estimate); many locales share them.
+  'h',
+  'm',
   // Pricing tier names are product labels and remain unchanged in translated pricing cards.
   'Pro',
   'Business',
