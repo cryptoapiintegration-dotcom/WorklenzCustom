@@ -54,6 +54,20 @@ export const fitChipBar = (root: HTMLElement, bar: HTMLElement): ChipBarFit => {
 };
 
 /**
+ * Everything `fitChipBar` reads, in the settled state: the room (root and bar widths) and the
+ * width every chip takes at the chosen level. When it is unchanged, measuring again can only
+ * reproduce the same answer, so it is skipped (TAS-34).
+ */
+export const measureFitInputs = (root: HTMLElement, bar: HTMLElement): string =>
+  [
+    root.clientWidth,
+    bar.clientWidth,
+    ...Array.from(bar.querySelectorAll<HTMLElement>('.wl-details-field')).map(
+      chip => chip.getBoundingClientRect().width
+    ),
+  ].join('|');
+
+/**
  * Keeps the collapsed chip bar on one line. `rootRef` is the element that carries `data-compact`;
  * its first `form` descendant is the bar. Re-measures on width changes, content changes and when
  * `signature` (non-default field set / task id) changes.
@@ -77,8 +91,14 @@ export const useChipBarFit = (
     }
 
     let resizeObserver: ResizeObserver | null = null;
+    // Inputs of the last settled measurement. A fit step edits `data-compact` and `data-overflow-hidden`
+    // and so triggers the observers below itself (chip widths change, antd re-renders the selects it
+    // resized); without this guard the bar re-measured on its own echo, and near a threshold it
+    // flipped between two levels about every 200ms (TAS-34).
+    let settledInputs = '';
     const run = () => {
       const next = fitChipBar(root, bar);
+      settledInputs = measureFitInputs(root, bar);
       // Chips keep their natural width (they never shrink), so any change of a chip's own width
       // (web font swap, label rename, another locale) has to trigger a re-measure too.
       bar
@@ -93,6 +113,7 @@ export const useChipBarFit = (
       if (frame) cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         frame = 0;
+        if (measureFitInputs(root, bar) === settledInputs) return;
         run();
       });
     };

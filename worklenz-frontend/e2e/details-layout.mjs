@@ -14,6 +14,9 @@ import { chromium } from 'playwright-core';
 const BASE_URL = process.env.HARNESS_URL ?? 'http://127.0.0.1:5199/e2e/details-harness.html';
 const AXIS_TOLERANCE_PX = 0.5;
 const COMPACTION_WIDTHS = [1280, 1024, 720, 540, 480, 420, 400, 380, 360, 340, 320, 240];
+const STABILITY_WIDTHS = Array.from({ length: 91 }, (_, index) => 480 - index * 2);
+const STABILITY_SAMPLES = 6;
+const STABILITY_INTERVAL_MS = 150;
 const AXIS_WIDTHS = [1280, 720, 360, 320];
 const failures = [];
 const report = process.argv.includes('--report');
@@ -164,6 +167,42 @@ try {
   check(at240.compact === 4 && at240.overflow && at240.hidden > 0 && /^\+\d+$/.test(at240.moreLabel ?? ''),
     `compaction @240px: expected level 4 with a +N button, got level ${at240.compact}, +N ${at240.moreLabel}`);
   check(at320.compact >= 3, `compaction @320px: expected level >= 3, got ${at320.compact}`);
+
+  // Stability (TAS-34): at every drawer width from 480px down to 300px in 2px steps the level must
+  // settle and then stay put (the chip bar used to alternate between levels 3 and 4 about every
+  // 200ms at ~414px), and the level (plus hidden chips) must never drop while the room of the bar narrows.
+  {
+    const page = await open(browser, STABILITY_WIDTHS[0]);
+    const readLevel = () =>
+      page.evaluate(() => {
+        const body = document.querySelector('.wl-details-body');
+        return {
+          level: Number(body.dataset.compact) * 100 + body.querySelectorAll('[data-overflow-hidden]').length,
+          // The drawer tightens its padding at <= 360px (media query), which gives the bar more room.
+          room: body.querySelector('.wl-task-details--summary').clientWidth,
+        };
+      });
+    let previous = null;
+    const unstable = [];
+    for (const width of STABILITY_WIDTHS) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.waitForTimeout(250);
+      const samples = [];
+      for (let sample = 0; sample < STABILITY_SAMPLES; sample += 1) {
+        samples.push(await readLevel());
+        await page.waitForTimeout(STABILITY_INTERVAL_MS);
+      }
+      const settled = new Set(samples.map(sample => sample.level));
+      if (settled.size > 1) unstable.push(`${width}px: ${[...settled].join('/')}`);
+      const { level, room } = samples[samples.length - 1];
+      if (previous !== null && level < previous.level && room <= previous.room) {
+        failures.push(`stability: level dropped from ${previous.level} to ${level} when the bar narrowed ${previous.room}px -> ${room}px (${previous.width}px -> ${width}px)`);
+      }
+      previous = { width, level, room };
+    }
+    check(unstable.length === 0, `stability: compaction level changes while idle at ${unstable.join(', ')}`);
+    await page.close();
+  }
 
   // Resizing an open page re-evaluates the level in both directions.
   {
