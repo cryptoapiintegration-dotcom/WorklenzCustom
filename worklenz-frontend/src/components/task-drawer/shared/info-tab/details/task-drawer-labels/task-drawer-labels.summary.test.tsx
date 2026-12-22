@@ -5,12 +5,15 @@ import type { TFunction } from 'i18next';
 
 const emit = vi.hoisted(() => vi.fn());
 
+// Stable state object: a fresh `labels` array on every selector call would
+// retrigger the component's effects on each render and loop forever.
+const mockState = vi.hoisted(() => ({
+  taskLabelsReducer: { labels: [{ id: 'l1', name: 'Bug', color_code: '#ff0000' }] },
+  themeReducer: { mode: 'light' },
+}));
+
 vi.mock('@/hooks/useAppSelector', () => ({
-  useAppSelector: (selector: (state: unknown) => unknown) =>
-    selector({
-      taskLabelsReducer: { labels: [{ id: 'l1', name: 'Bug', color_code: '#ff0000' }] },
-      themeReducer: { mode: 'light' },
-    }),
+  useAppSelector: (selector: (state: unknown) => unknown) => selector(mockState),
 }));
 vi.mock('@/hooks/useAppDispatch', () => ({ useAppDispatch: () => vi.fn() }));
 vi.mock('@/hooks/useAuth', () => ({

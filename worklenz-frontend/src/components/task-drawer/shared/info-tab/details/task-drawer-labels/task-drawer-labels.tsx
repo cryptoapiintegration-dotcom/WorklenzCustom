@@ -135,6 +135,13 @@ const TaskDrawerLabels = ({ task, t, isGuest = false }: TaskDrawerLabelsProps) =
   const labelDropdownContent = (
     <Card
       className="custom-card"
+      onKeyDown={e => {
+        // Esc closes the picker (and not the drawer behind it); focus returns to the trigger.
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          setDropdownOpen(false);
+        }
+      }}
       styles={{ body: { padding: 8, overflow: 'hidden', overflowY: 'auto', maxHeight: '255px' } }}
     >
       <Flex vertical gap={8}>
