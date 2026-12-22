@@ -375,6 +375,35 @@ button.wl-prop {
   outline-offset: var(--wl-focus-ring-offset);
 }
 
+/* A value made of a glyph + text (status, priority) is a flex row centred on the control's middle
+   line; the select's own `line-height: 28px` line box left the glyph 1px above it (TAS-28). Text
+   still ends on the right axis. */
+.wl-task-details:not(.wl-task-details--summary) .ant-select.wl-prop-select .ant-select-selection-item:has(> .wl-prop-value),
+.task-drawer-status-select.ant-select .ant-select-selection-item:has(> .wl-prop-value) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.wl-prop-value > .anticon,
+.wl-prop-value > .wl-status-icon {
+  flex: none;
+  line-height: 0;
+  vertical-align: 0;
+}
+
+/* Compact avatar stacks (14px in the Details row, 18px in sub-task rows): `Avatar.Group` children are
+   inline `<span>` wrappers, so each avatar sat on a text baseline 1.6px off the row's middle line. */
+.wl-avatars .ant-avatar-group {
+  display: inline-flex;
+  align-items: center;
+  line-height: 0;
+}
+
+.wl-avatars .ant-avatar-group > span {
+  display: inline-flex;
+}
+
 /* Dropdown rows: 28px, icon + name */
 .wl-prop-dropdown {
   min-width: 150px;

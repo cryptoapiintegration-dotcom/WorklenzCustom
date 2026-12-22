@@ -1,6 +1,7 @@
 // Browser harness for the task drawer Details block (real components, real CSS, real store).
 // Served by Vite at /e2e/details-harness.html and driven by e2e/details-layout.mjs. Not part of the
 // production bundle (only index.html is a build entry).
+import { harnessTheme } from './harness-boot';
 import '@ant-design/v5-patch-for-react-19';
 import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
@@ -93,7 +94,7 @@ const App = () => {
       patch => setModel(previous => ({ ...previous, task: { ...previous.task, ...patch } }) as never);
   }, []);
   return (
-    <ConfigProvider theme={getThemeConfig('light')}>
+    <ConfigProvider theme={getThemeConfig(harnessTheme)}>
       <Provider store={store}>
         <MemoryRouter>
           <SocketProvider>

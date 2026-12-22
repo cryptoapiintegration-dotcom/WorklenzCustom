@@ -196,6 +196,13 @@
   border-radius: var(--wl-radius-control);
 }
 
+.analytics-sider-toggle.ant-btn > .ant-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wl-nav-item,
   .wl-nav-item__icon,
@@ -255,12 +262,26 @@
 }
 
 .wl-sidebar-menu.ant-menu .ant-menu-item {
+  /* The 16px line-height above is shorter than the 28px row: a block item left icon and label stuck
+     to the top of the row (6px high). A flex row centres both on the row's middle line (TAS-28). */
+  display: flex;
+  align-items: center;
   padding-inline: var(--wl-nav-item-pad-start) var(--wl-nav-item-pad-end);
   font-weight: var(--wl-font-weight-control);
   line-height: var(--wl-line-height-control);
   transition:
     background-color var(--wl-motion-fast) ease,
     color var(--wl-motion-fast) ease;
+}
+
+.wl-sidebar-menu.ant-menu .ant-menu-item .ant-menu-item-icon {
+  flex: none;
+  line-height: 0;
+}
+
+.wl-sidebar-menu.ant-menu .ant-menu-item .ant-menu-title-content {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

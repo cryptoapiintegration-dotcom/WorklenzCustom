@@ -210,6 +210,16 @@
   font-size: var(--wl-icon-size);
 }
 
+/* antd wraps the icon in a `.ant-btn-icon` span with the button's 21px line-height: the glyph sat
+   0.25px below the middle of the 24px box. The wrapper is a glyph-sized flex box (TAS-28). */
+.ant-btn.wl-icon-button > .ant-btn-icon,
+.ant-btn.wl-subtask-add > .ant-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
 .ant-btn.wl-icon-button:hover {
   background-color: var(--wl-fill-hover);
   color: var(--wl-text);
