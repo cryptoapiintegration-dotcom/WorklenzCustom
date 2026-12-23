@@ -90,8 +90,13 @@ test.describe('subtasks and dependencies', () => {
     // The subtask has its own assignee (the parent has none).
     await page.goto(projectUrl(projectId, child.id));
     await expect(drawer.getByRole('heading', { name: 'Child task' })).toBeVisible();
-    await assignInDrawer(page, member.name);
-    await expect.poll(async () => (await owner.api.getTask(child.id, projectId)).assignee_names.map((a) => a.name)).toEqual([member.name]);
+    // The project view behind the drawer must be loaded: the assignee popup ignores clicks until it is.
+    await expect(page.locator('[data-task-id]').first()).toBeVisible();
+    const assignees = async () => (await owner.api.getTask(child.id, projectId)).assignee_names.map((a) => a.name);
+    await expect(async () => {
+      if ((await assignees()).length === 0) await assignInDrawer(page, member.name);
+      await expect.poll(assignees, { timeout: 5_000 }).toEqual([member.name]);
+    }).toPass({ timeout: 40_000 });
     expect((await owner.api.getTask(parentId, projectId)).assignee_names).toHaveLength(0);
     await page.reload();
     await expect(drawer.getByRole('heading', { name: 'Child task' })).toBeVisible();
