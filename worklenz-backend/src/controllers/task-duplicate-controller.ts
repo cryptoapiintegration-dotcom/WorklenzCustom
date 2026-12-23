@@ -39,6 +39,29 @@ interface Queryable {
   query: (text: string, params?: any[]) => Promise<{ rows: any[] }>;
 }
 
+/**
+ * Keeps copied replies attached to their copied root. Assignee and resolved
+ * state are intentionally not copied: the duplicate starts with open, unassigned threads.
+ */
+export async function remapCopiedCommentParents(
+  client: Queryable,
+  sourceComments: Array<{ source_comment_id: string; parent_comment_id: string | null }>,
+  copiedCommentIds: Map<string, string>
+): Promise<void> {
+  for (const sourceComment of sourceComments) {
+    const copiedId = copiedCommentIds.get(sourceComment.source_comment_id);
+    const copiedParentId = sourceComment.parent_comment_id
+      ? copiedCommentIds.get(sourceComment.parent_comment_id)
+      : undefined;
+    if (copiedId && copiedParentId) {
+      await client.query(
+        `UPDATE task_comments SET parent_comment_id = $2 WHERE id = $1`,
+        [copiedId, copiedParentId]
+      );
+    }
+  }
+}
+
 export default class TaskDuplicateController extends WorklenzControllerBase {
   private static readonly MISSING_PHASES_QUERY = `
     WITH RECURSIVE task_tree AS (
@@ -1028,19 +1051,7 @@ export default class TaskDuplicateController extends WorklenzControllerBase {
           }
         }
 
-        // Keep replies attached to the copied root. Assignee and resolved state are intentionally not copied.
-        for (const sourceComment of sourceCommentsResult.rows) {
-          const copiedId = copiedCommentIds.get(sourceComment.source_comment_id);
-          const copiedParentId = sourceComment.parent_comment_id
-            ? copiedCommentIds.get(sourceComment.parent_comment_id)
-            : undefined;
-          if (copiedId && copiedParentId) {
-            await client.query(
-              `UPDATE task_comments SET parent_comment_id = $2 WHERE id = $1`,
-              [copiedId, copiedParentId]
-            );
-          }
-        }
+        await remapCopiedCommentParents(client, sourceCommentsResult.rows, copiedCommentIds);
       }
 
       if (customFields) {
