@@ -100,13 +100,14 @@ export const TaskDrawerReleaseSelector = ({
         }
       >
         <Select
+          className="wl-prop wl-prop-select"
+          variant="borderless"
           value={currentReleaseId ?? NO_RELEASE_VALUE}
           options={options}
           onChange={handleChange}
           loading={isSaving || isLoading}
           disabled={disabled || isLocked}
           popupMatchSelectWidth={false}
-          style={{ width: '100%', maxWidth: 260 }}
           aria-label={label}
         />
       </Tooltip>

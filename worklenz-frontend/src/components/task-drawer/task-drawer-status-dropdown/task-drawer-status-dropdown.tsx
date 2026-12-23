@@ -12,9 +12,9 @@ import { ITaskListStatusChangeResponse } from '@/types/tasks/task-list-status.ty
 import { ITaskViewModel } from '@/types/tasks/task.types';
 import { ITaskStatus } from '@/types/tasks/taskStatus.types';
 import { checkTaskDependencyStatus } from '@/utils/check-task-dependency-status';
-import { getContrastColor } from '@/utils/colorUtils';
+import StatusIcon, { StatusCategory } from '@/components/task-drawer/shared/status-icon';
 import { Select } from '@/shared/antd-imports';
-import { CSSProperties, useMemo } from 'react';
+import { useMemo } from 'react';
 import './task-drawer-status-dropdown.css';
 import { updateEnhancedKanbanTaskStatus } from '@/features/enhanced-kanban/enhanced-kanban.slice';
 import { updateTask } from '@/features/task-management/task-management.slice';
@@ -112,11 +112,27 @@ const TaskDrawerStatusDropdown = ({ statuses, task, teamId, disabled = false }: 
     );
   };
 
+  const getStatusColor = (status?: ITaskStatus) =>
+    (themeMode === 'dark' ? status?.color_code_dark || status?.color_code : status?.color_code)?.slice(
+      0,
+      7
+    );
+
+  const getCategory = (status?: ITaskStatus): StatusCategory =>
+    status?.is_done
+      ? 'done'
+      : status?.is_cancelled
+        ? 'cancelled'
+        : status?.is_doing
+          ? 'doing'
+          : 'todo';
+
   const options = useMemo(
     () =>
       statuses.map(status => ({
         value: status.id,
         label: status.name,
+        status,
       })),
     [statuses]
   );
@@ -126,16 +142,17 @@ const TaskDrawerStatusDropdown = ({ statuses, task, teamId, disabled = false }: 
     [statuses, task.status_id]
   );
 
-  const resolvedStatusBackground = useMemo(() => {
+  // Colour comes from data and is applied only through the icon's inline `color`.
+  const resolvedStatusColor = useMemo(() => {
     const statusColor =
       themeMode === 'dark'
         ? selectedStatus?.color_code_dark ||
-        selectedStatus?.color_code ||
-        task.status_color_dark ||
-        task.status_color
+          selectedStatus?.color_code ||
+          task.status_color_dark ||
+          task.status_color
         : selectedStatus?.color_code || task.status_color || task.status_color_dark;
 
-    return statusColor || (themeMode === 'dark' ? '#4b5563' : '#9ca3af');
+    return statusColor?.slice(0, 7);
   }, [
     selectedStatus?.color_code,
     selectedStatus?.color_code_dark,
@@ -143,53 +160,37 @@ const TaskDrawerStatusDropdown = ({ statuses, task, teamId, disabled = false }: 
     task.status_color_dark,
     themeMode,
   ]);
-  const resolvedStatusTextColor = getContrastColor(
-    resolvedStatusBackground,
-    themeMode === 'dark' ? '#1f1f1f' : '#ffffff'
-  );
 
   return (
     <>
       {task.status_id && (
         <Select
-          className="task-drawer-status-select"
+          className="wl-prop wl-prop-select task-drawer-status-select"
           variant="borderless"
           value={task.status_id}
           onChange={handleStatusChange}
           disabled={disabled}
-          dropdownStyle={{ borderRadius: 8, minWidth: 150, maxWidth: 200 }}
           popupMatchSelectWidth={false}
-          style={
-            {
-              width: 'fit-content',
-              minWidth: 90,
-              maxWidth: 160,
-              backgroundColor: resolvedStatusBackground,
-              borderRadius: 16,
-              '--task-drawer-status-bg': resolvedStatusBackground,
-              '--task-drawer-status-fg': resolvedStatusTextColor,
-              opacity: disabled ? 0.6 : 1,
-              cursor: disabled ? 'not-allowed' : 'pointer',
-            } as CSSProperties
-          }
-          labelRender={status => {
-            return (
-              <span
-                title={String(status.label ?? '')}
-                style={{
-                  display: 'block',
-                  width: '100%',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                  fontSize: 13,
-                  color: resolvedStatusTextColor,
-                }}
-              >
-                {status.label}
-              </span>
-            );
-          }}
+          classNames={{ popup: { root: 'wl-prop-dropdown' } }}
+          labelRender={status => (
+            <span className="wl-prop-value" title={String(status.label ?? '')}>
+              <StatusIcon
+                category={getCategory(selectedStatus)}
+                color={resolvedStatusColor}
+                label={String(status.label ?? '')}
+              />
+              <span className="wl-prop-value__text">{status.label}</span>
+            </span>
+          )}
+          optionRender={option => (
+            <span className="wl-prop-value">
+              <StatusIcon
+                category={getCategory((option.data as { status?: ITaskStatus }).status)}
+                color={getStatusColor((option.data as { status?: ITaskStatus }).status)}
+              />
+              <span className="wl-prop-value__text">{option.label}</span>
+            </span>
+          )}
           options={options}
         />
       )}

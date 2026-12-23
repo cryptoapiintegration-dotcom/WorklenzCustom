@@ -209,7 +209,7 @@ export async function on_quick_task(_io: Server, socket: Socket, data?: string, 
             projectId: d.task.project_id ?? null,
             eventType: WEBHOOK_EVENTS.TASK_CREATED,
             actor,
-            data: { task: d.task },
+            data: { task: d.task, parent_task_id: d.task.parent_task_id ?? body.parent_task_id ?? null },
           });
         }
       } else {

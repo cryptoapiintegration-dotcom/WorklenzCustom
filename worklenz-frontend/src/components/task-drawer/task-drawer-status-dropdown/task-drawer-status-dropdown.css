@@ -1,35 +1,23 @@
 .status-dropdown .ant-dropdown-menu {
-  padding: 0 !important;
-  margin-top: 8px !important;
+  padding: 0;
+  margin-top: 8px;
   overflow: hidden;
 }
 
 .status-dropdown .ant-dropdown-menu-item {
-  padding: 0 !important;
+  padding: 0;
 }
 
 .status-dropdown-card .ant-card-body {
-  padding: 0 !important;
+  padding: 0;
 }
 
 .status-menu .ant-menu-item {
   display: flex;
   align-items: center;
-  height: 41px !important;
+  height: var(--wl-nav-item-height);
 }
 
 .task-drawer-status-select.ant-select {
-  border-radius: 16px;
-}
-
-.task-drawer-status-select .ant-select-selector {
-  background-color: var(--task-drawer-status-bg) !important;
-  border-radius: 16px !important;
-}
-
-.task-drawer-status-select .ant-select-selection-item,
-.task-drawer-status-select .ant-select-selection-placeholder,
-.task-drawer-status-select .ant-select-arrow,
-.task-drawer-status-select .ant-select-clear {
-  color: var(--task-drawer-status-fg) !important;
+  max-width: 200px;
 }

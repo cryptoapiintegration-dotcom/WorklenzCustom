@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ITaskStatus } from '@/types/tasks/taskStatus.types';
 import type { ITaskViewModel } from '@/types/tasks/task.types';
@@ -97,15 +97,15 @@ const renderDropdown = (statusId: string) => {
 };
 
 describe('TaskDrawerStatusDropdown', () => {
-  it('uses readable text on the selected status in light and dark themes', () => {
+  it('renders a ghost property: status icon coloured from data, no filled background', () => {
     mocks.themeMode = 'light';
     const { container, rerender } = renderDropdown('todo-status');
 
-    expect(container.querySelector('.task-drawer-status-select')).toHaveStyle({
-      '--task-drawer-status-bg': '#A9A9A9',
-      '--task-drawer-status-fg': '#000000',
-    });
-    expect(screen.getByText('To Do')).toHaveStyle({ color: '#000000' });
+    const select = container.querySelector('.task-drawer-status-select') as HTMLElement;
+    expect(select).toHaveClass('wl-prop');
+    expect(select.style.backgroundColor).toBe('');
+    expect(screen.getByText('To Do')).toBeInTheDocument();
+    expect(container.querySelector('.wl-status-icon')).toHaveStyle({ color: '#A9A9A9' });
 
     mocks.themeMode = 'dark';
     rerender(
@@ -116,45 +116,26 @@ describe('TaskDrawerStatusDropdown', () => {
       />
     );
 
-    expect(container.querySelector('.task-drawer-status-select')).toHaveStyle({
-      '--task-drawer-status-bg': '#989898',
-      '--task-drawer-status-fg': '#000000',
-    });
-    expect(screen.getByText('To Do')).toHaveStyle({ color: '#000000' });
+    expect(container.querySelector('.wl-status-icon')).toHaveStyle({ color: '#989898' });
   });
 
-  it('uses white text for a dark selected status background', () => {
+  it('uses the dark-mode status colour and trims alpha to a 7 char hex', () => {
     mocks.themeMode = 'dark';
     const { container } = renderDropdown('blocked-status');
+    expect(container.querySelector('.wl-status-icon')).toHaveStyle({ color: '#B22222' });
+    expect(screen.getByText('Blocked')).toBeInTheDocument();
 
-    expect(container.querySelector('.task-drawer-status-select')).toHaveStyle({
-      '--task-drawer-status-bg': '#B22222',
-      '--task-drawer-status-fg': '#FFFFFF',
-    });
-    expect(screen.getByText('Blocked')).toHaveStyle({ color: '#FFFFFF' });
+    mocks.themeMode = 'light';
+    cleanup();
+    const second = renderDropdown('translucent-status');
+    expect(second.container.querySelector('.wl-status-icon')).toHaveStyle({ color: '#000000' });
   });
 
-  it('composites translucent status colors over the drawer surface', () => {
+  it('exposes the status name as the icon accessible name and never overrides text colour', () => {
     mocks.themeMode = 'light';
-    const { container, rerender } = renderDropdown('translucent-status');
-
-    expect(container.querySelector('.task-drawer-status-select')).toHaveStyle({
-      '--task-drawer-status-bg': '#00000080',
-      '--task-drawer-status-fg': '#000000',
-    });
-
-    mocks.themeMode = 'dark';
-    rerender(
-      <TaskDrawerStatusDropdown
-        statuses={statuses}
-        task={{ id: 'task-1', status_id: 'translucent-status' } as ITaskViewModel}
-        teamId="team-1"
-      />
-    );
-
-    expect(container.querySelector('.task-drawer-status-select')).toHaveStyle({
-      '--task-drawer-status-bg': '#00000080',
-      '--task-drawer-status-fg': '#FFFFFF',
-    });
+    const { container } = renderDropdown('todo-status');
+    expect(screen.getByRole('img', { name: 'To Do' })).toBeInTheDocument();
+    expect(screen.getByText('To Do').style.color).toBe('');
+    expect(container.querySelector('.task-drawer-status-select')?.getAttribute('style') ?? '').not.toContain('--task-drawer-status');
   });
 });

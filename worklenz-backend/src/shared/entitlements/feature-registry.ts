@@ -129,8 +129,10 @@ export const FEATURE_REGISTRY = {
   // to mirror: alwaysEnforce keeps them off for Pro and AppSumo-Pro accounts even while
   // ENTITLEMENTS_ENFORCE is off. Because LTD plan sources are kept while a Business subscription
   // is active, access ends on its own once the Business source is gone (the "return to lifetime").
-  // Hosted MCP is a cloud product, so self-hosted installs do not get it from their bundled
-  // Business entitlements (self-hosted MCP over stdio is a separate, later item).
+  // Self-hosted installs get hosted MCP and service-token (PAT) API access: legacy-plan-sources.ts
+  // gives every organization the bundled self_hosted/Business source when isSelfHostedDeployment()
+  // (the default deployment mode). Only cloud mode needs a Business subscription, so the tier here
+  // stays "business". src/tests/mcp-bearer-auth-self-hosted.spec.ts covers both modes.
   mcp_hosted: business({ alwaysEnforce: true }),
   // Client Portal, project finance, budgets and invoicing data reached through the API.
   api_business_data: business({ alwaysEnforce: true }),

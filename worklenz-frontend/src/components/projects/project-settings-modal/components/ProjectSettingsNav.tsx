@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Menu, MenuProps, theme } from '@/shared/antd-imports';
+import { ConfigProvider, Menu, MenuProps, theme } from '@/shared/antd-imports';
+import { getSidebarMenuTheme } from '@/config/theme.config';
+import { useThemeMode } from '@/hooks/useThemeMode';
 
 import {
   PROJECT_GROUP_KEYS,
@@ -22,6 +24,7 @@ const groupOf = (key: string): SettingsSectionGroup =>
 export const ProjectSettingsNav = ({ sections, activeKey, onSelect }: ProjectSettingsNavProps) => {
   const { t } = useTranslation('project-drawer');
   const { token } = theme.useToken();
+  const themeMode = useThemeMode();
 
   const menuItems = useMemo<MenuProps['items']>(() => {
     const groupLabels: Record<SettingsSectionGroup, string | null> = {
@@ -47,7 +50,7 @@ export const ProjectSettingsNav = ({ sections, activeKey, onSelect }: ProjectSet
       aria-label={t('projectSettings', { defaultValue: 'Project Settings' })}
       className="hidden shrink-0 sm:block"
       style={{
-        width: 232,
+        width: 200,
         borderRight: `1px solid ${token.colorBorderSecondary}`,
         background: token.colorFillQuaternary,
       }}
@@ -63,13 +66,16 @@ export const ProjectSettingsNav = ({ sections, activeKey, onSelect }: ProjectSet
           overflowY: 'auto',
         }}
       >
-        <Menu
-          mode="inline"
-          selectedKeys={[activeKey]}
-          items={menuItems}
-          onClick={({ key }) => onSelect(key)}
-          style={{ border: 'none', background: 'transparent' }}
-        />
+        <ConfigProvider theme={getSidebarMenuTheme(themeMode)}>
+          <Menu
+            className="wl-sidebar-menu"
+            mode="inline"
+            selectedKeys={[activeKey]}
+            items={menuItems}
+            onClick={({ key }) => onSelect(key)}
+            style={{ border: 'none', background: 'transparent' }}
+          />
+        </ConfigProvider>
       </div>
     </nav>
   );

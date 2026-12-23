@@ -7,8 +7,7 @@ import Flex from 'antd/es/flex';
 import Input from 'antd/es/input';
 import List from 'antd/es/list';
 import Typography from 'antd/es/typography';
-import Button from 'antd/es/button';
-import { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { PlusOutlined } from '@/shared/antd-imports';
@@ -31,11 +30,28 @@ import { updateEnhancedKanbanTaskAssignees } from '@/features/enhanced-kanban/en
 import { useMixpanelTracking } from '@/hooks/useMixpanelTracking';
 import { evt_task_assigned } from '@/shared/worklenz-analytics-events';
 import useTaskCreationPermission from '@/hooks/useTaskCreationPermission';
+import { useReturnFocusOnClose } from '../use-return-focus-on-close';
 interface TaskDrawerAssigneeSelectorProps {
   task: ITaskViewModel;
+  /** Content of the trigger control (avatars / placeholder). Defaults to a plus icon. */
+  children?: React.ReactNode;
+  /** Accessible name of the trigger. */
+  ariaLabel?: string;
+  /** Extra class on the trigger (the collapsed Details bar skins it as a chip). */
+  triggerClassName?: string;
+  /** Tooltip text for the trigger (icon-only chips). */
+  triggerTitle?: string;
 }
 
-const TaskDrawerAssigneeSelector = ({ task }: TaskDrawerAssigneeSelectorProps) => {
+const TaskDrawerAssigneeSelector = ({
+  task,
+  children,
+  ariaLabel,
+  triggerClassName,
+  triggerTitle,
+}: TaskDrawerAssigneeSelectorProps) => {
+  const { open: isOpen, setOpen: setIsOpen, triggerRef } =
+    useReturnFocusOnClose<HTMLButtonElement>();
   const membersInputRef = useRef<InputRef>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [teamMembers, setTeamMembers] = useState<ITeamMembersViewModel>({ data: [], total: 0 });
@@ -58,6 +74,7 @@ const TaskDrawerAssigneeSelector = ({ task }: TaskDrawerAssigneeSelectorProps) =
   }, [teamMembers, searchQuery]);
 
   const handleMembersDropdownOpen = (open: boolean) => {
+    setIsOpen(open);
     if (open) {
       const membersData = (members?.data || []).map(member => ({
         ...member,
@@ -138,7 +155,17 @@ const TaskDrawerAssigneeSelector = ({ task }: TaskDrawerAssigneeSelectorProps) =
   };
 
   const membersDropdownContent = (
-    <Card className="custom-card" styles={{ body: { padding: 8 } }}>
+    <Card
+      className="custom-card"
+      styles={{ body: { padding: 8 } }}
+      onKeyDown={e => {
+        // Esc closes the picker (and not the drawer behind it); focus returns to the chip.
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          setIsOpen(false);
+        }
+      }}
+    >
       <Flex vertical>
         <Input
           ref={membersInputRef}
@@ -208,27 +235,22 @@ const TaskDrawerAssigneeSelector = ({ task }: TaskDrawerAssigneeSelectorProps) =
       overlayClassName="custom-dropdown"
       trigger={['click']}
       popupRender={() => membersDropdownContent}
+      open={isOpen}
       onOpenChange={handleMembersDropdownOpen}
       disabled={!canCreateTask}
     >
-      <Button
-        type="dashed"
-        shape="circle"
-        size="small"
-        style={{ display: canCreateTask ? undefined : 'none' }}
-        icon={
-          <PlusOutlined
-            style={{
-              fontSize: 12,
-              width: 22,
-              height: 22,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          />
-        }
-      />
+      <button
+        ref={triggerRef}
+        type="button"
+        className={`wl-prop wl-prop-trigger${triggerClassName ? ` ${triggerClassName}` : ''}${isOpen ? ' is-keep-visible' : ''}`}
+        aria-label={ariaLabel}
+        title={triggerTitle}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        disabled={!canCreateTask}
+      >
+        {children ?? <PlusOutlined aria-hidden="true" />}
+      </button>
     </Dropdown>
   );
 };

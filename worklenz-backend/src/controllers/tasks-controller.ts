@@ -303,6 +303,7 @@ export default class TasksController extends TasksControllerBase {
         data: {
           task: data.task.task,
           assignees: data.task.assignees || [],
+          parent_task_id: data.task.task.parent_task_id ?? req.body.parent_task_id ?? null,
         },
       });
     }
@@ -424,7 +425,7 @@ export default class TasksController extends TasksControllerBase {
     try {
       const prevTaskRes = await db.query(
         `SELECT t.id, t.name, t.description, t.status_id, t.priority_id, t.phase_id,
-                t.start_date, t.end_date, t.project_id, p.team_id
+                t.start_date, t.end_date, t.project_id, t.parent_task_id, p.team_id
          FROM tasks t
          INNER JOIN projects p ON p.id = t.project_id
          WHERE t.id = $1::UUID
@@ -475,6 +476,7 @@ export default class TasksController extends TasksControllerBase {
       const teamId = (req.user?.team_id as string | undefined) || prevTask?.team_id || null;
       const resolvedProjectId = task.project_id ?? body.project_id ?? prevTask?.project_id ?? null;
       const actor = DomainEventEmitter.buildActorFromRequest(req);
+      const parentTaskId = task.parent_task_id ?? prevTask?.parent_task_id ?? null;
 
       if (teamId) {
         const normalizeDateValue = (val: unknown): string | null => {
@@ -518,6 +520,7 @@ export default class TasksController extends TasksControllerBase {
             data: {
               task_id: task.id,
               project_id: resolvedProjectId,
+              parent_task_id: parentTaskId,
               status_id: body.status_id,
             },
             changes: {
@@ -540,6 +543,7 @@ export default class TasksController extends TasksControllerBase {
               data: {
                 task_id: task.id,
                 project_id: resolvedProjectId,
+                parent_task_id: parentTaskId,
                 assignees: task.new_assignees,
               },
               changes: {
@@ -555,7 +559,7 @@ export default class TasksController extends TasksControllerBase {
             projectId: resolvedProjectId,
             eventType: WEBHOOK_EVENTS.TASK_UPDATED,
             actor,
-            data: { task },
+            data: { task, parent_task_id: parentTaskId },
             changes: Object.keys(changes).length > 0 ? changes : null,
           });
         }
@@ -635,7 +639,7 @@ export default class TasksController extends TasksControllerBase {
 
     // The task and the status must both belong to this project.
     const pairResult = await db.query(
-      `SELECT 1
+      `SELECT t.parent_task_id
          FROM tasks t
          INNER JOIN task_statuses ts ON ts.id = $2 AND ts.project_id = t.project_id
         WHERE t.id = $1 AND t.project_id = $3;`,
@@ -683,6 +687,7 @@ export default class TasksController extends TasksControllerBase {
           data: {
             task_id,
             project_id,
+            parent_task_id: pairResult.rows[0]?.parent_task_id ?? null,
             status_id,
           },
           changes: {
@@ -1194,7 +1199,7 @@ export default class TasksController extends TasksControllerBase {
 
     // First, get task details before deletion to log the activity
     const taskDetailsQuery = `
-      SELECT t.id, t.project_id, p.team_id, t.name
+      SELECT t.id, t.project_id, p.team_id, t.name, t.parent_task_id
       FROM tasks t
       INNER JOIN projects p ON t.project_id = p.id
       WHERE t.id = $1;
@@ -1244,6 +1249,7 @@ export default class TasksController extends TasksControllerBase {
         task_id: taskId,
         project_id: taskDetails.project_id,
         name: taskDetails.name,
+        parent_task_id: taskDetails.parent_task_id ?? null,
       },
     });
 
@@ -1438,7 +1444,7 @@ export default class TasksController extends TasksControllerBase {
         projectId: homeTask.project_id ?? req.body.project_id ?? null,
         eventType: WEBHOOK_EVENTS.TASK_CREATED,
         actor: DomainEventEmitter.buildActorFromRequest(req),
-        data: { task: homeTask },
+        data: { task: homeTask, parent_task_id: homeTask.parent_task_id ?? null },
       });
     }
     return res
@@ -1599,7 +1605,7 @@ export default class TasksController extends TasksControllerBase {
 
     // Step 1: fetch task details BEFORE deleting (task row won't exist after delete)
     const detailsQ = `
-      SELECT t.id, t.name, t.project_id, p.team_id
+      SELECT t.id, t.name, t.project_id, t.parent_task_id, p.team_id
       FROM tasks t
       INNER JOIN projects p ON t.project_id = p.id
       WHERE t.id = ANY($1::uuid[]);
@@ -1633,7 +1639,12 @@ export default class TasksController extends TasksControllerBase {
         projectId: task.project_id,
         eventType: WEBHOOK_EVENTS.TASK_DELETED,
         actor: DomainEventEmitter.buildActorFromRequest(req),
-        data: { task_id: task.id, project_id: task.project_id, name: task.name },
+        data: {
+          task_id: task.id,
+          project_id: task.project_id,
+          name: task.name,
+          parent_task_id: task.parent_task_id ?? null,
+        },
       });
     }
 

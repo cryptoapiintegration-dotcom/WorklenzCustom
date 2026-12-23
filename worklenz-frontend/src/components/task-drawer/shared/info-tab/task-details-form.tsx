@@ -1,10 +1,9 @@
-import { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
   ConfigProvider,
-  Flex,
   Form,
-  Typography,
   InfoCircleOutlined,
+  UserOutlined,
 } from '@/shared/antd-imports';
 import { useTranslation } from 'react-i18next';
 import { ITaskFormViewModel, ITaskViewModel } from '@/types/tasks/task.types';
@@ -32,6 +31,14 @@ import TaskDrawerBlocked from './details/task-drawer-blocked/task-drawer-blocked
 import TaskDrawerStatusDropdown from '@/components/task-drawer/task-drawer-status-dropdown/task-drawer-status-dropdown';
 import { useTaskDrawerStatuses } from '@/hooks/useTaskDrawerStatuses';
 import { useAuthService } from '@/hooks/useAuth';
+import { getPropertyControlTheme } from '@/config/theme.config';
+import { DetailsField } from './details/details-field';
+import {
+  TaskDetailsMode,
+  TaskDetailsModeContext,
+  TaskDetailsModeValue,
+} from './details/task-details-mode-context';
+import type { DetailsChipField, DetailsSummaryState } from './details/details-summary-state';
 
 const FORM_INITIAL_VALUES = {
   priority: 'medium',
@@ -43,10 +50,74 @@ const FORM_INITIAL_VALUES = {
   dueTime: null,
 };
 
+/**
+ * Field order per mode. The collapsed bar renders its fields in chip order so keyboard Tab order
+ * matches what is on screen; the expanded form keeps its original order. Each field is rendered
+ * with a stable key, so switching mode moves the existing DOM nodes instead of remounting them
+ * (pickers, socket listeners and form state survive).
+ */
+const STANDARD_EXPANDED_ORDER = [
+  'taskKey',
+  'phase',
+  'assignees',
+  'due',
+  'estimation',
+  'progress',
+  'priority',
+  'labels',
+  'billable',
+  'recurring',
+  'notify',
+];
+const STANDARD_SUMMARY_ORDER = [
+  'priority',
+  'assignees',
+  'labels',
+  'phase',
+  'due',
+  'estimation',
+  'billable',
+  'recurring',
+  'taskKey',
+  'progress',
+  'notify',
+];
+const SOFTWARE_EXPANDED_ORDER = [
+  'status',
+  'assignees',
+  'phase',
+  'epic',
+  'release',
+  'priority',
+  'labels',
+  'storyPoints',
+  'blocked',
+];
+const SOFTWARE_SUMMARY_ORDER = [
+  'status',
+  'priority',
+  'assignees',
+  'labels',
+  'phase',
+  'epic',
+  'release',
+  'storyPoints',
+  'blocked',
+];
+
+const orderFields = (order: string[], fields: Record<string, React.ReactNode>) =>
+  order.map(name => <React.Fragment key={name}>{fields[name]}</React.Fragment>);
+
 interface TaskDetailsFormProps {
   taskFormViewModel?: ITaskFormViewModel | null;
   canCreateTask?: boolean;
   isGuest?: boolean;
+  /** `summary` renders the same mounted fields as a one-line chip bar; `expanded` is the full form. */
+  mode?: TaskDetailsMode;
+  /** Which fields are non-default (drives the chip bar). Required for `summary` to show chips. */
+  summaryState?: DetailsSummaryState | null;
+  /** Expand Details and focus a field (icon-only chips that cannot be edited in place). */
+  onRequestExpand?: (field?: DetailsChipField) => void;
 }
 
 // Custom wrapper that enforces stricter rules for displaying progress input
@@ -88,18 +159,38 @@ const ConditionalProgressInput = ({ task, form }: ConditionalProgressInputProps)
   return null;
 };
 
-const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGuest = false }: TaskDetailsFormProps) => {
+const TaskDetailsForm = ({
+  taskFormViewModel = null,
+  canCreateTask = true,
+  isGuest = false,
+  mode = 'expanded',
+  summaryState = null,
+  onRequestExpand,
+}: TaskDetailsFormProps) => {
   const { t } = useTranslation('task-drawer/task-drawer');
   const [form] = Form.useForm();
   const { project } = useAppSelector(state => state.projectReducer);
   const isSoftwareProject = isSoftwareProjectType(project?.project_type);
   const statuses = useTaskDrawerStatuses();
   const currentSession = useAuthService().getCurrentSession();
+  const themeMode = useAppSelector(state => state.themeReducer.mode);
   // Use ref to track the current task ID to prevent unnecessary form resets
   const previousTaskIdRef = useRef<string | null>(null);
 
   // Guests cannot edit tasks - disable all fields
   const isReadOnly = isGuest || !canCreateTask;
+  const isSummary = mode === 'summary';
+  const modeValue = useMemo<TaskDetailsModeValue>(
+    () => ({ mode, summary: summaryState, requestExpand: onRequestExpand }),
+    [mode, summaryState, onRequestExpand]
+  );
+  const formClassName = `wl-task-details${isSummary ? ' wl-task-details--summary' : ''}`;
+  const summaryFormProps = isSummary
+    ? {
+        role: 'group',
+        'aria-label': t('taskInfoTab.details.summary-label', { defaultValue: 'Details summary' }),
+      }
+    : {};
 
   const assigneeMembers =
     taskFormViewModel?.task?.assignee_names ||
@@ -107,27 +198,73 @@ const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGue
     [];
   const hasAssignees = assigneeMembers.length > 0;
 
+  const assigneeLabel = isSoftwareProject
+    ? t('taskInfoTab.details.assignee', { defaultValue: 'Assignee' })
+    : t('taskInfoTab.details.assignees', { defaultValue: 'Assignees' });
+
+  const assigneeNames = assigneeMembers
+    .map(member => (member.end && member.names ? member.names.join(', ') : member.name))
+    .filter(Boolean)
+    .join(', ');
+
+  // Collapsed bar: 1 assignee = avatar + name, 2+ = up to 3 overlapping avatars + `+N`;
+  // at the deepest compaction level CSS keeps only the first avatar.
+  const summaryAssigneeContent = (
+    <>
+      <span className="wl-chip__avatars">
+        <Avatars
+          members={assigneeMembers}
+          maxCount={assigneeMembers.length === 1 ? 1 : 3}
+          size={16}
+          allowClickThrough
+        />
+      </span>
+      {assigneeMembers.length === 1 && (
+        <span className="wl-chip__text wl-chip__text--name">{assigneeMembers[0].name}</span>
+      )}
+    </>
+  );
+
+  // Whole control is one ghost property: avatars (or placeholder) + the same members dropdown.
+  const assigneeSummary = hasAssignees ? (
+    isSummary ? (
+      summaryAssigneeContent
+    ) : (
+      <Avatars members={assigneeMembers} maxCount={3} size={14} allowClickThrough />
+    )
+  ) : (
+    <>
+      <span className="wl-prop-placeholder-avatar" aria-hidden="true">
+        <UserOutlined />
+      </span>
+      <span className="wl-prop-value__text wl-prop-value__text--muted">
+        {t('taskInfoTab.details.unassigned', { defaultValue: 'Unassigned' })}
+      </span>
+    </>
+  );
+
   const assigneeField = (
-    <Form.Item
-      name="assignees"
-      label={
-        isSoftwareProject
-          ? t('taskInfoTab.details.assignee', { defaultValue: 'Assignee' })
-          : t('taskInfoTab.details.assignees', { defaultValue: 'Assignees' })
-      }
-    >
-      <Flex gap={4} align="center">
-        <Avatars members={assigneeMembers} />
-        {isSoftwareProject && !hasAssignees && (
-          <Typography.Text type="secondary">
-            {t('taskInfoTab.details.unassigned', { defaultValue: 'Unassigned' })}
-          </Typography.Text>
-        )}
-        {!isGuest && (
-          <TaskDrawerAssigneeSelector task={(taskFormViewModel?.task as ITaskViewModel) || null} />
-        )}
-      </Flex>
+    <DetailsField name="assignees">
+    <Form.Item name="assignees" label={assigneeLabel}>
+      {isGuest ? (
+        <span
+          className={`wl-prop is-static${isSummary ? ' wl-chip' : ''}`}
+          {...(isSummary ? { role: 'group', 'aria-label': `${assigneeLabel}: ${assigneeNames}` } : {})}
+        >
+          {assigneeSummary}
+        </span>
+      ) : (
+        <TaskDrawerAssigneeSelector
+          task={(taskFormViewModel?.task as ITaskViewModel) || null}
+          ariaLabel={isSummary ? `${assigneeLabel}: ${assigneeNames}` : assigneeLabel}
+          triggerClassName={isSummary ? 'wl-chip' : undefined}
+          triggerTitle={isSummary ? assigneeNames : undefined}
+        >
+          {assigneeSummary}
+        </TaskDrawerAssigneeSelector>
+      )}
     </Form.Item>
+    </DetailsField>
   );
 
   useEffect(() => {
@@ -182,89 +319,141 @@ const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGue
   const task = taskFormViewModel?.task as ITaskViewModel | undefined;
 
   const phaseField = task && (
-    <TaskDrawerPhaseSelector phases={taskFormViewModel?.phases || []} task={task} />
+    <DetailsField name="phase">
+      <TaskDrawerPhaseSelector phases={taskFormViewModel?.phases || []} task={task} />
+    </DetailsField>
   );
 
   const priorityField = (
-    <Form.Item name="priority" label={t('taskInfoTab.details.priority', { defaultValue: 'Priority' })}>
-      {task && <TaskDrawerPrioritySelector task={task} />}
-    </Form.Item>
+    <DetailsField name="priority">
+      <Form.Item name="priority" label={t('taskInfoTab.details.priority', { defaultValue: 'Priority' })}>
+        {task && <TaskDrawerPrioritySelector task={task} />}
+      </Form.Item>
+    </DetailsField>
   );
+
+  const softwareFields: Record<string, React.ReactNode> = {
+    status: (
+      <DetailsField name="status">
+        <Form.Item label={t('taskInfoTab.details.status', { defaultValue: 'Status' })}>
+          {task && (
+            <TaskDrawerStatusDropdown
+              statuses={statuses}
+              task={task}
+              teamId={currentSession?.team_id ?? ''}
+              disabled={isGuest}
+            />
+          )}
+        </Form.Item>
+      </DetailsField>
+    ),
+    assignees: assigneeField,
+    phase: phaseField,
+    epic: (
+      <DetailsField name="epic">
+        {task && <TaskDrawerEpicSelector task={task} disabled={isReadOnly} />}
+      </DetailsField>
+    ),
+    release: (
+      <DetailsField name="release">
+        {task && <TaskDrawerReleaseSelector task={task} disabled={isReadOnly} />}
+      </DetailsField>
+    ),
+    priority: priorityField,
+    labels: (
+      <DetailsField name="labels">
+        {task && <TaskDrawerLabels task={task} t={t} isGuest={isReadOnly} />}
+      </DetailsField>
+    ),
+    storyPoints: (
+      <DetailsField name="storyPoints">
+        {task && <TaskDrawerStoryPoints task={task} disabled={isReadOnly} />}
+      </DetailsField>
+    ),
+    blocked: (
+      <DetailsField name="blocked">
+        {task && <TaskDrawerBlocked task={task} disabled={isReadOnly} />}
+      </DetailsField>
+    ),
+  };
 
   if (isSoftwareProject) {
     return (
-      <ConfigProvider theme={{ components: { Form: { itemMarginBottom: 10 } } }}>
+      <ConfigProvider theme={getPropertyControlTheme(themeMode)}>
+        <TaskDetailsModeContext.Provider value={modeValue}>
         <Form
           form={form}
           layout="horizontal"
           labelAlign="left"
-          labelCol={{ flex: '120px' }}
+          className={formClassName}
+          {...summaryFormProps}
+          labelCol={{ flex: 'var(--wl-prop-label-width)' }}
           wrapperCol={{ flex: 1 }}
           colon={false}
           initialValues={FORM_INITIAL_VALUES}
           onFinish={handleSubmit}
           disabled={isReadOnly}
         >
-          <Form.Item label={t('taskInfoTab.details.status', { defaultValue: 'Status' })}>
-            {task && (
-              <TaskDrawerStatusDropdown
-                statuses={statuses}
-                task={task}
-                teamId={currentSession?.team_id ?? ''}
-                disabled={isGuest}
-              />
-            )}
-          </Form.Item>
-          {assigneeField}
-          {phaseField}
-          {task && <TaskDrawerEpicSelector task={task} disabled={isReadOnly} />}
-          {task && <TaskDrawerReleaseSelector task={task} disabled={isReadOnly} />}
-          {priorityField}
-          {task && <TaskDrawerLabels task={task} t={t} isGuest={isReadOnly} />}
-          {task && <TaskDrawerStoryPoints task={task} disabled={isReadOnly} />}
-          {task && <TaskDrawerBlocked task={task} disabled={isReadOnly} />}
+          {orderFields(
+            isSummary ? SOFTWARE_SUMMARY_ORDER : SOFTWARE_EXPANDED_ORDER,
+            softwareFields
+          )}
         </Form>
+        </TaskDetailsModeContext.Provider>
       </ConfigProvider>
     );
   }
 
-  return (
-    <ConfigProvider
-      theme={{
-        components: {
-          Form: { itemMarginBottom: 8 },
-        },
-      }}
-    >
-      <Form
-        form={form}
-        layout="horizontal"
-        labelCol={{ span: 6 }}
-        wrapperCol={{ span: 18 }}
-        initialValues={FORM_INITIAL_VALUES}
-        onFinish={handleSubmit}
-        disabled={isReadOnly}
-      >
+  const standardFields: Record<string, React.ReactNode> = {
+    taskKey: (
+      <DetailsField id="taskKey">
         <TaskDrawerKey
           taskKey={taskFormViewModel?.task?.task_key || 'NEW-TASK'}
           label={t('taskInfoTab.details.task-key', { defaultValue: 'Task Key' })}
         />
-        {phaseField}
-        {assigneeField}
-        {task && <TaskDrawerDueDate task={task} t={t} form={form} disabled={isReadOnly} />}
+      </DetailsField>
+    ),
+    phase: phaseField,
+    assignees: assigneeField,
+    due: task ? <TaskDrawerDueDate task={task} t={t} form={form} disabled={isReadOnly} /> : null,
+    estimation: (
+      <DetailsField name="estimation">
         {task && <TaskDrawerEstimation t={t} task={task} form={form} disabled={isReadOnly} />}
+      </DetailsField>
+    ),
+    progress: (
+      <DetailsField id="progress">
         {task && <ConditionalProgressInput task={task} form={form} />}
-        {priorityField}
+      </DetailsField>
+    ),
+    priority: priorityField,
+    labels: (
+      <DetailsField name="labels">
         {task && <TaskDrawerLabels task={task} t={t} isGuest={isReadOnly} />}
-
-        <Form.Item name="billable" label={t('taskInfoTab.details.billable', { defaultValue: 'Billable' })}>
+      </DetailsField>
+    ),
+    billable: (
+      <DetailsField name="billable">
+        <Form.Item
+          name="billable"
+          label={t('taskInfoTab.details.billable', { defaultValue: 'Billable' })}
+        >
           {task && <TaskDrawerBillable task={task} disabled={isReadOnly} />}
         </Form.Item>
-
-        <Form.Item name="recurring" label={t('taskInfoTab.details.recurring', { defaultValue: 'Recurring' })}>
+      </DetailsField>
+    ),
+    recurring: (
+      <DetailsField name="recurring">
+        <Form.Item
+          name="recurring"
+          label={t('taskInfoTab.details.recurring', { defaultValue: 'Recurring' })}
+        >
           {task && <TaskDrawerRecurringConfig task={task} disabled={isReadOnly} />}
         </Form.Item>
-
+      </DetailsField>
+    ),
+    notify: (
+      <DetailsField id="notify">
         <Form.Item
           name="notify"
           label={t('taskInfoTab.details.notify', { defaultValue: 'Notify' })}
@@ -284,7 +473,29 @@ const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGue
         >
           {task && <NotifyMemberSelector task={task} t={t} disabled={isReadOnly} />}
         </Form.Item>
-      </Form>
+      </DetailsField>
+    ),
+  };
+
+  return (
+    <ConfigProvider theme={getPropertyControlTheme(themeMode)}>
+      <TaskDetailsModeContext.Provider value={modeValue}>
+        <Form
+          form={form}
+          layout="horizontal"
+          className={formClassName}
+          {...summaryFormProps}
+          labelAlign="left"
+          colon={false}
+          labelCol={{ flex: 'var(--wl-prop-label-width)' }}
+          wrapperCol={{ flex: 1 }}
+          initialValues={FORM_INITIAL_VALUES}
+          onFinish={handleSubmit}
+          disabled={isReadOnly}
+        >
+          {orderFields(isSummary ? STANDARD_SUMMARY_ORDER : STANDARD_EXPANDED_ORDER, standardFields)}
+        </Form>
+      </TaskDetailsModeContext.Provider>
     </ConfigProvider>
   );
 };

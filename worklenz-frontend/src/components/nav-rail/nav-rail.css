@@ -10,51 +10,23 @@
   }
 }
 
-/* ── Main nav icon & label glow (icon glows on hover, NO background highlight) ── */
-.nav-rail-item-icon {
-  width: 24px;
-  height: 24px;
-  font-size: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: color 0.18s ease, filter 0.18s ease;
-  overflow: visible;
-  filter: none;
-}
-
-.nav-rail-item-label {
-  font-size: 11px;
-  text-align: center;
-  line-height: 1.2;
-  white-space: pre-line;
-  transition: color 0.18s ease;
-}
-
-/* On item hover / focus: subtle, soft glow on the icon only, never the background */
-.nav-rail-item-wrapper:hover .nav-rail-item-icon,
-.nav-rail-item-wrapper:focus-within .nav-rail-item-icon {
-  color: var(--nav-rail-color-primary, #1890ff) !important;
-  filter: drop-shadow(0 0 3px rgba(24, 144, 255, 0.4));
-  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--nav-rail-glow, #1890ff) 45%, transparent));
-}
-
-.nav-rail-item-wrapper:hover .nav-rail-item-label,
-.nav-rail-item-wrapper:focus-within .nav-rail-item-label {
-  color: var(--nav-rail-color-primary, #1890ff) !important;
+.nav-rail-item-wrapper {
+  position: relative;
+  width: 100%;
+  min-width: 0;
 }
 
 /* ── Pin affordance ────────────────────────────────────────────────────────
-   Always in DOM for accessibility. Shown when:
-   - item is active or pinned (.nav-rail-pin-visible)
-   - item is hovered or focused (.nav-rail-item-wrapper:hover / :focus-within)
-*/
+   Trailing 20×20 icon button. Always in the DOM for accessibility; shown when
+   the row is selected/pinned (.nav-rail-pin-visible), hovered or focused. The
+   row's trailing content makes room only while the pin is visible. */
 .nav-rail-pin-affordance {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 4px;
+  z-index: 3;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.15s ease, filter 0.15s ease, color 0.15s ease;
-  overflow: visible;
-  filter: none;
 }
 
 .nav-rail-item-wrapper:hover .nav-rail-pin-affordance,
@@ -64,32 +36,59 @@
   pointer-events: auto;
 }
 
-/* Soft glow and highlight on pin icon when hovered directly */
-.nav-rail-pin-affordance:hover,
-.nav-rail-pin-affordance:focus-visible {
-  filter: drop-shadow(0 0 2.5px rgba(24, 144, 255, 0.4));
-  filter: drop-shadow(0 0 2.5px color-mix(in srgb, var(--nav-rail-glow, #1890ff) 45%, transparent));
+.nav-rail-item-wrapper:hover .wl-nav-item:not(.is-collapsed),
+.nav-rail-item-wrapper:focus-within .wl-nav-item:not(.is-collapsed),
+.nav-rail-item-wrapper.has-pin-visible .wl-nav-item:not(.is-collapsed) {
+  padding-inline-end: 28px;
 }
 
-.nav-rail-pin-affordance:hover .anticon,
-.nav-rail-pin-affordance:focus-visible .anticon {
-  color: var(--nav-rail-color-primary, #1890ff) !important;
+.nav-rail-pin-affordance.is-pinned {
+  color: var(--wl-selected-text);
+}
+
+/* In the collapsed rail the pin tucks into the row's top corner. */
+.nav-rail-item-wrapper.is-collapsed .nav-rail-pin-affordance {
+  top: 0;
+  inset-inline-end: 0;
+  width: 16px;
+  height: 16px;
+}
+
+.nav-rail-item-wrapper.is-collapsed .nav-rail-pin-affordance:not(:focus-visible):not(.is-pinned) {
+  opacity: 0;
+}
+
+.nav-rail-item-wrapper.is-collapsed:hover .nav-rail-pin-affordance,
+.nav-rail-item-wrapper.is-collapsed:focus-within .nav-rail-pin-affordance {
+  opacity: 1;
 }
 
 /* ── Reorder handle affordance ─────────────────────────────────────────────
-   Keyboard-only reorder control (mouse users drag the whole item). It never
-   takes pointer events, so it can't cover the unread badge or Soon tag; it is
-   revealed only while it has keyboard focus. */
+   Keyboard-only reorder control (mouse users drag the whole row). It never
+   takes pointer events and is revealed only while it has keyboard focus. */
 .nav-rail-affordance {
+  position: absolute;
+  inset-inline-end: 4px;
+  bottom: 4px;
+  z-index: 3;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--wl-radius-chip);
+  background-color: var(--wl-rail-bg);
+  color: var(--wl-icon);
+  font-size: var(--wl-icon-size);
+  cursor: grab;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--wl-motion-fast) ease;
 }
 
 .nav-rail-affordance:focus-visible {
   opacity: 1;
-  outline: 2px solid var(--nav-rail-color-primary, #1890ff);
-  outline-offset: 1px;
+  outline: var(--wl-focus-ring-width) solid var(--wl-focus-ring);
+  outline-offset: var(--wl-focus-ring-offset);
 }
 
 .nav-rail-affordance:focus-visible::before {
@@ -98,3 +97,8 @@
   line-height: 1;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .nav-rail-affordance {
+    transition: none;
+  }
+}

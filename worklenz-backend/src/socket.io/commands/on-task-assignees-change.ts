@@ -174,6 +174,7 @@ export async function on_task_assignees_change(
     const teamId = body.team_id || await DomainEventEmitter.resolveTeamIdByProject(body.project_id);
     if (teamId && (addedAssignees.length > 0 || removedAssignees.length > 0)) {
       const actor = await DomainEventEmitter.resolveActorFromUserId(userId, teamId);
+      const taskCtx = await DomainEventEmitter.resolveTaskContext(body.task_id);
       await DomainEventEmitter.emit({
         teamId,
         projectId: body.project_id ?? null,
@@ -182,6 +183,7 @@ export async function on_task_assignees_change(
         data: {
           task_id: body.task_id,
           project_id: body.project_id,
+          parent_task_id: taskCtx?.parent_task_id ?? null,
           assignee_ids: newAssignees,
           added_member_ids: addResults,
           removed_member_ids: removeResults,

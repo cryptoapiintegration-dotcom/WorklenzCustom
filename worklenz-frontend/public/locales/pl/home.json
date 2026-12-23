@@ -540,5 +540,13 @@
     "completeFailed": "Nie można zaktualizować zadania. Spróbuj ponownie."
   },
   "projectsAtRisk": "Projekty zagrożone",
-  "flagged": "oflagowany"
+  "flagged": "oflagowany",
+  "nav": {
+    "soon": "Wkrótce",
+    "pinned": "Przypięto",
+    "pinView": "Przypnij jako widok domyślny",
+    "unpinView": "Odepnij ten widok",
+    "expand": "Rozwiń",
+    "collapse": "Zwiń"
+  }
 }

@@ -49,12 +49,14 @@ export const TaskDrawerStoryPoints = ({ task, disabled = false }: TaskDrawerStor
   return (
     <Form.Item label={t('taskInfoTab.details.storyPoints', { defaultValue: 'Story points' })}>
       <Select
+        className="wl-prop wl-prop-select"
+        variant="borderless"
+        popupMatchSelectWidth={false}
         value={currentPoints === null ? NO_ESTIMATE_VALUE : String(currentPoints)}
         options={options}
         onChange={handleChange}
         loading={isSaving}
         disabled={disabled}
-        style={{ width: 140 }}
         aria-label={t('taskInfoTab.details.storyPoints', { defaultValue: 'Story points' })}
       />
     </Form.Item>

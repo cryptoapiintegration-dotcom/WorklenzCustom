@@ -95,6 +95,56 @@ describe('SubTaskTable', () => {
     mockTaskDrawerState.taskHierarchyDepth = 0;
   });
 
+  it('renders a calm row: status icon, no filled pills, glyph only for High/Critical, reserved actions', () => {
+    const subTasks = [
+      {
+        id: 'st-high',
+        name: 'High priority item',
+        priority_name: 'High',
+        priority_color: '#ff7875',
+        status_name: 'In Progress',
+        status_color: '#1890ff',
+        phase_name: 'Phase A',
+        names: [],
+      },
+      {
+        id: 'st-low',
+        name: 'Low priority item',
+        priority_name: 'Low',
+        priority_color: '#52c41a',
+        status_name: 'Done',
+        status_color: '#52c41a',
+        completed_at: '2026-01-01T00:00:00Z',
+        names: [],
+      },
+    ];
+
+    const { container } = render(
+      <SubTaskTable
+        subTasks={subTasks as any}
+        loadingSubTasks={false}
+        refreshSubTasks={vi.fn()}
+        t={(key: string, opts?: any) => opts?.defaultValue ?? key}
+      />
+    );
+
+    // No AntD Tag pills for status / priority / phase.
+    expect(container.querySelector('.ant-tag')).toBeNull();
+    // Status shown as an icon whose accessible name is the status name.
+    expect(screen.getByRole('img', { name: 'In Progress' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Done' })).toBeInTheDocument();
+    // Priority glyph only for High / Critical.
+    expect(screen.getByRole('img', { name: 'High' })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'Low' })).toBeNull();
+    // Actions column is always rendered (space reserved) and reachable by keyboard focus.
+    const row = container.querySelector('[data-drawer-subtask-id="st-high"]')!;
+    expect(row.querySelector('.wl-subtask-actions')).not.toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Delete' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: 'Edit' }).length).toBeGreaterThan(0);
+    // No horizontal-scroll scaffolding.
+    expect(container.querySelector('.has-right-overflow')).toBeNull();
+  });
+
   it('caps multiple assignees in the subtask row to keep the action column clear', () => {
     const subTasks = [
       {
@@ -130,6 +180,7 @@ describe('SubTaskTable', () => {
           expect.objectContaining({ name: 'Carol' }),
         ]),
         maxCount: 2,
+        size: 18,
       })
     );
   });

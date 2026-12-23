@@ -23,6 +23,8 @@
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:ui": "vitest --ui",
+    "test:e2e-layout": "node e2e/details-layout.mjs --report",
+    "test:e2e-icons": "node e2e/icon-centering.mjs --report",
     "locales:usage": "node scripts/check-locale-usage.js",
     "locales:test": "node scripts/check-locale-usage.regression.js"
   },
@@ -122,6 +124,7 @@
     "cross-env": "^10.1.0",
     "jsdom": "^26.1.0",
     "oxlint": "^1.90.0",
+    "playwright-core": "^1.66.1",
     "postcss": "^8.5.2",
     "prettier-plugin-tailwindcss": "^0.6.13",
     "rollup": "^4.40.2",

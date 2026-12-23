@@ -540,5 +540,13 @@
     "completeFailed": "Impossibile aggiornare questa cosa da fare. Per favore riprova."
   },
   "projectsAtRisk": "Progetti a rischio",
-  "flagged": "contrassegnato"
+  "flagged": "contrassegnato",
+  "nav": {
+    "soon": "Prossimamente",
+    "pinned": "Bloccato",
+    "pinView": "Blocca come vista predefinita",
+    "unpinView": "Sblocca questa vista",
+    "expand": "Espandi",
+    "collapse": "Comprimi"
+  }
 }

@@ -540,5 +540,13 @@
     "completeFailed": "Couldn't update that to-do. Please try again."
   },
   "projectsAtRisk": "Projects at Risk",
-  "flagged": "flagged"
+  "flagged": "flagged",
+  "nav": {
+    "soon": "Soon",
+    "pinned": "Pinned",
+    "pinView": "Pin as default view",
+    "unpinView": "Unpin this view",
+    "expand": "Expand",
+    "collapse": "Collapse"
+  }
 }

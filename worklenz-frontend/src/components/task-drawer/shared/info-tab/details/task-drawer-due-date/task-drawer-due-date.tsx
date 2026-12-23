@@ -1,4 +1,5 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef, type CSSProperties } from 'react';
+import { CalendarOutlined, ClockCircleOutlined } from '@ant-design/icons';
 import {
   Flex,
   DatePicker,
@@ -32,6 +33,22 @@ import {
 import useTabSearchParam from '@/hooks/useTabSearchParam';
 import { updateTask } from '@/features/task-management/task-management.slice';
 import { store } from '@/app/store';
+import { useTaskDetailsMode } from '../task-details-mode-context';
+import { useIntentOpen } from '../use-intent-open';
+import { DetailsField } from '../details-field';
+import { useMeasuredChipTextWidth } from '../use-measured-chip-text-width';
+
+/** `MMM D` for the current year, `MMM D, YYYY` otherwise (collapsed summary chip). */
+const formatChipDate = (date: Dayjs) =>
+  date.year() === dayjs().year() ? date.format('MMM D') : date.format('MMM D, YYYY');
+
+/**
+ * Collapsed chips sit anywhere in the bar, so a 288px calendar anchored to the chip's left or right
+ * edge can leave the viewport on a narrow drawer (x = -64..224 at 360px). Flip when it overflows
+ * and then shift it back inside the viewport (TAS-37).
+ */
+const CHIP_POPUP_ALIGN = { overflow: { adjustX: true, shiftX: true, adjustY: true } };
+
 interface TaskDrawerDueDateProps {
   task: ITaskViewModel;
   t: TFunction;
@@ -44,6 +61,10 @@ const TaskDrawerDueDate = ({ task, t, form, disabled = false }: TaskDrawerDueDat
   const [isShowStartDate, setIsShowStartDate] = useState(false);
   const dispatch = useAppDispatch();
   const { tab } = useTabSearchParam();
+  const { mode } = useTaskDetailsMode();
+  const isSummary = mode === 'summary';
+  const endDateIntent = useIntentOpen(isSummary);
+  const dueTimeIntent = useIntentOpen(isSummary);
   // Date handling
   const startDayjs = task?.start_date ? dayjs(task.start_date, 'YYYY-MM-DD') : null;
   const dueDayjs = task?.end_date ? dayjs(task.end_date, 'YYYY-MM-DD') : null;
@@ -181,13 +202,42 @@ const handleDueTimeChange = useCallback(
   [socket, dispatch, task.id, disabled]
 );
 
+  const dueLabel = t('taskInfoTab.details.due-date', { defaultValue: 'Due Date' });
+  const dueTimeLabel = t('taskInfoTab.details.due-time', { defaultValue: 'Due Time' });
+  const showStartInChip = isShowStartDate && !!isValidStartDate && !!startDayjs;
+  const dueChipText = isValidDueDate && dueDayjs
+    ? `${showStartInChip && startDayjs ? `${formatChipDate(startDayjs)} – ` : ''}${formatChipDate(dueDayjs)}`
+    : '';
+  const dueTimeText = task?.due_time ?? '';
+  // Chip width comes from the real text width in the input's own font (TAS-37), not from a glyph guess.
+  const dueDateRef = useRef<HTMLSpanElement>(null);
+  const dueTimeRef = useRef<HTMLSpanElement>(null);
+  const dueDateInputText = isValidDueDate && dueDayjs ? formatChipDate(dueDayjs) : '';
+  const dueTimeInputText = timeValue ? timeValue.format('HH:mm') : '';
+  const dueDateTextWidth = useMeasuredChipTextWidth(dueDateRef, dueDateInputText, isSummary);
+  const dueTimeTextWidth = useMeasuredChipTextWidth(dueTimeRef, dueTimeInputText, isSummary);
+
   return (
     <>
-      <Form.Item name="dueDate" label={t('taskInfoTab.details.due-date', { defaultValue: 'Due Date' })}>
-        <Flex align="center" gap={8}>
+      <DetailsField name="dueDate">
+      <Form.Item name="dueDate" label={dueLabel}>
+        <Flex className="wl-due-date-group" align="center" gap={8} wrap="wrap" justify="flex-end">
+          {/* Order is [link] [start -] [end]: the end date is last so it sits on the right axis. */}
+          <Button
+            type="text"
+            className={`wl-prop wl-prop-link wl-details-expanded-only${isShowStartDate ? ' is-danger' : ''}`}
+            onClick={() => setIsShowStartDate(prev => !prev)}
+            disabled={disabled}
+          >
+            {isShowStartDate
+              ? t('taskInfoTab.details.hide-start-date', { defaultValue: 'Hide Start Date' })
+              : t('taskInfoTab.details.show-start-date', { defaultValue: 'Show Start Date' })}
+          </Button>
           {isShowStartDate && (
             <>
               <DatePicker
+                className="wl-prop wl-prop-picker wl-prop-picker--end-aligned wl-details-expanded-only"
+                variant="borderless"
                 placeholder={t('taskInfoTab.details.start-date', { defaultValue: 'Start Date' })}
                 disabledDate={(current: Dayjs) => disabledStartDate(current) ?? false}
                 onChange={handleStartDateChange}
@@ -196,48 +246,91 @@ const handleDueTimeChange = useCallback(
                 suffixIcon={null}
                 disabled={disabled}
               />
-              <Typography.Text>-</Typography.Text>
+              <Typography.Text className="wl-details-expanded-only">-</Typography.Text>
             </>
           )}
+          <span ref={dueDateRef} className="wl-details-title-wrap" title={isSummary ? dueChipText : undefined}>
           <DatePicker
+            className={`wl-prop wl-prop-picker wl-prop-picker--end-aligned${
+              isSummary ? ' wl-chip-picker' : ''
+            }`}
+            variant="borderless"
             placeholder={t('taskInfoTab.details.end-date', { defaultValue: 'End Date' })}
             disabledDate={(current: Dayjs) => disabledEndDate(current) ?? false}
             onChange={handleEndDateChange}
             value={isValidDueDate ? dueDayjs : null}
-            format={'MMM DD, YYYY'}
+            format={
+              isSummary
+                ? (value: Dayjs) => (value ? formatChipDate(value) : '')
+                : 'MMM DD, YYYY'
+            }
+            {...(isSummary
+              ? {
+                  prefix: <CalendarOutlined aria-hidden="true" />,
+                  suffixIcon: null,
+                  allowClear: false,
+                  inputReadOnly: true,
+                  popupAlign: CHIP_POPUP_ALIGN,
+                  style: chipPickerStyle(dueDateInputText, dueDateTextWidth),
+                  'aria-label': `${dueLabel}: ${dueChipText}`,
+                }
+              : {})}
+            {...endDateIntent}
             disabled={disabled}
           />
-
-          <Button
-            type="text"
-            onClick={() => setIsShowStartDate(prev => !prev)}
-            style={{ color: isShowStartDate ? 'red' : colors.skyBlue }}
-            disabled={disabled}
-          >
-            {isShowStartDate
-              ? t('taskInfoTab.details.hide-start-date', { defaultValue: 'Hide Start Date' })
-              : t('taskInfoTab.details.show-start-date', { defaultValue: 'Show Start Date' })}
-          </Button>
+          </span>
         </Flex>
       </Form.Item>
+      </DetailsField>
+      <DetailsField name="dueTime">
       <Form.Item
         name="dueTime"
-        label={t('taskInfoTab.details.due-time', { defaultValue: 'Due Time' })}
-         getValueProps={() => ({ value: timeValue })}
+        label={dueTimeLabel}
+        getValueProps={() => ({ value: timeValue })}
       >
+        <span ref={dueTimeRef} className="wl-details-title-wrap" title={isSummary ? dueTimeText : undefined}>
         <TimePicker
+          className={`wl-prop wl-prop-picker wl-prop-picker--end-aligned wl-prop-picker--time${
+            isSummary ? ' wl-chip-picker' : ''
+          }`}
+          variant="borderless"
+          value={timeValue}
           format="HH:mm"
           onChange={handleDueTimeChange}
           changeOnScroll
           needConfirm={false}
           placeholder={t('taskInfoTab.details.set-due-time', { defaultValue: 'Set due time' })}
-          style={{ width: '160px' }}
-          allowClear
+          allowClear={!isSummary}
+          {...(isSummary
+            ? {
+                prefix: <ClockCircleOutlined aria-hidden="true" />,
+                suffixIcon: null,
+                inputReadOnly: true,
+                popupAlign: CHIP_POPUP_ALIGN,
+                style: chipPickerStyle(dueTimeInputText, dueTimeTextWidth),
+                'aria-label': `${dueTimeLabel}: ${dueTimeText}`,
+              }
+            : {})}
+          {...dueTimeIntent}
           disabled={disabled}
         />
+        </span>
       </Form.Item>
+      </DetailsField>
     </>
   );
 };
+
+/**
+ * Natural text width of a chip picker, as a custom property: the stylesheet adds the chip's own
+ * chrome (border, padding, icon) and turns it into `width`, so the icon-only compaction levels can
+ * override it (an inline `width` would always win). `measuredPx` is the real width of the text in
+ * the input's font; until it is known (no canvas) every character is counted as a full digit width
+ * (`1ch`), which is wider than any date or time in the fonts we ship.
+ */
+function chipPickerStyle(text: string, measuredPx: number | null): CSSProperties {
+  const textWidth = measuredPx === null ? `${Math.max(text.length, 1)}ch` : `${measuredPx}px`;
+  return { '--wl-chip-picker-text': textWidth } as CSSProperties;
+}
 
 export default TaskDrawerDueDate;
