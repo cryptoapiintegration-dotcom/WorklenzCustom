@@ -27,9 +27,7 @@ export default defineConfig({
   forbidOnly: isCI,
   timeout: 120_000,
   expect: { timeout: 20_000 },
-  reporter: isCI
-    ? [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]]
-    : [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
+  reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
   use: {
     baseURL: APP_URL,
     ...devices['Desktop Chrome'],

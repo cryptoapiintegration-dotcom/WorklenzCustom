@@ -1,0 +1,87 @@
+# Worklenz E2E suite (Playwright)
+
+Browser tests for the core Worklenz flows. They run against a **production-like stack**: the compiled
+backend (`build:dev`), the production frontend build served by `vite preview`, and a fresh PostgreSQL 15
+database. The suite only adds tests and CI; it does not touch product code. `retries` is `0` on purpose:
+a failure is a signal, not something to re-roll.
+
+| Spec | Scenario |
+| --- | --- |
+| `auth-isolation.spec.ts` | UI login, session survives a reload, another team's user is denied (API 403/404 + UI redirect), logout invalidates the session |
+| `project-task-lifecycle.spec.ts` | Create a project and a task, edit name/description/status/priority/assignee/label, verify after reload (list + board) and via API |
+| `subtasks-dependencies.spec.ts` | Subtask with its own assignee, `blocked_by` dependency, Done rejected while the blocker is open (UI message, reload, API), allowed once the blocker is Done; parent with a blocked subtask cannot be Done |
+| `task-drawer-comments.spec.ts` | Details accordion, comment with an @mention (post/edit/delete), Activity Log shows the status change with the actor's name; verified after reload and via API |
+| `theme-smoke.spec.ts` | Light/dark x desktop/mobile: login, projects list, project list, task drawer. Zero `pageerror`, zero `console.error`, no horizontal overflow |
+
+Every test creates its own users/team/project through the API (unique per run id), so tests are independent
+and the database does not need to be reset between runs. The UI is used for the behaviour under test.
+
+## Requirements
+
+* Node 22.12+ (same as the apps)
+* PostgreSQL 15 reachable with a superuser (defaults below)
+
+## Quick start
+
+```bash
+# 1. PostgreSQL 15 (any instance works; this is the simplest)
+docker run -d --name worklenz-e2e-pg -p 5432:5432 \
+  -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=password postgres:15
+
+cd e2e
+npm ci
+npx playwright install --with-deps chromium
+
+# 2. Build backend + frontend once (npm ci + compile, both in parallel)
+npm run build
+
+# 3. Create the schema on a fresh database (drops and recreates worklenz_e2e)
+npm run db:reset
+
+# 4. Run the suite; Playwright starts the backend (:3000) and the frontend (:4173) itself
+npx playwright test
+```
+
+`npm run db:reset` applies `worklenz-backend/database/sql/*` in the same order as the `backend-tests` job in
+`fork-ci.yaml` (`0_extensions, 1_tables, indexes, 4_functions, triggers, 3_views, 2_dml, 5_database_user`)
+and then runs `npm run migrate:up`. It uses `pg`, so no `psql` is needed.
+
+The suite can be run repeatedly without resetting the database (each test creates unique data). Reset it when
+you want a clean slate. After a run:
+
+```bash
+npx playwright show-report        # HTML report
+npx playwright show-trace test-results/<failed-test>/trace.zip
+```
+
+## Configuration
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `E2E_DB_HOST` / `E2E_DB_PORT` | `127.0.0.1` / `5432` | PostgreSQL location |
+| `E2E_DB_USER` / `E2E_DB_PASSWORD` | `postgres` / `password` | PostgreSQL credentials |
+| `E2E_DB_NAME` | `worklenz_e2e` | Database used by the tests |
+| `E2E_BACKEND_PORT` / `E2E_FRONTEND_PORT` | `3000` / `4173` | Ports of the started servers |
+| `E2E_WORKERS` | `1` locally, `2` when `CI` is set | Parallel workers (parallelism is per spec file) |
+| `E2E_SKIP_INSTALL=1` | unset | `npm run build` skips `npm ci` in the apps |
+
+Servers that already listen on the ports are reused outside CI (`reuseExistingServer`), which is handy for
+iterating. Backend output goes to `e2e/logs/backend.log`.
+Artifacts: `trace.zip` (`retain-on-failure`) and screenshots (`only-on-failure`) land in `e2e/test-results/`; video is off.
+
+## Local notes
+
+* On a machine without a C++ toolchain `npm ci` for the backend fails on the optional `segfault-handler`
+  native module; use `npm_config_ignore_scripts=true npm run build` (the backend works without it).
+* The frontend is built with `VITE_API_URL=http://localhost:3000` and ReCAPTCHA/Google login disabled.
+  The service worker is left enabled on purpose: the app registers it in production builds.
+* Login is two-step (email, Next, password, Log in). The SPA keeps its own session copy in `localStorage`, so
+  fixtures complete the `/auth/authenticating` handshake before opening pages.
+
+## CI
+
+`.github/workflows/e2e.yaml` runs on every pull request to `main`: Postgres 15 service, Node 22.12 with npm
+cache for the three lockfiles, Playwright browser cache keyed by the `@playwright/test` version (Chromium only),
+builds in parallel with the browser install, DB init, tests with 2 workers. On failure the HTML report,
+`test-results` (traces, screenshots) and the backend log are uploaded for 7 days. Step timings are printed to the
+job summary.

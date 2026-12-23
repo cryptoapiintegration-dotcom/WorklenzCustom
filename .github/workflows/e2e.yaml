@@ -1,0 +1,149 @@
+name: E2E (Playwright)
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Playwright core flows
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      E2E_DB_HOST: 127.0.0.1
+      E2E_DB_PORT: 5432
+      E2E_DB_USER: postgres
+      E2E_DB_PASSWORD: password
+      E2E_DB_NAME: worklenz_e2e
+    steps:
+      - name: Mark job start
+        run: |
+          echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          # sanitize-html@>=2.18 requires Node >=22.12.0 (engines + require(ESM))
+          node-version: "22.12"
+          cache: npm
+          cache-dependency-path: |
+            e2e/package-lock.json
+            worklenz-backend/package-lock.json
+            worklenz-frontend/package-lock.json
+
+      - name: Install E2E dependencies
+        working-directory: e2e
+        run: npm ci --no-audit --no-fund
+
+      - name: Resolve Playwright version
+        id: pw
+        working-directory: e2e
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
+
+      # The backend and frontend builds (npm ci + compile) run in parallel with the browser download.
+      - name: Start backend and frontend builds
+        working-directory: e2e
+        run: |
+          nohup node scripts/build-apps.mjs > build-apps.log 2>&1 &
+          echo $! > build-apps.pid
+
+      - name: Install Chromium (cache miss)
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        working-directory: e2e
+        run: npx playwright install --with-deps chromium
+
+      - name: Install Chromium system dependencies (cache hit)
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        working-directory: e2e
+        run: npx playwright install-deps chromium
+
+      - name: Wait for builds
+        working-directory: e2e
+        run: |
+          if ! wait "$(cat build-apps.pid)" 2>/dev/null; then
+            # `wait` only works for children of this shell; fall back to polling the pid.
+            while kill -0 "$(cat build-apps.pid)" 2>/dev/null; do sleep 2; done
+          fi
+          cat build-apps.log
+          grep -q "backend\] done in" build-apps.log && grep -q "frontend\] done in" build-apps.log
+          echo "| builds + browser install ready | $(( $(date +%s) - JOB_START ))s |" >> "$GITHUB_STEP_SUMMARY"
+
+      # Needs the backend dependencies from the build step (migrations run through the backend).
+      - name: Initialize database (SQL files in fork-ci order, then migrate:up)
+        working-directory: e2e
+        run: |
+          node scripts/reset-db.mjs
+          echo "| database initialized | $(( $(date +%s) - JOB_START ))s |" >> "$GITHUB_STEP_SUMMARY"
+
+      # Playwright starts the backend (/public/health) and the frontend (GET /) itself and waits for HTTP readiness.
+      - name: Run Playwright tests
+        working-directory: e2e
+        run: |
+          npx playwright test
+          echo "| tests finished | $(( $(date +%s) - JOB_START ))s |" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Print timings
+        if: always()
+        run: |
+          echo "Total elapsed since job start: $(( $(date +%s) - JOB_START ))s"
+          [ -f "$GITHUB_STEP_SUMMARY" ] && cat "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Upload test results (traces, screenshots)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: e2e/test-results
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Upload backend log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-log
+          path: |
+            e2e/logs/backend.log
+            e2e/build-apps.log
+          retention-days: 7
+          if-no-files-found: ignore
