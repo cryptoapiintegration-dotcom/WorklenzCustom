@@ -11,9 +11,11 @@ export interface IProvisionedToken {
   name: string;
   token_prefix: string;
   scopes: string[];
+  last_used_at: string | null;
   expires_at: string | null;
   revoked_at: string | null;
   created_at: string;
+  updated_at: string;
 }
 
 export interface IProvisionedTokenResult {
@@ -52,7 +54,8 @@ const replay = async (teamId: string, row: IIdempotencyRow, requestHash: string)
   }
   if (!row.token_id) throw gone();
   const result = await db.query(
-    `SELECT id, team_id, organization_id, user_id, name, token_prefix, scopes, expires_at, revoked_at, created_at
+    `SELECT id, team_id, organization_id, user_id, name, token_prefix, scopes,
+            last_used_at, expires_at, revoked_at, created_at, updated_at
      FROM mcp_service_tokens
      WHERE id = $1 AND team_id = $2`,
     [row.token_id, teamId],

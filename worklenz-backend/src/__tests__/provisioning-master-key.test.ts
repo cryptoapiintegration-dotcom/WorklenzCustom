@@ -110,6 +110,58 @@ describe("provisioning master key middleware", () => {
     expect(output).not.toContain(wrongKey);
   });
 
+  describe.each(["/users", "/tokens"])("POST %s", (suffix) => {
+    const path = `/api/v1/admin/provisioning${suffix}`;
+
+    it("answers 503 while the provisioning API is disabled", async () => {
+      delete process.env[PROVISIONING_API_KEY_ENV];
+      server = await createServer();
+
+      const res = await requestJson(server, "POST", path, { headers: { authorization: `Bearer ${KEY}` }, body: {} });
+
+      expect(res.status).toBe(503);
+    });
+
+    it("answers 401 without the master key and never reads the database", async () => {
+      (db.query as jest.Mock).mockClear();
+      server = await createServer();
+
+      const missing = await requestJson(server, "POST", path, { body: {} });
+      const wrong = await requestJson(server, "POST", path, { headers: { authorization: "Bearer wrong-key" }, body: {} });
+
+      expect([missing.status, wrong.status]).toEqual([401, 401]);
+      expect(db.query).not.toHaveBeenCalled();
+    });
+
+    it("reaches the handler with the master key (400 for an empty body, before any database access)", async () => {
+      (db.query as jest.Mock).mockClear();
+      server = await createServer();
+
+      const res = await requestJson(server, "POST", path, { headers: { authorization: `Bearer ${KEY}` }, body: {} });
+
+      expect(res.status).toBe(400);
+      expect(res.body.done).toBe(false);
+      expect(db.query).not.toHaveBeenCalled();
+    });
+
+    it("refuses a service token with 403", async () => {
+      const token = `${SERVICE_TOKEN_PREFIX}abcdefghijklmnopqrstuvwxyz012345`;
+      const id = "00000000-0000-0000-0000-000000000001";
+      (db.query as jest.Mock).mockImplementation(async (sql: string, params: unknown[]) => ({
+        rows: sql.includes("mcp_service_tokens") && params?.[0] === hashToken(token)
+          ? [{ id, user_id: id, team_id: id, organization_id: id, scopes: ["read", "write"], client_name: "svc" }]
+          : [],
+      }));
+      (deserialize as jest.Mock).mockImplementation((_user, done) => done(null, { id, team_id: id }));
+      server = await createServer();
+
+      const res = await requestJson(server, "POST", path, { headers: { authorization: `Bearer ${token}` }, body: {} });
+
+      expect(res.status).toBe(403);
+      expect(res.body.body).toEqual({ code: "route_not_allowed" });
+    });
+  });
+
   describe("MCP and service tokens", () => {
     const serviceToken = `${SERVICE_TOKEN_PREFIX}abcdefghijklmnopqrstuvwxyz012345`;
 
