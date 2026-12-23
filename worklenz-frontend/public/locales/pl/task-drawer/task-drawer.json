@@ -67,6 +67,8 @@
       "show-start-date": "Pokaż datę rozpoczęcia",
       "hours": "Godziny",
       "minutes": "Minuty",
+      "hours-short": "godz.",
+      "minutes-short": "min",
       "hoursMinError": "Godziny muszą wynosić 0 lub więcej",
       "minutesRangeError": "Minuty muszą mieścić się w przedziale od 0 do 59",
       "progressValue": "Wartość postępu",
@@ -86,7 +88,12 @@
         "updateError": "Nie udało się zaktualizować pola niestandardowego",
         "enterText": "Wpisz tekst"
       },
-      "recurring": "Cykliczne"
+      "recurring": "Cykliczne",
+      "due-time": "Godzina terminu",
+      "add-details": "Dodaj szczegóły",
+      "no-details": "Brak ustawionych szczegółów",
+      "summary-label": "Podsumowanie szczegółów",
+      "more-details": "{{count}} więcej szczegółów"
     },
     "customFields": {
       "title": "Pola niestandardowe",
@@ -120,7 +127,8 @@
       "deleteSubTask": "Usuń zadanie podrzędne",
       "loadError": "Nie udało się załadować podzadań",
       "maxDepthReached": "Osiągnięto maksymalną głębokość zagnieżdżenia ({{count}} poziomów)",
-      "loadingSubTasks": "Ładowanie podzadań..."
+      "loadingSubTasks": "Ładowanie podzadań...",
+      "phaseLabel": "Faza"
     },
     "dependencies": {
       "title": "Zależności",

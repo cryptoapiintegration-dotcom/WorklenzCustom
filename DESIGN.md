@@ -29,7 +29,42 @@ Baseline repo tokens currently include:
 ### Rules
 - Do not hardcode one-off hex colors inside components when an existing token can express the same intent.
 - For conditional theme values, prefer token-driven variants or centralized helper utilities.
-- Keep component radii aligned with the system (`6` for controls, `8` for larger containers/cards/tables).
+- Keep component radii aligned with the system (`8` for sidebar rows, property controls and sub-task row hover, `6` for chips and icon buttons, `8` for larger containers/cards/tables).
+
+### Density tokens
+
+Dense surfaces (sidebar rows, task properties, sub-task rows) read their metrics from CSS custom properties in
+`worklenz-frontend/src/styles/design-tokens.css` (light in `:root`, dark in `html.dark, html[data-theme='dark']`).
+AntD component tokens for sidebar menus and property controls live in `config/theme.config.ts`
+(`getSidebarMenuTheme`, `getPropertyControlTheme`, `DENSITY`) and must mirror the same numbers.
+
+| Token | Value |
+|---|---|
+| `--wl-nav-item-height` / `--wl-prop-height` | `28px` |
+| `--wl-subtask-row-height` | `36px` |
+| `--wl-nav-width` / `--wl-nav-width-collapsed` | `216px` / `52px` |
+| `--wl-font-size-control` / `--wl-font-weight-control` / `--wl-line-height-control` | `0.8125rem` / `500` / `16px` |
+| `--wl-radius-control` / `--wl-radius-chip` | `8px` / `6px` |
+| `--wl-icon-size` / `--wl-icon-size-lg` | `14px` / `16px` |
+| `--wl-motion-fast` | `120ms` (`background-color`/`color`/`opacity` only; none under `prefers-reduced-motion`) |
+| `--wl-fill-hover` / `--wl-fill-active` / `--wl-fill-selected` | themed (see file) |
+| `--wl-chip-height` / `--wl-chip-gap` / `--wl-chip-radius` | `24px` / `6px` / `12px` (collapsed Details summary bar) |
+| `--wl-chip-pad` / `--wl-chip-pad-avatar` / `--wl-chip-icon-gap` | `0 8px 0 6px` / `0 8px 0 4px` / `4px` |
+| `--wl-chip-icon-size` / `--wl-chip-avatar-size` / `--wl-chip-max-width` | `12px` / `16px` / `180px` |
+| `--wl-chip-bg` / `-bg-hover` / `-bg-open` / `-border` / `-border-hover` / `-border-open` | themed (see file) |
+
+Shared classes: `.wl-nav-item` (sidebar rows), `.wl-prop` (property control), `.wl-subtask-row` (sub-task row),
+`.wl-details-*` / `.wl-chip*` (Task Drawer Details toggle and summary chip bar, `styles/task-details-summary.css`).
+Do not add hex/rgb literals or `transition: all` in components that use them.
+
+**Task Drawer Details (TAS-19).** Details is collapsed by default on every task open (the expanded state is
+per task and not persisted) and shows a one-line bar of non-default fields only: 24px chips, 6px gap,
+left-aligned, fixed order Priority, Assignees, Labels, Phase, Due Date, Due Time, Time Estimation, Billable,
+Recurring. Medium is the default priority (`DEFAULT_PRIORITY_VALUE`) and gets no chip. Every chip is the real
+picker trigger, so one click opens its picker. The bar is the same mounted form as the expanded view, restyled
+by `mode`, so there is a single set of pickers and handlers. At narrow widths the bar steps through measured
+compaction levels (`data-compact` 0-4: icon-only 24x24 chips) and finally a `+N` chip, never wrapping or
+scrolling. In the expanded view keys are left-aligned in one column and every value ends on one right axis.
 
 ## 3. Typography
 
@@ -37,7 +72,7 @@ Baseline repo tokens currently include:
 - Maintain readable hierarchy:
   - Page title: `20-28px`
   - Section title: `16-20px`
-  - Body text: `13-15px`
+  - Body text: `13-15px` (dense controls — sidebar rows, task properties, sub-task titles — use `13px/500`, line-height `16px`)
   - Meta/helper text: `12-13px`
 - Avoid ultra-light weights for core information.
 - Keep line-length practical for data-heavy screens.
@@ -130,3 +165,10 @@ Baseline repo tokens currently include:
 - [ ] Responsive behavior verified
 - [ ] Loading, empty, and error states covered
 - [ ] No obvious layout shift or performance regressions
+
+**Browser layout check (TAS-25).** `worklenz-frontend/e2e/details-layout.mjs` drives the real Details
+components in headless Chromium (harness: `e2e/details-harness.html`). Run `npx vite --port 5199 --host 127.0.0.1`
+and `npm run test:e2e-layout` (set `CHROMIUM_PATH` if Chromium is not at `/usr/bin/chromium`). It sweeps 1280px down to
+240px (`data-compact`, no overlap, one line, `+N`), measures the expanded right axis at 1280/720/360/320px (limit 0.5px),
+checks estimation digits, Tab reach and the 2px token focus ring of compacted chips, Esc on the assignees popup and focus
+fallback when the last label is removed.

@@ -67,6 +67,8 @@
       "show-start-date": "Mostra data di inizio",
       "hours": "Ore",
       "minutes": "Minuti",
+      "hours-short": "h",
+      "minutes-short": "min",
       "hoursMinError": "Le ore devono essere 0 o superiori",
       "minutesRangeError": "I minuti devono essere compresi tra 0 e 59",
       "progressValue": "Valore del progresso",
@@ -86,7 +88,12 @@
         "updateError": "Impossibile aggiornare il campo personalizzato",
         "enterText": "Inserisci il testo"
       },
-      "recurring": "Ricorrente"
+      "recurring": "Ricorrente",
+      "due-time": "Ora di scadenza",
+      "add-details": "Aggiungi dettagli",
+      "no-details": "Nessun dettaglio impostato",
+      "summary-label": "Riepilogo dei dettagli",
+      "more-details": "{{count}} altri dettagli"
     },
     "customFields": {
       "title": "Campi personalizzati",
@@ -120,7 +127,8 @@
       "deleteSubTask": "Elimina attività secondaria",
       "loadError": "Impossibile caricare le sottoattività",
       "maxDepthReached": "Profondità massima di nidificazione ({{count}} livelli) raggiunta",
-      "loadingSubTasks": "Caricamento sottoattività..."
+      "loadingSubTasks": "Caricamento sottoattività...",
+      "phaseLabel": "Fase"
     },
     "dependencies": {
       "title": "Dipendenze",

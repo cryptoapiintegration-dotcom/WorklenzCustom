@@ -1,7 +1,8 @@
 import { useCallback, useMemo } from 'react';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
-import { useResponsive } from '@/hooks/useResponsive';
+import { useDebouncedMediaQuery } from '@/hooks/useDebouncedMediaQuery';
+import { NAV_RAIL_AUTO_COLLAPSE_BREAKPOINT } from '@/components/nav-rail/nav-rail-constants';
 import { useAuthService } from '@/hooks/useAuth';
 import { selectCurrentProject } from '@/app/selectors';
 import { isSessionGuest } from '@/utils/guest-session';
@@ -11,7 +12,6 @@ import {
   applyNavPreview,
   clearPinnedDefault,
   setCollapsed,
-  toggleCollapsed,
   setGroupOrder,
   setPinnedDefault,
 } from './navPreferences.slice';
@@ -23,7 +23,10 @@ import type { SurfaceKey } from './nav-registry.types';
 export function useNavPreferences(surfaceKey: SurfaceKey) {
   const dispatch = useAppDispatch();
   const prefs = useAppSelector(state => state.navPreferencesReducer);
-  const { isDesktop } = useResponsive();
+  // Below the breakpoint the rail starts collapsed unless the user chose otherwise.
+  const isWideViewport = useDebouncedMediaQuery({
+    query: `(min-width: ${NAV_RAIL_AUTO_COLLAPSE_BREAKPOINT}px)`,
+  });
   const surface = NAV_REGISTRY[surfaceKey];
   const authService = useAuthService();
   const session = authService.getCurrentSession();
@@ -50,16 +53,27 @@ export function useNavPreferences(surfaceKey: SurfaceKey) {
     [prefs, surfaceKey]
   );
 
+  const effectiveCollapsed = prefs.collapsedIsUserSet ? prefs.collapsed : !isWideViewport;
+
   const resolved = useMemo(() => {
-    const effective = resolveNavState(surface, applyNavPreview(prefs, surfaceKey), isGuestUser, isOwnerOrAdmin);
+    const resolvedState = resolveNavState(
+      surface,
+      applyNavPreview(prefs, surfaceKey),
+      isGuestUser,
+      isOwnerOrAdmin
+    );
+    const effective = { ...resolvedState, collapsed: effectiveCollapsed };
     if (!prefs.preview) return effective;
     // A preview must not change where the surface opens by default: that would navigate away from
     // the page the dialog is open on. Only the saved pin decides that.
     const saved = resolveNavState(surface, prefs, isGuestUser, isOwnerOrAdmin);
     return { ...effective, activeDefaultKey: saved.activeDefaultKey };
-  }, [surface, surfaceKey, prefs, isGuestUser, isOwnerOrAdmin]);
+  }, [surface, surfaceKey, prefs, isGuestUser, isOwnerOrAdmin, effectiveCollapsed]);
 
-  const toggleCollapsedHandler = useCallback(() => dispatch(toggleCollapsed()), [dispatch]);
+  const toggleCollapsedHandler = useCallback(
+    () => dispatch(setCollapsed(!effectiveCollapsed)),
+    [dispatch, effectiveCollapsed]
+  );
 
   const pin = useCallback(
     (itemKey: string) => dispatch(setPinnedDefault({ surfaceKey, itemKey })),

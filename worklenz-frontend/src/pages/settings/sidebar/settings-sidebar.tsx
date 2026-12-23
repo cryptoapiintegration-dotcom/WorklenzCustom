@@ -6,10 +6,8 @@ import {
   SearchOutlined,
   DownOutlined,
   theme,
-  Typography,
 } from '@/shared/antd-imports';
 import { Link, useLocation } from 'react-router-dom';
-import { colors } from '@/styles/colors';
 import { useTranslation } from 'react-i18next';
 import { settingsItems, getAccessibleSettings } from '@/lib/settings/settings-constants';
 import { useAuthService } from '@/hooks/useAuth';
@@ -131,7 +129,8 @@ const SettingSidebar: React.FC = () => {
     >
       <Flex
         vertical
-        gap={16}
+        gap={8}
+        className="wl-settings-sidebar"
         style={{
           width: '100%',
           paddingRight: 8,
@@ -142,6 +141,8 @@ const SettingSidebar: React.FC = () => {
           value={searchValue}
           onChange={event => setSearchValue(event.target.value)}
           placeholder={t('searchSettings', { defaultValue: 'Search settings...' })}
+          size="small"
+          className="wl-settings-sidebar__search"
           prefix={<SearchOutlined style={{ color: token.colorTextTertiary }} />}
           aria-label={t('searchSettings', { defaultValue: 'Search settings...' })}
         />
@@ -153,9 +154,9 @@ const SettingSidebar: React.FC = () => {
           expandIcon={({ isActive }) => (
             <DownOutlined
               style={{
-                fontSize: 11,
+                fontSize: 'var(--wl-font-size-group)',
                 color: token.colorTextSecondary,
-                transition: 'transform 0.2s',
+                transition: 'transform var(--wl-motion-fast) ease',
                 transform: isActive ? 'rotate(0deg)' : 'rotate(-90deg)',
               }}
             />
@@ -163,24 +164,14 @@ const SettingSidebar: React.FC = () => {
           items={groupedSettings.map(group => ({
             key: group.key,
             label: (
-              <Typography.Text
-                style={{
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.08em',
-                  fontSize: 12,
-                  fontWeight: 600,
-                  color: group.isDangerous ? token.colorError : token.colorTextSecondary,
-                }}
+              <span
+                className={`wl-nav-group-label wl-nav-group-label--inline${group.isDangerous ? ' is-danger' : ''}`}
               >
                 {group.label}
-              </Typography.Text>
+              </span>
             ),
-            style: {
-              marginBottom: 4,
-              borderBottom: `1px solid ${token.colorBorderSecondary}`,
-            },
             children: (
-              <Flex vertical gap={4}>
+              <Flex vertical gap="var(--wl-nav-item-gap)">
                 {group.items.map(item => {
                   const isActive = activeKey === item.key;
 
@@ -189,43 +180,12 @@ const SettingSidebar: React.FC = () => {
                       key={item.key}
                       to={`/worklenz/settings/${item.endpoint}`}
                       aria-current={isActive ? 'page' : undefined}
-                      style={{
-                        textDecoration: 'none',
-                        color: item.isDangerous ? token.colorError : token.colorText,
-                        background: isActive ? token.colorPrimaryBg : colors.transparent,
-                        borderLeft: isActive
-                          ? `3px solid ${token.colorPrimary}`
-                          : '3px solid transparent',
-                        padding: '8px 12px',
-                      }}
+                      className={`wl-nav-item${item.isDangerous ? ' is-danger' : ''}`}
                     >
-                      <Flex gap={10} align="center">
-                        <span
-                          style={{
-                            display: 'inline-flex',
-                            color: item.isDangerous
-                              ? token.colorError
-                              : isActive
-                                ? token.colorPrimary
-                                : token.colorTextSecondary,
-                          }}
-                        >
-                          {item.icon}
-                        </span>
-                        <Typography.Text
-                          style={{
-                            margin: 0,
-                            color: item.isDangerous
-                              ? token.colorError
-                              : isActive
-                                ? token.colorPrimary
-                                : token.colorText,
-                            fontWeight: isActive ? 600 : 400,
-                          }}
-                        >
-                          {t(item.name, { defaultValue: item.defaultValue })}
-                        </Typography.Text>
-                      </Flex>
+                      <span className="wl-nav-item__icon">{item.icon}</span>
+                      <span className="wl-nav-item__label">
+                        {t(item.name, { defaultValue: item.defaultValue })}
+                      </span>
                     </Link>
                   );
                 })}

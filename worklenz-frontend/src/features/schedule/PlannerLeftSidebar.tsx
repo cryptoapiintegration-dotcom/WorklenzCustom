@@ -11,6 +11,7 @@ import {
   DollarOutlined,
   MoonOutlined,
   SunOutlined,
+  ThunderboltOutlined,
   theme,
 } from '@/shared/antd-imports';
 import { ToolOutlined, MobileOutlined, ReadOutlined, MailOutlined, MessageOutlined } from '@ant-design/icons';
@@ -77,19 +78,15 @@ const HELP_QUICK_LINKS: HelpQuickLink[] = [
   },
 ];
 
+// Style for the (currently commented-out) bottom action buttons below; they
+// share the `.wl-nav-item` row metrics and never use `transition: all`.
 const BOTTOM_BTN: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: 2,
   width: '100%',
-  padding: '7px 4px 6px',
   cursor: 'pointer',
   border: 'none',
   background: 'transparent',
-  transition: 'all .15s',
-  borderRadius: 7,
+  transition: 'background-color var(--wl-motion-fast) ease, color var(--wl-motion-fast) ease',
+  borderRadius: 'var(--wl-radius-control)',
 };
 
 interface PlannerLeftSidebarProps {
@@ -108,15 +105,14 @@ const PlannerLeftSidebar: React.FC<PlannerLeftSidebarProps> = ({ activeView, onV
   const { token } = theme.useToken();
   const isDark = themeMode === 'dark';
   const dividerColor = isDark ? NAV_RAIL_DIVIDER_DARK : NAV_RAIL_DIVIDER_LIGHT;
-  const borderColor = isDark ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.08)';
   const bgColor = isDark ? NAV_RAIL_BG_DARK : NAV_RAIL_BG_LIGHT;
   const iconColor = isDark ? 'rgba(255,255,255,.45)' : 'rgba(0,0,0,.45)';
   // antd's default Tooltip renders a dark chip regardless of app theme, which read as a
   // mismatched box against this rail's light-mode chrome — same fix as NavRailItem uses
   // for the nav items themselves, applied here for the footer's own Tooltips.
   const tooltipProps = {
-    color: isDark ? undefined : '#fff',
-    styles: { body: isDark ? undefined : { color: token.colorText, boxShadow: '0 2px 8px rgba(0,0,0,.15)' } },
+    color: isDark ? undefined : token.colorBgElevated,
+    styles: { body: isDark ? undefined : { color: token.colorText, boxShadow: token.boxShadowSecondary } },
   };
 
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -175,12 +171,12 @@ const PlannerLeftSidebar: React.FC<PlannerLeftSidebarProps> = ({ activeView, onV
         style={{
           flexShrink: 0,
           width: '100%',
-          padding: '8px 8px 16px',
-          borderTop: `1px solid ${borderColor}`,
+          padding: 'var(--wl-nav-item-pad-start) var(--wl-nav-item-pad-start) 16px',
+          borderTop: `1px solid ${dividerColor}`,
           display: 'flex',
           flexDirection: 'column',
-          alignItems: 'center',
-          gap: 4,
+          alignItems: 'stretch',
+          gap: 'var(--wl-nav-item-gap)',
         }}
       >
         {/* Trial badge */}
@@ -191,27 +187,22 @@ const PlannerLeftSidebar: React.FC<PlannerLeftSidebarProps> = ({ activeView, onV
             {...tooltipProps}
           >
             <button
+              type="button"
               onClick={() => dispatch(toggleUpgradeModal())}
               aria-label={tCommon('sidebarTrialTooltip', { count: trialDaysLeft, defaultValue: '{{count}} days left in your trial' })}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: 48,
-                padding: '4px 2px',
-                background: 'transparent',
-                cursor: 'pointer',
-                border: 'none',
-                gap: 0,
-              }}
+              className={`wl-nav-item is-danger${resolved.collapsed ? ' is-collapsed' : ''}`}
             >
-              <span style={{ fontSize: 9, fontWeight: 400, lineHeight: 1.4, color: '#fa541c', textAlign: 'center' }}>
-                {tCommon('sidebarTrialDays', { count: trialDaysLeft, defaultValue: '{{count}} days' })}
+              <span className="wl-nav-item__label">
+                <span>
+                  {tCommon('sidebarTrialDays', { count: trialDaysLeft, defaultValue: '{{count}} days' })}
+                </span>{' '}
+                <span>{tCommon('sidebarTrialLabel', { defaultValue: 'Trial' })}</span>
               </span>
-              <span style={{ fontSize: 9, fontWeight: 400, lineHeight: 1.4, color: '#fa541c', textAlign: 'center' }}>
-                {tCommon('sidebarTrialLabel', { defaultValue: 'Trial' })}
-              </span>
+              {resolved.collapsed && (
+                <span className="wl-nav-item__icon" aria-hidden="true">
+                  {trialDaysLeft}
+                </span>
+              )}
             </button>
           </Tooltip>
         )}
@@ -220,39 +211,17 @@ const PlannerLeftSidebar: React.FC<PlannerLeftSidebarProps> = ({ activeView, onV
         {isTrial && (
           <Tooltip title={tCommon('sidebarUpgradeTooltip', { defaultValue: 'Upgrade your plan' })} placement="right" {...tooltipProps}>
             <button
+              type="button"
               onClick={() => dispatch(toggleUpgradeModal())}
               aria-label={tCommon('sidebarUpgradeTooltip', { defaultValue: 'Upgrade your plan' })}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 2,
-                width: '100%',
-                padding: '8px 4px',
-                borderRadius: 7,
-                cursor: 'pointer',
-                border: 'none',
-                background: 'linear-gradient(135deg,#ff4d4f,#ff7875)',
-                color: '#fff',
-                fontSize: 9,
-                fontWeight: 700,
-                letterSpacing: 0.2,
-                textAlign: 'center',
-                overflowWrap: 'anywhere',
-                lineHeight: 1.2,
-              }}
-              onMouseEnter={e => {
-                (e.currentTarget as HTMLButtonElement).style.background = 'linear-gradient(135deg,#cf1322,#ff4d4f)';
-                (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 4px 12px rgba(255,77,79,.4)';
-              }}
-              onMouseLeave={e => {
-                (e.currentTarget as HTMLButtonElement).style.background = 'linear-gradient(135deg,#ff4d4f,#ff7875)';
-                (e.currentTarget as HTMLButtonElement).style.boxShadow = 'none';
-              }}
+              className={`wl-nav-item wl-nav-item--upgrade${resolved.collapsed ? ' is-collapsed' : ''}`}
             >
-              <span aria-hidden="true" style={{ fontSize: 16, lineHeight: 1 }}>⚡</span>
-              {tCommon('sidebarUpgradeLabel', { defaultValue: 'UPGRADE' })}
+              <span className="wl-nav-item__icon" aria-hidden="true">
+                <ThunderboltOutlined />
+              </span>
+              <span className="wl-nav-item__label">
+                {tCommon('sidebarUpgradeLabel', { defaultValue: 'UPGRADE' })}
+              </span>
             </button>
           </Tooltip>
         )}

@@ -14,6 +14,7 @@ import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { MenuFoldOutlined, MenuUnfoldOutlined } from '@/shared/antd-imports';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import type { NavItem, ResolvedNavState } from '@/features/navigation/nav-registry.types';
+import { useTranslation } from 'react-i18next';
 import NavRailItem from './NavRailItem';
 
 interface NavRailProps {
@@ -52,6 +53,7 @@ const NavRail: React.FC<NavRailProps> = ({
   renderLabel = defaultRenderLabel,
   renderGroupLabel = defaultRenderGroupLabel,
 }) => {
+  const { t } = useTranslation('home');
   const { groups, collapsed } = resolved;
 
   const badgeValues = useAppSelector(state => {
@@ -106,30 +108,22 @@ const NavRail: React.FC<NavRailProps> = ({
     else onPin(itemKey);
   };
 
-  // Spacing unit for the gap between items themselves.
-  const RAIL_ITEM_GAP = 12;
-  // Toggle-to-first-item gap is intentionally larger (~3x a single item's
-  // own vertical padding) so the collapse control reads as separate from
-  // the nav items below it, rather than the tight item-to-item rhythm.
-  const RAIL_TOGGLE_BOTTOM_GAP = 12;
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <div style={{ padding: `${RAIL_ITEM_GAP}px 8px ${RAIL_TOGGLE_BOTTOM_GAP}px`, display: 'flex', justifyContent: 'center' }}>
+      <div
+        style={{
+          padding: 'var(--wl-nav-item-pad-start)',
+          display: 'flex',
+          justifyContent: collapsed ? 'center' : 'flex-start',
+        }}
+      >
         <button
+          type="button"
           onClick={onToggleCollapse}
-          title={collapsed ? 'Expand' : 'Collapse'}
-          style={{
-            border: 'none',
-            background: 'transparent',
-            padding: 0,
-            fontSize: 17,
-            color: isDark ? 'rgba(255,255,255,.45)' : 'rgba(0,0,0,.45)',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
+          title={collapsed ? t('nav.expand', { defaultValue: 'Expand' }) : t('nav.collapse', { defaultValue: 'Collapse' })}
+          aria-label={collapsed ? t('nav.expand', { defaultValue: 'Expand' }) : t('nav.collapse', { defaultValue: 'Collapse' })}
+          aria-expanded={!collapsed}
+          className="wl-nav-icon-button wl-nav-icon-button--lg"
         >
           {collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
         </button>
@@ -143,33 +137,24 @@ const NavRail: React.FC<NavRailProps> = ({
             overflowX: 'hidden',
             display: 'flex',
             flexDirection: 'column',
-            gap: RAIL_ITEM_GAP,
-            paddingTop: RAIL_ITEM_GAP,
+            gap: 'var(--wl-nav-item-gap)',
+            padding: '0 var(--wl-nav-item-pad-start)',
           }}
         >
           {groups.map((group, groupIndex) => {
             const sortableIds = group.items.filter(item => !item.lockedOrder).map(item => item.key);
             return (
               <React.Fragment key={group.key || `group-${groupIndex}`}>
-                {groupIndex > 0 && (
-                  <div style={{ margin: '6px auto', width: 'calc(100% - 16px)' }}>
-                    {!collapsed && group.label && (
-                      <div
-                        style={{
-                          fontSize: 10,
-                          fontWeight: 600,
-                          letterSpacing: 0.4,
-                          textTransform: 'uppercase',
-                          color: isDark ? 'rgba(255,255,255,.35)' : 'rgba(0,0,0,.35)',
-                          padding: '6px 4px 4px',
-                        }}
-                      >
-                        {renderGroupLabel(group.label)}
-                      </div>
-                    )}
-                    <div style={{ height: 1, background: isDark ? '#303030' : '#e8e8e8' }} />
-                  </div>
-                )}
+                {groupIndex > 0 &&
+                  (collapsed ? (
+                    <div className="wl-nav-group-divider" role="separator" />
+                  ) : (
+                    group.label ? (
+                      <div className="wl-nav-group-label">{renderGroupLabel(group.label)}</div>
+                    ) : (
+                      <div className="wl-nav-group-spacer" aria-hidden="true" />
+                    )
+                  ))}
                 <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
                   {group.items.map(item => (
                     <NavRailItem

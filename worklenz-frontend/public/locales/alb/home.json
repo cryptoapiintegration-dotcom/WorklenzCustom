@@ -540,5 +540,13 @@
     "completeFailed": "Detyra nuk u përditësua. Ju lutemi provoni përsëri."
   },
   "projectsAtRisk": "Projektet në rrezik",
-  "flagged": "me flamur"
+  "flagged": "me flamur",
+  "nav": {
+    "soon": "Së shpejti",
+    "pinned": "I fiksuar",
+    "pinView": "Fikso si pamje të parazgjedhur",
+    "unpinView": "Hiq fiksimin e kësaj pamjeje",
+    "expand": "Zgjero",
+    "collapse": "Palos"
+  }
 }

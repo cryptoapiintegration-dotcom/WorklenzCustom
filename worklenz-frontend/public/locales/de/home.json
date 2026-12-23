@@ -540,5 +540,13 @@
     "completeFailed": "Die Aufgabe konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut."
   },
   "projectsAtRisk": "Gefährdete Projekte",
-  "flagged": "markiert"
+  "flagged": "markiert",
+  "nav": {
+    "soon": "Demnächst",
+    "pinned": "Angeheftet",
+    "pinView": "Als Standardansicht anheften",
+    "unpinView": "Diese Ansicht lösen",
+    "expand": "Erweitern",
+    "collapse": "Einklappen"
+  }
 }
