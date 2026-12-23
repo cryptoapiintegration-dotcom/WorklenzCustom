@@ -4,9 +4,9 @@ A separate React Vite application for the Worklenz client portal, built with mod
 
 ## Features
 
-- **Modern Tech Stack**: React 18, TypeScript, Vite, Ant Design
+- **Modern Tech Stack**: React 19, TypeScript, Vite, Ant Design
 - **State Management**: Redux Toolkit with RTK Query for efficient data fetching
-- **Routing**: React Router v6 with protected routes
+- **Routing**: React Router v7 with protected routes
 - **UI Framework**: Ant Design with dark/light theme support
 - **Type Safety**: Full TypeScript implementation
 - **Responsive Design**: Mobile-first approach
@@ -40,7 +40,7 @@ src/
 
 ### Prerequisites
 
-- Node.js 18+ 
+- Node.js 22.12.0 or newer (matches the Dockerfile and CI)
 - npm or yarn
 
 ### Installation
@@ -50,12 +50,11 @@ src/
 npm install
 ```
 
-2. Create environment file:
+2. Optionally create an environment file (the defaults already point at the local backend):
 ```bash
-# Create .env file with your API configuration
-VITE_API_BASE_URL=http://localhost:3000/api
-VITE_APP_NAME=Worklenz Client Portal
-VITE_CLIENT_PORTAL=true
+cp .env.example .env
+# VITE_API_BASE_URL=http://localhost:3000/api/client-portal
+# VITE_APP_VERSION and VITE_APP_LAST_UPDATED are shown in Settings > Help > About
 ```
 
 3. Start development server:
@@ -63,13 +62,15 @@ VITE_CLIENT_PORTAL=true
 npm run dev
 ```
 
-The application will be available at `http://localhost:3001`
+The application will be available at `http://localhost:5174`. Start the backend (`http://localhost:3000`) first; see the [root README](../README.md#manual-installation).
 
 ### Build for Production
 
 ```bash
 npm run build
 ```
+
+The build runs `tsc && vite build` and writes to `dist/` (or `VITE_BUILD_OUTDIR` if set). `VITE_*` values are baked in at build time.
 
 ### Preview Production Build
 
@@ -133,26 +134,12 @@ The application supports both light and dark themes:
 
 ### Docker
 
-```dockerfile
-FROM node:18-alpine as builder
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci --only=production
-COPY . .
-RUN npm run build
-
-FROM nginx:alpine
-COPY --from=builder /app/dist /usr/share/nginx/html
-COPY nginx.conf /etc/nginx/nginx.conf
-EXPOSE 80
-CMD ["nginx", "-g", "daemon off;"]
-```
+The Docker image is defined in `worklenz-client-portal/Dockerfile` (Node 22, `serve -s dist -l 5174`). `VITE_API_BASE_URL` is a build argument because the app has no runtime environment shim; it is baked in at build time. From the repository root, `docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build client-portal` builds and runs the portal from source (see [LOCAL_DEVELOPMENT.md](../LOCAL_DEVELOPMENT.md)).
 
 ### Environment Variables
 
-- `VITE_API_BASE_URL`: Backend API URL
-- `VITE_APP_NAME`: Application name
-- `VITE_CLIENT_PORTAL`: Flag to identify client portal
+- `VITE_API_BASE_URL`: Backend client-portal API URL (default `http://localhost:3000/api/client-portal`; the Docker build default is `http://backend:3000/api/client-portal`)
+- `VITE_APP_VERSION`, `VITE_APP_LAST_UPDATED`: shown in Settings > Help > About
 
 ## Contributing
 
