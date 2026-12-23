@@ -5,6 +5,10 @@ export interface ITaskCommentsCreateRequest {
   content?: string;
   mentions?: any[];
   attachments?: ITaskAttachment[];
+  /** Root comment id; replies are single-level. */
+  parent_comment_id?: string | null;
+  /** users.id of the assignee (not a team_member id). */
+  assignee_id?: string | null;
 }
 
 export interface ITaskAttachmentCreateRequest {
@@ -24,7 +28,25 @@ export interface ITaskComment {
   mentions?: { team_member_id: string; name: string }[];
 }
 
+export interface ITaskCommentAssignee {
+  id: string;
+  team_member_id?: string | null;
+  name: string;
+  email?: string | null;
+  avatar_url?: string | null;
+}
+
+export interface ITaskCommentResolvedBy {
+  id: string;
+  name: string;
+}
+
 export interface ITaskCommentViewModel extends ITaskComment {
+  parent_comment_id?: string | null;
+  assignee_id?: string | null;
+  assignee?: ITaskCommentAssignee | null;
+  resolved_at?: string | null;
+  resolved_by?: ITaskCommentResolvedBy | null;
   raw_content?: string;
   edit?: boolean;
   is_edited?: boolean;

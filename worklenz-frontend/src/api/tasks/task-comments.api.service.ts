@@ -33,6 +33,26 @@ const taskCommentsApiService = {
     return response.data;
   },
 
+  assign: async (
+    id: string,
+    assigneeId: string | null
+  ): Promise<IServerResponse<ITaskCommentViewModel>> => {
+    const response = await apiClient.patch(`${API_BASE_URL}/task-comments/${id}/assign`, {
+      assignee_id: assigneeId,
+    });
+    return response.data;
+  },
+
+  resolve: async (id: string): Promise<IServerResponse<ITaskCommentViewModel>> => {
+    const response = await apiClient.patch(`${API_BASE_URL}/task-comments/${id}/resolve`);
+    return response.data;
+  },
+
+  reopen: async (id: string): Promise<IServerResponse<ITaskCommentViewModel>> => {
+    const response = await apiClient.patch(`${API_BASE_URL}/task-comments/${id}/reopen`);
+    return response.data;
+  },
+
   deleteAttachment: async (id: string, taskId: string): Promise<IServerResponse<ITaskComment>> => {
     const response = await apiClient.delete(
       `${API_BASE_URL}/task-comments/attachment/${id}/${taskId}`
