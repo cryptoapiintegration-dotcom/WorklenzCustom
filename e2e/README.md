@@ -69,6 +69,14 @@ Servers that already listen on the ports are reused outside CI (`reuseExistingSe
 iterating. Backend output goes to `e2e/logs/backend.log`.
 Artifacts: `trace.zip` (`retain-on-failure`) and screenshots (`only-on-failure`) land in `e2e/test-results/`; video is off.
 
+## Rate limiter and parallel workers
+
+The backend has a global rate limiter (1000 requests/minute per client IP, with `trust proxy` = 1) and the
+whole suite talks to it from 127.0.0.1. With 2 parallel workers on a fast runner that bucket is exhausted and
+requests are answered with 429. Every test therefore presents its own client address through
+`X-Forwarded-For` (API clients set the header directly; browser contexts get it through a Playwright route,
+because the backend's CORS preflight does not allow the header). See `support/fixtures.ts`.
+
 ## Local notes
 
 * On a machine without a C++ toolchain `npm ci` for the backend fails on the optional `segfault-handler`
