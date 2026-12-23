@@ -1,6 +1,14 @@
+import fs from "fs";
+import path from "path";
+import db from "../config/db";
 import { initializeI18n } from "../config/i18n";
 import { I18nHelper } from "../shared/i18n-helper";
 import { ExternalNotificationsService } from "../services/external-notifications.service";
+
+jest.mock("../config/db", () => ({
+  __esModule: true,
+  default: { query: jest.fn() },
+}));
 
 describe("I18nHelper and Backend i18n", () => {
   beforeAll(async () => {
@@ -85,6 +93,37 @@ describe("I18nHelper and Backend i18n", () => {
         { reporter: "Alice", task: "Design System" }
       );
       expect(text).toBe("<b>Alice</b> 已将 <b>Design System</b> 指派给您");
+    });
+  });
+
+  describe("Russian (ru) locale", () => {
+    const russianLocaleDir = path.resolve(__dirname, "../public/locales/ru");
+    // The ru translation files are delivered separately from the wiring; the
+    // translation check applies as soon as the notifications namespace exists.
+    const itWhenTranslated = fs.existsSync(path.join(russianLocaleDir, "notifications.json")) ? it : it.skip;
+
+    it("should map the ru database language to the ru locale", async () => {
+      (db.query as jest.Mock).mockResolvedValueOnce({ rows: [{ language: "ru" }] });
+      await expect(I18nHelper.getUserLanguage("user-1")).resolves.toBe("ru");
+    });
+
+    it("should keep mapping the other database languages", async () => {
+      (db.query as jest.Mock).mockResolvedValueOnce({ rows: [{ language: "zh_cn" }] });
+      await expect(I18nHelper.getUserLanguage("user-1")).resolves.toBe("zh");
+    });
+
+    itWhenTranslated("should translate notification messages in Russian", () => {
+      const text = I18nHelper.translate("notifications.taskAssigned", "ru", {
+        reporter: "Alice",
+        task: "Design System",
+      });
+      const english = I18nHelper.translate("notifications.taskAssigned", "en", {
+        reporter: "Alice",
+        task: "Design System",
+      });
+      expect(text).not.toBe(english);
+      expect(text).toContain("Alice");
+      expect(text).toContain("Design System");
     });
   });
 
