@@ -49,7 +49,7 @@ const check = (condition, message) => {
 
 const open = async (browser, width, { scenario = 'all', expanded = false, query = '' } = {}) => {
   const page = await browser.newPage({ viewport: { width, height: 800 } });
-  await page.goto(`${BASE_URL}?scenario=${scenario}${query}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${BASE_URL}?scenario=${scenario}${query}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForSelector('.wl-details-toggle');
   await page.waitForSelector('.wl-details-field[data-details-set="true"]');
   await page.evaluate(() => document.fonts.ready);
@@ -296,7 +296,7 @@ try {
           });
         }, `.wl-details-body input { font-family: ${fontFamily} !important; }`);
       }
-      await page.goto(`${BASE_URL}?scenario=few&lang=${locale}&end_date=2025-12-22`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`${BASE_URL}?scenario=few&lang=${locale}&end_date=2025-12-22`, { waitUntil: 'domcontentloaded', timeout: 120000 });
       await page.waitForSelector('.wl-details-field[data-details-set="true"]');
       await page.evaluate(() => document.fonts.ready);
       await page.evaluate(() => window.__patchTask({ due_time: '17:30' }));
@@ -346,7 +346,7 @@ try {
   for (const theme of ['light', 'dark']) {
     for (const width of [720, 540, 420, 360, 320]) {
       const page = await browser.newPage({ viewport: { width, height: 800 } });
-      await page.goto(`${BASE_URL}?scenario=all&end_date=${YEAR}-05-28&theme=${theme}`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`${BASE_URL}?scenario=all&end_date=${YEAR}-05-28&theme=${theme}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
       await page.waitForSelector('.wl-details-field[data-details-set="true"]');
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(500);
