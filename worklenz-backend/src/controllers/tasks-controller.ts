@@ -1,4 +1,5 @@
 import { PoolClient } from "pg";
+import { parseUpdatedAfter, rejectInvalidUpdatedAfter } from "../shared/updated-after";
 import moment from "moment";
 
 import { IWorkLenzRequest } from "../interfaces/worklenz-request";
@@ -1023,6 +1024,9 @@ export default class TasksController extends TasksControllerBase {
     req: IWorkLenzRequest,
     res: IWorkLenzResponse,
   ): Promise<IWorkLenzResponse> {
+    const invalidUpdatedAfter = rejectInvalidUpdatedAfter(req, res);
+    if (invalidUpdatedAfter) return invalidUpdatedAfter;
+
     const queryParams: any[] = [req.user?.team_id || null, req.user?.id || null];
     let paramOffset = 3;
 
@@ -1042,6 +1046,16 @@ export default class TasksController extends TasksControllerBase {
     queryParams.push(...searchParams);
     paramOffset += searchParams.length;
 
+    // Reconciliation cursor: `updated_at >= cursor`, ordered by (updated_at, id) ascending.
+    const updatedAfter = parseUpdatedAfter(req.query.updated_after);
+    const updatedAfterValue = updatedAfter.present && updatedAfter.valid ? updatedAfter.value : null;
+    let updatedAfterClause = "";
+    if (updatedAfterValue) {
+      queryParams.push(updatedAfterValue);
+      updatedAfterClause = ` AND t.updated_at >= $${paramOffset}::timestamptz `;
+      paramOffset++;
+    }
+
     const assigneeScopeClause = buildMultiProjectAssigneeScopeClause(
       "t.id",
       2,
@@ -1050,14 +1064,14 @@ export default class TasksController extends TasksControllerBase {
 
     const q = `
       SELECT t.id, t.name, t.task_no,
-             p.id AS project_id, p.name AS project_name, p.key AS project_key
+             p.id AS project_id, p.name AS project_name, p.key AS project_key${updatedAfterValue ? ",\n             t.updated_at" : ""}
       FROM tasks t
              INNER JOIN projects p ON p.id = t.project_id
       WHERE p.team_id = $1
         AND t.archived IS FALSE
         AND NOT EXISTS (SELECT 1 FROM archived_projects ap WHERE ap.project_id = p.id AND ap.user_id = $2)
-        ${filterByMember} ${assigneeScopeClause} ${searchQuery}
-      ORDER BY t.updated_at DESC
+        ${filterByMember} ${assigneeScopeClause} ${searchQuery} ${updatedAfterClause}
+      ORDER BY ${updatedAfterValue ? "t.updated_at ASC, t.id ASC" : "t.updated_at DESC"}
       LIMIT $${paramOffset} OFFSET $${paramOffset + 1};
     `;
     queryParams.push(size, offset);
