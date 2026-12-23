@@ -58,6 +58,8 @@ export interface ICreateWebhookInput {
   projectId?: string | null;
   isActive?: boolean;
   secret?: string;
+  /** Runs the insert on this connection, e.g. inside a caller's transaction. Defaults to the shared pool. */
+  client?: { query: (text: string, params?: unknown[]) => Promise<{ rows: any[] }> };
 }
 
 export interface IUpdateWebhookInput {
@@ -272,7 +274,7 @@ export class WebhookService {
       : EncryptionService.generateToken(32);
     const secretEncrypted = EncryptionService.encrypt(plainSecret);
 
-    const result = await db.query(
+    const result = await (input.client ?? db).query(
       `INSERT INTO webhooks (
          team_id,
          organization_id,
