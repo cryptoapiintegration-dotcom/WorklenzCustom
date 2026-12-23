@@ -37,6 +37,9 @@ export interface IProvisionedWorkspace {
   created: boolean;
 }
 
+// projects.color_code is NOT NULL and create_project() does not default it.
+const DEFAULT_PROJECT_COLOR = "#70a6f3";
+
 interface IIdempotencyRow {
   request_hash: string;
   organization_id: string | null;
@@ -210,11 +213,20 @@ export class ProvisioningWorkspaceService {
     const organization = await client.query("SELECT organization_id FROM teams WHERE id = $1", [owner.team_id]);
     const organizationId = organization.rows[0].organization_id as string;
 
+    // projects.status_id is NOT NULL; take the same defaults the project form preselects.
+    const defaults = await client.query(
+      `SELECT (SELECT id FROM sys_project_statuses WHERE is_default IS TRUE LIMIT 1) AS status_id,
+              (SELECT id FROM sys_project_healths WHERE is_default IS TRUE LIMIT 1) AS health_id`,
+    );
+
     const key = request.project.key ?? generateProjectKey(request.project.name, []);
     const created = await client.query("SELECT create_project($1::json) AS project", [
       JSON.stringify({
         name: request.project.name,
         key,
+        color_code: DEFAULT_PROJECT_COLOR,
+        status_id: defaults.rows[0].status_id,
+        health_id: defaults.rows[0].health_id,
         user_id: owner.id,
         team_id: owner.team_id,
         project_created_log: LOG_DESCRIPTIONS.PROJECT_CREATED,

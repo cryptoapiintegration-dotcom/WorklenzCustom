@@ -239,6 +239,8 @@ All endpoints require an authenticated workspace **Owner** or **Admin** (`teamOw
 | `POST` | `/api/v1/webhooks/tokens/:id/rotate` | Rotate a service token (returns new one-time `token`) |
 | `DELETE` | `/api/v1/webhooks/tokens/:id` | Revoke a service token |
 
+> **Provisioning:** creating a workspace together with a webhook through the master-key API (`POST /api/v1/admin/provisioning/workspaces`) is documented in [`docs/provisioning-api.md`](docs/provisioning-api.md).
+
 ## Emplair Connector Authorization
 
 In self-hosted and cloud deployments, the Emplair connector authenticates against `/api/v1/*` routes using a long-lived Service API token (`wlz_st_...`) generated in **Settings -> Integrations -> Webhooks -> Service API Tokens**:
