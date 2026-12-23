@@ -23,3 +23,68 @@ export function projectUrl(projectId: string, taskId?: string): string {
   const task = taskId ? `&task=${taskId}` : '';
   return `/worklenz/projects/${projectId}?tab=tasks-list&pinned_tab=tasks-list${task}`;
 }
+
+/** Locators for the task drawer (right-hand panel). */
+export function drawerOf(page: Page) {
+  return page.locator('.ant-drawer-open');
+}
+
+/** Opens the status select in the drawer header and picks `status`. */
+export async function setDrawerStatus(page: Page, status: string): Promise<void> {
+  const drawer = drawerOf(page);
+  await drawer.locator('.task-drawer-status-select').click();
+  await page.locator(`.ant-select-dropdown:visible .ant-select-item-option[title="${status}"]`).click();
+}
+
+export async function setDrawerPriority(page: Page, priority: string): Promise<void> {
+  const drawer = drawerOf(page);
+  await drawer.getByText('Priority', { exact: true }).locator('xpath=following::div[contains(@class,"ant-select")][1]').click();
+  await page.locator('.ant-select-dropdown:visible').getByText(priority, { exact: true }).click();
+}
+
+/** Renames the task through the drawer title (heading -> input -> Enter). */
+export async function renameInDrawer(page: Page, from: string, to: string): Promise<void> {
+  const drawer = drawerOf(page);
+  await drawer.getByRole('heading', { name: from }).click();
+  const input = drawer.locator('.task-drawer-title-name input');
+  await input.fill(to);
+  await input.press('Enter');
+  await expect(drawer.getByRole('heading', { name: to })).toBeVisible();
+}
+
+/** Writes the description with the rich-text editor and saves it. */
+export async function setDescriptionInDrawer(page: Page, text: string): Promise<void> {
+  const drawer = drawerOf(page);
+  await drawer.getByText('Click to add description').click();
+  const editor = drawer.locator('.ProseMirror[contenteditable="true"]').first();
+  await editor.click();
+  await page.keyboard.type(text);
+  await drawer.getByRole('button', { name: 'Save', exact: true }).click();
+}
+
+export async function assignInDrawer(page: Page, memberName: string): Promise<void> {
+  const drawer = drawerOf(page);
+  await drawer.getByText('Assignees', { exact: true }).locator('xpath=following::button[1]').click();
+  await page.locator('.ant-popover:visible, .ant-dropdown:visible').getByText(memberName, { exact: true }).click();
+  // The change is sent over the socket as soon as the row is toggled; close the popup.
+  await expect(drawer.locator('.ant-avatar').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(visibleSearchBox(page)).toHaveCount(0);
+}
+
+/** Creates (or picks) a label from the drawer's label popup by typing the name and pressing Enter. */
+export async function addLabelInDrawer(page: Page, label: string): Promise<void> {
+  const drawer = drawerOf(page);
+  await drawer.getByText('Labels', { exact: true }).locator('xpath=following::button[1]').click();
+  const search = visibleSearchBox(page);
+  await search.fill(label);
+  await search.press('Enter');
+  await expect(drawer.getByText(label)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveCount(0);
+}
+
+/** The assignee and label popups stay in the DOM (hidden) after closing; only count the open one. */
+function visibleSearchBox(page: Page) {
+  return page.locator('input[placeholder="Search or create"]:visible');
+}

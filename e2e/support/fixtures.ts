@@ -66,6 +66,9 @@ export async function newAppContext(
   return context;
 }
 
+/** Per worker process; keeps e-mails unique across all tests of a worker. */
+let actorSequence = 0;
+
 function slugOf(testInfo: TestInfo): string {
   return path.basename(testInfo.file).replace(/\.spec\.ts$/, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
 }
@@ -73,10 +76,10 @@ function slugOf(testInfo: TestInfo): string {
 export const test = base.extend<Fixtures>({
   createActor: async ({}, use, testInfo) => {
     const contexts: Array<{ dispose: () => Promise<void> }> = [];
-    let counter = 0;
 
     await use(async (label: string) => {
-      counter += 1;
+      actorSequence += 1;
+      const counter = actorSequence;
       const unique = `${runId()}.w${testInfo.workerIndex}.${slugOf(testInfo)}.${label}${counter}`.toLowerCase();
       const email = `e2e.${unique}@example.test`;
       const name = `E2E ${label[0].toUpperCase()}${label.slice(1)} ${counter}`;
@@ -91,6 +94,11 @@ export const test = base.extend<Fixtures>({
         maxRedirects: 0,
       });
       if (signup.status() >= 400) throw new Error(`Signup failed: HTTP ${signup.status()} ${await signup.text()}`);
+
+      const afterSignup = await api.session();
+      if (!afterSignup.authenticated) {
+        throw new Error(`Signup for ${email} did not authenticate the session (duplicate or rejected e-mail?)`);
+      }
 
       const seedProjectName = `Seed ${label} ${unique.slice(-24)}`;
       const seedTaskName = `Seed task ${label}`;
