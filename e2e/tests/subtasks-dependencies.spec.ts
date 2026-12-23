@@ -80,7 +80,7 @@ test.describe('subtasks and dependencies', () => {
     await expect(drawer.getByRole('heading', { name: 'Parent task' })).toBeVisible();
 
     // Create the subtask from the parent drawer.
-    await drawer.getByText('+ Add new sub task').click();
+    await drawer.getByRole('button', { name: '+ Add new sub task' }).click();
     await drawer.getByPlaceholder('Type your task and hit enter').fill('Child task');
     await page.keyboard.press('Enter');
     await expect(drawer.getByText('Child task')).toBeVisible();
