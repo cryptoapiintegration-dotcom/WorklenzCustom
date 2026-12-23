@@ -200,7 +200,7 @@
   "sidebarTrialTooltip_many": "Осталось {{count}} дней пробного периода",
   "sidebarTrialTooltip_other": "Осталось {{count}} дня пробного периода",
   "visualMode": "Визуальный",
-  "markdownMode": "Markdown",
+  "markdownMode": "Разметка Markdown",
   "preview": "Предпросмотр",
   "edit": "Изменить",
   "table": "Таблица",
