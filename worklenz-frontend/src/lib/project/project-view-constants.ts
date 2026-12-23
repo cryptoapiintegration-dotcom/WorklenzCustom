@@ -4,6 +4,7 @@ import i18n from '@/i18n';
 import { hasFinanceViewPermission } from '@/utils/finance-permissions';
 import { isFreeUser } from '@/utils/subscription-utils';
 import { isUserGuest } from './project-view-guest';
+import { parseSavedViewTabKey } from '@/features/projects/singleProject/saved-views/saved-view-config';
 import { ILocalSession } from '@/types/auth/local-session.types';
 import { IProjectViewModel } from '@/types/project/projectViewModel.types';
 import {
@@ -335,11 +336,31 @@ const SOFTWARE_TAB_ORDER = [
   'updates',
 ];
 
+/**
+ * Tabs kept when the instance runs the simplified UI (WORKLENZ_SIMPLIFIED_UI=true). This is an
+ * allowlist: every other tab (Backlog, Sprints, Releases, Reports, Updates, Finance, Roadmap,
+ * Workload, Insights, Docs, Files, ...) is hidden, for software projects too. Guest restrictions
+ * still apply on top (e.g. Members stays available to guests exactly as today).
+ */
+export const SIMPLIFIED_UI_ALLOWED_TABS: readonly string[] = ['tasks-list', 'board', 'members'];
+
+/** Whether a project tab key is allowed in the simplified UI. Saved-view tabs are not affected. */
+export const isTabAllowedInSimplifiedUi = (tabKey: string): boolean =>
+  SIMPLIFIED_UI_ALLOWED_TABS.includes(tabKey) || !!parseSavedViewTabKey(tabKey);
+
+/**
+ * Maps a requested tab to one that is available for the UI mode. In the simplified UI a hidden
+ * tab resolves to the List tab; otherwise the requested tab is returned unchanged.
+ */
+export const normalizeRequestedTab = (tabKey: string, simplifiedUi: boolean): string =>
+  simplifiedUi && !isTabAllowedInSimplifiedUi(tabKey) ? 'tasks-list' : tabKey;
+
 // Function to get filtered tab items based on user permissions
 export const getFilteredTabItems = (
   currentSession: ILocalSession | null,
   currentProject?: IProjectViewModel | null,
-  canCreateTask?: boolean
+  canCreateTask?: boolean,
+  simplifiedUi = false
 ): TabItems[] => {
   const hasFinancePermission = hasFinanceViewPermission(currentSession, currentProject);
   const isFree = isFreeUser(currentSession);
@@ -349,6 +370,10 @@ export const getFilteredTabItems = (
 
   const filtered = tabItems
     .map(item => {
+      if (simplifiedUi && !SIMPLIFIED_UI_ALLOWED_TABS.includes(item.key)) {
+        return null;
+      }
+
       if (SOFTWARE_ONLY_VIEWS.includes(item.key) && !isSoftware) {
         return null;
       }

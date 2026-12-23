@@ -22,6 +22,7 @@ import TaskDrawerPrioritySelector from './details/task-drawer-priority-selector/
 import TaskDrawerBillable from './details/task-drawer-billable/task-drawer-billable';
 import TaskDrawerProgress from './details/task-drawer-progress/task-drawer-progress';
 import { useAppSelector } from '@/hooks/useAppSelector';
+import { useIsSimplifiedUi } from '@/hooks/useSimplifiedUi';
 import { isSoftwareProjectType } from '@/lib/project/software-project';
 import logger from '@/utils/errorLogger';
 import TaskDrawerRecurringConfig from './details/task-drawer-recurring-config/task-drawer-recurring-config';
@@ -93,6 +94,7 @@ const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGue
   const [form] = Form.useForm();
   const { project } = useAppSelector(state => state.projectReducer);
   const isSoftwareProject = isSoftwareProjectType(project?.project_type);
+  const isSimplifiedUi = useIsSimplifiedUi();
   const statuses = useTaskDrawerStatuses();
   const currentSession = useAuthService().getCurrentSession();
   // Use ref to track the current task ID to prevent unnecessary form resets
@@ -252,18 +254,30 @@ const TaskDetailsForm = ({ taskFormViewModel = null, canCreateTask = true, isGue
         {phaseField}
         {assigneeField}
         {task && <TaskDrawerDueDate task={task} t={t} form={form} disabled={isReadOnly} />}
-        {task && <TaskDrawerEstimation t={t} task={task} form={form} disabled={isReadOnly} />}
+        {task && !isSimplifiedUi && (
+          <TaskDrawerEstimation t={t} task={task} form={form} disabled={isReadOnly} />
+        )}
         {task && <ConditionalProgressInput task={task} form={form} />}
         {priorityField}
         {task && <TaskDrawerLabels task={task} t={t} isGuest={isReadOnly} />}
 
-        <Form.Item name="billable" label={t('taskInfoTab.details.billable', { defaultValue: 'Billable' })}>
-          {task && <TaskDrawerBillable task={task} disabled={isReadOnly} />}
-        </Form.Item>
+        {!isSimplifiedUi && (
+          <Form.Item
+            name="billable"
+            label={t('taskInfoTab.details.billable', { defaultValue: 'Billable' })}
+          >
+            {task && <TaskDrawerBillable task={task} disabled={isReadOnly} />}
+          </Form.Item>
+        )}
 
-        <Form.Item name="recurring" label={t('taskInfoTab.details.recurring', { defaultValue: 'Recurring' })}>
-          {task && <TaskDrawerRecurringConfig task={task} disabled={isReadOnly} />}
-        </Form.Item>
+        {!isSimplifiedUi && (
+          <Form.Item
+            name="recurring"
+            label={t('taskInfoTab.details.recurring', { defaultValue: 'Recurring' })}
+          >
+            {task && <TaskDrawerRecurringConfig task={task} disabled={isReadOnly} />}
+          </Form.Item>
+        )}
 
         <Form.Item
           name="notify"

@@ -16,8 +16,9 @@ export interface SimplifiedUiState {
 export const useSimplifiedUi = (): SimplifiedUiState =>
   useAppSelector(
     state => ({
-      simplifiedUi: state.publicConfigReducer.simplifiedUi,
-      loaded: state.publicConfigReducer.loaded,
+      simplifiedUi: state.publicConfigReducer?.simplifiedUi ?? false,
+      // A store without the slice has no config to wait for: treat it as already settled.
+      loaded: state.publicConfigReducer?.loaded ?? true,
     }),
     shallowEqual
   );

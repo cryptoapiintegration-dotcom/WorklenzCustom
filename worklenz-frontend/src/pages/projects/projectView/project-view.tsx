@@ -67,6 +67,8 @@ import {
   tabItems,
   updateTabLabels,
   getFilteredTabItems,
+  isTabAllowedInSimplifiedUi,
+  normalizeRequestedTab,
   SOFTWARE_PRIMARY_TABS,
 } from '@/lib/project/project-view-constants';
 import {
@@ -95,6 +97,8 @@ import { useTimerInitialization } from '@/hooks/useTimerInitialization';
 import { useAuthService } from '@/hooks/useAuth';
 import { useMixpanelTracking } from '@/hooks/useMixpanelTracking';
 import useTaskCreationPermission from '@/hooks/useTaskCreationPermission';
+import { useSimplifiedUi } from '@/hooks/useSimplifiedUi';
+import { isTaskDrawerTabAvailable } from '@/components/task-drawer/task-drawer-tabs';
 import { verifyAuthentication } from '@/features/auth/authSlice';
 import { setUser } from '@/features/user/userSlice';
 import { projectsApi } from '@/api/projects/projects.v1.api.service';
@@ -144,17 +148,22 @@ const ProjectView = React.memo(() => {
   const currentSession = useMemo(() => authService.getCurrentSession(), [authService]);
   const { trackMixpanelEvent } = useMixpanelTracking();
   const { canCreateTask } = useTaskCreationPermission();
+  // Instance-level WORKLENZ_SIMPLIFIED_UI flag. Tab-dependent work waits for `loaded` so a hidden
+  // tab (e.g. tab=backlog) never triggers its data requests before the flag is known.
+  const { simplifiedUi, loaded: simplifiedUiLoaded } = useSimplifiedUi();
   const { socket } = useSocket();
 
   // Memoize URL params to prevent unnecessary state updates
   const urlParams = useMemo(() => {
-    const filteredTabItems = getFilteredTabItems(currentSession, selectedProject, canCreateTask);
+    const filteredTabItems = getFilteredTabItems(currentSession, selectedProject, canCreateTask, simplifiedUi);
+    const rawPinnedTab = searchParams.get('pinned_tab') || '';
     return {
       tab: searchParams.get('tab') || filteredTabItems[0]?.key || 'tasks-list',
-      pinnedTab: searchParams.get('pinned_tab') || '',
+      // A pinned tab that is hidden in the simplified UI is ignored (the URL itself is left as is).
+      pinnedTab: simplifiedUi && !isTabAllowedInSimplifiedUi(rawPinnedTab) ? '' : rawPinnedTab,
       taskId: searchParams.get('task') || '',
     };
-  }, [searchParams, currentSession, selectedProject, canCreateTask]);
+  }, [searchParams, currentSession, selectedProject, canCreateTask, simplifiedUi]);
 
   const [activeTab, setActiveTab] = useState<string>(urlParams.tab);
   const [pinnedTab, setPinnedTab] = useState<string>(urlParams.pinnedTab);
@@ -275,8 +284,11 @@ const ProjectView = React.memo(() => {
 
   // Update local state when URL params change
   useEffect(() => {
+    // Wait for the instance config: until then we do not know which tabs are hidden.
+    if (!simplifiedUiLoaded) return;
+
     // Validate that the tab from URL is not disabled before setting it
-    const filteredTabItems = getFilteredTabItems(currentSession, selectedProject, canCreateTask);
+    const filteredTabItems = getFilteredTabItems(currentSession, selectedProject, canCreateTask, simplifiedUi);
     const requestedTab = filteredTabItems.find(item => item.key === urlParams.tab);
 
     // `canCreateTask` defaults to `true` until the project data loads, then may flip to
@@ -285,8 +297,19 @@ const ProjectView = React.memo(() => {
     // tab renders briefly and then jumps, producing a visible URL/tab flash on load.
     const projectReady = !!selectedProject;
     const requestedSavedViewId = parseSavedViewTabKey(urlParams.tab);
+    const isHiddenBySimplifiedUi = simplifiedUi && !isTabAllowedInSimplifiedUi(urlParams.tab);
 
-    if (requestedSavedViewId) {
+    if (isHiddenBySimplifiedUi) {
+      // Hidden tab in the simplified UI (direct URL, stale pinned tab, ...): go to List with `replace`.
+      // This does not depend on the project being loaded, so the hidden tab never becomes active.
+      const fallbackTab = normalizeRequestedTab(urlParams.tab, simplifiedUi);
+      setActiveTab(fallbackTab);
+      if (searchParams.get('tab') !== fallbackTab) {
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.set('tab', fallbackTab);
+        navigate({ pathname: location.pathname, search: nextParams.toString() }, { replace: true });
+      }
+    } else if (requestedSavedViewId) {
       const isUnavailable =
         projectReady &&
         savedViewsLoaded &&
@@ -351,6 +374,8 @@ const ProjectView = React.memo(() => {
     location.pathname,
     savedViews,
     savedViewsLoaded,
+    simplifiedUi,
+    simplifiedUiLoaded,
   ]);
 
   // Remove translation preloading since we're using simple load-as-you-go approach
@@ -430,7 +455,7 @@ const ProjectView = React.memo(() => {
 
   // Optimized project data loading with better error handling and performance tracking
   useEffect(() => {
-    if (projectId && !isInitialized && !isLoadingRef.current) {
+    if (projectId && simplifiedUiLoaded && !isInitialized && !isLoadingRef.current) {
       const loadProjectData = async () => {
         // Prevent duplicate calls
         if (isLoadingRef.current) {
@@ -459,7 +484,11 @@ const ProjectView = React.memo(() => {
           dispatch(setProjectContext(projectId));
           dispatch(fetchSavedViews(projectId));
 
-          const requestedTab = searchParams.get('tab') || 'tasks-list';
+          // Hidden tabs (simplified UI) resolve to the List tab, so e.g. tab=backlog preloads nothing.
+          const requestedTab = normalizeRequestedTab(
+            searchParams.get('tab') || 'tasks-list',
+            simplifiedUi
+          );
           const shouldPreloadTaskList =
             isListTabKey(requestedTab) || requestedTab === 'backlog';
 
@@ -608,7 +637,16 @@ const ProjectView = React.memo(() => {
 
       loadProjectData();
     }
-  }, [dispatch, projectId, isInitialized, navigate, t, searchParams]);
+  }, [
+    dispatch,
+    projectId,
+    isInitialized,
+    navigate,
+    t,
+    searchParams,
+    simplifiedUi,
+    simplifiedUiLoaded,
+  ]);
 
   // Effect for handling task drawer opening from URL params
   useEffect(() => {
@@ -620,15 +658,14 @@ const ProjectView = React.memo(() => {
       // Do not depend on searchParams broadly — that would re-force the tab on unrelated URL updates.
       const drawerTab = searchParams.get('drawer_tab');
       if (
-        drawerTab === 'info' ||
-        drawerTab === 'timeLog' ||
-        drawerTab === 'activityLog'
+        (drawerTab === 'info' || drawerTab === 'timeLog' || drawerTab === 'activityLog') &&
+        isTaskDrawerTabAvailable(drawerTab, simplifiedUi)
       ) {
         dispatch(setTargetDrawerTab(drawerTab as TaskDrawerTabKey));
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally omit searchParams
-  }, [dispatch, taskid, isInitialized]);
+  }, [dispatch, taskid, isInitialized, simplifiedUi]);
 
   // Optimized pin tab function with better error handling
   const pinToDefaultTab = useCallback(
@@ -681,7 +718,7 @@ const ProjectView = React.memo(() => {
   const handleTabChange = useCallback(
     (key: string) => {
       // Find the tab item to check if it's disabled
-      const filteredTabItems = getFilteredTabItems(currentSession, selectedProject, canCreateTask);
+      const filteredTabItems = getFilteredTabItems(currentSession, selectedProject, canCreateTask, simplifiedUi);
       const targetSavedViewId = parseSavedViewTabKey(key);
       const tabItem = targetSavedViewId
         ? filteredTabItems.find(item => item.key === 'tasks-list')
@@ -758,6 +795,7 @@ const ProjectView = React.memo(() => {
       projectId,
       trackMixpanelEvent,
       canCreateTask,
+      simplifiedUi,
       showTaskDrawer,
       activeTab,
       savedViews,
@@ -815,7 +853,7 @@ const ProjectView = React.memo(() => {
       return [];
     }
 
-    const filteredTabItems = getFilteredTabItems(currentSession, selectedProject, canCreateTask);
+    const filteredTabItems = getFilteredTabItems(currentSession, selectedProject, canCreateTask, simplifiedUi);
     const visibleTabItems = isSoftwareProject
       ? filteredTabItems.filter(
           item =>
@@ -935,6 +973,7 @@ const ProjectView = React.memo(() => {
     currentSession,
     selectedProject,
     canCreateTask,
+    simplifiedUi,
     isSoftwareProject,
     activeTab,
     headerPinnedTabs,
@@ -952,7 +991,7 @@ const ProjectView = React.memo(() => {
   const moreTabsMenu = useMemo<MenuProps | null>(() => {
     if (!isSoftwareProject || !translationsReady) return null;
 
-    const overflowTabs = getFilteredTabItems(currentSession, selectedProject, canCreateTask).filter(
+    const overflowTabs = getFilteredTabItems(currentSession, selectedProject, canCreateTask, simplifiedUi).filter(
       item => !SOFTWARE_PRIMARY_TABS.includes(item.key)
     );
     const isGuest = selectedProject?.is_guest === true;
@@ -1008,6 +1047,7 @@ const ProjectView = React.memo(() => {
   }, [
     activeTab,
     canCreateTask,
+    simplifiedUi,
     currentSession,
     handleOpenProjectSettings,
     handleTabChange,
