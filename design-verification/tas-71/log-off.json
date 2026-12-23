@@ -1,0 +1,54 @@
+{
+ "console": [
+  {
+   "tag": "off-light",
+   "url": "/worklenz/projects/cc201d58-d684-41a8-b131-39c5f59fb06a?tab=tasks-list&task=7b06167c-b45b-43ea-b9e3-2939c2a8d26e&task_project=cc201d58-d684-41a8-b131-39c5f59fb06a",
+   "text": "Warning: [antd: Select] `dropdownStyle` is deprecated. Please use `styles.popup.root` instead."
+  },
+  {
+   "tag": "off-light",
+   "url": "/worklenz/projects/cc201d58-d684-41a8-b131-39c5f59fb06a?tab=tasks-list&task=7b06167c-b45b-43ea-b9e3-2939c2a8d26e&task_project=cc201d58-d684-41a8-b131-39c5f59fb06a",
+   "text": "Warning: [antd: Select] `dropdownStyle` is deprecated. Please use `styles.popup.root` instead."
+  },
+  {
+   "tag": "off-light",
+   "url": "/worklenz/projects/cc201d58-d684-41a8-b131-39c5f59fb06a?tab=tasks-list&task=7b06167c-b45b-43ea-b9e3-2939c2a8d26e&task_project=cc201d58-d684-41a8-b131-39c5f59fb06a",
+   "text": "Warning: [antd: Select] `dropdownStyle` is deprecated. Please use `styles.popup.root` instead."
+  },
+  {
+   "tag": "off-light",
+   "url": "/worklenz/projects/cc201d58-d684-41a8-b131-39c5f59fb06a?tab=tasks-list&task=7b06167c-b45b-43ea-b9e3-2939c2a8d26e&task_project=cc201d58-d684-41a8-b131-39c5f59fb06a",
+   "text": "Warning: [antd: Select] `dropdownStyle` is deprecated. Please use `styles.popup.root` instead."
+  },
+  {
+   "tag": "off-dark",
+   "url": "/worklenz/projects/cc201d58-d684-41a8-b131-39c5f59fb06a?tab=tasks-list&task=7b06167c-b45b-43ea-b9e3-2939c2a8d26e&task_project=cc201d58-d684-41a8-b131-39c5f59fb06a",
+   "text": "Warning: [antd: Select] `dropdownStyle` is deprecated. Please use `styles.popup.root` instead."
+  },
+  {
+   "tag": "off-dark",
+   "url": "/worklenz/projects/cc201d58-d684-41a8-b131-39c5f59fb06a?tab=tasks-list&task=7b06167c-b45b-43ea-b9e3-2939c2a8d26e&task_project=cc201d58-d684-41a8-b131-39c5f59fb06a",
+   "text": "Warning: [antd: Select] `dropdownStyle` is deprecated. Please use `styles.popup.root` instead."
+  },
+  {
+   "tag": "off-dark",
+   "url": "/worklenz/projects/cc201d58-d684-41a8-b131-39c5f59fb06a?tab=tasks-list&task=7b06167c-b45b-43ea-b9e3-2939c2a8d26e&task_project=cc201d58-d684-41a8-b131-39c5f59fb06a",
+   "text": "Warning: [antd: Select] `dropdownStyle` is deprecated. Please use `styles.popup.root` instead."
+  },
+  {
+   "tag": "off-dark",
+   "url": "/worklenz/projects/cc201d58-d684-41a8-b131-39c5f59fb06a?tab=tasks-list&task=7b06167c-b45b-43ea-b9e3-2939c2a8d26e&task_project=cc201d58-d684-41a8-b131-39c5f59fb06a",
+   "text": "Warning: [antd: Select] `dropdownStyle` is deprecated. Please use `styles.popup.root` instead."
+  }
+ ],
+ "pageerrors": [],
+ "failed": [],
+ "notes": [
+  "off-light: drawer tabs = [\"Info\",\"Time Log\",\"Activity Log\"]",
+  "off-light: drawer detail labels = [\"Task Key\",\"Phase\",\"Assignees\",\"Due Date\",\"Due Time\",\"Time Estimation\",\"Hours\",\"Minutes\",\"Priority\",\"Labels\",\"Billable\",\"Recurring\",\"Notify\"]",
+  "off-light: project tabs = [\"Task List\",\"Board\",\"Insights\",\"Files\",\"Members\",\"Updates\",\"Docs\",\"Roadmap\",\"Workload\",\"Finance\"]",
+  "off-dark: drawer tabs = [\"Info\",\"Time Log\",\"Activity Log\"]",
+  "off-dark: drawer detail labels = [\"Task Key\",\"Phase\",\"Assignees\",\"Due Date\",\"Due Time\",\"Time Estimation\",\"Hours\",\"Minutes\",\"Priority\",\"Labels\",\"Billable\",\"Recurring\",\"Notify\"]",
+  "off-dark: project tabs = [\"Task List\",\"Board\",\"Insights\",\"Files\",\"Members\",\"Updates\",\"Docs\",\"Roadmap\",\"Workload\",\"Finance\"]"
+ ]
+}

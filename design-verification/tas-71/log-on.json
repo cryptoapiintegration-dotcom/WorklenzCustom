@@ -1,0 +1,54 @@
+{
+ "console": [
+  {
+   "tag": "on-light",
+   "url": "/worklenz/projects/cc201d58-d684-41a8-b131-39c5f59fb06a?tab=tasks-list&task=7b06167c-b45b-43ea-b9e3-2939c2a8d26e&task_project=cc201d58-d684-41a8-b131-39c5f59fb06a",
+   "text": "Warning: [antd: Select] `dropdownStyle` is deprecated. Please use `styles.popup.root` instead."
+  },
+  {
+   "tag": "on-light",
+   "url": "/worklenz/projects/cc201d58-d684-41a8-b131-39c5f59fb06a?tab=tasks-list&task=7b06167c-b45b-43ea-b9e3-2939c2a8d26e&task_project=cc201d58-d684-41a8-b131-39c5f59fb06a",
+   "text": "Warning: [antd: Select] `dropdownStyle` is deprecated. Please use `styles.popup.root` instead."
+  },
+  {
+   "tag": "on-light",
+   "url": "/worklenz/projects/cc201d58-d684-41a8-b131-39c5f59fb06a?tab=tasks-list&task=7b06167c-b45b-43ea-b9e3-2939c2a8d26e&task_project=cc201d58-d684-41a8-b131-39c5f59fb06a",
+   "text": "Warning: [antd: Select] `dropdownStyle` is deprecated. Please use `styles.popup.root` instead."
+  },
+  {
+   "tag": "on-light",
+   "url": "/worklenz/projects/cc201d58-d684-41a8-b131-39c5f59fb06a?tab=tasks-list&task=7b06167c-b45b-43ea-b9e3-2939c2a8d26e&task_project=cc201d58-d684-41a8-b131-39c5f59fb06a",
+   "text": "Warning: [antd: Select] `dropdownStyle` is deprecated. Please use `styles.popup.root` instead."
+  },
+  {
+   "tag": "on-dark",
+   "url": "/worklenz/projects/cc201d58-d684-41a8-b131-39c5f59fb06a?tab=tasks-list&task=7b06167c-b45b-43ea-b9e3-2939c2a8d26e&task_project=cc201d58-d684-41a8-b131-39c5f59fb06a",
+   "text": "Warning: [antd: Select] `dropdownStyle` is deprecated. Please use `styles.popup.root` instead."
+  },
+  {
+   "tag": "on-dark",
+   "url": "/worklenz/projects/cc201d58-d684-41a8-b131-39c5f59fb06a?tab=tasks-list&task=7b06167c-b45b-43ea-b9e3-2939c2a8d26e&task_project=cc201d58-d684-41a8-b131-39c5f59fb06a",
+   "text": "Warning: [antd: Select] `dropdownStyle` is deprecated. Please use `styles.popup.root` instead."
+  },
+  {
+   "tag": "on-dark",
+   "url": "/worklenz/projects/cc201d58-d684-41a8-b131-39c5f59fb06a?tab=tasks-list&task=7b06167c-b45b-43ea-b9e3-2939c2a8d26e&task_project=cc201d58-d684-41a8-b131-39c5f59fb06a",
+   "text": "Warning: [antd: Select] `dropdownStyle` is deprecated. Please use `styles.popup.root` instead."
+  },
+  {
+   "tag": "on-dark",
+   "url": "/worklenz/projects/cc201d58-d684-41a8-b131-39c5f59fb06a?tab=tasks-list&task=7b06167c-b45b-43ea-b9e3-2939c2a8d26e&task_project=cc201d58-d684-41a8-b131-39c5f59fb06a",
+   "text": "Warning: [antd: Select] `dropdownStyle` is deprecated. Please use `styles.popup.root` instead."
+  }
+ ],
+ "pageerrors": [],
+ "failed": [],
+ "notes": [
+  "on-light: drawer tabs = [\"Info\",\"Activity Log\"]",
+  "on-light: drawer detail labels = [\"Task Key\",\"Phase\",\"Assignees\",\"Due Date\",\"Due Time\",\"Priority\",\"Labels\",\"Notify\"]",
+  "on-light: project tabs = [\"Task List\",\"Board\",\"Members\"]",
+  "on-dark: drawer tabs = [\"Info\",\"Activity Log\"]",
+  "on-dark: drawer detail labels = [\"Task Key\",\"Phase\",\"Assignees\",\"Due Date\",\"Due Time\",\"Priority\",\"Labels\",\"Notify\"]",
+  "on-dark: project tabs = [\"Task List\",\"Board\",\"Members\"]"
+ ]
+}

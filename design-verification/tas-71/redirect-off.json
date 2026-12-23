@@ -1,0 +1,46 @@
+[
+ {
+  "mode": "off",
+  "theme": "light",
+  "hid": "roadmap",
+  "finalUrl": "/worklenz/home/overview",
+  "active": [],
+  "listVisible": false,
+  "hiddenTabRequests": [],
+  "consoleErrors": []
+ },
+ {
+  "mode": "off",
+  "theme": "light",
+  "hid": "backlog",
+  "finalUrl": "/worklenz/projects/cc201d58-d684-41a8-b131-39c5f59fb06a?tab=tasks-list",
+  "active": [
+   "Task List"
+  ],
+  "listVisible": true,
+  "hiddenTabRequests": [],
+  "consoleErrors": []
+ },
+ {
+  "mode": "off",
+  "theme": "dark",
+  "hid": "roadmap",
+  "finalUrl": "/worklenz/home/overview",
+  "active": [],
+  "listVisible": false,
+  "hiddenTabRequests": [],
+  "consoleErrors": []
+ },
+ {
+  "mode": "off",
+  "theme": "dark",
+  "hid": "backlog",
+  "finalUrl": "/worklenz/projects/cc201d58-d684-41a8-b131-39c5f59fb06a?tab=tasks-list",
+  "active": [
+   "Task List"
+  ],
+  "listVisible": true,
+  "hiddenTabRequests": [],
+  "consoleErrors": []
+ }
+]
