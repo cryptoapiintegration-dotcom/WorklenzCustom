@@ -66,8 +66,7 @@ export async function assignInDrawer(page: Page, memberName: string): Promise<vo
   const drawer = drawerOf(page);
   await drawer.getByText('Assignees', { exact: true }).locator('xpath=following::button[1]').click();
   await page.locator('.ant-popover:visible, .ant-dropdown:visible').getByText(memberName, { exact: true }).click();
-  // The change is sent over the socket as soon as the row is toggled; close the popup.
-  await expect(drawer.locator('.ant-avatar').first()).toBeVisible();
+  // The change is sent over the socket as soon as the row is toggled (callers read it back through the API).
   await page.keyboard.press('Escape');
   await expect(visibleSearchBox(page)).toHaveCount(0);
 }

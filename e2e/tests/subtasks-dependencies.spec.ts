@@ -93,6 +93,9 @@ test.describe('subtasks and dependencies', () => {
     await assignInDrawer(page, member.name);
     await expect.poll(async () => (await owner.api.getTask(child.id, projectId)).assignee_names.map((a) => a.name)).toEqual([member.name]);
     expect((await owner.api.getTask(parentId, projectId)).assignee_names).toHaveLength(0);
+    await page.reload();
+    await expect(drawer.getByRole('heading', { name: 'Child task' })).toBeVisible();
+    await expect(drawer.locator('.ant-avatar').first()).toBeVisible();
 
     // The subtask is blocked by another open task.
     await addBlockedByDependency(page, 'Subtask blocker');
