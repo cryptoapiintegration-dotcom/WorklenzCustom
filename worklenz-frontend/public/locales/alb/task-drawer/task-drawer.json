@@ -136,6 +136,7 @@
       "blockedBy": "Bllokuar nga",
       "searchTask": "Shkruaj për të kërkuar detyrën",
       "noTasksFound": "Nuk u gjetën detyra",
+      "restrictedTask": "Detyrë në një projekt në të cilin nuk keni qasje",
       "confirmDeleteDependency": "Jeni i sigurt që dëshironi ta fshini?"
     },
     "attachments": {
