@@ -16,6 +16,7 @@ import bulkTasksPhaseValidator from "../../middlewares/validators/bulk-tasks-pha
 import bulkTasksValidator from "../../middlewares/validators/bulk-tasks-validator";
 import bulkTasksDueDateValidator, {bulkTasksStartDateValidator} from "../../middlewares/validators/bulk-tasks-due-date-validator";
 import mapTasksToBulkUpdate from "../../middlewares/map-tasks-to-bulk-update";
+import {verifyBulkLabelsBody, verifyBulkMembersBody, verifyBulkPhaseBody, verifyBulkStatusBody} from "../../middlewares/verify-bulk-body-refs";
 import homeTaskBodyValidator from "../../middlewares/validators/home-task-body-validator";
 import TaskListColumnsController from "../../controllers/task-list-columns-controller";
 import safeControllerFunction from "../../shared/safe-controller-function";
@@ -69,15 +70,15 @@ tasksApiRouter.get("/progress-status/:id", idParamValidator, verifyProjectAccess
 
 tasksApiRouter.get("/assignees/:id", idParamValidator, verifyProjectAccess('params', 'id'), safeControllerFunction(TasksController.getProjectTaskAssignees));
 
-tasksApiRouter.put("/bulk/status", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksStatusValidator, safeControllerFunction(TasksController.bulkChangeStatus));
+tasksApiRouter.put("/bulk/status", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksStatusValidator, verifyBulkStatusBody, safeControllerFunction(TasksController.bulkChangeStatus));
 tasksApiRouter.put("/bulk/priority", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksPriorityValidator, safeControllerFunction(TasksController.bulkChangePriority));
-tasksApiRouter.put("/bulk/phase", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksPhaseValidator, safeControllerFunction(TasksController.bulkChangePhase));
+tasksApiRouter.put("/bulk/phase", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksPhaseValidator, verifyBulkPhaseBody, safeControllerFunction(TasksController.bulkChangePhase));
 
 tasksApiRouter.put("/bulk/delete", verifyBulkTaskAccessMiddleware('body', 'tasks', PROJECT_ROLE_PERMISSIONS.DELETE_TASKS), mapTasksToBulkUpdate, bulkTasksValidator, safeControllerFunction(TasksController.bulkDelete));
 tasksApiRouter.put("/bulk/archive", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksValidator, safeControllerFunction(TasksController.bulkArchive));
 tasksApiRouter.put("/bulk/assign-me", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksValidator, safeControllerFunction(TasksController.bulkAssignMe));
-tasksApiRouter.put("/bulk/label", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksValidator, safeControllerFunction(TasksController.bulkAssignLabel));
-tasksApiRouter.put("/bulk/members", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksValidator, safeControllerFunction(TasksController.bulkAssignMembers));
+tasksApiRouter.put("/bulk/label", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksValidator, verifyBulkLabelsBody, safeControllerFunction(TasksController.bulkAssignLabel));
+tasksApiRouter.put("/bulk/members", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksValidator, verifyBulkMembersBody, safeControllerFunction(TasksController.bulkAssignMembers));
 tasksApiRouter.put("/bulk/due-date", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksDueDateValidator, safeControllerFunction(TasksController.bulkChangeDueDate));
 tasksApiRouter.put("/bulk/start-date", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksStartDateValidator, safeControllerFunction(TasksController.bulkChangeStartDate));
 tasksApiRouter.put("/duration/:id", verifyNonGuestTaskAccess('params', 'id'), safeControllerFunction(TasksController.updateDuration));
