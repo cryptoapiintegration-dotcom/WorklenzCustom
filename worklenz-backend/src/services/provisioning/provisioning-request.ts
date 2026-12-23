@@ -1,6 +1,5 @@
 import { createHash } from "crypto";
 import createHttpError from "http-errors";
-import { WEBHOOK_EVENT_LIST } from "../webhooks/webhook-events";
 import { isValidEmail } from "../../shared/validation-helpers";
 
 export const STATUS_CATEGORIES = ["todo", "doing", "done", "cancelled"] as const;
@@ -26,7 +25,8 @@ export interface IProvisioningRequest {
   name: string;
   owner: { email: string; name: string; avatarUrl: string | null };
   project: { name: string; key: string | null; statuses: IProvisioningStatus[] | null };
-  webhook: { url: string; name: string; events: string[] } | null;
+  /** `events: null` means "all supported events", expanded at creation so that new event types never change the request hash. */
+  webhook: { url: string; name: string; events: string[] | null } | null;
 }
 
 // Limits come from the database: teams.name and users.name are 55 characters, projects.name is 100,
@@ -115,10 +115,8 @@ const parseWebhook = (value: unknown): IProvisioningRequest["webhook"] => {
   const url = requireString(webhook.url, "webhook.url", MAX_URL);
   const name = optionalString(webhook.name, "webhook.name", MAX_WEBHOOK_NAME) ?? DEFAULT_WEBHOOK_NAME;
 
-  let events: string[];
-  if (webhook.events === undefined || webhook.events === null) {
-    events = WEBHOOK_EVENT_LIST.map((descriptor) => descriptor.event);
-  } else {
+  let events: string[] | null = null;
+  if (webhook.events !== undefined && webhook.events !== null) {
     if (!Array.isArray(webhook.events) || webhook.events.some((event) => typeof event !== "string")) {
       throw bad("webhook.events must be an array of strings");
     }

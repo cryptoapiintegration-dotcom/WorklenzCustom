@@ -30,6 +30,15 @@ const integration = process.env.TEST_PROVISIONING_DATABASE_URL ? describe : desc
 const count = async (sql: string, params: unknown[] = []): Promise<number> =>
   (await db.query(`SELECT COUNT(*)::INT AS count FROM (${sql}) q`, params)).rows[0].count;
 
+// Rows tied to one request. Other suites create and delete users and organizations in the same database,
+// so global table counts would be racy; everything here is keyed by this test's own e-mail, name and key.
+const footprint = async (body: { idempotency_key: string; name: string; owner: { email: string } }) => ({
+  users: await count("SELECT 1 FROM users WHERE LOWER(email) = $1", [body.owner.email.toLowerCase()]),
+  organizations: await count("SELECT 1 FROM organizations WHERE organization_name = $1", [body.name]),
+  teams: await count("SELECT 1 FROM teams WHERE name = $1", [body.name]),
+  idempotencyRows: await count("SELECT 1 FROM provisioning_workspaces WHERE idempotency_key = $1", [body.idempotency_key]),
+});
+
 integration("POST /api/v1/admin/provisioning/workspaces", () => {
   let server: http.Server;
   const original = {
@@ -105,8 +114,7 @@ integration("POST /api/v1/admin/provisioning/workspaces", () => {
   it("replays the same request with the same ids and creates nothing", async () => {
     const body = payload();
     const first = await post(body);
-    const usersBefore = await count("SELECT 1 FROM users");
-    const orgsBefore = await count("SELECT 1 FROM organizations");
+    const before = await footprint(body);
 
     const replay = await post({ ...body, project: { ...body.project } });
 
@@ -114,21 +122,22 @@ integration("POST /api/v1/admin/provisioning/workspaces", () => {
     expect(replay.status).toBe(200);
     expect(replay.body.body.created).toBe(false);
     expect({ ...replay.body.body, created: true }).toEqual(first.body.body);
-    expect(await count("SELECT 1 FROM users")).toBe(usersBefore);
-    expect(await count("SELECT 1 FROM organizations")).toBe(orgsBefore);
+    expect(before).toEqual({ users: 1, organizations: 1, teams: 1, idempotencyRows: 1 });
+    expect(await footprint(body)).toEqual(before);
   });
 
   it("rejects the same key with a different payload (409) and creates nothing", async () => {
     const body = payload();
     await post(body);
-    const orgsBefore = await count("SELECT 1 FROM organizations");
+    const before = await footprint(body);
 
     const conflicting = await post({ ...body, project: { name: "Another project" } });
     const differentOwner = await post({ ...body, owner: { ...body.owner, name: "Someone Else" } });
 
     expect(conflicting.status).toBe(409);
     expect(differentOwner.status).toBe(409);
-    expect(await count("SELECT 1 FROM organizations")).toBe(orgsBefore);
+    expect(await footprint(body)).toEqual(before);
+    expect(before.organizations).toBe(1);
   });
 
   it("creates exactly one workspace for parallel identical requests", async () => {
@@ -202,17 +211,17 @@ integration("POST /api/v1/admin/provisioning/workspaces", () => {
   it("answers 409 for an existing user and never attaches them as owner", async () => {
     const first = payload();
     const created = await post(first);
-    const usersBefore = await count("SELECT 1 FROM users");
-    const orgsBefore = await count("SELECT 1 FROM organizations");
 
     const second = payload({ owner: { email: first.owner.email.toUpperCase(), name: "Impostor" } });
     const res = await post(second);
 
     expect(created.status).toBe(201);
     expect(res.status).toBe(409);
-    expect(await count("SELECT 1 FROM users")).toBe(usersBefore);
-    expect(await count("SELECT 1 FROM organizations")).toBe(orgsBefore);
-    expect(await count("SELECT 1 FROM provisioning_workspaces WHERE idempotency_key = $1", [second.idempotency_key])).toBe(0);
+    // The second request left nothing behind: no organization, team or idempotency row of its own,
+    // and the e-mail still belongs to exactly the first owner.
+    expect(await footprint({ ...second, owner: { email: "nobody@example.invalid" } })).toEqual({ users: 0, organizations: 0, teams: 0, idempotencyRows: 0 });
+    expect(await count("SELECT 1 FROM users WHERE LOWER(email) = $1", [first.owner.email.toLowerCase()])).toBe(1);
+    expect(await count("SELECT 1 FROM users WHERE id = $1 AND name = 'Olga Owner'", [created.body.body.owner_user_id])).toBe(1);
     expect(await count("SELECT 1 FROM teams WHERE user_id = $1", [created.body.body.owner_user_id])).toBe(1);
   });
 

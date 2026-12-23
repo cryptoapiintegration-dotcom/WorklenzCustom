@@ -58,6 +58,8 @@ export interface ICreateWebhookInput {
   projectId?: string | null;
   isActive?: boolean;
   secret?: string;
+  /** Result of an earlier `validateWebhookUrlAsync(url)`; skips the DNS-based check, e.g. when it ran before a transaction. */
+  validatedTarget?: { normalizedUrl: string };
   /** Runs the insert on this connection, e.g. inside a caller's transaction. Defaults to the shared pool. */
   client?: { query: (text: string, params?: unknown[]) => Promise<{ rows: any[] }> };
 }
@@ -249,7 +251,7 @@ export class WebhookService {
       throw createHttpError(400, "Webhook name is required and must be at most 255 characters");
     }
 
-    const target = await validateWebhookUrlAsync(input.url);
+    const target = input.validatedTarget ?? await validateWebhookUrlAsync(input.url);
     const events = normalizeWebhookEvents(input.events);
 
     if (input.isActive !== undefined && typeof input.isActive !== "boolean") {

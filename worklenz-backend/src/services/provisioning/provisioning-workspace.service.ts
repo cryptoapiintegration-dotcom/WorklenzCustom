@@ -3,7 +3,9 @@ import { PoolClient } from "pg";
 import db from "../../config/db";
 import { generateProjectKey } from "../../utils/generate-project-key";
 import { DUPLICATE_KEY_VALUE, LOG_DESCRIPTIONS } from "../../shared/constants";
-import { WebhookService } from "../webhooks/webhook.service";
+import { WEBHOOK_EVENT_LIST } from "../webhooks/webhook-events";
+import { validateWebhookUrlAsync } from "../webhooks/webhook-url-validator";
+import { WebhookService, normalizeWebhookEvents } from "../webhooks/webhook.service";
 import {
   IProvisioningRequest,
   IProvisioningStatus,
@@ -111,6 +113,16 @@ const loadWebhook = async (webhookId: string): Promise<IProvisionedWebhook | und
   return result.rows[0];
 };
 
+const findIdempotencyRow = async (queryable: IQueryable, key: string): Promise<IIdempotencyRow | undefined> => {
+  const result = await queryable.query(
+    `SELECT request_hash, organization_id, team_id, owner_user_id, project_id, webhook_id
+     FROM provisioning_workspaces
+     WHERE idempotency_key = $1`,
+    [key],
+  );
+  return result.rows[0] as IIdempotencyRow | undefined;
+};
+
 const replay = async (row: IIdempotencyRow, requestHash: string): Promise<IProvisionedWorkspace> => {
   if (row.request_hash !== requestHash) {
     throw createHttpError(409, "idempotency_key was already used with a different request payload");
@@ -144,6 +156,20 @@ export class ProvisioningWorkspaceService {
    */
   public static async createWorkspace(request: IProvisioningRequest): Promise<IProvisionedWorkspace> {
     const requestHash = hashProvisioningRequest(request);
+
+    // Fast path: a known key is replayed without re-resolving the webhook host, which may have changed since.
+    const known = await findIdempotencyRow(db, request.idempotencyKey);
+    if (known) return replay(known, requestHash);
+
+    // The DNS-based SSRF check runs before BEGIN, so it never holds a pooled connection or the idempotency row lock.
+    // A rejected URL fails fast with 400 and nothing is created.
+    const webhook = request.webhook
+      ? {
+        target: await validateWebhookUrlAsync(request.webhook.url),
+        events: normalizeWebhookEvents(request.webhook.events ?? WEBHOOK_EVENT_LIST.map((descriptor) => descriptor.event)),
+      }
+      : undefined;
+
     const client = await db.connect();
     let existing: IIdempotencyRow | undefined;
 
@@ -163,19 +189,14 @@ export class ProvisioningWorkspaceService {
           client,
           inserted.rows[0].id as string,
           request,
+          webhook,
         );
         await client.query("COMMIT");
         return result;
       }
 
       // ON CONFLICT waited for any in-flight insert, so the committed row is visible here.
-      const found = await client.query(
-        `SELECT request_hash, organization_id, team_id, owner_user_id, project_id, webhook_id
-         FROM provisioning_workspaces
-         WHERE idempotency_key = $1`,
-        [request.idempotencyKey],
-      );
-      existing = found.rows[0] as IIdempotencyRow;
+      existing = await findIdempotencyRow(client, request.idempotencyKey);
       await client.query("ROLLBACK");
     } catch (error) {
       await client.query("ROLLBACK").catch(() => undefined);
@@ -192,6 +213,7 @@ export class ProvisioningWorkspaceService {
     client: PoolClient,
     idempotencyRowId: string,
     request: IProvisioningRequest,
+    webhookInput?: { target: { normalizedUrl: string }; events: string[] },
   ): Promise<IProvisionedWorkspace> {
     // password: null leaves the account without a password hash, so it cannot sign in with a password.
     const registered = await client.query("SELECT register_user($1::json) AS user", [
@@ -239,7 +261,7 @@ export class ProvisioningWorkspaceService {
     }
 
     let webhook: IProvisionedWebhook | undefined;
-    if (request.webhook) {
+    if (request.webhook && webhookInput) {
       // Team-scoped (no project_id). The insert runs on this transaction, so a rejected URL rolls everything back.
       const createdWebhook = await WebhookService.createWebhook({
         teamId: owner.team_id,
@@ -247,7 +269,8 @@ export class ProvisioningWorkspaceService {
         createdBy: owner.id,
         name: request.webhook.name,
         url: request.webhook.url,
-        events: request.webhook.events,
+        events: webhookInput.events,
+        validatedTarget: webhookInput.target,
         client,
       });
       webhook = {

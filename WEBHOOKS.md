@@ -239,7 +239,7 @@ All endpoints require an authenticated workspace **Owner** or **Admin** (`teamOw
 | `POST` | `/api/v1/webhooks/tokens/:id/rotate` | Rotate a service token (returns new one-time `token`) |
 | `DELETE` | `/api/v1/webhooks/tokens/:id` | Revoke a service token |
 
-> **Provisioning:** creating a workspace together with a webhook through the master-key API (`POST /api/v1/admin/provisioning/workspaces`) is documented in [`docs/provisioning-api.md`](docs/provisioning-api.md).
+> **Provisioning:** creating a workspace together with a webhook through the master-key API (`POST /api/v1/admin/provisioning/workspaces`) is documented in [`worklenz-backend/docs/provisioning-api.md`](worklenz-backend/docs/provisioning-api.md).
 
 ## Emplair Connector Authorization
 

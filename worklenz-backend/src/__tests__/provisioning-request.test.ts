@@ -32,6 +32,10 @@ describe("provisioning request hash", () => {
       .not.toBe(hashProvisioningRequest(parseProvisioningRequest(base)));
   });
 
+  it("hashes omitted webhook events as null, so new event types never change the hash", () => {
+    expect(parseProvisioningRequest({ ...base, webhook: { url: "https://example.com/h" } }).webhook?.events).toBeNull();
+  });
+
   it("does not depend on the generated project key", () => {
     expect(parseProvisioningRequest(base).project.key).toBeNull();
   });
