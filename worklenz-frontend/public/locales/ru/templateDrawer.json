@@ -1,0 +1,23 @@
+{
+  "bugTracking": "Отслеживание ошибок",
+  "construction": "Строительство",
+  "designCreative": "Дизайн и креатив",
+  "education": "Образование",
+  "finance": "Финансы",
+  "hrRecruiting": "HR и подбор персонала",
+  "informationTechnology": "Информационные технологии",
+  "legal": "Юриспруденция",
+  "manufacturing": "Производство",
+  "marketing": "Маркетинг",
+  "nonprofit": "Некоммерческие организации",
+  "personalUse": "Личное использование",
+  "salesCRM": "Продажи и CRM",
+  "serviceConsulting": "Услуги и консалтинг",
+  "softwareDevelopment": "Разработка ПО",
+  "description": "Описание",
+  "phase": "Этап",
+  "statuses": "Статусы",
+  "priorities": "Приоритеты",
+  "labels": "Метки",
+  "tasks": "Задачи"
+}
