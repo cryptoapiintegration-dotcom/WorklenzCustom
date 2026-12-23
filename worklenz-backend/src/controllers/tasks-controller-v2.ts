@@ -1553,6 +1553,28 @@ export default class TasksControllerV2 extends TasksControllerBase {
     const groupType = req.body.group_by;
     let q = ``;
 
+    // The route authorises only the task being converted, so the parent comes from the request
+    // body and must be proven to live in the same project (and therefore the same workspace).
+    // Bearer-token (PAT) callers reach this endpoint, so a foreign parent id must never be linked.
+    if (req.body.parent_task_id) {
+      const parentId = String(req.body.parent_task_id);
+      const scope = isValidUuid(parentId) && isValidUuid(String(req.body.id))
+        ? await db.query(
+          `SELECT t.project_id, p.project_id AS parent_project_id
+             FROM tasks t, tasks p
+            WHERE t.id = $1 AND p.id = $2;`,
+          [req.body.id, parentId]
+        )
+        : null;
+      const [scoped] = scope?.rows ?? [];
+      if (!scoped || scoped.project_id !== scoped.parent_project_id) {
+        return res
+          .status(400)
+          .send(new ServerResponse(false, null, "Parent task must belong to the same project"));
+      }
+      req.body.project_id = scoped.project_id;
+    }
+
     if (groupType == "status") {
       q = `
         UPDATE tasks

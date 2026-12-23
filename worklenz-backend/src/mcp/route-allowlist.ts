@@ -9,8 +9,15 @@ interface IMcpRoute {
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const uuidPath = (prefix: string, suffix = "") => new RegExp(`^${prefix}${UUID}${suffix}$`);
 
-// A bearer token can reach only these routes. Anything else is refused before routing.
-const MCP_ROUTES: IMcpRoute[] = [
+// A bearer token (OAuth `wlz_at_`, service token `wlz_st_`) can reach only these routes. Anything
+// else is refused before routing with 403 `route_not_allowed`. The list is deny-by-default and must
+// never become a wildcard: token management (`/webhooks/tokens*`, `/mcp/*` except the transport),
+// auth/profile/password, billing and plans, team/organization admin and invitations, client-portal
+// admin, the admin panel and `/csrf-token` stay session-only, so a read-only token can never mint
+// a write token and cookie-less access to account/billing routes never exists.
+// Scope rule: `read` for GET, `write` for POST/PUT/PATCH/DELETE (the `/mcp` transport is the only
+// exception). `src/tests/mcp-route-allowlist.spec.ts` enforces this for every entry.
+export const MCP_ROUTES: IMcpRoute[] = [
   // MCP transport
   { method: "POST",   pattern: /^\/mcp$/, scope: "read" },
   { method: "GET",    pattern: /^\/mcp$/, scope: "read" },
@@ -26,6 +33,7 @@ const MCP_ROUTES: IMcpRoute[] = [
   { method: "GET",    pattern: uuidPath("/api/v1/projects/"),             scope: "read" },
   { method: "PUT",    pattern: uuidPath("/api/v1/projects/"),             scope: "write" },
   { method: "GET",    pattern: uuidPath("/api/v1/projects/overview/"),    scope: "read" },
+  { method: "GET",    pattern: uuidPath("/api/v1/projects/members/"),     scope: "read" },
 
   // list_project_members / manage project & team members
   { method: "GET",    pattern: uuidPath("/api/v1/project-members/"),      scope: "read" },
@@ -39,6 +47,10 @@ const MCP_ROUTES: IMcpRoute[] = [
   // list_project_tasks / get_my_tasks / search_tasks / list_subtasks
   { method: "GET", pattern: uuidPath("/api/v1/tasks/list/v2/"),        scope: "read" },
   { method: "GET", pattern: uuidPath("/api/v1/tasks/list/v3/"),        scope: "read" },
+  { method: "GET", pattern: uuidPath("/api/v1/tasks/project/"),        scope: "read" },
+  { method: "GET", pattern: uuidPath("/api/v1/tasks/kanban/"),         scope: "read" },
+  { method: "GET", pattern: uuidPath("/api/v1/tasks/assignees/"),      scope: "read" },
+  { method: "GET", pattern: /^\/api\/v1\/tasks\/search$/,             scope: "read" },
   { method: "GET", pattern: /^\/api\/v1\/home\/tasks$/,                scope: "read" },
   { method: "GET", pattern: /^\/api\/v1\/tasks\/quick-search$/,        scope: "read" },
   { method: "GET", pattern: uuidPath("/api/v1/sub-tasks/"),            scope: "read" },
@@ -47,6 +59,8 @@ const MCP_ROUTES: IMcpRoute[] = [
   // get_task / comments
   { method: "GET",    pattern: /^\/api\/v1\/tasks\/info$/,                                  scope: "read" },
   { method: "GET",    pattern: uuidPath("/api/v1/task-comments/"),                          scope: "read" },
+  { method: "GET",    pattern: uuidPath("/api/v1/task-comments/resolve/"),                  scope: "read" },
+  { method: "PUT",    pattern: uuidPath("/api/v1/task-comments/reaction/"),                 scope: "write" },
   { method: "PUT",    pattern: uuidPath("/api/v1/task-comments/"),                          scope: "write" },
   { method: "DELETE", pattern: new RegExp(`^/api/v1/task-comments/${UUID}/${UUID}$`),       scope: "write" },
   { method: "POST",   pattern: /^\/api\/v1\/task-comments\/attachment$/,                    scope: "write" },
@@ -69,8 +83,14 @@ const MCP_ROUTES: IMcpRoute[] = [
   { method: "GET",    pattern: /^\/api\/v1\/tasks\/dependency-status$/,  scope: "read" },
 
   // labels
-  { method: "GET", pattern: /^\/api\/v1\/labels$/,                       scope: "read" },
-  { method: "PUT", pattern: uuidPath("/api/v1/tasks/labels/"),           scope: "write" },
+  { method: "GET",    pattern: /^\/api\/v1\/labels$/,                    scope: "read" },
+  { method: "GET",    pattern: uuidPath("/api/v1/labels/tasks/"),         scope: "read" },
+  { method: "GET",    pattern: uuidPath("/api/v1/labels/project/"),       scope: "read" },
+  { method: "POST",   pattern: /^\/api\/v1\/labels$/,                    scope: "write" },
+  { method: "PUT",    pattern: uuidPath("/api/v1/labels/tasks/"),         scope: "write" },
+  { method: "PUT",    pattern: uuidPath("/api/v1/labels/team/"),          scope: "write" },
+  { method: "DELETE", pattern: uuidPath("/api/v1/labels/team/"),          scope: "write" },
+  { method: "PUT",    pattern: uuidPath("/api/v1/tasks/labels/"),         scope: "write" },
 
   // webhooks management
   { method: "GET",    pattern: /^\/api\/v1\/webhooks$/,                  scope: "read" },
@@ -110,15 +130,33 @@ const MCP_ROUTES: IMcpRoute[] = [
 
   // update_task_status / update_task — needs statuses & priorities lists for name→id resolution
   { method: "GET", pattern: /^\/api\/v1\/statuses$/,                   scope: "read" },
+  { method: "GET", pattern: /^\/api\/v1\/statuses\/categories$/,        scope: "read" },
   { method: "GET", pattern: /^\/api\/v1\/task-priorities$/,            scope: "read" },
   { method: "PUT", pattern: new RegExp(`^/api/v1/tasks/status/${UUID}/${UUID}$`), scope: "write" },
   { method: "PUT", pattern: uuidPath("/api/v1/tasks/"),                scope: "write" },
   { method: "PUT", pattern: uuidPath("/api/v1/tasks/", "/group"),      scope: "write" },
+  { method: "PUT", pattern: uuidPath("/api/v1/tasks/duration/"),       scope: "write" },
+
+  // bulk task updates (status, assignees, labels, priority, phase, dates, archive, delete)
+  { method: "PUT", pattern: /^\/api\/v1\/tasks\/bulk\/(status|members|assign-me|label|priority|phase|due-date|start-date|delete|archive)$/, scope: "write" },
+
+  // project status CRUD (project-scoped; authorised by the "statuses" project permission)
+  { method: "POST",   pattern: /^\/api\/v1\/statuses$/,                   scope: "write" },
+  { method: "PUT",    pattern: /^\/api\/v1\/statuses\/order$/,             scope: "write" },
+  { method: "PUT",    pattern: uuidPath("/api/v1/statuses/color/"),        scope: "write" },
+  { method: "PUT",    pattern: uuidPath("/api/v1/statuses/name/"),         scope: "write" },
+  { method: "PUT",    pattern: uuidPath("/api/v1/statuses/category/"),     scope: "write" },
+  { method: "PUT",    pattern: uuidPath("/api/v1/statuses/"),              scope: "write" },
+  { method: "DELETE", pattern: uuidPath("/api/v1/statuses/"),              scope: "write" },
 
   // create_task / quick_task / delete_task
   { method: "POST",   pattern: /^\/api\/v1\/tasks$/,                     scope: "write" },
   { method: "POST",   pattern: /^\/api\/v1\/tasks\/quick-task$/,         scope: "write" },
   { method: "DELETE", pattern: uuidPath("/api/v1/tasks/"),               scope: "write" },
+
+  // sub-task conversion
+  { method: "POST",   pattern: /^\/api\/v1\/tasks\/convert-to-subtask$/,   scope: "write" },
+  { method: "POST",   pattern: /^\/api\/v1\/tasks\/move-subtask$/,         scope: "write" },
 
   // log_time
   { method: "POST", pattern: /^\/api\/v1\/task-time-log$/,             scope: "write" },
