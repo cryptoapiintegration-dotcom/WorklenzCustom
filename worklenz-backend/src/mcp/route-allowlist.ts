@@ -50,6 +50,7 @@ const MCP_ROUTES: IMcpRoute[] = [
   { method: "PUT",    pattern: uuidPath("/api/v1/task-comments/"),                          scope: "write" },
   { method: "DELETE", pattern: new RegExp(`^/api/v1/task-comments/${UUID}/${UUID}$`),       scope: "write" },
   { method: "POST",   pattern: /^\/api\/v1\/task-comments\/attachment$/,                    scope: "write" },
+  { method: "PATCH",  pattern: uuidPath("/api/v1/task-comments/", "/(?:assign|resolve|reopen)"), scope: "write" },
   { method: "GET",    pattern: /^\/api\/v1\/task-comments\/download$/,                      scope: "read" },
   { method: "DELETE", pattern: new RegExp(`^/api/v1/task-comments/attachment/${UUID}/${UUID}$`), scope: "write" },
 

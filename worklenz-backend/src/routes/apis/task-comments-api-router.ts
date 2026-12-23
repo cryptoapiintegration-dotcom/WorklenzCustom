@@ -4,14 +4,20 @@ import TaskCommentsController from "../../controllers/task-comments-controller";
 
 import idParamValidator from "../../middlewares/validators/id-param-validator";
 import taskCommentBodyValidator from "../../middlewares/validators/task-comment-body-validator";
+import taskCommentThreadFieldsValidator from "../../middlewares/validators/task-comment-thread-fields-validator";
 import taskCommentAttachmentValidator from "../../middlewares/validators/task-comment-attachment-validator";
 import safeControllerFunction from "../../shared/safe-controller-function";
-import verifyTaskAccess, {verifyTaskAccessViaComment, verifyTaskAccessViaCommentAttachment, verifyNonGuestTaskAccess, verifyTaskRolePermission} from "../../middlewares/verify-task-access";
+import verifyTaskAccess, {commentExistsOr404, rejectGuestViaComment, verifyTaskAccessViaComment, verifyTaskAccessViaCommentAttachment, verifyNonGuestTaskAccess, verifyTaskRolePermission} from "../../middlewares/verify-task-access";
 import { PROJECT_ROLE_PERMISSIONS } from "../../shared/organization-permissions";
 
 const taskCommentsApiRouter = express.Router();
 
-taskCommentsApiRouter.post("/", taskCommentBodyValidator, verifyTaskAccess('body', 'task_id'), verifyTaskRolePermission('body', 'task_id', PROJECT_ROLE_PERMISSIONS.COMMENT), safeControllerFunction(TaskCommentsController.create));
+taskCommentsApiRouter.post("/", taskCommentBodyValidator, taskCommentThreadFieldsValidator, verifyTaskAccess('body', 'task_id'), verifyTaskRolePermission('body', 'task_id', PROJECT_ROLE_PERMISSIONS.COMMENT), safeControllerFunction(TaskCommentsController.create));
+// Thread actions. PATCH is used by no other route on this router, so these cannot be shadowed.
+const threadActionGuards = [idParamValidator, commentExistsOr404('params', 'id'), verifyTaskAccessViaComment('params', 'id'), rejectGuestViaComment('params', 'id')];
+taskCommentsApiRouter.patch("/:id/assign", ...threadActionGuards, safeControllerFunction(TaskCommentsController.assign));
+taskCommentsApiRouter.patch("/:id/resolve", ...threadActionGuards, safeControllerFunction(TaskCommentsController.resolve));
+taskCommentsApiRouter.patch("/:id/reopen", ...threadActionGuards, safeControllerFunction(TaskCommentsController.reopen));
 taskCommentsApiRouter.get("/download", verifyTaskAccessViaCommentAttachment('query', 'id'), safeControllerFunction(TaskCommentsController.download));
 taskCommentsApiRouter.get("/resolve/:id", idParamValidator, verifyTaskAccessViaComment('params', 'id'), safeControllerFunction(TaskCommentsController.resolveShortLink));
 taskCommentsApiRouter.get("/:id", idParamValidator, verifyTaskAccess('params', 'id'), safeControllerFunction(TaskCommentsController.getByTaskId));
