@@ -268,6 +268,28 @@
   color: var(--wl-selected-text);
 }
 
+/* Dark theme (TAS-37): index.css clears every `.ant-picker` in dark mode (`transparent !important`,
+   plus a blue focus box-shadow), which erased the Due Date / Due Time chip skin. Same states as
+   above, with the specificity and `!important` needed to win over it. */
+[data-theme='dark'] .wl-task-details--summary .ant-picker.wl-prop,
+.theme-dark .wl-task-details--summary .ant-picker.wl-prop {
+  border-color: var(--wl-chip-border) !important;
+  background-color: var(--wl-chip-bg) !important;
+  box-shadow: none !important;
+}
+
+[data-theme='dark'] .wl-task-details--summary .ant-picker.wl-prop:hover:not(.ant-picker-disabled),
+.theme-dark .wl-task-details--summary .ant-picker.wl-prop:hover:not(.ant-picker-disabled) {
+  border-color: var(--wl-chip-border-hover) !important;
+  background-color: var(--wl-chip-bg-hover) !important;
+}
+
+[data-theme='dark'] .wl-task-details--summary .ant-picker.wl-prop.ant-picker-focused,
+.theme-dark .wl-task-details--summary .ant-picker.wl-prop.ant-picker-focused {
+  border-color: var(--wl-chip-border-open) !important;
+  background-color: var(--wl-chip-bg-open) !important;
+}
+
 /* Keyboard focus ring (never clipped: see the bar's 3px padding). */
 .wl-task-details--summary .wl-prop:focus-visible,
 .wl-task-details--summary .wl-prop.ant-select-focused:has(:focus-visible),
@@ -388,11 +410,12 @@
 }
 
 /* Pickers as chips (due date, due time); `--wl-chip-picker-text` is the measured width of the text
-   (TAS-37). Chip = border + padding + icon + gap + text, so the text never clips. */
+   (TAS-37). Chip = border + padding + icon + 2 gaps (the flex `gap` and the prefix's own margin)
+   + text, so the text never clips; `details-layout.mjs` probes that it does not. */
 .wl-task-details--summary .ant-picker.wl-prop-picker {
   width: calc(
     var(--wl-chip-picker-text, 12ch) + 2px + var(--wl-chip-pad-start) + var(--wl-chip-pad-end) +
-      var(--wl-chip-icon-size) + var(--wl-chip-icon-gap)
+      var(--wl-chip-icon-size) + var(--wl-chip-icon-gap) * 2
   );
   min-width: 0;
   padding: var(--wl-chip-pad);

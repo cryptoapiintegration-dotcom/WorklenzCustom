@@ -42,6 +42,13 @@ import { useMeasuredChipTextWidth } from '../use-measured-chip-text-width';
 const formatChipDate = (date: Dayjs) =>
   date.year() === dayjs().year() ? date.format('MMM D') : date.format('MMM D, YYYY');
 
+/**
+ * Collapsed chips sit anywhere in the bar, so a 288px calendar anchored to the chip's left or right
+ * edge can leave the viewport on a narrow drawer (x = -64..224 at 360px). Flip when it overflows
+ * and then shift it back inside the viewport (TAS-37).
+ */
+const CHIP_POPUP_ALIGN = { overflow: { adjustX: true, shiftX: true, adjustY: true } };
+
 interface TaskDrawerDueDateProps {
   task: ITaskViewModel;
   t: TFunction;
@@ -263,6 +270,7 @@ const handleDueTimeChange = useCallback(
                   suffixIcon: null,
                   allowClear: false,
                   inputReadOnly: true,
+                  popupAlign: CHIP_POPUP_ALIGN,
                   style: chipPickerStyle(dueDateInputText, dueDateTextWidth),
                   'aria-label': `${dueLabel}: ${dueChipText}`,
                 }
@@ -298,6 +306,7 @@ const handleDueTimeChange = useCallback(
                 prefix: <ClockCircleOutlined aria-hidden="true" />,
                 suffixIcon: null,
                 inputReadOnly: true,
+                popupAlign: CHIP_POPUP_ALIGN,
                 style: chipPickerStyle(dueTimeInputText, dueTimeTextWidth),
                 'aria-label': `${dueTimeLabel}: ${dueTimeText}`,
               }

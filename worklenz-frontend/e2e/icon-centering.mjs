@@ -33,7 +33,9 @@ const TOLERANCE = 0.5;
 const ASYMMETRIC_TOLERANCE = 1;
 const INK_TOLERANCE = 1;
 const LEAD_TOLERANCE = 1;
-const TRAIL_TOLERANCE = 2;
+// 3px: a text chip is 1px border + 6px leading padding vs 8px trailing padding, so the trailing inset is
+// 2px larger by token; the Due Date chip adds a 0.5px measurement margin (TAS-37) so its text never clips.
+const TRAIL_TOLERANCE = 3;
 const OVERLAP_TOLERANCE = 0.5;
 const args = process.argv.slice(2);
 const report = args.includes('--report');

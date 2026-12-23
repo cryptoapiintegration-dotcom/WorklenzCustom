@@ -9,10 +9,19 @@ import '../src/index.css';
 import '../src/styles/design-tokens.css';
 import '../src/styles/task-properties.css';
 import '../src/styles/task-details-summary.css';
-import '../src/i18n';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import { ConfigProvider } from 'antd';
+import dayjs from 'dayjs';
+import 'dayjs/locale/de';
+import 'dayjs/locale/es';
+import 'dayjs/locale/fr';
+import 'dayjs/locale/it';
+import 'dayjs/locale/pl';
+import 'dayjs/locale/pt';
+import 'dayjs/locale/sq';
+import 'dayjs/locale/zh-cn';
+import i18n from '../src/i18n';
 import { store } from '../src/app/store';
 import { fetchPriorities } from '../src/features/taskAttributes/taskPrioritySlice';
 import { SocketProvider } from '../src/socket/socketContext';
@@ -24,6 +33,15 @@ import type { ITaskFormViewModel } from '../src/types/tasks/task.types';
 const params = new URLSearchParams(window.location.search);
 const scenario = params.get('scenario') ?? 'all';
 const width = Number(params.get('width') ?? 0);
+
+// `?lang=de` starts in another language; `window.__setLang('fr')` switches it live (the app does the same
+// in ThemeWrapper: dayjs locale app-wide + i18next language).
+const DAYJS_LOCALES: Record<string, string> = { alb: 'sq', zh_cn: 'zh-cn' };
+const applyLanguage = async (lng: string) => {
+  dayjs.locale(DAYJS_LOCALES[lng] ?? lng);
+  await i18n.changeLanguage(lng);
+};
+await applyLanguage(params.get('lang') ?? 'en');
 
 setSession({ team_id: 'team-1', owner: true, business_features_enabled: true } as never);
 
@@ -74,7 +92,12 @@ const scenarios: Record<string, Record<string, unknown>> = {
 };
 
 const viewModel = {
-  task: { ...baseTask, ...(scenarios[scenario] ?? scenarios.all) },
+  task: {
+    ...baseTask,
+    ...(scenarios[scenario] ?? scenarios.all),
+    // `?end_date=2025-12-22` picks the due date (a past year gives the long `MMM D, YYYY` chip).
+    ...(params.get('end_date') ? { end_date: params.get('end_date') } : {}),
+  },
   priorities: [
     { id: 'p-low', name: 'Low', value: 0, color_code: '#52c41a', color_code_dark: '#52c41a' },
     { id: 'p-medium', name: 'Medium', value: 1, color_code: '#faad14', color_code_dark: '#faad14' },
@@ -89,6 +112,13 @@ store.dispatch({ type: fetchPriorities.fulfilled.type, payload: priorities });
 const App = () => {
   const [model, setModel] = useState(viewModel);
   // Lets the browser test change the task like a socket update would (e.g. remove the last label).
+  const [, setLanguageTick] = useState(0);
+  useEffect(() => {
+    (window as unknown as { __setLang: (lng: string) => Promise<void> }).__setLang = async lng => {
+      await applyLanguage(lng);
+      setLanguageTick(tick => tick + 1);
+    };
+  }, []);
   useEffect(() => {
     (window as unknown as { __patchTask: (patch: Record<string, unknown>) => void }).__patchTask =
       patch => setModel(previous => ({ ...previous, task: { ...previous.task, ...patch } }) as never);
