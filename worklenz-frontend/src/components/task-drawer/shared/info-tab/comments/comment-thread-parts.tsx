@@ -124,6 +124,14 @@ export const AssigneePicker = ({
   disabled,
   children,
 }: AssigneePickerProps) => {
+  const { token } = theme.useToken();
+  const pickerVars = {
+    '--tc-border': token.colorBorderSecondary,
+    '--tc-hover': token.colorFillTertiary,
+    '--tc-selected': token.colorPrimaryBg,
+    '--tc-text': token.colorText,
+    '--tc-text-secondary': token.colorTextSecondary,
+  } as React.CSSProperties;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -170,7 +178,7 @@ export const AssigneePicker = ({
   };
 
   const content = (
-    <div className="comment-assignee-picker" onKeyDown={onKeyDown}>
+    <div className="comment-assignee-picker" style={pickerVars} onKeyDown={onKeyDown}>
       <Input
         size="small"
         autoFocus

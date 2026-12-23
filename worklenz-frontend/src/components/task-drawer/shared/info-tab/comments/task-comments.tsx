@@ -511,6 +511,23 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
   }, [targetCommentId, loading, dispatch]);
 
 
+  // Deep links (#comment-<id>, notifications) must reveal collapsed replies and resolved threads.
+  useEffect(() => {
+    if (!targetCommentId || loading) return;
+    const target = comments.find(c => c.id === targetCommentId);
+    if (!target) return;
+    const rootId = target.parent_comment_id ?? target.id;
+    if (!rootId) return;
+    const root = comments.find(c => c.id === rootId);
+    if (target.parent_comment_id) {
+      setExpandedReplies(prev => (prev.has(rootId) ? prev : new Set(prev).add(rootId)));
+    }
+    if (root?.resolved_at) {
+      setShowResolved(true);
+      setExpandedResolved(prev => (prev.has(rootId) ? prev : new Set(prev).add(rootId)));
+    }
+  }, [targetCommentId, loading, comments]);
+
   // ─── Copy Comment Link ────────────────────────────────────────────────────
 
   const copyCommentLink = async (commentId?: string) => {
@@ -1158,7 +1175,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
               </div>
             </div>
           }
-          className={`${isUserComment ? 'current-user-comment' : ''} ${isEditing ? 'is-editing-comment' : ''} theme-${themeMode}`}
+          className={`${isUserComment ? 'current-user-comment' : ''} ${isEditing ? 'is-editing-comment' : ''} ${isReply ? 'comment-reply' : ''} theme-${themeMode}`}
         />
       </div>
     );
@@ -1363,12 +1380,35 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     );
   };
 
+  const threadCssVars = useMemo(
+    () =>
+      ({
+        '--tc-border': token.colorBorder,
+        '--tc-border-secondary': token.colorBorderSecondary,
+        '--tc-text': token.colorText,
+        '--tc-text-secondary': token.colorTextSecondary,
+        '--tc-text-tertiary': token.colorTextTertiary,
+        '--tc-fill': token.colorFillTertiary,
+        '--tc-fill-hover': token.colorFillSecondary,
+        '--tc-primary': token.colorPrimary,
+        '--tc-error': token.colorError,
+        '--tc-success': token.colorSuccess,
+        '--tc-success-bg': token.colorSuccessBg,
+        '--tc-success-border': token.colorSuccessBorder,
+        '--tc-bg': token.colorBgContainer,
+      }) as React.CSSProperties,
+    [token]
+  );
   const threads = useMemo(() => buildCommentThreads(visibleComments), [visibleComments]);
   const resolvedThreadsCount = threads.filter(th => th.isResolved).length;
   const displayedThreads = threads.filter(th => showResolved || !th.isResolved);
 
   return (
-    <div className={`task-view-comments theme-${themeMode}`} ref={commentsViewRef}>
+    <div
+      className={`task-view-comments theme-${themeMode}`}
+      ref={commentsViewRef}
+      style={threadCssVars}
+    >
       <Skeleton loading={loading}>
         {visibleComments.length > 0 ? (
           <>
