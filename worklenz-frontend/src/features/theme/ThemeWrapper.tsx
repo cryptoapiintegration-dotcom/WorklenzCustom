@@ -15,6 +15,7 @@ import 'dayjs/locale/zh-cn';
 import 'dayjs/locale/pl';
 import 'dayjs/locale/fr';
 import 'dayjs/locale/it';
+import 'dayjs/locale/ru';
 
 // Import Ant Design locales
 import enUS from 'antd/locale/en_US';
@@ -25,6 +26,7 @@ import zhCN from 'antd/locale/zh_CN';
 import plPL from 'antd/locale/pl_PL';
 import frFR from 'antd/locale/fr_FR';
 import itIT from 'antd/locale/it_IT';
+import ruRU from 'antd/locale/ru_RU';
 
 type ChildrenProp = {
   children: React.ReactNode;
@@ -48,6 +50,7 @@ const ThemeWrapper = memo(({ children }: ChildrenProp) => {
     pl: 'pl',
     fr: 'fr',
     it: 'it',
+    ru: 'ru',
   };
 
   // Language mapping for Ant Design
@@ -61,6 +64,7 @@ const ThemeWrapper = memo(({ children }: ChildrenProp) => {
     pl: plPL,
     fr: frFR,
     it: itIT,
+    ru: ruRU,
   };
 
   // Memoize theme configuration to prevent unnecessary re-renders

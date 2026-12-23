@@ -14,6 +14,7 @@ import { fr } from 'date-fns/locale/fr';
 import { it } from 'date-fns/locale/it';
 import { pl } from 'date-fns/locale/pl';
 import { pt } from 'date-fns/locale/pt';
+import { ru } from 'date-fns/locale/ru';
 import { zhCN } from 'date-fns/locale/zh-CN';
 import { tagBackground } from '@/utils/colorUtils';
 import { renderNotificationMessage } from '@/utils/notification-message-renderer';
@@ -121,6 +122,7 @@ const DATE_LOCALES = {
   it,
   pl,
   pt,
+  ru,
   zh: zhCN,
   zh_cn: zhCN,
   alb: enUS,

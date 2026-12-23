@@ -65,6 +65,12 @@ export const greetingString = (name: string): string => {
     morning = 'Buongiorno';
     afternoon = 'Buon pomeriggio';
     evening = 'Buonasera';
+  } else if (language === 'ru') {
+    greetingPrefix = 'Здравствуйте';
+    greetingSuffix = '';
+    morning = 'доброе утро';
+    afternoon = 'добрый день';
+    evening = 'добрый вечер';
   }
 
   // Get the localized time period based on the current time
@@ -73,8 +79,8 @@ export const greetingString = (name: string): string => {
   else if (greet === 'afternoon') localizedTimePeriod = afternoon;
   else localizedTimePeriod = evening;
 
-  // Handle Chinese, Polish, and French languages which have custom sentence structures
-  if (language === 'zh_cn' || language === 'pl' || language === 'fr' || language === 'it') {
+  // Handle Chinese, Polish, French, Italian, and Russian languages which have custom sentence structures
+  if (['zh_cn', 'pl', 'fr', 'it', 'ru'].includes(language)) {
     return `${greetingPrefix} ${name}, ${localizedTimePeriod}!`;
   }
 

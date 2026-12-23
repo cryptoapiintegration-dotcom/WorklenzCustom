@@ -30,11 +30,13 @@ LANG_CONFIG = {
     "pl": {"code": "pl", "name": "Polish"},
     "fr": {"code": "fr", "name": "French"},
     "it": {"code": "it", "name": "Italian"},
+    "ru": {"code": "ru", "name": "Russian"},
 }
 
 GLOSSARY = {
     "Recurring": {
         "it": "Ricorrente",
+        "ru": "Повторяющаяся",
         "alb": "E përsëritur",
         "de": "Wiederkehrend",
         "es": "Recurrente",
@@ -45,6 +47,7 @@ GLOSSARY = {
     },
     "Subtasks": {
         "it": "Sottoattività",
+        "ru": "Подзадачи",
         "alb": "Nëndetyrat",
         "de": "Unteraufgaben",
         "es": "Subtareas",
@@ -55,6 +58,7 @@ GLOSSARY = {
     },
     "Subtask": {
         "it": "Sottoattività",
+        "ru": "Подзадача",
         "alb": "Nëndetyrë",
         "de": "Unteraufgabe",
         "es": "Subtarea",
@@ -65,6 +69,7 @@ GLOSSARY = {
     },
     "Rollup": {
         "it": "Riepilogo",
+        "ru": "Сводка",
         "alb": "Përmbledhje",
         "de": "Rollup",
         "es": "Acumulado",
@@ -75,6 +80,7 @@ GLOSSARY = {
     },
     "Client Portal": {
         "it": "Portale clienti",
+        "ru": "Клиентский портал",
         "alb": "Portali i Klientit",
         "de": "Kundenportal",
         "es": "Portal de Clientes",
@@ -85,6 +91,7 @@ GLOSSARY = {
     },
     "Order No": {
         "it": "N. ordine",
+        "ru": "№ заказа",
         "alb": "Nr. i Porosisë",
         "de": "Bestell-Nr.",
         "es": "N.º de pedido",
@@ -95,6 +102,7 @@ GLOSSARY = {
     },
     "Pro": {
         "it": "Pro",
+        "ru": "Pro",
         "alb": "Pro",
         "de": "Pro",
         "es": "Pro",
@@ -105,6 +113,7 @@ GLOSSARY = {
     },
     "Worklenz": {
         "it": "Worklenz",
+        "ru": "Worklenz",
         "alb": "Worklenz",
         "de": "Worklenz",
         "es": "Worklenz",
@@ -115,6 +124,7 @@ GLOSSARY = {
     },
     "Phase Color": {
         "it": "Colore della fase",
+        "ru": "Цвет этапа",
         "alb": "Ngjyra e Fazës",
         "de": "Phasenfarbe",
         "es": "Color de la Fase",
@@ -129,7 +139,7 @@ KEEP_AS_IS = {
     "*", "KB", "MB", "GB", "TB", "/month", "/year", "/page", "% Used", "Total $", "UTIL",
     "Slack", "Microsoft Teams", "Teams", "GitHub", "LinkedIn", "Google", "Apple", "Excel",
     "YouTube", "Discord", "Facebook", "Google Drive", "Google Calendar", "Twitter", "Worklenz",
-    "URL", "ID", "Pro", "AppSumo Special", "Deutsch", "Español", "Português", "Shqip", "简体中文", "English"
+    "URL", "ID", "Pro", "AppSumo Special", "Deutsch", "Español", "Português", "Shqip", "简体中文", "English", "Русский"
 }
 UNTRANSLATED_ALLOWLIST = {
     "—", "...", "https://example.com", "OK", "Ok", "ETC", "N/A", "UTIL", "% Used", "Total $",
@@ -137,7 +147,7 @@ UNTRANSLATED_ALLOWLIST = {
     "Slack", "Microsoft Teams", "Teams", "GitHub", "LinkedIn", "Google",
     "Apple", "Excel", "YouTube", "Discord", "Facebook", "Google Drive",
     "Google Calendar", "Twitter", "Worklenz",
-    "Deutsch", "Español", "Português", "Shqip", "简体中文", "English",
+    "Deutsch", "Español", "Português", "Shqip", "简体中文", "English", "Русский",
     "Status", "Total", "Normal", "Email", "No", "Name", "Phase", "Actions",
     "Client", "Import", "Export", "Filter", "Marketing", "Plan", "Menu",
     "Logo", "Date", "Currency", "Role", "Offline", "Online", "Overview",

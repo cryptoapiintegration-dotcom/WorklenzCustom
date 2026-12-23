@@ -272,7 +272,7 @@ const TaskListBulkActionsBar = () => {
                 : '{{parentCount}} tasks {{action}}d.',
             parentCount: selectedParentTasksCount,
             subtaskCount: selectedSubtasksCount,
-            action: i18n.resolvedLanguage?.startsWith('it')
+            action: ['it', 'ru'].some(lng => i18n.resolvedLanguage?.startsWith(lng))
               ? t(actionKey, { defaultValue: archived ? 'Unarchive' : 'Archive' })
               : actionKey,
           })

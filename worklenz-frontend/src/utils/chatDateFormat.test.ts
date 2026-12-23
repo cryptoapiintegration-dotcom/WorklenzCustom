@@ -51,6 +51,11 @@ describe('chatDateFormat', () => {
     expect(result).toBe('2 Shtator 2026');
   });
 
+  it('formats older date in Russian when language is ru', () => {
+    const result = formatDateForSeparator('2026-09-02T12:00:00.000Z', mockT, 'ru');
+    expect(result).toBe('2 сентября 2026 г.');
+  });
+
   it('correctly detects different days', () => {
     expect(isDifferentDay('2026-09-02T10:00:00Z', '2026-09-03T10:00:00Z')).toBe(true);
     expect(isDifferentDay('2026-09-02T10:00:00Z', '2026-09-02T18:00:00Z')).toBe(false);

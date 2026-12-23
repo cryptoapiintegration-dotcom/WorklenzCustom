@@ -52,6 +52,11 @@ describe('dateUtils', () => {
       const recent = dayjs().subtract(10, 'second').toISOString();
       expect(fromNow(recent, 'it')).toBe('qualche secondo fa');
     });
+
+    it('formats relative time in Russian', () => {
+      const recent = dayjs().subtract(10, 'second').toISOString();
+      expect(fromNow(recent, 'ru')).toBe('несколько секунд назад');
+    });
   });
 
   describe('formatDate', () => {
@@ -79,6 +84,11 @@ describe('dateUtils', () => {
 
     it('formats dates using Italian month names', () => {
       expect(formatDate(FIXED_DATE, 'LL', 'it')).toContain('settembre');
+    });
+
+    it('formats dates using Russian month names', () => {
+      expect(formatDate(FIXED_DATE, 'LL', 'ru')).toContain('сентября');
+      expect(formatDate(FIXED_DATE, 'LL', 'ru-RU')).toContain('сентября');
     });
   });
 });
