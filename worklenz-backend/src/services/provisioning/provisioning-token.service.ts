@@ -100,9 +100,11 @@ export class ProvisioningTokenService {
         // FOR SHARE keeps the membership from being deactivated or removed until this transaction ends.
         const member = await client.query(
           `SELECT 1
-           FROM team_members
-           WHERE team_id = $1 AND user_id = $2 AND active IS TRUE AND is_guest IS NOT TRUE
-           FOR SHARE`,
+           FROM team_members tm
+           JOIN users u ON u.id = tm.user_id
+           WHERE tm.team_id = $1 AND tm.user_id = $2 AND tm.active IS TRUE AND tm.is_guest IS NOT TRUE
+             AND u.is_deleted IS NOT TRUE
+           FOR SHARE OF tm`,
           [team.id, request.userId],
         );
         if (!member.rows[0]) {

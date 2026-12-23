@@ -205,9 +205,14 @@ export class ProvisioningUserService {
       }
     }
 
-    const found = (await client.query("SELECT id FROM users WHERE LOWER(email) = $1", [request.email])).rows[0] as
-      | { id: string }
-      | undefined;
+    const found = (
+      await client.query("SELECT id, is_deleted FROM users WHERE LOWER(email) = $1", [request.email])
+    ).rows[0] as { id: string; is_deleted: boolean | null } | undefined;
+
+    // A soft-deleted account may only be restored through a support-led review, never by provisioning.
+    if (found?.is_deleted === true) {
+      throw createHttpError(409, "email belongs to a deleted account");
+    }
 
     let userId: string;
     let teamMemberId: string;

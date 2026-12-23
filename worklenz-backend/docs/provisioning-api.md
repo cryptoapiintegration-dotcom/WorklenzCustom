@@ -173,7 +173,7 @@ Adds a user to an existing workspace. Unlike the invitation flow it sends **no e
 
 - Same `(team_id, idempotency_key)` and same request: `200`, same ids, `created: false`, nothing is written. The request hash ignores key order, e-mail case and the order of `project_ids`, and treats `workspace.team_id` and `workspace.idempotency_key` for the same workspace as the same request.
 - Same key, different request: `409`.
-- Same e-mail under a **new** key, already an active member of the team: `200`, the existing user and team member are returned as they are (`created: false`); role, name and projects are not modified. A deactivated member answers `409`.
+- Same e-mail under a **new** key, already an active member of the team: `200`, the existing user and team member are returned as they are (`created: false`); role, name and projects are not modified. A deactivated member answers `409`. An e-mail that belongs to a soft-deleted account (`users.is_deleted`) answers `409` in every case: such an account is restored only through a support-led review, never by provisioning.
 - Parallel requests (same key, or same e-mail with different keys) create exactly one user and one team member; requests for one e-mail are serialized with a transaction-level advisory lock.
 - The e-mail must not belong to a user of another organization: such an e-mail (any letter case), or one that belongs to a user with no organization membership at all, answers `409` and nothing is attached. A user who already belongs to the same organization (owner of it, or member of another of its teams) is added to this team as a new `team_members` row (`201`) without touching their account, active team or password.
 - Every lookup is filtered by `team_id`; project ids from other workspaces answer `400`.
@@ -197,7 +197,7 @@ Mints a personal access token (a Service API token, `wlz_st_…`) for a member, 
 | Field | Rules |
 | --- | --- |
 | `team_id` | Required UUID of the workspace team. Unknown team: `404`. |
-| `user_id` | Required UUID. Must be an **active, non-guest** member of `team_id`, otherwise `400` (this includes users of other workspaces). |
+| `user_id` | Required UUID. Must be an **active, non-guest** member of `team_id` whose account is not soft-deleted, otherwise `400` (this includes users of other workspaces). |
 | `name` | Required, up to 255 characters. |
 | `idempotency_key` | Required string, 8–128 characters, unique per workspace. |
 
@@ -234,7 +234,7 @@ A PAT is not accepted by the provisioning API itself (`403`, the prefix is off t
 | `400` | Invalid payload, project of another workspace, user that is not an eligible member |
 | `401` / `503` / `429` | Missing or wrong key / API disabled / rate limit (see Authentication) |
 | `404` | Unknown workspace |
-| `409` | Key reused with a different payload; e-mail of another organization or of a deactivated member; second owner without `allow_additional_owner` |
+| `409` | Key reused with a different payload; e-mail of another organization, of a deactivated member or of a deleted account; second owner without `allow_additional_owner` |
 | `410` | Replay of an entity that no longer exists |
 
 ## End-to-end example

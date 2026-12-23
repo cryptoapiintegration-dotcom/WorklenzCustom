@@ -316,6 +316,32 @@ integration("provisioning users and tokens", () => {
         expect(res.status).toBe(409);
       });
 
+      it("answers 409 for a soft-deleted account, both as an existing member and as an organization user outside the team", async () => {
+        const ws = await workspace();
+        const body = userBody(ws);
+        const first = await post("/users", body);
+        expect(first.status).toBe(201);
+        await db.query("UPDATE users SET is_deleted = TRUE WHERE LOWER(email) = $1", [body.email.toLowerCase()]);
+        const members = await count("SELECT 1 FROM team_members WHERE team_id = $1", [ws.teamId]);
+
+        const asMember = await post("/users", { ...body, idempotency_key: `retry-${randomUUID()}` });
+
+        expect(asMember.status).toBe(409);
+        expect(asMember.body.message).toMatch(/deleted account/);
+
+        // The owner of the organization, deleted, must not be re-attached to a second team either.
+        const second = (await db.query(
+          "INSERT INTO teams (name, user_id, organization_id) VALUES ($1, $2, $3) RETURNING id",
+          [`Second ${ws.suffix.slice(0, 8)}`, ws.ownerUserId, ws.organizationId])).rows[0].id as string;
+        await db.query("INSERT INTO roles (name, team_id, default_role) VALUES ('Member', $1, TRUE)", [second]);
+        await db.query("UPDATE users SET is_deleted = TRUE WHERE id = $1", [ws.ownerUserId]);
+        const asOutsider = await post("/users", userBody({ ...ws, teamId: second }, { email: ws.ownerEmail }));
+
+        expect(asOutsider.status).toBe(409);
+        expect(await count("SELECT 1 FROM team_members WHERE team_id = $1", [ws.teamId])).toBe(members);
+        expect(await count("SELECT 1 FROM team_members WHERE team_id = $1", [second])).toBe(0);
+      });
+
       it("adds a user of the same organization to another team of that organization", async () => {
         const ws = await workspace();
         const second = (await db.query(
@@ -526,6 +552,18 @@ integration("provisioning users and tokens", () => {
         expect((await post("/tokens", tokenBody(ws, inactive))).status).toBe(400);
         expect((await post("/tokens", tokenBody(ws, guest))).status).toBe(400);
         expect(await count("SELECT 1 FROM mcp_service_tokens WHERE team_id = $1", [ws.teamId])).toBe(0);
+      });
+
+      it("answers 400 for a soft-deleted account and mints no token", async () => {
+        const ws = await workspace();
+        const deleted = await member(ws);
+        await db.query("UPDATE users SET is_deleted = TRUE WHERE id = $1", [deleted]);
+
+        const res = await post("/tokens", tokenBody(ws, deleted));
+
+        expect(res.status).toBe(400);
+        expect(await count("SELECT 1 FROM mcp_service_tokens WHERE user_id = $1", [deleted])).toBe(0);
+        expect(await count("SELECT 1 FROM provisioning_tokens WHERE team_id = $1", [ws.teamId])).toBe(0);
       });
 
       it("scopes keys by team: the same key in another workspace is a different request", async () => {
