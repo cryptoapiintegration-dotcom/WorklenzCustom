@@ -38,7 +38,7 @@
   "rememberMe": "Ricordami",
   "signInWithOidcButton": "Continua con {{provider}}",
   "signInWithOidcAriaLabel": "Continua con {{provider}} tramite single sign-on",
-  "oidcDefaultProviderLabel": "SSO",
+  "oidcDefaultProviderLabel": "accesso singolo",
   "oidcErrors": {
     "oidc_unverified_email": "Il tuo provider di identità non ha confermato il tuo indirizzo email. Verificalo con il provider e riprova.",
     "oidc_signup_disabled": "Non esiste un account per questa email e la registrazione autonoma è disabilitata. Contatta il tuo amministratore.",

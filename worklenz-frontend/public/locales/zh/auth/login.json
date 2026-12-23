@@ -38,7 +38,7 @@
   "rememberMe": "记住我",
   "signInWithOidcButton": "使用 {{provider}} 继续",
   "signInWithOidcAriaLabel": "使用 {{provider}} 单点登录继续",
-  "oidcDefaultProviderLabel": "SSO",
+  "oidcDefaultProviderLabel": "单点登录",
   "oidcErrors": {
     "oidc_unverified_email": "您的身份提供商未确认您的电子邮件地址。请先向提供商验证后重试。",
     "oidc_signup_disabled": "此电子邮件没有对应账户，且已禁用自助注册。请联系管理员。",

@@ -38,7 +38,7 @@
   "rememberMe": "Souviens-toi de moi",
   "signInWithOidcButton": "Continuer avec {{provider}}",
   "signInWithOidcAriaLabel": "Continuer avec {{provider}} via l'authentification unique",
-  "oidcDefaultProviderLabel": "SSO",
+  "oidcDefaultProviderLabel": "authentification unique",
   "oidcErrors": {
     "oidc_unverified_email": "Votre fournisseur d'identité n'a pas confirmé votre adresse e-mail. Vérifiez-la auprès du fournisseur et réessayez.",
     "oidc_signup_disabled": "Aucun compte n'existe pour cet e-mail et l'inscription libre est désactivée. Contactez votre administrateur.",

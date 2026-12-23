@@ -38,7 +38,7 @@
   "rememberMe": "Lembre-se de mim",
   "signInWithOidcButton": "Continuar com {{provider}}",
   "signInWithOidcAriaLabel": "Continuar com {{provider}} usando início de sessão único",
-  "oidcDefaultProviderLabel": "SSO",
+  "oidcDefaultProviderLabel": "início de sessão único",
   "oidcErrors": {
     "oidc_unverified_email": "O seu provedor de identidade não confirmou o seu e-mail. Verifique-o com o provedor e tente novamente.",
     "oidc_signup_disabled": "Não existe conta para este e-mail e o registo próprio está desativado. Contacte o administrador.",

@@ -38,7 +38,7 @@
   "rememberMe": "Më kujto mua",
   "signInWithOidcButton": "Vazhdo me {{provider}}",
   "signInWithOidcAriaLabel": "Vazhdo me {{provider}} përmes hyrjes së vetme",
-  "oidcDefaultProviderLabel": "SSO",
+  "oidcDefaultProviderLabel": "hyrje e vetme",
   "oidcErrors": {
     "oidc_unverified_email": "Ofruesi juaj i identitetit nuk e konfirmoi adresën tuaj të email-it. Verifikojeni te ofruesi dhe provoni përsëri.",
     "oidc_signup_disabled": "Nuk ekziston llogari për këtë email dhe vetë-regjistrimi është çaktivizuar. Kontaktoni administratorin.",
