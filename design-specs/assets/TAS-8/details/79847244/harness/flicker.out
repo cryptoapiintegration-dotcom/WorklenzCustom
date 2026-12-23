@@ -1,0 +1,17 @@
+light narrowing: 51 widths x 2.5s, total mutations=48, level/hidden transitions: 416px:2/0->3/0  362px:3/0->4/0  360px:4/0->3/0  354px:3/0->4/0
+  widths with >1 mutation in the 2.5s window: none
+light widening: 51 widths x 2.5s, total mutations=50, level/hidden transitions: 356px:4/0->3/0  362px:3/0->4/0  364px:4/0->3/0  418px:3/0->2/0
+  widths with >1 mutation in the 2.5s window: none
+dark narrowing: 51 widths x 2.5s, total mutations=49, level/hidden transitions: 416px:2/0->3/0  362px:3/0->4/0  360px:4/0->3/0  354px:3/0->4/0
+  widths with >1 mutation in the 2.5s window: none
+dark widening: 51 widths x 2.5s, total mutations=50, level/hidden transitions: 356px:4/0->3/0  362px:3/0->4/0  364px:4/0->3/0  418px:3/0->2/0
+  widths with >1 mutation in the 2.5s window: none
+fresh light 350px: level/hidden=4/0, mutations during 5s after settle: 0 []
+fresh light 351px: level/hidden=4/0, mutations during 5s after settle: 0 []
+fresh light 352px: level/hidden=4/0, mutations during 5s after settle: 0 []
+fresh light 414px: level/hidden=3/0, mutations during 5s after settle: 0 []
+fresh dark 350px: level/hidden=4/0, mutations during 5s after settle: 0 []
+fresh dark 351px: level/hidden=4/0, mutations during 5s after settle: 0 []
+fresh dark 352px: level/hidden=4/0, mutations during 5s after settle: 0 []
+fresh dark 414px: level/hidden=3/0, mutations during 5s after settle: 0 []
+RESULT: no level change after settling at any sampled width

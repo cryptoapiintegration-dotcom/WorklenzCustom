@@ -1,0 +1,18 @@
+[light 720px expanded] Due Date row 132-160, Due Time row 164-192; rows overlap=0px2; picker boxes overlap=0px2; content (text/icon) overlap=0px2; due-date content right max=713.00; boxes=[[602,714]] time=[[642,714]]
+  hover: clear icon opacity=1 at 705.0..713.0 (picker 602.0..714.0), input 608.0..704.0
+  open: popup 426.0..714.0 vw=720 in viewport; dueDate row 132.0-160.0, dueTime row 164.0-192.0
+[light 360px expanded] Due Date row 132-160, Due Time row 164-192; rows overlap=0px2; picker boxes overlap=0px2; content (text/icon) overlap=0px2; due-date content right max=357.00; boxes=[[246,358]] time=[[286,358]]
+  hover: clear icon opacity=1 at 349.0..357.0 (picker 246.0..358.0), input 252.0..348.0
+  open: popup 70.0..358.0 vw=360 in viewport; dueDate row 132.0-160.0, dueTime row 164.0-192.0
+[light 320px expanded] Due Date row 132-196, Due Time row 200-228; rows overlap=0px2; picker boxes overlap=0px2; content (text/icon) overlap=0px2; due-date content right max=317.00; boxes=[[206,318]] time=[[246,318]]
+  hover: clear icon opacity=1 at 309.0..317.0 (picker 206.0..318.0), input 212.0..308.0
+  open: popup 30.0..318.0 vw=320 in viewport; dueDate row 132.0-196.0, dueTime row 200.0-228.0
+[dark 720px expanded] Due Date row 132-160, Due Time row 164-192; rows overlap=0px2; picker boxes overlap=0px2; content (text/icon) overlap=0px2; due-date content right max=713.00; boxes=[[602,714]] time=[[642,714]]
+  hover: clear icon opacity=1 at 705.0..713.0 (picker 602.0..714.0), input 608.0..704.0
+  open: popup 426.0..714.0 vw=720 in viewport; dueDate row 132.0-160.0, dueTime row 164.0-192.0
+[dark 360px expanded] Due Date row 132-160, Due Time row 164-192; rows overlap=0px2; picker boxes overlap=0px2; content (text/icon) overlap=0px2; due-date content right max=357.00; boxes=[[246,358]] time=[[286,358]]
+  hover: clear icon opacity=1 at 349.0..357.0 (picker 246.0..358.0), input 252.0..348.0
+  open: popup 70.0..358.0 vw=360 in viewport; dueDate row 132.0-160.0, dueTime row 164.0-192.0
+[dark 320px expanded] Due Date row 132-196, Due Time row 200-228; rows overlap=0px2; picker boxes overlap=0px2; content (text/icon) overlap=0px2; due-date content right max=317.00; boxes=[[206,318]] time=[[246,318]]
+  hover: clear icon opacity=1 at 309.0..317.0 (picker 206.0..318.0), input 212.0..308.0
+  open: popup 30.0..318.0 vw=320 in viewport; dueDate row 132.0-196.0, dueTime row 200.0-228.0

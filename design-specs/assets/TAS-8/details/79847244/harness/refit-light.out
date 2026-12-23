@@ -1,0 +1,80 @@
+
+[light 340px] start L4/h0
+  ok   Priority High->Low                               no-resize=L4/h0  after-resize-nudge=L4/h0 overlaps=0 barOverflow=false
+  ok   Priority Low->High                               no-resize=L4/h0  after-resize-nudge=L4/h0 overlaps=0 barOverflow=false
+  ok   Label "Frontend"->"UI"                           no-resize=L4/h0  after-resize-nudge=L4/h0 overlaps=0 barOverflow=false
+  ok   Label "UI"->"Frontend engineering team"          no-resize=L4/h0  after-resize-nudge=L4/h0 overlaps=0 barOverflow=false
+  ok   Label back to "Frontend"                         no-resize=L4/h0  after-resize-nudge=L4/h0 overlaps=0 barOverflow=false
+  ok   Locale en->de                                    no-resize=L4/h0  after-resize-nudge=L4/h0 overlaps=0 barOverflow=false
+  ok   Locale de->zh_cn                                 no-resize=L4/h0  after-resize-nudge=L4/h0 overlaps=0 barOverflow=false
+  ok   Locale zh_cn->fr                                 no-resize=L4/h0  after-resize-nudge=L4/h0 overlaps=0 barOverflow=false
+  ok   Locale fr->en                                    no-resize=L4/h0  after-resize-nudge=L4/h0 overlaps=0 barOverflow=false
+  ok   Priority High->Low + label "UI" together         no-resize=L4/h0  after-resize-nudge=L4/h0 overlaps=0 barOverflow=false
+  ok   Priority Low->High + label "Frontend" together   no-resize=L4/h0  after-resize-nudge=L4/h0 overlaps=0 barOverflow=false
+
+[light 360px] start L3/h0
+  ok   Priority High->Low                               no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Priority Low->High                               no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Label "Frontend"->"UI"                           no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Label "UI"->"Frontend engineering team"          no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Label back to "Frontend"                         no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Locale en->de                                    no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Locale de->zh_cn                                 no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Locale zh_cn->fr                                 no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Locale fr->en                                    no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Priority High->Low + label "UI" together         no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Priority Low->High + label "Frontend" together   no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+
+[light 380px] start L3/h0
+  ok   Priority High->Low                               no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Priority Low->High                               no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Label "Frontend"->"UI"                           no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Label "UI"->"Frontend engineering team"          no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Label back to "Frontend"                         no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Locale en->de                                    no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Locale de->zh_cn                                 no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Locale zh_cn->fr                                 no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Locale fr->en                                    no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Priority High->Low + label "UI" together         no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Priority Low->High + label "Frontend" together   no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+
+[light 400px] start L3/h0
+  ok   Priority High->Low                               no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Priority Low->High                               no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Label "Frontend"->"UI"                           no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Label "UI"->"Frontend engineering team"          no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Label back to "Frontend"                         no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Locale en->de                                    no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Locale de->zh_cn                                 no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Locale zh_cn->fr                                 no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Locale fr->en                                    no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Priority High->Low + label "UI" together         no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+  ok   Priority Low->High + label "Frontend" together   no-resize=L3/h0  after-resize-nudge=L3/h0 overlaps=0 barOverflow=false
+
+[light 420px] start L2/h0
+  ok   Priority High->Low                               no-resize=L2/h0  after-resize-nudge=L2/h0 overlaps=0 barOverflow=false
+  ok   Priority Low->High                               no-resize=L2/h0  after-resize-nudge=L2/h0 overlaps=0 barOverflow=false
+  ok   Label "Frontend"->"UI"                           no-resize=L2/h0  after-resize-nudge=L2/h0 overlaps=0 barOverflow=false
+  ok   Label "UI"->"Frontend engineering team"          no-resize=L2/h0  after-resize-nudge=L2/h0 overlaps=0 barOverflow=false
+  ok   Label back to "Frontend"                         no-resize=L2/h0  after-resize-nudge=L2/h0 overlaps=0 barOverflow=false
+  FAIL Locale en->de                                    no-resize=L2/h0  after-resize-nudge=L2/h0 overlaps=0 barOverflow=true
+  ok   Locale de->zh_cn                                 no-resize=L2/h0  after-resize-nudge=L2/h0 overlaps=0 barOverflow=false
+  ok   Locale zh_cn->fr                                 no-resize=L2/h0  after-resize-nudge=L2/h0 overlaps=0 barOverflow=false
+  ok   Locale fr->en                                    no-resize=L2/h0  after-resize-nudge=L2/h0 overlaps=0 barOverflow=false
+  ok   Priority High->Low + label "UI" together         no-resize=L2/h0  after-resize-nudge=L2/h0 overlaps=0 barOverflow=false
+  ok   Priority Low->High + label "Frontend" together   no-resize=L2/h0  after-resize-nudge=L2/h0 overlaps=0 barOverflow=false
+
+[light 440px] start L2/h0
+  ok   Priority High->Low                               no-resize=L2/h0  after-resize-nudge=L2/h0 overlaps=0 barOverflow=false
+  ok   Priority Low->High                               no-resize=L2/h0  after-resize-nudge=L2/h0 overlaps=0 barOverflow=false
+  ok   Label "Frontend"->"UI"                           no-resize=L2/h0  after-resize-nudge=L2/h0 overlaps=0 barOverflow=false
+  ok   Label "UI"->"Frontend engineering team"          no-resize=L2/h0  after-resize-nudge=L2/h0 overlaps=0 barOverflow=false
+  ok   Label back to "Frontend"                         no-resize=L2/h0  after-resize-nudge=L2/h0 overlaps=0 barOverflow=false
+  ok   Locale en->de                                    no-resize=L2/h0  after-resize-nudge=L2/h0 overlaps=0 barOverflow=false
+  ok   Locale de->zh_cn                                 no-resize=L2/h0  after-resize-nudge=L2/h0 overlaps=0 barOverflow=false
+  ok   Locale zh_cn->fr                                 no-resize=L2/h0  after-resize-nudge=L2/h0 overlaps=0 barOverflow=false
+  ok   Locale fr->en                                    no-resize=L2/h0  after-resize-nudge=L2/h0 overlaps=0 barOverflow=false
+  ok   Priority High->Low + label "UI" together         no-resize=L2/h0  after-resize-nudge=L2/h0 overlaps=0 barOverflow=false
+  ok   Priority Low->High + label "Frontend" together   no-resize=L2/h0  after-resize-nudge=L2/h0 overlaps=0 barOverflow=false
+
+re-fit checks: 66, mismatches: 1

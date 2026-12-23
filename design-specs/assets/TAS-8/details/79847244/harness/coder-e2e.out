@@ -1,0 +1,66 @@
+
+Compaction (all-set task, 9 chips):
+width  data-compact  visible  +N  overlaps  sizes
+ 1280             0        9   -         0  {"priority":62.6,"assignees":54,"labels":98.7,"phase":75.4,"dueDate":77.4,"dueTime":66.8,"estimation":115.3,"billable":73.3,"recurring":88}
+ 1024             0        9   -         0  {"priority":62.6,"assignees":54,"labels":98.7,"phase":75.4,"dueDate":77.4,"dueTime":66.8,"estimation":115.3,"billable":73.3,"recurring":88}
+  720             1        9   -         0  {"priority":62.6,"assignees":54,"labels":98.7,"phase":75.4,"dueDate":77.4,"dueTime":24,"estimation":24,"billable":24,"recurring":24}
+  540             2        9   -         0  {"priority":62.6,"assignees":54,"labels":24,"phase":24,"dueDate":77.4,"dueTime":24,"estimation":24,"billable":24,"recurring":24}
+  480             2        9   -         0  {"priority":62.6,"assignees":54,"labels":24,"phase":24,"dueDate":77.4,"dueTime":24,"estimation":24,"billable":24,"recurring":24}
+  420             2        9   -         0  {"priority":62.6,"assignees":54,"labels":24,"phase":24,"dueDate":77.4,"dueTime":24,"estimation":24,"billable":24,"recurring":24}
+  400             3        9   -         0  {"priority":62.6,"assignees":54,"labels":24,"phase":24,"dueDate":24,"dueTime":24,"estimation":24,"billable":24,"recurring":24}
+  380             3        9   -         0  {"priority":62.6,"assignees":54,"labels":24,"phase":24,"dueDate":24,"dueTime":24,"estimation":24,"billable":24,"recurring":24}
+  360             3        9   -         0  {"priority":62.6,"assignees":54,"labels":24,"phase":24,"dueDate":24,"dueTime":24,"estimation":24,"billable":24,"recurring":24}
+  340             4        9   -         0  {"priority":24,"assignees":24,"labels":24,"phase":24,"dueDate":24,"dueTime":24,"estimation":24,"billable":24,"recurring":24}
+  320             4        9   -         0  {"priority":24,"assignees":24,"labels":24,"phase":24,"dueDate":24,"dueTime":24,"estimation":24,"billable":24,"recurring":24}
+  240             4        6  +3         0  {"priority":24,"assignees":24,"labels":24,"phase":24,"dueDate":24,"dueTime":24}
+
+Due Date chip, tightest of 12 dates per locale and font (slack = free px after the text; insets in px):
+en     default   "Apr 28, 2025"  slack=0.06  leading=7  trailing=9.5
+en     serif     "Jan 29, 2025"  slack=0.05  leading=7  trailing=9.5
+en     monospace "Jan 29, 2025"  slack=0.3  leading=7  trailing=9.5
+de     default   "Sept. 11"  slack=0.02  leading=7  trailing=9.5
+de     serif     "Aug. 11"  slack=0.02  leading=7  trailing=9.5
+de     monospace "Jan. 29, 2025"  slack=0.08  leading=7  trailing=9.5
+fr     default   "juil. 23"  slack=0.06  leading=7  trailing=9.5
+fr     serif     "janv. 23"  slack=0.14  leading=7  trailing=9.5
+fr     monospace "mars 29, 2025"  slack=0.08  leading=7  trailing=9.5
+pl     default   "sie 28, 2025"  slack=0.09  leading=7  trailing=9.5
+pl     serif     "lis 11"  slack=0.08  leading=7  trailing=9.5
+pl     monospace "sty 29, 2025"  slack=0.3  leading=7  trailing=9.5
+zh_cn  default   "10月 28, 2025"  slack=0.02  leading=7  trailing=9.5
+zh_cn  serif     "1月 23"  slack=0.08  leading=7  trailing=9.5
+zh_cn  monospace "10月 28, 2025"  slack=0.3  leading=7  trailing=9.5
+
+Collapsed Due Date / Due Time popups (x range of the viewport width):
+light @720px dueDate x = 330..618 of 720
+light @720px dueTime x = 415..527 of 720
+light @540px dueDate x = 204..492 of 540
+light @540px dueTime x = 289..401 of 540
+light @420px dueDate x = 0..288 of 420
+light @420px dueTime x = 289..401 of 420
+light @360px dueDate x = 0..288 of 360
+light @360px dueTime x = 230..342 of 360
+light @320px dueDate x = 32..320 of 320
+light @320px dueTime x = 162..274 of 320
+dark  @720px dueDate x = 330..618 of 720
+dark  @720px dueTime x = 415..527 of 720
+dark  @540px dueDate x = 204..492 of 540
+dark  @540px dueTime x = 289..401 of 540
+dark  @420px dueDate x = 0..288 of 420
+dark  @420px dueTime x = 289..401 of 420
+dark  @360px dueDate x = 0..288 of 360
+dark  @360px dueTime x = 230..342 of 360
+dark  @320px dueDate x = 32..320 of 320
+dark  @320px dueTime x = 162..274 of 320
+
+Re-fit after a text shrink (level*100 + hidden chips):
+labels renamed shorter and due date changed to a short one @420px: before=300 after=200 fresh=200
+locale switch de -> zh_cn @460px: before=300 after=200 fresh=200
+
+Right axis (value edge minus row edge, px):
+1280px: taskKey=0  phase=0  assignees=0  dueDate=0  dueTime=0  estimation=0  priority=0  labels=0  billable=0  recurring=0  notify=0
+720px: taskKey=0  phase=0  assignees=0  dueDate=0  dueTime=0  estimation=0  priority=0  labels=0  billable=0  recurring=0  notify=0
+360px: taskKey=0  phase=0  assignees=0  dueDate=0  dueTime=0  estimation=0  priority=0  labels=0  billable=0  recurring=0  notify=0
+320px: taskKey=0  phase=0  assignees=0  dueDate=0  dueTime=0  estimation=0  priority=0  labels=0  billable=0  recurring=0  notify=0
+details-layout: all checks passed
+exit=0

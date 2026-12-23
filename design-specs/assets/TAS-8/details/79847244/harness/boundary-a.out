@@ -1,0 +1,20 @@
+[light 356px] fresh: A=L4 B=L3 C=L3(over 1) D=L3(over 1) E=L3(over 1) F=L3(over 1) G=L3(over 1)
+   FAIL Priority Low->High B->A: start L3, after change (no resize) L3 over=1, fresh target L4 over=0
+   FAIL Locale de->en E->A: start L3, after change (no resize) L3 over=1, fresh target L4 over=0
+   FAIL Locale fr->en F->A: start L3, after change (no resize) L3 over=1, fresh target L4 over=0
+   FAIL Locale zh_cn->en G->A: start L3, after change (no resize) L3 over=1, fresh target L4 over=0
+[light 360px] fresh: A=L3 B=L3 C=L3 D=L3 E=L3 F=L3 G=L3
+[light 364px] fresh: A=L3(over 1) B=L3 C=L3(over 1) D=L3(over 1) E=L3(over 1) F=L3(over 1) G=L3(over 1)
+[light 412px] fresh: A=L3 B=L3 C=L3 D=L3 E=L3 F=L3 G=L3
+[light 416px] fresh: A=L3 B=L2 C=L3 D=L3 E=L3 F=L3 G=L3
+   ok(level change) Priority High->Low: L3 -> L2 (fresh L2)
+   ok(level change) Priority Low->High: L2 -> L3 (fresh L3)
+[light 420px] fresh: A=L2 B=L2 C=L2 D=L2 E=L3 F=L3 G=L2
+   ok(level change) Locale de->en: L3 -> L2 (fresh L2)
+   ok(level change) Locale fr->en: L3 -> L2 (fresh L2)
+   FAIL Locale en->de A->E: start L2, after change (no resize) L2 over=1, fresh target L3 over=0
+   FAIL Locale en->fr A->F: start L2, after change (no resize) L2 over=0, fresh target L3 over=0
+[light 424px] fresh: A=L2 B=L2 C=L2 D=L2 E=L2 F=L2 G=L2
+[light 428px] fresh: A=L2 B=L2 C=L2 D=L2 E=L2 F=L2 G=L2
+[light 432px] fresh: A=L2 B=L2 C=L2 D=L2 E=L2 F=L2 G=L2
+DONE light: transitions=81, with level change=10, mismatches=6

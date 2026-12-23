@@ -1,0 +1,1 @@
+QA harness for TAS-39 (PR #50 head 79847244). Copy qa-harness.{tsx,html} to worklenz-frontend/e2e/, npx vite --port 5199, QA_URL=http://127.0.0.1:5199/e2e/qa-harness.html node <script>.mjs. Scripts: clip (Due Date clipping), refit/boundary (re-fit), flicker, insets, states, expanded, popups, darkchip3. *.out are raw results.
