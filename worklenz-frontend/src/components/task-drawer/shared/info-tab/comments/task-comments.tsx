@@ -1424,7 +1424,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     () =>
       ({
         // Derived from the text token (≈ colorBorder in both themes) to avoid an inline colour literal.
-        '--tc-border': `color-mix(in srgb, ${token.colorText} 18%, transparent)`,
+        '--tc-border': 'color-mix(in srgb, var(--tc-text) 18%, transparent)',
         '--tc-border-secondary': token.colorBorderSecondary,
         '--tc-text': token.colorText,
         '--tc-text-secondary': token.colorTextSecondary,
