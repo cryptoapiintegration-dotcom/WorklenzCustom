@@ -14,7 +14,8 @@ concurrency:
 jobs:
   e2e:
     name: Playwright core flows
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest is now Ubuntu 26.04, which Playwright 1.55 cannot install browser dependencies on.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
       postgres:
