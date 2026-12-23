@@ -1,0 +1,20 @@
+[off-light] tabs: ["Info","Time Log","Activity Log"]
+[off-light] chips-full: Details | E | E2E Owner 1 | Billable
+[off-light] expanded: Details | Task Key | SOLS-3 | Phase | Select Phase | Assignees | E | Due Date | Show Start Date | Due Time | Time Estimation | h | m | Priority | High | Labels | Billable | Recurring | Notify
+[off-light] chips-none: Details | Billable
+[off-light] 1024 full page {"sw":1024,"cw":1024} detailsSection {"sw":672,"cw":672}
+[off-light] 1024 none page {"sw":1024,"cw":1024} detailsSection {"sw":672,"cw":672}
+[off-light] 768 full page {"sw":768,"cw":768} detailsSection {"sw":672,"cw":672}
+[off-light] 768 none page {"sw":768,"cw":768} detailsSection {"sw":672,"cw":672}
+[off-light] 390 full page {"sw":390,"cw":390} detailsSection {"sw":342,"cw":342}
+[off-light] 390 none page {"sw":390,"cw":390} detailsSection {"sw":342,"cw":342}
+[off-dark] tabs: ["Info","Time Log","Activity Log"]
+[off-dark] chips-full: Details | E | E2E Owner 2 | Billable
+[off-dark] expanded: Details | Task Key | SOLS-3 | Phase | Select Phase | Assignees | E | Due Date | Show Start Date | Due Time | Time Estimation | h | m | Priority | High | Labels | Billable | Recurring | Notify
+[off-dark] chips-none: Details | Billable
+[off-dark] 1024 full page {"sw":1024,"cw":1024} detailsSection {"sw":672,"cw":672}
+[off-dark] 1024 none page {"sw":1024,"cw":1024} detailsSection {"sw":672,"cw":672}
+[off-dark] 768 full page {"sw":768,"cw":768} detailsSection {"sw":672,"cw":672}
+[off-dark] 768 none page {"sw":768,"cw":768} detailsSection {"sw":672,"cw":672}
+[off-dark] 390 full page {"sw":390,"cw":390} detailsSection {"sw":342,"cw":342}
+[off-dark] 390 none page {"sw":390,"cw":390} detailsSection {"sw":342,"cw":342}

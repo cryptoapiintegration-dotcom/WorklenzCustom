@@ -1,0 +1,20 @@
+[on-light] tabs: ["Info","Activity Log"]
+[on-light] chips-full: Details | E | E2E Owner 1
+[on-light] expanded: Details | Task Key | SOLS-3 | Phase | Select Phase | Assignees | E | Due Date | Show Start Date | Due Time | Priority | High | Labels | Notify
+[on-light] chips-none: Details | Add details
+[on-light] 1024 full page {"sw":1024,"cw":1024} detailsSection {"sw":672,"cw":672}
+[on-light] 1024 none page {"sw":1024,"cw":1024} detailsSection {"sw":672,"cw":672}
+[on-light] 768 full page {"sw":768,"cw":768} detailsSection {"sw":672,"cw":672}
+[on-light] 768 none page {"sw":768,"cw":768} detailsSection {"sw":672,"cw":672}
+[on-light] 390 full page {"sw":390,"cw":390} detailsSection {"sw":342,"cw":342}
+[on-light] 390 none page {"sw":390,"cw":390} detailsSection {"sw":342,"cw":342}
+[on-dark] tabs: ["Info","Activity Log"]
+[on-dark] chips-full: Details | E | E2E Owner 2
+[on-dark] expanded: Details | Task Key | SOLS-3 | Phase | Select Phase | Assignees | E | Due Date | Show Start Date | Due Time | Priority | High | Labels | Notify
+[on-dark] chips-none: Details | Add details
+[on-dark] 1024 full page {"sw":1024,"cw":1024} detailsSection {"sw":672,"cw":672}
+[on-dark] 1024 none page {"sw":1024,"cw":1024} detailsSection {"sw":672,"cw":672}
+[on-dark] 768 full page {"sw":768,"cw":768} detailsSection {"sw":672,"cw":672}
+[on-dark] 768 none page {"sw":768,"cw":768} detailsSection {"sw":672,"cw":672}
+[on-dark] 390 full page {"sw":390,"cw":390} detailsSection {"sw":342,"cw":342}
+[on-dark] 390 none page {"sw":390,"cw":390} detailsSection {"sw":342,"cw":342}
