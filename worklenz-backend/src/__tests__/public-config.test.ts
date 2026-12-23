@@ -145,6 +145,22 @@ describe("signup guard", () => {
     expect(res.json.reached).toBe(true);
   });
 
+  it("lets the exact payload the web client sends for an invited user through /signup/check and /signup", async () => {
+    process.env.WORKLENZ_DISABLE_PUBLIC_SIGNUP = "true";
+    // Mirrors SignupPage: name/email/password plus the invitation fields from the invitation link.
+    const clientPayload = { name: "N", email: "a@b.c", password: "Passw0rd!x", ...invited };
+    for (const path of ["/secure/signup/check", "/secure/signup"]) {
+      const res = await request(signupApp(), "POST", path, clientPayload);
+      expect(res.status).toBe(200);
+    }
+  });
+
+  it("rejects the payload an uninvited client sends (no invitation fields) on /signup/check", async () => {
+    process.env.WORKLENZ_DISABLE_PUBLIC_SIGNUP = "true";
+    const res = await request(signupApp(), "POST", "/secure/signup/check", { name: "N", email: "a@b.c", password: "Passw0rd!x" });
+    expect(res.status).toBe(403);
+  });
+
   it.each([
     [{ team_id: "t1", team_member_id: "m1" }],
     [{ team_id: "t1", invitation_token: "tok" }],

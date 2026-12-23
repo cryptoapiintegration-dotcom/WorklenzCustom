@@ -44,7 +44,7 @@ Operators can restrict who may create accounts and teams with two backend enviro
 | `WORKLENZ_DISABLE_PUBLIC_SIGNUP` | Brand-new account creation returns HTTP 403 (`PUBLIC_SIGNUP_DISABLED`) on `POST /secure/signup`, `POST /secure/signup/check`, and for new users of the Google and Apple sign-in flows (web and mobile). Existing users can still sign in, and signup through a valid team invitation stays allowed. |
 | `WORKLENZ_DISABLE_TEAM_CREATION` | `POST /api/v1/teams` returns HTTP 403 (`TEAM_CREATION_DISABLED`). Listing and switching teams are unaffected. |
 
-The flags are exposed without authentication at `GET /api/v1/public/config` as `{ "done": true, "body": { "disable_public_signup": false, "disable_team_creation": false } }`. The web app reads it at startup to hide the sign-up links and the create-team button; the server-side checks above are what enforce the policy. Restart the backend after changing either variable.
+The flags are exposed without authentication at `GET /api/v1/public/config` as `{ "done": true, "body": { "disable_public_signup": false, "disable_team_creation": false } }`. The web app reads it at startup to hide the sign-up links and the create-team button; the server-side checks above are what enforce the policy. A new user who arrives through Google or Apple sign-in with team-invitation state is also blocked while public signup is disabled, because the OAuth flow carries no verifiable invitation token; invited users must register with email and password through the invitation link. Restart the backend after changing either variable.
 
 ## Network use and AGPLv3 §13
 

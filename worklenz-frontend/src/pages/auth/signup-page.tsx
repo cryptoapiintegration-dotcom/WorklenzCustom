@@ -25,6 +25,7 @@ import alertService from '@/services/alerts/alertService';
 import { WORKLENZ_REDIRECT_PROJ_KEY } from '@/shared/constants';
 import { getDeviceType } from '@/types/mixpanel-events.types';
 import { usePublicConfig } from '@/hooks/usePublicConfig';
+import { getSignupInvitationFields } from './signup-invitation';
 
 // Define the global grecaptcha type
 declare global {
@@ -215,15 +216,17 @@ const SignupPage = () => {
         }
       }
 
-      const body = {
+      const body: IUserSignUpRequest = {
         name: values.name,
         email: values.email,
         password: values.password,
       };
 
-      const res = await authApiService.signUpCheck(body);
+      // Invitation fields must reach the check endpoint too (see getSignupInvitationFields).
+      const invitationFields = getSignupInvitationFields(urlParams, values.invitation_token);
+      const res = await authApiService.signUpCheck({ ...body, ...invitationFields });
       if (res.done) {
-        await signUpWithEmail(body, values.invitation_token);
+        await signUpWithEmail({ ...body, ...invitationFields });
       }
     } catch (error: any) {
       message.error(error?.response?.data?.message || 'Failed to validate signup details');
@@ -232,7 +235,7 @@ const SignupPage = () => {
     }
   };
 
-  const signUpWithEmail = async (body: IUserSignUpRequest, invitationToken?: string) => {
+  const signUpWithEmail = async (body: IUserSignUpRequest) => {
     try {
       setLoading(true);
       trackMixpanelEvent(evt_signup_with_email_click, {
@@ -241,13 +244,6 @@ const SignupPage = () => {
         device_type: getDeviceType(),
         button_location: 'inline',
       });
-      if (urlParams.teamId) {
-        body.team_id = urlParams.teamId;
-      }
-      if (urlParams.teamMemberId) {
-        body.team_member_id = urlParams.teamMemberId;
-        body.invitation_token = invitationToken;
-      }
       if (urlParams.projectId) {
         body.project_id = urlParams.projectId;
       }
