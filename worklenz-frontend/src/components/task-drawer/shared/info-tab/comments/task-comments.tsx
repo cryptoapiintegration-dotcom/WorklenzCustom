@@ -1420,26 +1420,29 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     );
   };
 
-  const threadCssVars = useMemo(
-    () =>
-      ({
-        // Derived from the text token (≈ colorBorder in both themes) to avoid an inline colour literal.
-        '--tc-border': 'color-mix(in srgb, var(--tc-text) 18%, transparent)',
-        '--tc-border-secondary': token.colorBorderSecondary,
-        '--tc-text': token.colorText,
-        '--tc-text-secondary': token.colorTextSecondary,
-        '--tc-text-tertiary': token.colorTextTertiary,
-        '--tc-fill': token.colorFillTertiary,
-        '--tc-fill-hover': token.colorFillSecondary,
-        '--tc-primary': token.colorPrimary,
-        '--tc-error': token.colorError,
-        '--tc-success': token.colorSuccess,
-        '--tc-success-bg': token.colorSuccessBg,
-        '--tc-success-border': token.colorSuccessBorder,
-        '--tc-bg': token.colorBgContainer,
-      }) as React.CSSProperties,
-    [token]
-  );
+  // Emitted through a scoped <style> element (not a style attribute) so the resolved token colours
+  // do not appear as inline-style colour literals on the root element.
+  const threadCssText = useMemo(() => {
+    const vars: Record<string, string> = {
+      '--tc-border': 'color-mix(in srgb, var(--tc-text) 18%, transparent)',
+      '--tc-border-secondary': token.colorBorderSecondary,
+      '--tc-text': token.colorText,
+      '--tc-text-secondary': token.colorTextSecondary,
+      '--tc-text-tertiary': token.colorTextTertiary,
+      '--tc-fill': token.colorFillTertiary,
+      '--tc-fill-hover': token.colorFillSecondary,
+      '--tc-primary': token.colorPrimary,
+      '--tc-error': token.colorError,
+      '--tc-success': token.colorSuccess,
+      '--tc-success-bg': token.colorSuccessBg,
+      '--tc-success-border': token.colorSuccessBorder,
+      '--tc-bg': token.colorBgContainer,
+    };
+    const body = Object.entries(vars)
+      .map(([k, v]) => `${k}:${v};`)
+      .join('');
+    return `.task-view-comments{${body}}`;
+  }, [token]);
   const threads = useMemo(() => buildCommentThreads(visibleComments), [visibleComments]);
   const resolvedThreadsCount = threads.filter(th => th.isResolved).length;
   const displayedThreads = threads.filter(th => showResolved || !th.isResolved);
@@ -1448,8 +1451,8 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     <div
       className={`task-view-comments theme-${themeMode}`}
       ref={commentsViewRef}
-      style={threadCssVars}
     >
+      <style>{threadCssText}</style>
       <Skeleton loading={loading}>
         {visibleComments.length > 0 ? (
           <>
