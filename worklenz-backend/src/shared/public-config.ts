@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from "express";
 import { ServerResponse } from "../models/server-response";
 import { DEFAULT_OIDC_PROVIDER_LABEL, getOidcConfig } from "./oidc-config";
+import { isSimplifiedUiEnabled } from "./simplified-ui";
 
 /**
  * Operator-controlled lockdown flags for self-registration.
@@ -24,6 +25,8 @@ export interface IPublicConfig {
   /** True when OIDC SSO is fully configured (see oidc-config.ts). Safe for anonymous visitors. */
   oidc_enabled: boolean;
   oidc_provider_label: string;
+  /** WORKLENZ_SIMPLIFIED_UI: strict "true" only, default false. UI-only; APIs are unaffected. */
+  simplified_ui: boolean;
 }
 
 function isFlagEnabled(value: string | undefined): boolean {
@@ -46,6 +49,7 @@ export function getPublicConfig(): IPublicConfig {
     disable_team_creation: isTeamCreationDisabled(),
     oidc_enabled: oidc !== null,
     oidc_provider_label: oidc?.providerLabel ?? DEFAULT_OIDC_PROVIDER_LABEL,
+    simplified_ui: isSimplifiedUiEnabled(),
   };
 }
 

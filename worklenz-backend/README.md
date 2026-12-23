@@ -16,6 +16,8 @@ Follow these steps to set up the backend for development:
 
    ```env
    WORKLENZ_DEPLOYMENT_MODE=self_hosted
+   # Optional, UI-only simplification (exactly "true" enables it; default false)
+   WORKLENZ_SIMPLIFIED_UI=false
    ```
 
    Configure SMTP before creating email invitations:
