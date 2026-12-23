@@ -1,0 +1,65 @@
+{
+  "todoList": {
+    "title": "Список дел",
+    "refreshTasks": "Обновить задачи",
+    "addTask": "+ Добавить задачу",
+    "noTasks": "Нет задач",
+    "pressEnter": "Нажмите",
+    "toCreate": "для создания.",
+    "markAsDone": "Отметить выполненной",
+    "loading": "Загрузка..."
+  },
+  "projects": {
+    "title": "Проекты",
+    "refreshProjects": "Обновить проекты",
+    "noRecentProjects": "Вы пока не назначены ни на один проект.",
+    "noFavouriteProjects": "Нет проектов, отмеченных как избранные.",
+    "recent": "Недавние",
+    "favourites": "Избранные"
+  },
+  "tasks": {
+    "assignedToMe": "Назначены мне",
+    "assignedByMe": "Назначены мной",
+    "all": "Все",
+    "today": "Сегодня",
+    "upcoming": "Предстоящие",
+    "overdue": "Просроченные",
+    "noDueDate": "Без срока",
+    "noTasks": "Нет задач для отображения.",
+    "addTask": "+ Добавить задачу",
+    "name": "Название",
+    "project": "Проект",
+    "status": "Статус",
+    "dueDate": "Срок",
+    "dueDatePlaceholder": "Задать срок",
+    "tomorrow": "Завтра",
+    "nextWeek": "Следующая неделя",
+    "nextMonth": "Следующий месяц",
+    "projectRequired": "Выберите проект",
+    "pressTabToSelectDueDateAndProject": "Нажмите Tab, чтобы выбрать срок и проект",
+    "dueOn": "Задачи со сроком на",
+    "taskRequired": "Добавьте задачу",
+    "list": "Список",
+    "calendar": "Календарь",
+    "tasks": "Задачи",
+    "refresh": "Обновить"
+  },
+  "projectsAtRisk": "Проекты в зоне риска",
+  "logTime": {
+    "minutesPlaceholder": "0",
+    "createdTimeColumn": "Время создания"
+  },
+  "customize": {
+    "tabs": {
+      "layout": "Макет"
+    }
+  },
+  "expenses": {
+    "addExpense": "Добавить расход"
+  },
+  "homeCalendar": {
+    "clientsSearchPlaceholder": "Поиск клиентов...",
+    "projectsSearchPlaceholder": "Поиск проектов..."
+  },
+  "flagged": "с флажком"
+}

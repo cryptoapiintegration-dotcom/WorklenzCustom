@@ -1,0 +1,150 @@
+{
+  "taskHeader": {
+    "taskNamePlaceholder": "Введите название задачи",
+    "deleteTask": "Удалить задачу"
+  },
+  "taskInfoTab": {
+    "title": "Информация",
+    "details": {
+      "title": "Сведения",
+      "task-key": "Ключ задачи",
+      "phase": "Этап",
+      "assignees": "Исполнители",
+      "due-date": "Срок",
+      "time-estimation": "Оценка времени",
+      "priority": "Приоритет",
+      "labels": "Метки",
+      "billable": "Оплачиваемая",
+      "notify": "Уведомить",
+      "when-done-notify": "Уведомить по завершении",
+      "start-date": "Дата начала",
+      "end-date": "Дата окончания",
+      "hide-start-date": "Скрыть дату начала",
+      "show-start-date": "Показать дату начала",
+      "hours": "Часы",
+      "minutes": "Минуты",
+      "progressValue": "Значение прогресса",
+      "progressValueTooltip": "Укажите прогресс в процентах (0–100%)",
+      "progressValueRequired": "Введите значение прогресса",
+      "progressValueRange": "Прогресс должен быть от 0 до 100",
+      "taskWeight": "Вес задачи",
+      "taskWeightTooltip": "Укажите вес этой подзадачи (в процентах)",
+      "taskWeightRequired": "Введите вес задачи",
+      "taskWeightRange": "Вес должен быть от 0 до 100",
+      "customFields": {
+        "empty": "Пусто",
+        "enterNumber": "Введите число",
+        "selectDate": "Выберите дату",
+        "selectOption": "Выберите вариант",
+        "selectPeople": "Выберите участников",
+        "updateError": "Не удалось обновить настраиваемое поле",
+        "enterText": "Введите текст"
+      },
+      "recurring": "Повторение"
+    },
+    "customFields": {
+      "title": "Настраиваемые поля",
+      "autoSaveHint": "Изменения сохраняются автоматически при выходе из поля.",
+      "addCustomField": "Добавить настраиваемое поле",
+      "addCustomColumn": "Добавить настраиваемый столбец",
+      "showMoreFields": "Показать ещё полей: {{count}}",
+      "hideFields": "Скрыть поля"
+    },
+    "labels": {
+      "labelInputPlaceholder": "Найдите или создайте",
+      "labelsSelectorInputTip": "Нажмите Enter, чтобы создать"
+    },
+    "description": {
+      "title": "Описание",
+      "placeholder": "Добавьте более подробное описание..."
+    },
+    "subTasks": {
+      "title": "Подзадачи",
+      "addSubTask": "Добавить подзадачу",
+      "addSubTaskInputPlaceholder": "Введите задачу и нажмите Enter",
+      "refreshSubTasks": "Обновить подзадачи",
+      "edit": "Изменить",
+      "delete": "Удалить",
+      "confirmDeleteSubTask": "Вы уверены, что хотите удалить эту подзадачу?",
+      "deleteSubTask": "Удалить подзадачу"
+    },
+    "dependencies": {
+      "title": "Зависимости",
+      "addDependency": "+ Добавить зависимость",
+      "blockedBy": "Блокируется задачей",
+      "searchTask": "Начните вводить для поиска задачи",
+      "noTasksFound": "Задачи не найдены",
+      "confirmDeleteDependency": "Вы уверены, что хотите удалить?"
+    },
+    "attachments": {
+      "title": "Вложения",
+      "chooseOrDropFileToUpload": "Выберите или перетащите файл для загрузки",
+      "uploading": "Загрузка..."
+    },
+    "comments": {
+      "title": "Комментарии",
+      "addComment": "+ Добавить комментарий",
+      "noComments": "Комментариев пока нет. Оставьте первый!",
+      "delete": "Удалить",
+      "confirmDeleteComment": "Вы уверены, что хотите удалить этот комментарий?",
+      "edited": "(изменено)",
+      "messageDeleted": "Это сообщение удалено",
+      "addCommentPlaceholder": "Добавьте комментарий...",
+      "cancel": "Отмена",
+      "commentButton": "Отправить",
+      "attachFiles": "Прикрепить файлы",
+      "addMoreFiles": "Добавить ещё файлы",
+      "selectedFiles": "Выбранные файлы (до 25 МБ, не более {count})",
+      "maxFilesError": "Можно загрузить не более {count} файлов",
+      "processFilesError": "Не удалось обработать файлы",
+      "addCommentError": "Добавьте комментарий или прикрепите файлы",
+      "createdBy": "Создано {{time}}, автор: {{user}}",
+      "updatedTime": "Обновлено {{time}}",
+      "copyLink": "Копировать ссылку",
+      "linkCopied": "Ссылка на комментарий скопирована",
+      "linkCopyFailed": "Не удалось скопировать ссылку"
+    },
+    "searchInputPlaceholder": "Поиск по названию",
+    "pendingInvitation": "Приглашение отправлено"
+  },
+  "taskTimeLogTab": {
+    "title": "Учёт времени",
+    "addTimeLog": "Добавить запись времени",
+    "totalLogged": "Всего учтено",
+    "exportToExcel": "Экспорт в Excel",
+    "noTimeLogsFound": "Записей времени нет",
+    "edit": "Изменить",
+    "delete": "Удалить",
+    "confirmDelete": "Вы уверены, что хотите удалить эту запись времени?",
+    "confirmDeleteYes": "Да",
+    "confirmDeleteNo": "Нет",
+    "timeLogForm": {
+      "date": "Дата",
+      "startTime": "Время начала",
+      "endTime": "Время окончания",
+      "workDescription": "Описание работы",
+      "descriptionPlaceholder": "Добавьте описание",
+      "logTime": "Учесть время",
+      "updateTime": "Обновить время",
+      "cancel": "Отмена",
+      "selectDateError": "Выберите дату",
+      "selectStartTimeError": "Выберите время начала",
+      "selectEndTimeError": "Выберите время окончания",
+      "endTimeAfterStartError": "Время окончания должно быть позже времени начала"
+    }
+  },
+  "taskActivityLogTab": {
+    "title": "Журнал активности",
+    "add": "ДОБАВЛЕНО",
+    "remove": "УДАЛЕНО",
+    "none": "Нет",
+    "weight": "Вес",
+    "createdTask": "создал(а) задачу."
+  },
+  "taskProgress": {
+    "markAsDoneTitle": "Отметить задачу как выполненную?",
+    "confirmMarkAsDone": "Да, отметить",
+    "cancelMarkAsDone": "Нет, оставить текущий статус",
+    "markAsDoneDescription": "Вы установили прогресс 100%. Хотите изменить статус задачи на «Выполнено»?"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "nameColumn": "Название",
+  "attachedTaskColumn": "Задача",
+  "sizeColumn": "Размер",
+  "uploadedByColumn": "Загрузил",
+  "uploadedAtColumn": "Загружено",
+  "fileIconAlt": "Значок файла",
+  "titleDescriptionText": "Здесь отображаются все вложения задач этого проекта.",
+  "deleteConfirmationTitle": "Вы уверены?",
+  "deleteConfirmationOk": "Да",
+  "deleteConfirmationCancel": "Отмена",
+  "segmentedTooltip": "Скоро! Переключение между списком и миниатюрами.",
+  "emptyText": "В проекте нет вложений.",
+  "uploadExpired": "Сеанс загрузки истёк. Повторите попытку.",
+  "fileTooLargePopoverBody": "Для файлов больше 25 МБ нужен тариф Business. Размер этого файла — {{sizeMb}} МБ. Улучшите тариф, чтобы загружать файлы большего размера.",
+  "linksPaginationSummary": "{{start}}–{{end}} из {{count}} ссылок",
+  "fileTooLargePopoverTitle": "Файл слишком большой"
+}

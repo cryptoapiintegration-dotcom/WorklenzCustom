@@ -1,0 +1,22 @@
+{
+  "overviewTitle": "Обзор",
+  "includeArchivedButton": "Включая архивные проекты",
+  "teamCount": "Команда",
+  "teamCountPlural": "Команды",
+  "projectCount": "Проект",
+  "projectCountPlural": "Проекты",
+  "memberCount": "Участник",
+  "memberCountPlural": "Участники",
+  "activeProjectCount": "Активный проект",
+  "activeProjectCountPlural": "Активные проекты",
+  "overdueProjectCount": "Просроченный проект",
+  "overdueProjectCountPlural": "Просроченные проекты",
+  "unassignedMemberCount": "Участник без назначений",
+  "unassignedMemberCountPlural": "Участники без назначений",
+  "memberWithOverdueTaskCount": "Участник с просроченной задачей",
+  "memberWithOverdueTaskCountPlural": "Участники с просроченными задачами",
+  "teamsText": "Команды",
+  "nameColumn": "Название",
+  "projectsColumn": "Проекты",
+  "membersColumn": "Участники"
+}
