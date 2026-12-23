@@ -163,8 +163,8 @@ integration("updated_after cursor and reverse dependencies (database)", () => {
 
   const runListQuery = async (options: Record<string, unknown>) => {
     const { query, params } = (TasksControllerV2 as any).getQuery(ids.user, { group: "status", ...options }, ids.project);
-    const result = await mockPool.query(query, params);
-    return (result.rows as Array<{ id: string }>).map((row) => row.id);
+    const result: any = await mockPool.query(query, params);
+    return result.rows.map((row: { id: string }) => row.id);
   };
 
   describe("updated_after on the task list query", () => {
