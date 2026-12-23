@@ -43,17 +43,17 @@ const PROJECT_KEY_PATTERN = /^[A-Z0-9]{1,5}$/;
 const COLOR_PATTERN = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 const DEFAULT_WEBHOOK_NAME = "Provisioned workspace webhook";
 
-const bad = (message: string) => createHttpError(400, message);
+export const bad = (message: string) => createHttpError(400, message);
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const requireRecord = (value: unknown, field: string): Record<string, unknown> => {
+export const requireRecord = (value: unknown, field: string): Record<string, unknown> => {
   if (!isRecord(value)) throw bad(`${field} must be an object`);
   return value;
 };
 
-const requireString = (value: unknown, field: string, max: number): string => {
+export const requireString = (value: unknown, field: string, max: number): string => {
   if (typeof value !== "string") throw bad(`${field} is required and must be a string`);
   const trimmed = value.trim();
   if (!trimmed) throw bad(`${field} must not be empty`);
@@ -62,7 +62,7 @@ const requireString = (value: unknown, field: string, max: number): string => {
   return trimmed;
 };
 
-const optionalString = (value: unknown, field: string, max: number): string | null =>
+export const optionalString = (value: unknown, field: string, max: number): string | null =>
   value === undefined || value === null ? null : requireString(value, field, max);
 
 const parseStatuses = (value: unknown): IProvisioningStatus[] | null => {
@@ -126,26 +126,31 @@ const parseWebhook = (value: unknown): IProvisioningRequest["webhook"] => {
   return { url, name, events };
 };
 
-const parseAvatarUrl = (value: unknown): string | null => {
-  const avatarUrl = optionalString(value, "owner.avatar_url", MAX_URL);
+export const parseAvatarUrl = (value: unknown, field = "owner.avatar_url"): string | null => {
+  const avatarUrl = optionalString(value, field, MAX_URL);
   if (avatarUrl === null) return null;
   let parsed: URL;
   try {
     parsed = new URL(avatarUrl);
   } catch {
-    throw bad("owner.avatar_url must be an absolute http(s) URL");
+    throw bad(`${field} must be an absolute http(s) URL`);
   }
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    throw bad("owner.avatar_url must be an absolute http(s) URL");
+    throw bad(`${field} must be an absolute http(s) URL`);
   }
   return avatarUrl;
+};
+
+export const parseIdempotencyKey = (value: unknown): string => {
+  const key = requireString(value, "idempotency_key", 128);
+  if (key.length < 8) throw bad("idempotency_key must be at least 8 characters");
+  return key;
 };
 
 export const parseProvisioningRequest = (body: unknown): IProvisioningRequest => {
   const input = requireRecord(body, "Request body");
 
-  const idempotencyKey = requireString(input.idempotency_key, "idempotency_key", 128);
-  if (idempotencyKey.length < 8) throw bad("idempotency_key must be at least 8 characters");
+  const idempotencyKey = parseIdempotencyKey(input.idempotency_key);
 
   const name = requireString(input.name, "name", MAX_WORKSPACE_NAME);
 
@@ -173,7 +178,7 @@ export const parseProvisioningRequest = (body: unknown): IProvisioningRequest =>
 };
 
 /** Stable serialization: object keys are sorted so that key order in the JSON body never changes the hash. */
-const canonicalJson = (value: unknown): string => {
+export const canonicalJson = (value: unknown): string => {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
   if (isRecord(value)) {
     return `{${Object.keys(value)

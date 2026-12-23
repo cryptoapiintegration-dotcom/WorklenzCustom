@@ -29,6 +29,14 @@ export const createProvisioningRouter = (
     ProvisioningController.createWorkspace(req, res).catch(next);
   });
 
+  router.post("/users", (req: Request, res: Response, next: NextFunction) => {
+    ProvisioningController.createUser(req, res).catch(next);
+  });
+
+  router.post("/tokens", (req: Request, res: Response, next: NextFunction) => {
+    ProvisioningController.createToken(req, res).catch(next);
+  });
+
   router.use((_req: Request, _res: Response, next: NextFunction) => next(createHttpError(404, "Not found")));
 
   // Terminates every error here so nothing under the prefix falls through to the session-based app.
