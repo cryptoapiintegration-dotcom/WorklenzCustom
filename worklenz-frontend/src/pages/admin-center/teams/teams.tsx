@@ -21,6 +21,7 @@ import { RootState } from '@/app/store';
 import { useTranslation } from 'react-i18next';
 import AddTeamDrawer from '@/components/admin-center/teams/add-team-drawer/add-team-drawer';
 import { useMixpanelTracking } from '@/hooks/useMixpanelTracking';
+import { usePublicConfig } from '@/hooks/usePublicConfig';
 import { evt_admin_center_teams_visit } from '@/shared/worklenz-analytics-events';
 
 export interface IRequestParams extends IOrganizationTeamRequestParams {
@@ -31,6 +32,7 @@ const Teams: React.FC = () => {
   const themeMode = useAppSelector((state: RootState) => state.themeReducer.mode);
   const { t } = useTranslation('admin-center/teams');
   const { trackMixpanelEvent } = useMixpanelTracking();
+  const { config: publicConfig } = usePublicConfig();
 
   const [showAddTeamDrawer, setShowAddTeamDrawer] = useState(false);
 
@@ -137,9 +139,11 @@ const Teams: React.FC = () => {
               value={requestParams.search ?? ''}
               onChange={e => setRequestParams(prev => ({ ...prev, search: e.target.value }))}
             />
-            <Button type="primary" onClick={() => setShowAddTeamDrawer(true)}>
-              {t('addTeam')}
-            </Button>
+            {!publicConfig.disable_team_creation && (
+              <Button type="primary" onClick={() => setShowAddTeamDrawer(true)}>
+                {t('addTeam')}
+              </Button>
+            )}
           </Flex>
         }
       />
@@ -152,11 +156,13 @@ const Teams: React.FC = () => {
         reloadTeams={fetchTeams}
       />
 
-      <AddTeamDrawer
-        isDrawerOpen={showAddTeamDrawer}
-        onClose={() => setShowAddTeamDrawer(false)}
-        reloadTeams={fetchTeams}
-      />
+      {!publicConfig.disable_team_creation && (
+        <AddTeamDrawer
+          isDrawerOpen={showAddTeamDrawer}
+          onClose={() => setShowAddTeamDrawer(false)}
+          reloadTeams={fetchTeams}
+        />
+      )}
     </div>
   );
 };

@@ -24,6 +24,7 @@ import logger from '@/utils/errorLogger';
 import alertService from '@/services/alerts/alertService';
 import { WORKLENZ_REDIRECT_PROJ_KEY } from '@/shared/constants';
 import { getDeviceType } from '@/types/mixpanel-events.types';
+import { usePublicConfig } from '@/hooks/usePublicConfig';
 
 // Define the global grecaptcha type
 declare global {
@@ -68,7 +69,9 @@ const SignupPage = () => {
     return localStorage.getItem(WORKLENZ_REDIRECT_PROJ_KEY);
   };
 
-  const enableGoogleLogin = import.meta.env.VITE_ENABLE_GOOGLE_LOGIN === 'true' || false;
+  const { config: publicConfig } = usePublicConfig();
+  const enableGoogleLogin =
+    !publicConfig.disable_public_signup && import.meta.env.VITE_ENABLE_GOOGLE_LOGIN === 'true';
   const enableRecaptcha =
     import.meta.env.VITE_ENABLE_RECAPTCHA === 'true' &&
     import.meta.env.VITE_RECAPTCHA_SITE_KEY &&

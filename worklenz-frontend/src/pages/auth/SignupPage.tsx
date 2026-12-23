@@ -13,6 +13,7 @@ import { authApiService } from '@/api/auth/auth.api.service';
 import { IUserSignUpRequest } from '@/types/auth/signup.types';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAppSelector } from '@/hooks/useAppSelector';
+import { usePublicConfig } from '@/hooks/usePublicConfig';
 import { signUp } from '@/features/auth/authSlice';
 import { useMixpanelTracking } from '@/hooks/useMixpanelTracking';
 import {
@@ -45,6 +46,7 @@ const SignupPage = () => {
   const { trackMixpanelEvent } = useMixpanelTracking();
 
   const { t } = useTranslation('auth/signup');
+  const { config: publicConfig } = usePublicConfig();
 
   useDocumentTitle('Signup');
 
@@ -73,8 +75,12 @@ const SignupPage = () => {
     return localStorage.getItem(WORKLENZ_REDIRECT_PROJ_KEY);
   };
 
-  const enableGoogleLogin = import.meta.env.VITE_ENABLE_GOOGLE_LOGIN === 'true' || false;
-  const enableAppleLogin = import.meta.env.VITE_ENABLE_APPLE_LOGIN === 'true' || false;
+  // With public signup disabled only invitation signup remains, and the server rejects new
+  // Google/Apple accounts, so the OAuth sign-up entry points are hidden.
+  const enableGoogleLogin =
+    !publicConfig.disable_public_signup && import.meta.env.VITE_ENABLE_GOOGLE_LOGIN === 'true';
+  const enableAppleLogin =
+    !publicConfig.disable_public_signup && import.meta.env.VITE_ENABLE_APPLE_LOGIN === 'true';
   const enableRecaptcha =
     import.meta.env.VITE_ENABLE_RECAPTCHA === 'true' &&
     import.meta.env.VITE_RECAPTCHA_SITE_KEY &&

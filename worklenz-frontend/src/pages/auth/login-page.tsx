@@ -23,6 +23,7 @@ import {
 } from '@/shared/worklenz-analytics-events';
 import { useMixpanelTracking } from '@/hooks/useMixpanelTracking';
 import { useDocumentTitle } from '@/hooks/useDoumentTItle';
+import { usePublicConfig } from '@/hooks/usePublicConfig';
 import alertService from '@/services/alerts/alertService';
 import { useAuthService } from '@/hooks/useAuth';
 import { WORKLENZ_REDIRECT_PROJ_KEY } from '@/shared/constants';
@@ -37,6 +38,7 @@ interface LoginFormValues {
 const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const { t } = useTranslation('auth/login');
+  const { config: publicConfig } = usePublicConfig();
   const isMobile = useMediaQuery({ query: '(max-width: 576px)' });
   const dispatch = useAppDispatch();
   const { isLoading } = useAppSelector(state => state.auth);
@@ -255,18 +257,20 @@ const LoginPage: React.FC = () => {
           </Flex>
         </Form.Item>
 
-        <Form.Item>
-          <Space>
-            <Typography.Text style={styles.link}>{t('dontHaveAccountText')}</Typography.Text>
-            <Link
-              to="/auth/signup"
-              className="ant-typography ant-typography-link blue-link"
-              style={styles.link}
-            >
-              {t('signupButton')}
-            </Link>
-          </Space>
-        </Form.Item>
+        {!publicConfig.disable_public_signup && (
+          <Form.Item>
+            <Space>
+              <Typography.Text style={styles.link}>{t('dontHaveAccountText')}</Typography.Text>
+              <Link
+                to="/auth/signup"
+                className="ant-typography ant-typography-link blue-link"
+                style={styles.link}
+              >
+                {t('signupButton')}
+              </Link>
+            </Space>
+          </Form.Item>
+        )}
       </Form>
     </Card>
   );
