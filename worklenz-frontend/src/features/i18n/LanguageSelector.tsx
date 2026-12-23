@@ -21,6 +21,7 @@ const LanguageSelector = () => {
     { key: Language.PL, label: 'Polski' },
     { key: Language.FR, label: 'Français' },
     { key: Language.IT, label: 'Italiano' },
+    { key: Language.RU, label: 'Русский' },
   ];
 
   const languageLabels: Record<ILanguageType, string> = {
@@ -33,6 +34,7 @@ const LanguageSelector = () => {
     [Language.PL]: 'Pl',
     [Language.FR]: 'Fr',
     [Language.IT]: 'It',
+    [Language.RU]: 'Ru',
   };
 
   return (

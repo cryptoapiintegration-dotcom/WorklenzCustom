@@ -185,7 +185,7 @@ const LabelsSettings = () => {
     const textColor = isDark ? '#d9d9d9' : '#262626';
     const secondaryTextColor = isDark ? '#8c8c8c' : '#595959';
 
-    const plural = !i18n.resolvedLanguage?.startsWith('it') && usageCount > 1 ? 's' : '';
+    const plural = !['it', 'ru'].some(lng => i18n.resolvedLanguage?.startsWith(lng)) && usageCount > 1 ? 's' : '';
 
     Modal.confirm({
       title: t('deleteConfirmTitle', 'Delete Label'),

@@ -49,6 +49,7 @@ const getGreetingLabel = (tod: 'morning' | 'afternoon' | 'evening'): string => {
     pl: { morning: 'Dzień dobry', afternoon: 'Dzień dobry', evening: 'Dobry wieczór' },
     fr: { morning: 'Bonjour', afternoon: 'Bon après-midi', evening: 'Bonsoir' },
     it: { morning: 'Buongiorno', afternoon: 'Buon pomeriggio', evening: 'Buonasera' },
+    ru: { morning: 'Доброе утро', afternoon: 'Добрый день', evening: 'Добрый вечер' },
   };
   return (map[lang] || map.en)[tod] || map.en[tod];
 };

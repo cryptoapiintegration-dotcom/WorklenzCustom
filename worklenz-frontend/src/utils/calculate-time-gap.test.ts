@@ -37,6 +37,11 @@ describe('calculateTimeGap', () => {
     const date = new Date(Date.now() - 7 * 60 * 1000);
     expect(calculateTimeGap(date, 'it')).toBe('7 minuti fa');
   });
+
+  it('formats relative time in Russian', () => {
+    const date = new Date(Date.now() - 7 * 60 * 1000);
+    expect(calculateTimeGap(date, 'ru')).toBe('7 минут назад');
+  });
 });
 
 describe('formatDateTimeWithLocale', () => {
@@ -55,6 +60,12 @@ describe('formatDateTimeWithLocale', () => {
   it('formats date time with Chinese locale when language is zh_cn', () => {
     const formatted = formatDateTimeWithLocale(FIXED_DATE, 'zh_cn');
     expect(formatted).toContain('9月');
+    expect(formatted).toContain('2026');
+  });
+
+  it('formats date time with Russian locale when language is ru', () => {
+    const formatted = formatDateTimeWithLocale(FIXED_DATE, 'ru');
+    expect(formatted).toContain('сент');
     expect(formatted).toContain('2026');
   });
 });

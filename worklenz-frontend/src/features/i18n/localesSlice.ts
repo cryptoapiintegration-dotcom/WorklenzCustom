@@ -11,6 +11,7 @@ export enum Language {
   PL = 'pl',
   FR = 'fr',
   IT = 'it',
+  RU = 'ru',
 }
 
 export type ILanguageType = `${Language}`;
