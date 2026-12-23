@@ -1,8 +1,8 @@
 const fs=require('fs');const {svg}=require('./icons.cjs');
 const T={
-light:{bg:'#ffffff',layout:'#f5f5f5',elev:'#ffffff',text:'rgba(0,0,0,0.88)',text2:'rgba(0,0,0,0.65)',text3:'rgba(0,0,0,0.45)',text4:'rgba(0,0,0,0.25)',border:'#d9d9d9',border2:'#f0f0f0',fill2:'rgba(0,0,0,0.06)',fill3:'rgba(0,0,0,0.04)',primary:'#1890ff',primaryBg:'#e6f7ff',primaryBorder:'#91d5ff',primaryHover:'#40a9ff',success:'#52c41a',successBg:'#f6ffed',successBorder:'#b7eb8f',error:'#ff4d4f',errorBg:'#fff2f0',
+light:{bg:'#ffffff',layout:'#f5f5f5',elev:'#ffffff',text:'rgba(0,0,0,0.88)',text2:'rgba(0,0,0,0.65)',text3:'rgba(0,0,0,0.45)',text4:'rgba(0,0,0,0.25)',border:'#d9d9d9',border2:'#f0f0f0',fill2:'rgba(0,0,0,0.06)',fill3:'rgba(0,0,0,0.04)',primary:'#1890ff',primaryBg:'#e6f7ff',primaryBorder:'#91d5ff',primaryHover:'#40a9ff',success:'#52c41a',successBg:'#f6ffed',successBorder:'#b7eb8f',error:'#ff4d4f',errorT:'#d9363e',errorBg:'#fff2f0',
  bubble:'#f0f2f5',bubbleBorder:'#e6e6e6',own:'#e1f3ff',mention:'#f0f2f5',mentionC:'#1890ff',mentionB:'#e6e6e6',react:'#f5f5f5',reactB:'#d9d9d9',reactC:'#595959',reacted:'#e6f4ff',reactedB:'#91caff',reactedC:'#0958d9',hover:'#ffffff',hoverB:'#e6e6e6',shadow:'0 6px 16px 0 rgba(0,0,0,.08),0 3px 6px -4px rgba(0,0,0,.12),0 9px 28px 8px rgba(0,0,0,.05)',body:'#333'},
-dark:{bg:'#1f1f1f',layout:'#141414',elev:'#1f1f1f',text:'rgba(255,255,255,0.85)',text2:'rgba(255,255,255,0.65)',text3:'rgba(255,255,255,0.45)',text4:'rgba(255,255,255,0.25)',border:'#424242',border2:'#303030',fill2:'rgba(255,255,255,0.06)',fill3:'rgba(255,255,255,0.04)',primary:'#176dbe',primaryBg:'#153450',primaryBorder:'#153450',primaryHover:'#388ed3',success:'#49aa19',successBg:'#162312',successBorder:'#274916',error:'#dc4446',errorBg:'#2c1618',
+dark:{bg:'#1f1f1f',layout:'#141414',elev:'#1f1f1f',text:'rgba(255,255,255,0.85)',text2:'rgba(255,255,255,0.65)',text3:'rgba(255,255,255,0.45)',text4:'rgba(255,255,255,0.25)',border:'#424242',border2:'#303030',fill2:'rgba(255,255,255,0.06)',fill3:'rgba(255,255,255,0.04)',primary:'#176dbe',primaryBg:'#153450',primaryBorder:'#153450',primaryHover:'#388ed3',success:'#49aa19',successBg:'#162312',successBorder:'#274916',error:'#dc4446',errorT:'#e86e6b',errorBg:'#2c1618',
  bubble:'#2a2a2a',bubbleBorder:'#333',own:'#1e3a5f',mention:'#2a3a4a',mentionC:'#40a9ff',mentionB:'#2a4a6d',react:'#262626',reactB:'#434343',reactC:'#d1d0d3',reacted:'#1e3a5f',reactedB:'#2a4a6d',reactedC:'#69b1ff',hover:'#2a2a2a',hoverB:'#3a3a3a',shadow:'0 6px 16px 0 rgba(0,0,0,.08),0 3px 6px -4px rgba(0,0,0,.12),0 9px 28px 8px rgba(0,0,0,.05)',body:'#d1d0d3'}};
 const I=(n,s=12)=>svg(n,s);
 const EMO={'👍':['LikeFilled','#faad14'],'❤️':['HeartFilled','#f5222d'],'😄':['SmileFilled','#faad14'],'🎉':['StarFilled','#fa8c16']};
@@ -120,8 +120,8 @@ const css=(th,w)=>{const t=T[th];const m=w<500;return `
 .rp.last{padding-bottom:0}
 .rp.more{padding-bottom:6px;align-items:center}.rp.more:before{top:-8px;bottom:0}
 .rp .bw .reacts{left:10px}
-.link{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-size:12px;color:${th==='dark'?t.primaryHover:t.primary};height:24px;position:relative}.link:hover{text-decoration:underline}
-.err{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:${t.error};margin-left:4px}.err.block{display:flex;margin:4px 0 0}
+.link{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-size:12px;color:${th==='dark'?t.primaryHover:'#096dd9'};height:24px;position:relative}.link:hover{text-decoration:underline}
+.err{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:${t.errorT};margin-left:4px}.err.block{display:flex;margin:4px 0 0}
 .spin svg{animation:s 1s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
 .toolbar{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-bottom:4px;font-size:12px;color:${t.text2};position:relative}
 .sw{width:28px;height:16px;border-radius:8px;background:${t.text4};position:relative;display:inline-block}.sw i{position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff}.sw.on{background:${t.primary}}.sw.on i{left:14px}
