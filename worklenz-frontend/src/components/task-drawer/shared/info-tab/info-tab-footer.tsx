@@ -332,6 +332,7 @@ const InfoTabFooter = () => {
   }, [
     commentValue,
     selectedMembers,
+    assigneeId,
     selectedFiles,
     selectedTaskId,
     projectId,

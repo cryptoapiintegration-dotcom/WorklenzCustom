@@ -245,7 +245,7 @@ export const AssigneePicker = ({
       trigger="click"
       placement={placement}
       content={content}
-      destroyTooltipOnHide
+      destroyOnHidden
       overlayClassName="comment-assignee-popover"
     >
       <span ref={triggerRef}>
