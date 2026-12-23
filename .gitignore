@@ -105,3 +105,10 @@ worklenz-backend/database/migrations-private/
 
 # Local database backups created by db-backup service
 pg_backups/
+
+# E2E suite (Playwright)
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/
+e2e/blob-report/
+e2e/logs/

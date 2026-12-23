@@ -1,0 +1,172 @@
+import { test as base, expect, request as playwrightRequest } from '@playwright/test';
+import type { Browser, BrowserContext, Page, TestInfo } from '@playwright/test';
+import path from 'node:path';
+import { ApiClient } from './api';
+import { API_URL, APP_URL, PASSWORD, runId } from './env';
+
+type StorageState = Awaited<ReturnType<BrowserContext['storageState']>>;
+
+/** A real user created through the signup + account-setup API, with its own session. */
+export interface Actor {
+  name: string;
+  email: string;
+  password: string;
+  userId: string;
+  teamId: string;
+  teamMemberId: string;
+  /** API client bound to this user's session (separate cookie jar, same server session). */
+  api: ApiClient;
+  /** Session cookies, reused to open authenticated browser contexts without UI login. */
+  storageState: StorageState;
+  /** Project created by the account-setup call. */
+  seedProjectId: string;
+  seedTaskName: string;
+}
+
+export interface Workspace {
+  owner: Actor;
+  /** Second user, added to the owner's team (accepts the invitation immediately). */
+  member: Actor;
+}
+
+interface Fixtures {
+  /** Creates a user with its own team/organization. */
+  createActor: (label: string) => Promise<Actor>;
+  /** Owner + a member of the owner's team. */
+  workspace: Workspace;
+  /** Opens an authenticated page for `actor` (session cookies preloaded, cookie banner disabled). */
+  openAs: (actor: Actor, options?: { viewport?: { width: number; height: number } }) => Promise<Page>;
+}
+
+/** Pre-seeds cookie consent so the banner never covers the UI under test (as scripts/test-e2e.js does). */
+export async function disableCookieBanner(context: BrowserContext): Promise<void> {
+  await context.addInitScript(() => {
+    try {
+      window.localStorage.setItem('worklenz_cookie_consent', JSON.stringify({ analytics: true, timestamp: Date.now() }));
+    } catch {
+      // storage not available on about:blank
+    }
+  });
+}
+
+export async function newAppContext(
+  browser: Browser,
+  options: { storageState?: StorageState; viewport?: { width: number; height: number }; theme?: 'light' | 'dark' } = {},
+): Promise<BrowserContext> {
+  const context = await browser.newContext({
+    baseURL: APP_URL,
+    storageState: options.storageState,
+    viewport: options.viewport ?? { width: 1280, height: 800 },
+  });
+  await disableCookieBanner(context);
+  if (options.theme) {
+    const theme = options.theme;
+    await context.addInitScript((value) => window.localStorage.setItem('theme', value), theme);
+  }
+  return context;
+}
+
+function slugOf(testInfo: TestInfo): string {
+  return path.basename(testInfo.file).replace(/\.spec\.ts$/, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+}
+
+export const test = base.extend<Fixtures>({
+  createActor: async ({}, use, testInfo) => {
+    const contexts: Array<{ dispose: () => Promise<void> }> = [];
+    let counter = 0;
+
+    await use(async (label: string) => {
+      counter += 1;
+      const unique = `${runId()}.w${testInfo.workerIndex}.${slugOf(testInfo)}.${label}${counter}`.toLowerCase();
+      const email = `e2e.${unique}@example.test`;
+      const name = `E2E ${label[0].toUpperCase()}${label.slice(1)} ${counter}`;
+
+      const requestContext = await playwrightRequest.newContext({ baseURL: API_URL });
+      contexts.push(requestContext);
+      const api = new ApiClient(requestContext);
+
+      // Signup is CSRF-exempt and answers with a redirect; the session cookie is what matters.
+      const signup = await requestContext.post('/secure/signup', {
+        data: { name, email, password: PASSWORD },
+        maxRedirects: 0,
+      });
+      if (signup.status() >= 400) throw new Error(`Signup failed: HTTP ${signup.status()} ${await signup.text()}`);
+
+      const seedProjectName = `Seed ${label} ${unique.slice(-24)}`;
+      const seedTaskName = `Seed task ${label}`;
+      await api.must('POST', '/api/v1/settings/setup', {
+        team_name: `E2E team ${label} ${unique.slice(-24)}`,
+        project_name: seedProjectName,
+        tasks: [seedTaskName],
+        team_members: [],
+      });
+
+      const session = await api.session();
+      expect(session.authenticated, 'signup should leave the user authenticated').toBe(true);
+      expect(session.user.my_setup_completed, 'account setup should be completed').toBe(true);
+
+      const projects = await api.listProjects();
+      const seedProject = projects.find((project) => project.name === seedProjectName);
+      if (!seedProject) throw new Error('Seed project from account setup not found');
+
+      return {
+        name,
+        email,
+        password: PASSWORD,
+        userId: session.user.id as string,
+        teamId: session.user.team_id as string,
+        teamMemberId: session.user.team_member_id as string,
+        api,
+        storageState: await requestContext.storageState(),
+        seedProjectId: seedProject.id,
+        seedTaskName,
+      } satisfies Actor;
+    });
+
+    await Promise.all(contexts.map((context) => context.dispose()));
+  },
+
+  workspace: async ({ createActor }, use) => {
+    const owner = await createActor('owner');
+    const member = await createActor('member');
+
+    // Add the member to the owner's team and accept the invitation as the member.
+    await owner.api.must('POST', '/api/v1/team-members', { emails: [member.email], is_admin: false });
+    await member.api.must('PUT', '/api/v1/teams/activate', { id: owner.teamId });
+
+    await use({ owner, member });
+  },
+
+  openAs: async ({ browser }, use) => {
+    const contexts: BrowserContext[] = [];
+    // The SPA keeps its own copy of the session in localStorage (written by /auth/authenticating),
+    // so cookies alone are not enough to count as "logged in". Do that handshake once per actor
+    // and cache the resulting storageState (cookies + localStorage).
+    const browserStates = new Map<Actor, StorageState>();
+
+    await use(async (actor, options) => {
+      let state = browserStates.get(actor);
+      if (!state) {
+        const bootstrap = await newAppContext(browser, { storageState: actor.storageState });
+        const bootstrapPage = await bootstrap.newPage();
+        await bootstrapPage.goto('/auth/authenticating');
+        await expect(bootstrapPage).toHaveURL(/\/worklenz\/(home|projects)/);
+        state = await bootstrap.storageState();
+        await bootstrap.close();
+        browserStates.set(actor, state);
+      }
+      const context = await newAppContext(browser, { storageState: state, viewport: options?.viewport });
+      contexts.push(context);
+      return context.newPage();
+    });
+    await Promise.all(contexts.map((context) => context.close()));
+  },
+
+  // Every page of every test gets the cookie banner pre-dismissed.
+  context: async ({ context }, use) => {
+    await disableCookieBanner(context);
+    await use(context);
+  },
+});
+
+export { expect };
