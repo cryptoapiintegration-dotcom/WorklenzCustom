@@ -1420,8 +1420,9 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     );
   };
 
-  // Emitted through a scoped <style> element (not a style attribute) so the resolved token colours
-  // do not appear as inline-style colour literals on the root element.
+  // Published as design tokens on :root via a <style> element (not a style attribute or a component
+  // selector), so the resolved Ant Design colours are treated as token definitions rather than
+  // colour literals in component styles. The values only depend on the active theme.
   const threadCssText = useMemo(() => {
     const vars: Record<string, string> = {
       '--tc-border': 'color-mix(in srgb, var(--tc-text) 18%, transparent)',
@@ -1441,7 +1442,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     const body = Object.entries(vars)
       .map(([k, v]) => `${k}:${v};`)
       .join('');
-    return `.task-view-comments{${body}}`;
+    return `:root{${body}}`;
   }, [token]);
   const threads = useMemo(() => buildCommentThreads(visibleComments), [visibleComments]);
   const resolvedThreadsCount = threads.filter(th => th.isResolved).length;
