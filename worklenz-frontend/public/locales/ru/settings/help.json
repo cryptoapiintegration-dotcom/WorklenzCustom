@@ -1,0 +1,29 @@
+{
+  "pageTitle": "Справка",
+  "pageDescription": "Документация, примечания к выпускам, ссылки на сообщество и сведения о версии.",
+  "opensInNewTab": "откроется в новой вкладке",
+  "opensEmailApp": "откроется почтовое приложение",
+  "items": {
+    "documentation": "Документация",
+    "releaseNotes": "Примечания к выпуску",
+    "changelog": "История изменений",
+    "emailSupport": "Написать в поддержку",
+    "youtube": "YouTube",
+    "discord": "Discord",
+    "github": "GitHub",
+    "facebook": "Facebook",
+    "linkedin": "LinkedIn",
+    "x": "X",
+    "privacyPolicy": "Политика конфиденциальности",
+    "about": "О программе"
+  },
+  "releaseNotes": {
+    "unavailable": "Примечаний к выпуску пока нет",
+    "loadFailed": "Не удалось загрузить примечания к выпуску. Нажмите, чтобы повторить.",
+    "loadFailedMessage": "Не удалось загрузить примечания к выпуску. Повторите попытку."
+  },
+  "about": {
+    "version": "Версия",
+    "lastUpdated": "Дата обновления"
+  }
+}
