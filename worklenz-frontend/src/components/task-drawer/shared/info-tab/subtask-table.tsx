@@ -4,9 +4,7 @@ import {
   Input,
   Popconfirm,
   Progress,
-  Tag,
   Tooltip,
-  theme,
 } from '@/shared/antd-imports';
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
@@ -15,6 +13,7 @@ import {
   ExclamationCircleFilled,
   HolderOutlined,
   LoadingOutlined,
+  PlusOutlined,
   RightOutlined,
 } from '@/shared/antd-imports';
 import { nanoid } from '@reduxjs/toolkit';
@@ -43,7 +42,8 @@ import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
-import { colors } from '@/styles/colors';
+import PriorityGlyph from '@/components/task-drawer/shared/priority-glyph';
+import StatusIcon, { resolveStatusCategory } from '@/components/task-drawer/shared/status-icon';
 import { IProjectTask } from '@/types/project/projectTasksViewModel.types';
 import { ISubTask } from '@/types/tasks/subTask.types';
 import { tasksApiService } from '@/api/tasks/tasks.api.service';
@@ -126,7 +126,6 @@ const SortableSubtaskRow = ({
   isLoadingChildren = false,
   onToggleExpand,
 }: SortableRowProps) => {
-  const { token } = theme.useToken();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: subtask.id ?? nanoid(),
     disabled: isNested || isGuest,
@@ -137,61 +136,55 @@ const SortableSubtaskRow = ({
     (subtask.sub_tasks_count ?? 0) > 0 &&
     Boolean(subtask.id);
 
+  // Only drag-driven values stay inline; all metrics come from `.wl-subtask-row`.
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition,
     opacity: isDragging ? 0.4 : 1,
-    display: 'grid',
-    gridTemplateColumns:
-      'var(--subtask-handle-col, 24px) minmax(var(--subtask-name-min, 0px), 1fr) 56px 68px 56px 44px 56px',
-    minWidth: 'var(--subtask-row-min-width, 0px)',
-    alignItems: 'center',
-    gap: 6,
-    padding: '4px 6px',
-    borderRadius: 4,
-    minHeight: 36,
-    cursor: 'pointer',
-    background: isDragging ? token.colorFillSecondary : 'transparent',
   };
+
+  const isDark = themeMode === 'dark';
+  const statusColor = (isDark ? subtask.status_color_dark : subtask.status_color)?.slice(0, 7);
+  const priorityColor = (isDark ? subtask.priority_color_dark : subtask.priority_color)?.slice(0, 7);
+  const showPriority = subtask.priority_name === 'High' || subtask.priority_name === 'Critical';
+  const title = decodeHtmlEntities(subtask.name);
+  const phaseLabel = t('taskInfoTab.subTasks.phaseLabel', { defaultValue: 'Phase' });
+  const tooltipBody = subtask.phase_name ? (
+    <>
+      <div>{title}</div>
+      <div>{`${phaseLabel}: ${subtask.phase_name}`}</div>
+    </>
+  ) : (
+    title
+  );
 
   return (
     <div
       ref={setNodeRef}
       style={style}
-      className="subtask-row group"
+      className={`wl-subtask-row subtask-row group${isDragging ? ' is-dragging' : ''}`}
       data-drawer-subtask-id={subtask.id}
       data-drawer-subtask-depth={absoluteDepth}
       onClick={() => !isGuest && subtask.id && onEdit(subtask.id)}
     >
-      {/* Drag handle (direct subtasks only) */}
+      {/* Drag handle (direct subtasks only); column is reserved, revealed on hover/focus */}
       {isNested ? (
-        <span style={{ display: 'inline-block', width: 16 }} aria-hidden="true" />
+        <span className="wl-subtask-handle-spacer" aria-hidden="true" />
       ) : (
         <span
           {...(isGuest ? {} : { ...attributes, ...listeners })}
-          className="subtask-drag-handle text-gray-400 hover:text-gray-600"
+          className={`wl-subtask-handle subtask-drag-handle${isGuest ? ' is-disabled' : ''}`}
           onClick={e => e.stopPropagation()}
-          style={{
-            cursor: isGuest ? 'default' : 'grab',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0,
-            opacity: isGuest ? 0.5 : 1,
-          }}
         >
           <HolderOutlined />
         </span>
       )}
 
-      {/* Name + lazy expand toggle */}
+      {/* Expand toggle + status icon + title (+ child count) */}
       <div
+        className="wl-subtask-main"
         style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          minWidth: 0,
-          paddingLeft: `calc(${treeLevel} * var(--subtask-indent-step, 16px))`,
+          paddingInlineStart: `calc(${treeLevel} * var(--wl-subtask-indent-step, 16px))`,
         }}
       >
         {canExpand ? (
@@ -210,187 +203,100 @@ const SortableSubtaskRow = ({
                 onToggleExpand(subtask.id);
               }
             }}
-            className="flex h-4 w-4 items-center justify-center rounded-sm text-xs text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-black/5 dark:hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 transition-colors motion-reduce:transition-none flex-shrink-0"
+            className="wl-subtask-expand focus-visible:outline focus-visible:outline-[length:var(--wl-focus-ring-width)] focus-visible:outline-[color:var(--wl-focus-ring)] focus-visible:outline-offset-[var(--wl-focus-ring-offset)]"
           >
             {isLoadingChildren ? (
               <LoadingOutlined style={{ fontSize: 10 }} />
             ) : (
               <span
-                className="inline-flex motion-safe:transition-transform motion-reduce:transition-none duration-200"
-                style={{
-                  transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)',
-                }}
+                className="wl-subtask-expand__chevron"
+                style={{ transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)' }}
               >
                 <RightOutlined style={{ fontSize: 10 }} />
               </span>
             )}
           </button>
         ) : (
-          <span style={{ display: 'inline-block', width: 16, flexShrink: 0 }} aria-hidden="true" />
+          <span className="wl-subtask-expand-spacer" aria-hidden="true" />
         )}
 
-        <Tooltip title={decodeHtmlEntities(subtask.name)} placement="topLeft">
-          <span
-            style={{
-              fontSize: 13,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              minWidth: 0,
-              flex: 1,
-            }}
-          >
-            {decodeHtmlEntities(subtask.name)}
+        <Tooltip title={subtask.status_name} placement="top">
+          <span className="wl-subtask-status">
+            <StatusIcon
+              category={resolveStatusCategory(subtask)}
+              color={statusColor}
+              label={subtask.status_name}
+            />
           </span>
         </Tooltip>
 
-        {canExpand && (
-          <span
-            style={{
-              fontSize: 11,
-              lineHeight: '16px',
-              padding: '0 5px',
-              borderRadius: 4,
-              color: 'var(--tl-badge-text)',
-              background: 'var(--tl-badge-bg)',
-              flexShrink: 0,
-            }}
-          >
-            {subtask.sub_tasks_count}
-          </span>
-        )}
-      </div>
-
-      {/* Priority column — fixed width so all rows align, tag left-aligned */}
-      <div style={{ display: 'flex', justifyContent: 'flex-start', minWidth: 0 }}>
-        <Tooltip 
-          title={subtask.priority_name}
-          placement="top"
-        >
-          <Tag
-            color={(themeMode === 'dark' ? subtask.priority_color_dark : subtask.priority_color)?.slice(0, 7)}
-            style={{ 
-              textTransform: 'capitalize', 
-              margin: 0,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              minWidth: 0,
-            }}
-          >
-            {subtask.priority_name}
-          </Tag>
+        <Tooltip title={tooltipBody} placement="topLeft">
+          <span className="wl-subtask-title">{title}</span>
         </Tooltip>
+
+        {canExpand && <span className="wl-subtask-count">{subtask.sub_tasks_count}</span>}
       </div>
 
-      {/* Status column — fixed width, tag left-aligned */}
-      <div style={{ display: 'flex', justifyContent: 'flex-start', minWidth: 0 }}>
-        <Tooltip 
-          title={subtask.status_name}
-          placement="top"
-        >
-          <Tag
-            color={(themeMode === 'dark' ? subtask.status_color_dark : subtask.status_color)?.slice(0, 7)}
-            style={{ 
-              textTransform: 'capitalize', 
-              margin: 0,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              minWidth: 0,
-            }}
-          >
-            {subtask.status_name}
-          </Tag>
-        </Tooltip>
-      </div>
-
-      {/* Phase column — fixed width, tag left-aligned */}
-      <div style={{ display: 'flex', justifyContent: 'flex-start', minWidth: 0 }}>
-        {subtask.phase_name ? (
-          <Tooltip 
-            title={subtask.phase_name}
-            placement="top"
-          >
-            <Tag
-              color={(themeMode === 'dark' ? subtask.phase_color_dark : subtask.phase_color)?.slice(0, 7) || '#1890ff'}
-              style={{ 
-                textTransform: 'capitalize', 
-                margin: 0,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                minWidth: 0,
-              }}
-            >
-              {subtask.phase_name}
-            </Tag>
+      {/* Priority: only High / Critical show a glyph; the column stays reserved for alignment */}
+      <span className="wl-subtask-priority">
+        {showPriority && (
+          <Tooltip title={subtask.priority_name} placement="top">
+            <span role="img" aria-label={subtask.priority_name} className="wl-subtask-priority__glyph">
+              <PriorityGlyph name={subtask.priority_name} color={priorityColor} />
+            </span>
           </Tooltip>
-        ) : (
-          <Tag
-            style={{
-              margin: 0,
-              color: token.colorTextTertiary,
-              background: token.colorFillAlter,
-              border: `1px solid ${token.colorBorder}`,
-            }}
-          >
-            -
-          </Tag>
         )}
-      </div>
+      </span>
 
       {/* Assignees */}
       <div
         data-drawer-subtask-assignees="true"
-        style={{
-          display: 'flex',
-          justifyContent: 'center',
-          minWidth: 0,
-          width: 44,
-          maxWidth: 44,
-          overflow: 'hidden',
-        }}
+        className="wl-subtask-assignees"
         onClick={e => e.stopPropagation()}
       >
-        <Avatars members={subtask.names || []} maxCount={2} />
+        <Avatars members={subtask.names || []} maxCount={2} size={18} />
       </div>
 
-      {/* Action buttons */}
-      {!isGuest && (
-        <Flex gap={4} align="center" justify="flex-end" className="action-buttons" onClick={e => e.stopPropagation()}>
-          <Tooltip title={typeof t === 'function' ? t('taskInfoTab.subTasks.edit') : 'Edit'}>
-            <Button
-              size="small"
-              icon={<EditOutlined />}
-              onClick={e => {
-                e.stopPropagation();
-                subtask.id && onEdit(subtask.id);
-              }}
-            />
-          </Tooltip>
-          <Popconfirm
-            title={t('taskInfoTab.subTasks.confirmDeleteSubTask', { defaultValue: 'Are you sure you want to delete this subtask?' })}
-            icon={<ExclamationCircleFilled style={{ color: colors.vibrantOrange }} />}
-            okText={t('taskInfoTab.subTasks.confirmDeleteYes', { defaultValue: 'Yes' })}
-            cancelText={t('taskInfoTab.subTasks.confirmDeleteNo', { defaultValue: 'No' })}
-            onPopupClick={e => e.stopPropagation()}
-            onConfirm={e => {
-              e?.stopPropagation();
-              onDelete(subtask.id);
-            }}
-          >
-            <Tooltip title={t('taskInfoTab.subTasks.delete', { defaultValue: 'Delete' })}>
+      {/* Action buttons — space always reserved, revealed on hover / focus-within */}
+      <div className="wl-subtask-actions action-buttons" onClick={e => e.stopPropagation()}>
+        {!isGuest && (
+          <>
+            <Tooltip title={typeof t === 'function' ? t('taskInfoTab.subTasks.edit') : 'Edit'}>
               <Button
-                shape="default"
-                icon={<DeleteOutlined />}
-                size="small"
-                onClick={e => e.stopPropagation()}
+                type="text"
+                className="wl-icon-button"
+                aria-label={typeof t === 'function' ? t('taskInfoTab.subTasks.edit', { defaultValue: 'Edit' }) : 'Edit'}
+                icon={<EditOutlined />}
+                onClick={e => {
+                  e.stopPropagation();
+                  subtask.id && onEdit(subtask.id);
+                }}
               />
             </Tooltip>
-          </Popconfirm>
-        </Flex>
-      )}
+            <Popconfirm
+              title={t('taskInfoTab.subTasks.confirmDeleteSubTask', { defaultValue: 'Are you sure you want to delete this subtask?' })}
+              icon={<ExclamationCircleFilled style={{ color: 'var(--wl-warning)' }} />}
+              okText={t('taskInfoTab.subTasks.confirmDeleteYes', { defaultValue: 'Yes' })}
+              cancelText={t('taskInfoTab.subTasks.confirmDeleteNo', { defaultValue: 'No' })}
+              onPopupClick={e => e.stopPropagation()}
+              onConfirm={e => {
+                e?.stopPropagation();
+                onDelete(subtask.id);
+              }}
+            >
+              <Tooltip title={t('taskInfoTab.subTasks.delete', { defaultValue: 'Delete' })}>
+                <Button
+                  type="text"
+                  className="wl-icon-button"
+                  aria-label={t('taskInfoTab.subTasks.delete', { defaultValue: 'Delete' })}
+                  icon={<DeleteOutlined />}
+                  onClick={e => e.stopPropagation()}
+                />
+              </Tooltip>
+            </Popconfirm>
+          </>
+        )}
+      </div>
     </div>
   );
 };
@@ -406,13 +312,10 @@ const SubTaskTable = ({
   t,
 }: SubTaskTableProps) => {
   const { socket, connected } = useSocket();
-  const { token } = theme.useToken();
   const [isEdit, setIsEdit] = useState(false);
   const [creatingTask, setCreatingTask] = useState(false);
   const [newTaskName, setNewTaskName] = useState('');
   const [localSubTasks, setLocalSubTasks] = useState<ISubTask[]>(subTasks);
-  const subtaskListRef = useRef<HTMLDivElement | null>(null);
-  const [hasRightScrollOverflow, setHasRightScrollOverflow] = useState(false);
   const [activeSubtask, setActiveSubtask] = useState<ISubTask | null>(null);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [childrenByParentId, setChildrenByParentId] = useState<Record<string, ISubTask[]>>({});
@@ -444,27 +347,6 @@ const SubTaskTable = ({
   useEffect(() => {
     setLocalSubTasks(subTasks);
   }, [subTasks]);
-
-  const updateScrollOverflow = useCallback(() => {
-    const el = subtaskListRef.current;
-    if (!el) return;
-    setHasRightScrollOverflow(
-      el.scrollWidth > el.clientWidth + 1 && el.scrollLeft + el.clientWidth < el.scrollWidth - 1
-    );
-  }, []);
-
-  useEffect(() => {
-    updateScrollOverflow();
-    const el = subtaskListRef.current;
-    if (!el) return;
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateScrollOverflow) : null;
-    ro?.observe(el);
-    window.addEventListener('resize', updateScrollOverflow);
-    return () => {
-      ro?.disconnect();
-      window.removeEventListener('resize', updateScrollOverflow);
-    };
-  }, [updateScrollOverflow, localSubTasks, expandedIds, childrenByParentId]);
 
   useEffect(() => {
     setExpandedIds({});
@@ -814,16 +696,10 @@ const SubTaskTable = ({
           <div
             data-drawer-subtask-loading={nodeId}
             role="status"
-            style={{
-              padding: `6px 8px 6px calc(var(--subtask-handle-col, 32px) + 16px + ${treeLevel} * var(--subtask-indent-step, 16px))`,
-              fontSize: 12,
-              color: token.colorTextSecondary,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-            }}
+            className="wl-subtask-status-row"
+            style={{ '--wl-subtask-level': treeLevel } as React.CSSProperties}
           >
-            <LoadingOutlined style={{ fontSize: 13, color: token.colorPrimary }} />
+            <LoadingOutlined style={{ fontSize: 13 }} />
             <span>
               {typeof t === 'function'
                 ? t('taskInfoTab.subTasks.loadingSubTasks', { defaultValue: 'Loading subtasks...' })
@@ -835,14 +711,8 @@ const SubTaskTable = ({
           <div
             data-drawer-subtask-error={nodeId}
             role="alert"
-            style={{
-              padding: `6px 8px 6px calc(var(--subtask-handle-col, 32px) + 16px + ${treeLevel} * var(--subtask-indent-step, 16px))`,
-              fontSize: 12,
-              color: 'var(--tl-error-text)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-            }}
+            className="wl-subtask-status-row is-error"
+            style={{ '--wl-subtask-level': treeLevel } as React.CSSProperties}
           >
             <span>
               {typeof t === 'function'
@@ -880,14 +750,8 @@ const SubTaskTable = ({
             onDragEnd={handleDragEnd}
           >
             <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
-              <div
-                className={`subtask-list-wrapper${hasRightScrollOverflow ? ' has-right-overflow' : ''}`}
-              >
-                <div
-                  ref={subtaskListRef}
-                  className="subtask-list"
-                  onScroll={updateScrollOverflow}
-                >
+              <div className="subtask-list-wrapper">
+                <div className="subtask-list">
                   {localSubTasks.map(subtask => renderSubtaskNode(subtask, 0))}
                 </div>
               </div>
@@ -895,23 +759,24 @@ const SubTaskTable = ({
 
             <DragOverlay>
               {activeSubtask && (
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '32px 1fr 80px 80px 100px 48px 72px',
-                    alignItems: 'center',
-                    gap: 8,
-                    padding: '4px 8px',
-                    borderRadius: 4,
-                    minHeight: 36,
-                    background: token.colorBgElevated,
-                    border: `1px solid ${token.colorBorder}`,
-                    boxShadow: token.boxShadowSecondary,
-                    opacity: 0.95,
-                  }}
-                >
-                  <HolderOutlined style={{ color: token.colorTextTertiary, textAlign: 'center' }} />
-                  <span style={{ fontSize: 13 }}>{activeSubtask.name}</span>
+                <div className="wl-subtask-row wl-subtask-row--overlay">
+                  <span className="wl-subtask-handle">
+                    <HolderOutlined />
+                  </span>
+                  <div className="wl-subtask-main">
+                    <span className="wl-subtask-expand-spacer" aria-hidden="true" />
+                    <span className="wl-subtask-status">
+                      <StatusIcon
+                        category={resolveStatusCategory(activeSubtask)}
+                        color={(themeMode === 'dark'
+                          ? activeSubtask.status_color_dark
+                          : activeSubtask.status_color
+                        )?.slice(0, 7)}
+                        label={activeSubtask.status_name}
+                      />
+                    </span>
+                    <span className="wl-subtask-title">{decodeHtmlEntities(activeSubtask.name)}</span>
+                  </div>
                 </div>
               )}
             </DragOverlay>
@@ -923,7 +788,7 @@ const SubTaskTable = ({
             autoFocus
             value={newTaskName}
             onChange={e => setNewTaskName(e.target.value)}
-            style={{ border: 'none', boxShadow: 'none', height: 38 }}
+            variant="borderless"
             placeholder={
               typeof t === 'function'
                 ? t('taskInfoTab.subTasks.addSubTaskInputPlaceholder', {
@@ -934,7 +799,7 @@ const SubTaskTable = ({
             onBlur={handleInputBlur}
             onPressEnter={handleOnBlur}
             size="small"
-            className="subtask-table-input"
+            className="subtask-table-input wl-subtask-input"
             aria-label={
               typeof t === 'function'
                 ? t('taskInfoTab.subTasks.addSubTaskInputPlaceholder', {
@@ -946,14 +811,8 @@ const SubTaskTable = ({
         ) : !isAtMaxDepth && !isGuest ? (
           <Button
             type="text"
-            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-            style={{
-              width: 'fit-content',
-              color: canCreateTask ? colors.skyBlue : undefined,
-              padding: 0,
-              opacity: !canCreateTask ? 0.4 : 1,
-              cursor: !canCreateTask ? 'not-allowed' : 'pointer',
-            }}
+            className="wl-prop wl-subtask-add"
+            icon={<PlusOutlined />}
             disabled={!canCreateTask}
             onClick={() => canCreateTask && setIsEdit(true)}
             aria-label={
@@ -964,18 +823,16 @@ const SubTaskTable = ({
                 : '+ Add new sub task'
             }
           >
-            {t('taskInfoTab.subTasks.addSubTask', {
-              defaultValue: '+ Add new sub task',
-            })}
+            {String(
+              t('taskInfoTab.subTasks.addSubTask', {
+                defaultValue: '+ Add new sub task',
+              })
+            ).replace(/^\+\s*/, '')}
           </Button>
         ) : isConfirmedAtMaxDepth ? (
           <div
             data-drawer-max-depth-hint="true"
-            style={{
-              fontSize: 12,
-              color: token.colorTextSecondary,
-              padding: '4px 0',
-            }}
+            className="wl-subtask-hint"
           >
             {typeof t === 'function'
               ? t('taskInfoTab.subTasks.maxDepthReached', {

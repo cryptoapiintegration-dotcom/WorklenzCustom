@@ -1,18 +1,20 @@
 .analytics-sider {
-  width: 248px;
-  min-width: 248px;
+  width: var(--wl-nav-width);
+  min-width: var(--wl-nav-width);
   height: 100%;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid;
+  border-right: 1px solid var(--wl-rail-divider);
+  background-color: var(--wl-rail-bg);
+  color: var(--wl-text);
   padding: 12px 8px;
   box-sizing: border-box;
-  transition: width 0.2s ease, min-width 0.2s ease;
+  transition: width 0.18s ease, min-width 0.18s ease;
 }
 
 .analytics-sider.is-collapsed {
-  width: 64px;
-  min-width: 64px;
+  width: var(--wl-nav-width-collapsed);
+  min-width: var(--wl-nav-width-collapsed);
   padding: 12px 6px;
 }
 
@@ -31,9 +33,9 @@
 }
 
 .analytics-sider-toolbar-title {
-  font-size: 12px;
+  font-size: var(--wl-font-size-group);
   font-weight: 600;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   line-height: 1.2;
   padding-left: 8px;
@@ -57,125 +59,73 @@
   overflow: auto;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--wl-nav-item-gap);
 }
 
 .analytics-sider-group {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--wl-nav-item-gap);
 }
 
-.analytics-sider-group-label {
-  margin: 16px 12px 6px;
-  font-size: 11px;
+h4.analytics-sider-group-label {
+  margin: 12px 8px 4px;
+  font-size: var(--wl-font-size-group);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  line-height: 1.2;
+  line-height: var(--wl-line-height-control);
+  color: var(--wl-text-secondary);
 }
 
 .analytics-sider-group-divider {
   height: 1px;
-  margin: 8px 8px 6px;
-  background: currentColor;
-  opacity: 0.12;
+  margin: 4px 8px;
+  background-color: var(--wl-rail-divider);
 }
 
-.analytics-sider-link {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 12px;
-  border-radius: 6px;
-  color: var(--analytics-sider-text);
-  font-size: 13.5px;
-  text-decoration: none;
-  position: relative;
-  border-left: 3px solid transparent;
-  margin-left: 0;
-  transition: background 0.15s ease, color 0.15s ease, padding 0.15s ease;
-}
-
-.analytics-sider-link.is-collapsed {
-  justify-content: center;
-  padding: 9px 8px;
-  border-left-color: transparent;
-}
-
-.analytics-sider-link:hover {
-  background: var(--analytics-sider-hover-bg);
-  color: var(--analytics-sider-hover-color, #1890ff);
-}
-
-.analytics-sider-link.is-active:hover {
-  background: var(--analytics-sider-active-bg);
-  color: var(--analytics-sider-active-color);
-}
-
-.analytics-sider-link.is-disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-  user-select: none;
-}
-
-.analytics-sider-link.is-disabled:hover {
-  background: transparent;
-  color: var(--analytics-sider-text);
-}
-
-button.analytics-sider-link {
-  width: 100%;
-  background: none;
-  border: 0;
-  border-left: 3px solid transparent;
-  cursor: pointer;
-  text-align: left;
-  font: inherit;
-}
-
+/* Row metrics come from the shared .wl-nav-item class; only reporting-specific bits live here. */
 .analytics-sider-link.is-locked {
   opacity: 0.85;
 }
 
-.analytics-sider-link.is-active {
-  background: var(--analytics-sider-active-bg);
-  color: var(--analytics-sider-active-color);
-  font-weight: 600;
-  border-left-color: var(--analytics-sider-active-color);
+button.analytics-sider-link {
+  font-family: inherit;
+  text-align: start;
 }
 
-.analytics-sider-link.is-collapsed.is-active {
-  border-left-color: transparent;
-  box-shadow: inset 3px 0 0 var(--analytics-sider-active-color);
+.analytics-sider-link.wl-nav-item {
+  position: relative;
 }
 
-.analytics-sider-link-icon {
-  display: inline-flex;
-  font-size: 14px;
-  flex-shrink: 0;
-  opacity: 0.9;
+.analytics-sider-link.is-disabled {
+  cursor: not-allowed;
 }
 
-.analytics-sider-link.is-collapsed .analytics-sider-link-icon {
-  font-size: 16px;
+.analytics-sider-crown {
+  color: var(--wl-warning);
+  font-size: var(--wl-icon-size);
+  flex: none;
 }
 
-.analytics-sider-link-label {
-  flex: 1;
-  min-width: 0;
-  line-height: 1.3;
+.analytics-sider-crown--collapsed {
+  position: absolute;
+  top: 2px;
+  inset-inline-end: 2px;
+  font-size: 10px;
 }
 
 .analytics-sider-coming-soon {
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: #d46b08;
-  background: rgba(250, 173, 20, 0.15);
-  border-radius: 4px;
-  padding: 1px 5px;
-  flex-shrink: 0;
+  flex: none;
+  font-size: var(--wl-font-size-group);
+  font-weight: 600;
+  line-height: var(--wl-line-height-control);
   white-space: nowrap;
+  color: var(--wl-text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .analytics-sider {
+    transition: none;
+  }
 }

@@ -540,5 +540,13 @@
     "completeFailed": "No se pudo actualizar esa tarea. Inténtalo de nuevo."
   },
   "projectsAtRisk": "Proyectos en riesgo",
-  "flagged": "marcado"
+  "flagged": "marcado",
+  "nav": {
+    "soon": "Próximamente",
+    "pinned": "Fijado",
+    "pinView": "Fijar como vista predeterminada",
+    "unpinView": "Desfijar esta vista",
+    "expand": "Expandir",
+    "collapse": "Contraer"
+  }
 }

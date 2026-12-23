@@ -1,0 +1,138 @@
+/* Density design tokens (TAS-9 / TAS-10).
+   Light values live in :root, dark overrides in the same selector pair the
+   existing --tl-* tokens use. Mode-agnostic tokens are declared once. */
+:root {
+  /* Typography */
+  --wl-font-size-control: 0.8125rem;
+  --wl-font-weight-control: 500;
+  --wl-line-height-control: 16px;
+  --wl-font-size-chip: 0.75rem;
+  --wl-font-size-group: 0.6875rem;
+
+  /* Radii */
+  --wl-radius-control: 8px;
+  --wl-radius-chip: 6px;
+
+  /* Icons */
+  --wl-icon-size: 14px;
+  --wl-icon-size-lg: 16px;
+
+  /* Sidebar rows */
+  --wl-nav-item-height: 28px;
+  --wl-nav-item-gap: 1px;
+  --wl-nav-item-pad-start: 8px;
+  --wl-nav-item-pad-end: 9px;
+  --wl-nav-icon-gap: 6px;
+  --wl-nav-width: 216px;
+  --wl-nav-width-collapsed: 52px;
+
+  /* Task properties */
+  --wl-prop-height: 28px;
+  --wl-prop-pad-start: 6px;
+  --wl-prop-pad-end: 10px;
+  --wl-prop-icon-gap: 6px;
+  --wl-prop-row-gap: 4px;
+  --wl-prop-label-width: 112px;
+  --wl-avatar-size-prop: 14px;
+  --wl-avatar-size-row: 18px;
+
+  /* Collapsed Details chip bar (TAS-19 §2.1) */
+  --wl-chip-height: 24px;
+  --wl-chip-gap: 6px;
+  --wl-chip-radius: 12px;
+  --wl-chip-pad-start: 6px;
+  --wl-chip-pad-end: 8px;
+  --wl-chip-pad: 0 var(--wl-chip-pad-end) 0 var(--wl-chip-pad-start);
+  --wl-chip-pad-avatar: 0 8px 0 4px;
+  --wl-chip-icon-gap: 4px;
+  --wl-chip-icon-size: 12px;
+  --wl-chip-avatar-size: 16px;
+  --wl-chip-max-width: 180px;
+
+  /* Sub-task rows */
+  --wl-subtask-row-height: 36px;
+  --wl-subtask-row-gap: 0px;
+  --wl-subtask-icon-gap: 8px;
+  --wl-subtask-pad-x: 8px;
+  --wl-subtask-actions-width: 52px;
+  --wl-subtask-indent-step: 16px;
+
+  /* Motion, focus, touch */
+  --wl-motion-fast: 120ms;
+  --wl-focus-ring-width: 2px;
+  --wl-focus-ring-offset: 1px;
+  --wl-touch-min-height: 40px;
+
+  /* Themed: light */
+  --wl-fill-hover: rgba(0, 0, 0, 0.04);
+  --wl-fill-active: rgba(0, 0, 0, 0.07);
+  --wl-fill-selected: rgba(24, 144, 255, 0.08);
+  --wl-text: rgba(0, 0, 0, 0.88);
+  --wl-text-secondary: rgba(0, 0, 0, 0.65);
+  --wl-icon: rgba(0, 0, 0, 0.55);
+  --wl-field-border: #8c8c8c; /* >=3:1 on white: visible edge for text-entry fields */
+  --wl-selected-text: #0958d9;
+  --wl-focus-ring: #0958d9;
+  --wl-chip-text: rgba(0, 0, 0, 0.88);
+  --wl-chip-bg: rgba(0, 0, 0, 0.04);
+  --wl-chip-bg-hover: rgba(0, 0, 0, 0.07);
+  --wl-chip-bg-open: rgba(24, 144, 255, 0.08);
+  --wl-chip-border: rgba(0, 0, 0, 0.12); /* decorative only: the text identifies the control */
+  --wl-chip-border-hover: rgba(0, 0, 0, 0.2);
+  --wl-chip-border-open: #0958d9;
+  --wl-rail-bg: #ffffff;
+  --wl-rail-divider: #e8e8e8;
+  --wl-danger: #ff4d4f;
+  --wl-warning: #faad14;
+  --wl-warning-text: #ad6800;
+  --wl-elevation: 0 6px 16px 0 rgba(0, 0, 0, 0.08), 0 3px 6px -4px rgba(0, 0, 0, 0.12),
+    0 9px 28px 8px rgba(0, 0, 0, 0.05);
+}
+
+html.dark,
+html[data-theme='dark'] {
+  --wl-fill-hover: rgba(255, 255, 255, 0.06);
+  --wl-fill-active: rgba(255, 255, 255, 0.1);
+  --wl-fill-selected: rgba(23, 125, 220, 0.16);
+  --wl-text: rgba(255, 255, 255, 0.85);
+  --wl-text-secondary: rgba(255, 255, 255, 0.65);
+  --wl-icon: rgba(255, 255, 255, 0.55);
+  --wl-field-border: #737373; /* >=3:1 on #141414/#1f1f1f */
+  --wl-selected-text: #69b1ff;
+  --wl-focus-ring: #69b1ff;
+  --wl-chip-text: rgba(255, 255, 255, 0.85);
+  --wl-chip-bg: rgba(255, 255, 255, 0.06);
+  --wl-chip-bg-hover: rgba(255, 255, 255, 0.1);
+  --wl-chip-bg-open: rgba(23, 125, 220, 0.16);
+  --wl-chip-border: rgba(255, 255, 255, 0.14);
+  --wl-chip-border-hover: rgba(255, 255, 255, 0.24);
+  --wl-chip-border-open: #69b1ff;
+  --wl-rail-bg: #141414;
+  --wl-rail-divider: #303030;
+  --wl-danger: #ff7875;
+  --wl-warning: #d89614;
+  --wl-warning-text: #d89614;
+  --wl-elevation: 0 6px 16px 0 rgba(0, 0, 0, 0.32), 0 3px 6px -4px rgba(0, 0, 0, 0.48),
+    0 9px 28px 8px rgba(0, 0, 0, 0.2);
+}
+
+@media (max-width: 480px) {
+  :root {
+    --wl-subtask-indent-step: 8px;
+  }
+}
+
+/* Narrow drawers: shorter key column so every Details row stays on one line (TAS-19 §1.3). */
+@media (max-width: 360px) {
+  :root {
+    --wl-prop-label-width: 96px;
+  }
+}
+
+@media (pointer: coarse) {
+  .wl-nav-item,
+  .wl-prop,
+  .wl-subtask-row {
+    min-height: var(--wl-touch-min-height);
+  }
+}

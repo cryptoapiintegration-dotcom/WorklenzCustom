@@ -89,7 +89,7 @@ export async function on_quick_assign_or_remove(_io: Server, socket: Socket, dat
     // Several callers span multiple projects and some omit `team_id`; trusting
     // their cached values can create/look up members in the wrong project.
     const taskContextResult = await db.query(
-      `SELECT tasks.project_id, projects.team_id
+      `SELECT tasks.project_id, tasks.parent_task_id, projects.team_id
        FROM tasks
        INNER JOIN projects ON projects.id = tasks.project_id
        WHERE tasks.id = $1`,
@@ -164,6 +164,7 @@ export async function on_quick_assign_or_remove(_io: Server, socket: Socket, dat
       data: {
         task_id: body.task_id,
         project_id: body.project_id,
+        parent_task_id: taskContext.parent_task_id ?? null,
         team_member_id: body.team_member_id,
         action: isAssign ? "assign" : "unassign",
         assignees,

@@ -67,6 +67,8 @@
       "show-start-date": "显示开始日期",
       "hours": "小时",
       "minutes": "分钟",
+      "hours-short": "时",
+      "minutes-short": "分",
       "hoursMinError": "小时必须为 0 或更大",
       "minutesRangeError": "分钟必须在 0 到 59 之间",
       "progressValue": "进度值",
@@ -86,7 +88,12 @@
         "updateError": "更新自定义字段失败",
         "enterText": "输入文本"
       },
-      "recurring": "重复"
+      "recurring": "重复",
+      "due-time": "截止时间",
+      "add-details": "添加详情",
+      "no-details": "未设置详情",
+      "summary-label": "详情摘要",
+      "more-details": "另有 {{count}} 项详情"
     },
     "customFields": {
       "title": "自定义字段",
@@ -120,7 +127,8 @@
       "deleteSubTask": "删除子任务",
       "loadError": "无法加载子任务",
       "maxDepthReached": "已达到最大嵌套深度（{{count}} 级）",
-      "loadingSubTasks": "正在加载子任务..."
+      "loadingSubTasks": "正在加载子任务...",
+      "phaseLabel": "阶段"
     },
     "dependencies": {
       "title": "依赖项",

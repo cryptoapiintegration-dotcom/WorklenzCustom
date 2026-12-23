@@ -4,6 +4,15 @@ import { log_error } from "../../shared/utils";
 import { WEBHOOK_EVENTS, IWebhookActor, WebhookEventType } from "./webhook-events";
 import { WebhookService } from "./webhook.service";
 
+/** Events about the task itself (as opposed to comments, attachments, checklists or dependencies). */
+const TASK_ENTITY_EVENTS: ReadonlySet<string> = new Set([
+  WEBHOOK_EVENTS.TASK_CREATED,
+  WEBHOOK_EVENTS.TASK_UPDATED,
+  WEBHOOK_EVENTS.TASK_DELETED,
+  WEBHOOK_EVENTS.TASK_STATUS_CHANGED,
+  WEBHOOK_EVENTS.TASK_ASSIGNED,
+]);
+
 export interface IDomainEventInput {
   teamId: string;
   projectId?: string | null;
@@ -145,6 +154,25 @@ export class DomainEventEmitter {
     }
   }
 
+  /**
+   * Subtasks are tasks: their events reuse the `task.*` types and are told apart by
+   * `data.parent_task_id`. Emitters that already know the parent set it explicitly;
+   * for the rest it is looked up here so the key is always present on task events.
+   */
+  private static async withParentTaskId(
+    eventType: string,
+    data: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    if (!TASK_ENTITY_EVENTS.has(eventType) || "parent_task_id" in data) return data;
+    const nested = data.task as { id?: unknown } | null | undefined;
+    const taskId = typeof data.task_id === "string"
+      ? data.task_id
+      : typeof nested?.id === "string" ? nested.id : null;
+    if (!taskId) return data;
+    const ctx = await DomainEventEmitter.resolveTaskContext(taskId);
+    return { ...data, parent_task_id: ctx?.parent_task_id ?? null };
+  }
+
   public static async emit(input: IDomainEventInput): Promise<string[]> {
     try {
       if (!input.teamId) return [];
@@ -175,6 +203,7 @@ export class DomainEventEmitter {
           };
         }
       }
+      data = await DomainEventEmitter.withParentTaskId(input.eventType, data);
       return await WebhookService.enqueueEvent({
         teamId: input.teamId,
         projectId: input.projectId ?? null,

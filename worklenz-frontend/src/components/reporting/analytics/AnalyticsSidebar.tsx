@@ -7,9 +7,7 @@ import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   Tooltip,
-  theme,
 } from '@/shared/antd-imports';
-import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAuthService } from '@/hooks/useAuth';
 import { openUpgradeModal } from '@/features/admin-center/admin-center.slice';
@@ -42,7 +40,6 @@ const readCollapsedPreference = (): boolean => {
 const AnalyticsSidebarLink: React.FC<{
   item: AnalyticsNavItem;
   active: boolean;
-  isDark: boolean;
   collapsed: boolean;
   /** When set, render this label instead of i18n (user-named custom reports). */
   labelOverride?: string;
@@ -51,40 +48,29 @@ const AnalyticsSidebarLink: React.FC<{
 }> = ({
   item,
   active,
-  isDark,
   collapsed,
   labelOverride,
   businessLocked = false,
   onBusinessLockedClick,
 }) => {
   const { t } = useTranslation('reporting-analytics');
-  const { token } = theme.useToken();
   const to = analyticsPath(item.path);
   const label = labelOverride ?? t(item.labelKey, { defaultValue: item.defaultLabel });
   const isComingSoon = item.enabled === false && !businessLocked;
   const comingSoonLabel = t('comingSoonBadge', { defaultValue: 'Coming soon' });
   const businessLabel = t('businessPlanBadge', { defaultValue: 'Business' });
 
-  const cssVars = {
-    '--analytics-sider-active-bg': isDark ? 'rgba(24, 144, 255, 0.18)' : 'rgba(24, 144, 255, 0.1)',
-    '--analytics-sider-active-color': token.colorPrimary,
-    '--analytics-sider-hover-bg': isDark ? 'rgba(24, 144, 255, 0.12)' : 'rgba(24, 144, 255, 0.08)',
-    '--analytics-sider-hover-color': token.colorPrimary,
-    '--analytics-sider-text': isDark ? 'rgba(255,255,255,0.65)' : 'rgba(0,0,0,0.65)',
-  } as React.CSSProperties;
-
   const content = (
     <>
-      <span className="analytics-sider-link-icon" aria-hidden>
+      <span className="wl-nav-item__icon analytics-sider-link-icon" aria-hidden>
         {getAnalyticsNavIcon(item.key.startsWith('custom-') ? 'all-reports' : item.key)}
       </span>
       {!collapsed && (
         <>
-          <span className="analytics-sider-link-label">{label}</span>
+          <span className="wl-nav-item__label analytics-sider-link-label">{label}</span>
           {businessLocked ? (
             <CrownOutlined
-              className="analytics-sider-crown"
-              style={{ color: '#faad14', fontSize: 13, marginLeft: 'auto', flexShrink: 0 }}
+              className="analytics-sider-crown wl-nav-item__trail"
               aria-hidden
             />
           ) : isComingSoon ? (
@@ -93,16 +79,7 @@ const AnalyticsSidebarLink: React.FC<{
         </>
       )}
       {collapsed && businessLocked && (
-        <CrownOutlined
-          style={{
-            color: '#faad14',
-            fontSize: 11,
-            position: 'absolute',
-            right: 4,
-            top: 4,
-          }}
-          aria-hidden
-        />
+        <CrownOutlined className="analytics-sider-crown analytics-sider-crown--collapsed" aria-hidden />
       )}
     </>
   );
@@ -111,9 +88,8 @@ const AnalyticsSidebarLink: React.FC<{
     const locked = (
       <button
         type="button"
-        className={`analytics-sider-link is-locked${collapsed ? ' is-collapsed' : ''}`}
+        className={`wl-nav-item analytics-sider-link is-locked${collapsed ? ' is-collapsed' : ''}`}
         aria-label={`${label} (${businessLabel})`}
-        style={{ ...cssVars, position: 'relative' }}
         onClick={onBusinessLockedClick}
       >
         {content}
@@ -130,10 +106,9 @@ const AnalyticsSidebarLink: React.FC<{
   // Coming soon items stay visible but are not navigable.
   const link = isComingSoon ? (
     <span
-      className={`analytics-sider-link is-disabled${collapsed ? ' is-collapsed' : ''}`}
+      className={`wl-nav-item analytics-sider-link is-disabled${collapsed ? ' is-collapsed' : ''}`}
       aria-label={`${label} (${comingSoonLabel})`}
       aria-disabled="true"
-      style={cssVars}
     >
       {content}
     </span>
@@ -141,9 +116,8 @@ const AnalyticsSidebarLink: React.FC<{
     <NavLink
       to={to}
       end={item.path === ''}
-      className={`analytics-sider-link${active ? ' is-active' : ''}${collapsed ? ' is-collapsed' : ''}`}
+      className={`wl-nav-item analytics-sider-link${active ? ' is-selected' : ''}${collapsed ? ' is-collapsed' : ''}`}
       aria-label={label}
-      style={cssVars}
     >
       {content}
     </NavLink>
@@ -167,12 +141,9 @@ const AnalyticsSidebarLink: React.FC<{
  */
 export const AnalyticsSidebar: React.FC = () => {
   const { t } = useTranslation('reporting-analytics');
-  const { token } = theme.useToken();
   const dispatch = useAppDispatch();
   const authService = useAuthService();
   const session = authService.getCurrentSession();
-  const themeMode = useAppSelector(state => state.themeReducer.mode);
-  const isDark = themeMode === 'dark';
   const location = useLocation();
   const { customReports, refreshCustomReports, storageKey } = useAnalyticsCustomReports();
   const [collapsed, setCollapsed] = useState(readCollapsedPreference);
@@ -234,15 +205,10 @@ export const AnalyticsSidebar: React.FC = () => {
     <nav
       className={`analytics-sider${collapsed ? ' is-collapsed' : ''}`}
       aria-label={t('analyticsNavAria', { defaultValue: 'Reports navigation' })}
-      style={{
-        background: isDark ? '#141414' : '#fafafa',
-        borderRightColor: isDark ? '#303030' : '#f0f0f0',
-        color: token.colorText,
-      }}
     >
       <div className="analytics-sider-toolbar">
         {!collapsed && (
-          <span className="analytics-sider-toolbar-title" style={{ color: token.colorTextSecondary }}>
+          <span className="analytics-sider-toolbar-title">
             {t('reportsTitle', { defaultValue: 'Reports' })}
           </span>
         )}
@@ -265,7 +231,6 @@ export const AnalyticsSidebar: React.FC = () => {
         <AnalyticsSidebarLink
           item={ANALYTICS_NAV.allReports}
           active={activeKey === 'all-reports'}
-          isDark={isDark}
           collapsed={collapsed}
         />
 
@@ -274,7 +239,6 @@ export const AnalyticsSidebar: React.FC = () => {
             {!collapsed && (
               <h4
                 className="analytics-sider-group-label"
-                style={{ color: isDark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.35)' }}
               >
                 {t(group.labelKey, { defaultValue: group.defaultLabel })}
               </h4>
@@ -285,8 +249,7 @@ export const AnalyticsSidebar: React.FC = () => {
                 key={item.key}
                 item={item}
                 active={activeKey === item.key}
-                isDark={isDark}
-                collapsed={collapsed}
+                      collapsed={collapsed}
                 labelOverride={
                   item.key.startsWith('custom-') ? item.defaultLabel : undefined
                 }

@@ -540,5 +540,13 @@
     "completeFailed": "Impossible de mettre à jour cette tâche. Veuillez réessayer."
   },
   "projectsAtRisk": "Projets à risque",
-  "flagged": "signalé"
+  "flagged": "signalé",
+  "nav": {
+    "soon": "Bientôt",
+    "pinned": "Épinglé",
+    "pinView": "Épingler comme vue par défaut",
+    "unpinView": "Désépingler cette vue",
+    "expand": "Développer",
+    "collapse": "Réduire"
+  }
 }

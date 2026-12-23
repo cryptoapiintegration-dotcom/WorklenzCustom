@@ -43,13 +43,14 @@ export const TaskDrawerEpicSelector = ({ task, disabled = false }: TaskDrawerEpi
   return (
     <Form.Item label={label}>
       <Select
+        className="wl-prop wl-prop-select"
+        variant="borderless"
         value={currentEpicId ?? NO_EPIC_VALUE}
         options={options}
         onChange={handleChange}
         loading={isSaving || isLoading}
         disabled={disabled}
         popupMatchSelectWidth={false}
-        style={{ width: '100%', maxWidth: 260 }}
         aria-label={label}
       />
     </Form.Item>

@@ -15,7 +15,7 @@ We have adopted a Code of Conduct to ensure a welcoming and inclusive environmen
 4. Update the documentation if necessary.
 5. Commit your changes with descriptive commit messages.
 6. Push your changes to your forked repository.
-7. Create a pull request against the main repository's `main` branch.
+7. Create a pull request against this repository's `main` branch.
 
 ## Coding Standards
 
@@ -29,7 +29,7 @@ If you encounter any issues or have suggestions for improvements, please open an
 
 ## Pull Requests
 
-All contributions should be submitted as pull requests against the `development` branch of the main repository. We will review and provide feedback on your pull request as soon as possible. Please ensure that your pull request meets the following criteria:
+All contributions should be submitted as pull requests against the `main` branch of this repository. We will review and provide feedback on your pull request as soon as possible. Please ensure that your pull request meets the following criteria:
 
 - Follows our coding standards
 - Updates documentation, if necessary

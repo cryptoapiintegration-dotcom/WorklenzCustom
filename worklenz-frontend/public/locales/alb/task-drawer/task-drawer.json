@@ -67,6 +67,8 @@
       "show-start-date": "Shfaq datën e fillimit",
       "hours": "Orë",
       "minutes": "Minuta",
+      "hours-short": "o",
+      "minutes-short": "min",
       "hoursMinError": "Orët duhet të jenë 0 ose më shumë",
       "minutesRangeError": "Minutat duhet të jenë midis 0 dhe 59",
       "progressValue": "Vlera e progresit",
@@ -86,7 +88,12 @@
         "updateError": "Përditësimi i fushës së personalizuar dështoi",
         "enterText": "Shkruani tekst"
       },
-      "recurring": "Përsëritëse"
+      "recurring": "Përsëritëse",
+      "due-time": "Ora e afatit",
+      "add-details": "Shto detaje",
+      "no-details": "Nuk ka detaje të vendosura",
+      "summary-label": "Përmbledhja e detajeve",
+      "more-details": "edhe {{count}} detaje"
     },
     "customFields": {
       "title": "Fusha të personalizuara",
@@ -120,7 +127,8 @@
       "deleteSubTask": "Fshi nëndetyrën",
       "loadError": "Dështoi ngarkimi i nëndetyrave",
       "maxDepthReached": "U arrit thellësia maksimale e ndërthurjes ({{count}} nivele)",
-      "loadingSubTasks": "Duke ngarkuar nëndetyrat..."
+      "loadingSubTasks": "Duke ngarkuar nëndetyrat...",
+      "phaseLabel": "Faza"
     },
     "dependencies": {
       "title": "Varësitë",

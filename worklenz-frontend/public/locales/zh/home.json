@@ -540,5 +540,13 @@
     "completeFailed": "无法更新该待办事项，请重试。"
   },
   "projectsAtRisk": "面临风险的项目",
-  "flagged": "标记的"
+  "flagged": "标记的",
+  "nav": {
+    "soon": "即将推出",
+    "pinned": "已固定",
+    "pinView": "固定为默认视图",
+    "unpinView": "取消固定此视图",
+    "expand": "展开",
+    "collapse": "收起"
+  }
 }

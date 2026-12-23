@@ -85,6 +85,37 @@ All webhook events share a standardized JSON envelope (`IWebhookPayload`):
 - `changes`: Optional map of `{ field: { old, new } }` for update/status/assignment mutations.
 - For `task.status_changed`, `data` preserves backward-compatible status fields (`task_id`, `project_id`, `status_id`) and additively includes `status_name`, `is_todo`, `is_doing`, `is_done`, `is_cancelled`, `is_closed`, and `status_category` (`{ is_todo, is_doing, is_done, is_cancelled, is_closed }`).
 
+## Delivery Guarantees and Event Contracts
+
+### One event per logical mutation
+
+Each logical mutation of a task, subtask, status, assignee, comment or dependency enqueues exactly one delivery per matching subscription, whether it came from REST (session or service token) or from Socket.IO. `event_id` is a fresh UUID per enqueue and there is no global dedupe store, so every emitter fires once per mutation:
+
+- `PUT /tasks/:id` may emit `task.status_changed`, `task.assigned` and `task.updated` in one call, but never the same type twice. `task.updated` is only sent for the remaining changed fields (`name`, `description`, `priority_id`, `phase_id`, dates) and never for a status-only or assignee-only change.
+- Bulk endpoints and the status routes (`PUT /tasks/status/:status_id/:task_id`, `bulk/status`) emit one event per affected task.
+- Socket.IO has no inbound command for comments or dependencies; those are REST-only. A REST controller never calls a Socket.IO inbound handler, so one user action cannot emit from both transports.
+- `actor.user_id` is always the acting user: the session user for REST and Socket.IO, and the token owner for service tokens.
+
+### Subtasks
+
+A subtask is a task. Creation, update, status change, assignment and deletion use the regular `task.*` events, and `data.parent_task_id` holds the parent task id (`null` for top-level tasks). There is no separate subtask event type.
+
+### Dependency events
+
+`task.dependency_created` and `task.dependency_deleted` are emitted after the database write succeeds. Nothing is emitted when the request is a no-op (duplicate dependency, or a delete that matched no row).
+
+```json
+"data": {
+  "dependency_id": "uuid",
+  "task_id": "uuid",
+  "related_task_id": "uuid",
+  "dependency_type": "blocked_by",
+  "parent_task_id": null
+}
+```
+
+`task_id` is the task that owns the dependency; for `blocked_by`, `related_task_id` is the blocker. `project_id` and `team_id` are set on the envelope.
+
 ## Event Catalog
 
 | Event | Category | Description |
@@ -94,6 +125,8 @@ All webhook events share a standardized JSON envelope (`IWebhookPayload`):
 | `task.deleted` | `task` | Task deleted |
 | `task.status_changed` | `task` | Task status changed |
 | `task.assigned` | `task` | Task assignee added or removed |
+| `task.dependency_created` | `task` | Task dependency created |
+| `task.dependency_deleted` | `task` | Task dependency deleted |
 | `task.comment_created` | `task` | Task comment created |
 | `task.comment_updated` | `task` | Task comment updated |
 | `task.comment_deleted` | `task` | Task comment deleted |

@@ -67,6 +67,8 @@
       "show-start-date": "Mostrar data de início",
       "hours": "Horas",
       "minutes": "Minutos",
+      "hours-short": "h",
+      "minutes-short": "min",
       "hoursMinError": "As horas devem ser 0 ou mais",
       "minutesRangeError": "Os minutos devem estar entre 0 e 59",
       "progressValue": "Valor do progresso",
@@ -86,7 +88,12 @@
         "updateError": "Falha ao atualizar o campo personalizado",
         "enterText": "Digite o texto"
       },
-      "recurring": "Recorrente"
+      "recurring": "Recorrente",
+      "due-time": "Hora de vencimento",
+      "add-details": "Adicionar detalhes",
+      "no-details": "Nenhum detalhe definido",
+      "summary-label": "Resumo dos detalhes",
+      "more-details": "mais {{count}} detalhes"
     },
     "customFields": {
       "title": "Campos personalizados",
@@ -120,7 +127,8 @@
       "deleteSubTask": "Excluir subtarefa",
       "loadError": "Falha ao carregar subtarefas",
       "maxDepthReached": "Profundidade máxima de aninhamento ({{count}} níveis) atingida",
-      "loadingSubTasks": "Carregando subtarefas..."
+      "loadingSubTasks": "Carregando subtarefas...",
+      "phaseLabel": "Fase"
     },
     "dependencies": {
       "title": "Dependências",

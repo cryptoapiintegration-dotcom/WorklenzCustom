@@ -3,7 +3,9 @@ import { useSocket } from '@/socket/socketContext';
 import { ITaskViewModel } from '@/types/tasks/task.types';
 import logger from '@/utils/errorLogger';
 import { Switch, Tooltip, Button, Popover, Flex, Typography } from '@/shared/antd-imports';
-import { CrownOutlined } from '@ant-design/icons';
+import { CrownOutlined, DollarOutlined } from '@ant-design/icons';
+import { useTaskDetailsMode } from '../task-details-mode-context';
+import { useReturnFocusOnClose } from '../use-return-focus-on-close';
 import { useAuthService } from '@/hooks/useAuth';
 import { shouldRestrictBillableFeature } from '@/utils/subscription-utils';
 import { useTranslation } from 'react-i18next';
@@ -24,6 +26,13 @@ const TaskDrawerBillable = ({ task = null, disabled = false }: TaskDrawerBillabl
   const authService = useAuthService();
   const currentSession = authService.getCurrentSession();
   const { t } = useTranslation('common');
+  const { t: tDetails } = useTranslation('task-drawer/task-drawer');
+  const { mode } = useTaskDetailsMode();
+  const {
+    open: isChipPopoverOpen,
+    setOpen: setIsChipPopoverOpen,
+    triggerRef: chipTriggerRef,
+  } = useReturnFocusOnClose<HTMLButtonElement>();
   const dispatch = useAppDispatch();
   const isRestricted = shouldRestrictBillableFeature(currentSession);
   const [isSpendPopoverOpen, setIsSpendPopoverOpen] = useState(false);
@@ -70,6 +79,64 @@ const TaskDrawerBillable = ({ task = null, disabled = false }: TaskDrawerBillabl
       setLocalBillable(!checked);
     }
   };
+
+  // Collapsed summary bar: a chip that opens a small popover holding the existing Switch, so
+  // an accidental click cannot make the chip vanish (TAS-19 §2.4 #8).
+  if (mode === 'summary') {
+    // Restricted (free / expired) plans keep the upsell in the expanded view only.
+    if (isRestricted) return null;
+    const billableLabel = tDetails('taskInfoTab.details.billable', { defaultValue: 'Billable' });
+    // The on/off state lives in the popover's Switch (aria-checked); no hard-coded state words here.
+    const chipAria = billableLabel;
+    const chipContent = (
+      <>
+        <DollarOutlined className="wl-chip__icon" aria-hidden="true" />
+        <span className="wl-chip__text">{billableLabel}</span>
+      </>
+    );
+
+    if (disabled) {
+      return (
+        <span className="wl-prop wl-chip is-static" role="group" aria-label={chipAria} title={billableLabel}>
+          {chipContent}
+        </span>
+      );
+    }
+
+    return (
+      <Popover
+        trigger="click"
+        placement="bottomLeft"
+        open={isChipPopoverOpen}
+        onOpenChange={setIsChipPopoverOpen}
+        content={
+          <Flex align="center" gap={8}>
+            <Typography.Text>{billableLabel}</Typography.Text>
+            <Switch
+              checked={localBillable}
+              onChange={handleBillableChange}
+              aria-label={billableLabel}
+            />
+          </Flex>
+        }
+      >
+        <button
+          ref={chipTriggerRef}
+          type="button"
+          className={`wl-prop wl-chip${isChipPopoverOpen ? ' is-keep-visible' : ''}`}
+          aria-label={chipAria}
+          title={billableLabel}
+          aria-haspopup="dialog"
+          aria-expanded={isChipPopoverOpen}
+          onKeyDown={event => {
+            if (event.key === 'Escape' && isChipPopoverOpen) setIsChipPopoverOpen(false);
+          }}
+        >
+          {chipContent}
+        </button>
+      </Popover>
+    );
+  }
 
   if (isRestricted) {
     return (
