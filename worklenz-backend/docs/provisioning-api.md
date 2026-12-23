@@ -119,3 +119,151 @@ State lives in `provisioning_workspaces` (unique `idempotency_key`, SHA-256 `req
 | `503` | API disabled (`WORKLENZ_PROVISIONING_API_KEY` not set) |
 
 Error bodies use the common `{ "done": false, "body": null, "message": "…" }` shape.
+
+## `POST /api/v1/admin/provisioning/users`
+
+Adds a user to an existing workspace. Unlike the invitation flow it sends **no e-mail**, writes **no `email_invitations` row**, and creates the account directly: no password hash (it cannot sign in with a password), `setup_completed = TRUE`, `active_team` = the workspace team, timezone `UTC`, and an active `team_members` row with the mapped role. The e-mail is lower-cased like `register_user` does.
+
+### Request
+
+```json
+{
+  "workspace": { "team_id": "…" },
+  "idempotency_key": "user-ada-0001",
+  "email": "ada@acme.example",
+  "name": "Ada Admin",
+  "role": "admin",
+  "avatar_url": "https://cdn.example.com/ada.png",
+  "is_bot": false,
+  "project_ids": ["<project id returned by /workspaces>"]
+}
+```
+
+| Field | Rules |
+| --- | --- |
+| `workspace` | Required object with **exactly one** of `team_id` (UUID) or `idempotency_key` (the key of the `/workspaces` call that created the workspace). The `workspace` object returned by `/workspaces` can be passed as it is. Unknown workspace: `404`. |
+| `idempotency_key` | Required string, 8–128 characters. Unique per workspace (`(team_id, idempotency_key)`), so two workspaces may reuse a key. |
+| `email` | Required, valid e-mail, up to 255 characters, case-insensitive. |
+| `name` | Required, up to 55 characters. |
+| `role` | Optional, `owner`, `admin` or `member` (case-insensitive), default `member`. They map to the roles `register_user` creates per team: `Owner`, `Admin`, `Member`. Anything else (including `guest` and `team lead`): `400`. |
+| `allow_additional_owner` | Optional boolean, default `false`. `role: "owner"` answers `409` while the workspace already has an active owner (every provisioned workspace has one) unless this is `true`. `teams.user_id` (the owner of record) never changes. |
+| `avatar_url` | Optional absolute `http(s)` URL, stored in `users.avatar_url`. |
+| `is_bot` | Optional boolean, default `false`. A label that is stored with the idempotency record and echoed back; Worklenz has no bot account type, so it changes no permission. Bots are ordinary members that authenticate with a token. |
+| `project_ids` | Optional list (≤100) of project UUIDs. Every id must belong to the workspace's team, otherwise `400` and nothing is created. The member is added with project access level `MEMBER` (`create_project_member`), without a notification. |
+
+### Response
+
+`201` when the team membership was created, `200` on replay or when the e-mail already was an active member:
+
+```json
+{
+  "done": true,
+  "body": {
+    "workspace": { "organization_id": "…", "team_id": "…" },
+    "user": { "id": "…", "email": "ada@acme.example", "name": "Ada Admin", "avatar_url": "https://cdn.example.com/ada.png", "is_bot": false },
+    "team_member": { "id": "…", "role": "admin", "active": true, "is_guest": false },
+    "project_ids": ["…"],
+    "created": true
+  },
+  "message": null
+}
+```
+
+### Idempotency and tenant isolation
+
+- Same `(team_id, idempotency_key)` and same request: `200`, same ids, `created: false`, nothing is written. The request hash ignores key order, e-mail case and the order of `project_ids`, and treats `workspace.team_id` and `workspace.idempotency_key` for the same workspace as the same request.
+- Same key, different request: `409`.
+- Same e-mail under a **new** key, already an active member of the team: `200`, the existing user and team member are returned as they are (`created: false`); role, name and projects are not modified. A deactivated member answers `409`.
+- Parallel requests (same key, or same e-mail with different keys) create exactly one user and one team member; requests for one e-mail are serialized with a transaction-level advisory lock.
+- The e-mail must not belong to a user of another organization: such an e-mail (any letter case), or one that belongs to a user with no organization membership at all, answers `409` and nothing is attached. A user who already belongs to the same organization (owner of it, or member of another of its teams) is added to this team as a new `team_members` row (`201`) without touching their account, active team or password.
+- Every lookup is filtered by `team_id`; project ids from other workspaces answer `400`.
+- Any failure rolls everything back, including the idempotency row, so the key can be retried. A replay whose user or team member was deleted answers `410`.
+
+## `POST /api/v1/admin/provisioning/tokens`
+
+Mints a personal access token (a Service API token, `wlz_st_…`) for a member, so a connector can call the regular API as that user with `Authorization: Bearer <token>` — no session cookie, no e-mail confirmation. It reuses `ServiceTokenService.createToken`; only the SHA-256 hash is stored in `mcp_service_tokens`.
+
+### Request
+
+```json
+{
+  "team_id": "…",
+  "user_id": "…",
+  "name": "Connector PAT",
+  "idempotency_key": "token-ada-0001"
+}
+```
+
+| Field | Rules |
+| --- | --- |
+| `team_id` | Required UUID of the workspace team. Unknown team: `404`. |
+| `user_id` | Required UUID. Must be an **active, non-guest** member of `team_id`, otherwise `400` (this includes users of other workspaces). |
+| `name` | Required, up to 255 characters. |
+| `idempotency_key` | Required string, 8–128 characters, unique per workspace. |
+
+Scopes are fixed to `["read","write"]` and the token does not expire; `scopes` and `expires_at` in the request are ignored. Several tokens per user are possible under different keys. Revoke or rotate them with the regular token endpoints of the workspace owner.
+
+### Response
+
+`201` on creation, `200` on replay:
+
+```json
+{
+  "done": true,
+  "body": {
+    "token": {
+      "id": "…", "team_id": "…", "organization_id": "…", "user_id": "…", "name": "Connector PAT",
+      "token_prefix": "wlz_st_AbCdEfG", "scopes": ["read", "write"],
+      "last_used_at": null, "expires_at": null, "revoked_at": null, "created_at": "…", "updated_at": "…"
+    },
+    "plaintext_token": "wlz_st_…",
+    "created": true
+  },
+  "message": null
+}
+```
+
+`plaintext_token` is returned **once**, in the response that creates the token. A replay (same `(team_id, idempotency_key)`, same request) answers `200` with the same metadata, `created: false` and **no** `plaintext_token`; a lost token cannot be recovered, mint a new one with a new key (and revoke the old one). Same key with a different `team_id`/`user_id`/`name` answers `409`; a replay whose token was deleted answers `410`. The token insert and the idempotency row are written in one transaction.
+
+A PAT is not accepted by the provisioning API itself (`403`, the prefix is off the MCP route allowlist), and it can only reach the routes on `src/mcp/route-allowlist.ts`, within its own workspace (a request against another workspace's project or task answers `403`).
+
+### Errors (both endpoints)
+
+| Status | Cause |
+| --- | --- |
+| `400` | Invalid payload, project of another workspace, user that is not an eligible member |
+| `401` / `503` / `429` | Missing or wrong key / API disabled / rate limit (see Authentication) |
+| `404` | Unknown workspace |
+| `409` | Key reused with a different payload; e-mail of another organization or of a deactivated member; second owner without `allow_additional_owner` |
+| `410` | Replay of an entity that no longer exists |
+
+## End-to-end example
+
+```sh
+BASE=https://worklenz.example.com/api/v1/admin/provisioning
+KEY=…   # WORKLENZ_PROVISIONING_API_KEY
+post() { curl -sS -X POST "$BASE/$1" -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d "$2"; }
+
+WS=$(post workspaces '{"idempotency_key":"tenant-acme-0001","name":"Acme","owner":{"email":"owner@acme.example","name":"Olga"},"project":{"name":"Onboarding"}}')
+TEAM=$(echo "$WS" | jq -r .body.workspace.team_id); PROJECT=$(echo "$WS" | jq -r .body.project.id)
+
+ADMIN=$(post users "{\"workspace\":{\"team_id\":\"$TEAM\"},\"idempotency_key\":\"user-admin-0001\",\"email\":\"admin@acme.example\",\"name\":\"Ada\",\"role\":\"admin\",\"project_ids\":[\"$PROJECT\"]}" | jq -r .body.user.id)
+BOT=$(post users "{\"workspace\":{\"team_id\":\"$TEAM\"},\"idempotency_key\":\"user-bot-0001\",\"email\":\"bot@acme.example\",\"name\":\"Sync bot\",\"is_bot\":true,\"project_ids\":[\"$PROJECT\"]}" | jq -r .body.user.id)
+PAT=$(post tokens "{\"team_id\":\"$TEAM\",\"user_id\":\"$BOT\",\"name\":\"bot PAT\",\"idempotency_key\":\"token-bot-0001\"}" | jq -r .body.plaintext_token)
+
+curl -sS -X POST https://worklenz.example.com/api/v1/tasks/quick-task -H "Authorization: Bearer $PAT" -H 'Content-Type: application/json' \
+  -d "{\"name\":\"First task\",\"project_id\":\"$PROJECT\"}"
+curl -sS "https://worklenz.example.com/api/v1/tasks/list/v3/$PROJECT" -H "Authorization: Bearer $PAT"
+```
+
+The same calls can be repeated verbatim: every response is then `200` with `created: false` and no secret.
+
+## Deployment mode
+
+`mcpBearerAuth` requires the member to be active and not a guest, and the `mcp_hosted` (Business) entitlement. In the default **self-hosted** deployment mode (`WORKLENZ_DEPLOYMENT_MODE=self_hosted`) every organization is granted Business entitlements, so a freshly provisioned PAT works immediately; this is covered by `src/__tests__/provisioning-pat.e2e.test.ts`.
+
+**Known limit:** with `WORKLENZ_DEPLOYMENT_MODE=cloud` the entitlement is derived from the organization's plan data, and the `SELF_HOSTED` license type that provisioning writes on the organization is not enough. PATs of a provisioned workspace are then refused with `403 plan_required` until the organization has a Business plan source (Paddle subscription, override or trial). Provisioning does not grant one. The same test pins this behavior.
+
+## Tests
+
+`provisioning-user-request.test.ts` (validation and hashing), `provisioning-master-key.test.ts` (503/401/403 per endpoint, mocked database), `provisioning-users-tokens.integration.test.ts` and `provisioning-pat.e2e.test.ts` (real PostgreSQL via `TEST_PROVISIONING_DATABASE_URL`, skipped when it is unset; the Fork CI job sets it).
