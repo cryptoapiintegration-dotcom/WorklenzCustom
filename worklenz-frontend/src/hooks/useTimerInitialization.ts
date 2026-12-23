@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
+import { useSimplifiedUi } from '@/hooks/useSimplifiedUi';
 import { updateTaskTimeTracking } from '@/features/tasks/tasks.slice';
 import { updateTask } from '@/features/task-management/task-management.slice';
 import { taskTimeLogsApiService } from '@/api/tasks/task-time-logs.api.service';
@@ -11,8 +12,12 @@ import moment from 'moment';
 export const useTimerInitialization = () => {
   const dispatch = useAppDispatch();
   const hasInitialized = useRef(false);
+  const { simplifiedUi, loaded } = useSimplifiedUi();
 
   useEffect(() => {
+    // Wait for the instance config; the simplified UI has no timers, so nothing to restore.
+    if (!loaded || simplifiedUi) return;
+
     const initializeTimers = async () => {
       // Prevent duplicate initialization
       if (hasInitialized.current) {
@@ -77,5 +82,5 @@ export const useTimerInitialization = () => {
 
     // Initialize timers when the hook mounts
     initializeTimers();
-  }, [dispatch]);
+  }, [dispatch, loaded, simplifiedUi]);
 };

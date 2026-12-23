@@ -8,6 +8,7 @@ import {
   setCustomColumnModalAttributes,
   toggleCustomColumnModalOpen,
 } from '@/features/projects/singleProject/task-list-custom-columns/task-list-custom-columns-slice';
+import { useIsSimplifiedUi } from '@/hooks/useSimplifiedUi';
 import { selectColumns, selectCustomColumns } from '@/features/task-management/task-management.slice';
 import { BASE_COLUMNS, ColumnConfig } from '../constants/columns';
 import {
@@ -68,6 +69,7 @@ export const useTaskListColumns = ({
   const fields = useAppSelector(state => state.taskManagementFields.fields);
   const columns = useAppSelector(selectColumns);
   const customColumns = useAppSelector(selectCustomColumns);
+  const isSimplifiedUi = useIsSimplifiedUi();
 
   const columnReorderStorageKey = projectId
     ? `worklenz.taskList.${isBacklogMode ? 'backlogColumnOrder' : 'columnOrder'}.${projectId}`
@@ -132,6 +134,9 @@ export const useTaskListColumns = ({
     // Start with base columns
     const baseVisibleColumns = BASE_COLUMNS.filter(column => {
       if (isBacklogMode && column.id === 'checkbox') return false;
+
+      // Simplified UI: no time-tracking timers, so drop the whole timer column (header and cells).
+      if (isSimplifiedUi && column.id === 'timeTracking') return false;
 
       // Always show essential UI controls (drag handle, checkbox, title)
       // These are required for task list functionality
@@ -245,7 +250,16 @@ export const useTaskListColumns = ({
         }) || [];
 
     return [...baseVisibleColumns, ...visibleCustomColumns];
-  }, [fields, columns, customColumns, t, columnWidths, isBacklogMode, isSoftwareProject]);
+  }, [
+    fields,
+    columns,
+    customColumns,
+    t,
+    columnWidths,
+    isBacklogMode,
+    isSoftwareProject,
+    isSimplifiedUi,
+  ]);
 
   // Ensure column order includes only visible non-sticky columns; newly shown ones are placed
   // after the nearest column that precedes them in the default order.
