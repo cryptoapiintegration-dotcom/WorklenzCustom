@@ -88,6 +88,9 @@ const STATUS_B = uuid(206);
 const MEMBER_A = uuid(107);
 const MEMBER_B = uuid(207);
 const LABEL_A = uuid(108);
+const PHASE_A = uuid(109);
+const PHASE_B = uuid(209);
+const phaseProject: Record<string, string> = { [PHASE_A]: PROJECT_A, [PHASE_B]: PROJECT_B };
 const LABEL_B = uuid(208);
 
 const TOKEN_RW = `${SERVICE_TOKEN_PREFIX}read-write-token-team-a`;
@@ -156,6 +159,10 @@ const fakeDb = (rawSql: string, params: unknown[] = []) => {
   }
   if (sql.includes("AND NOT EXISTS (SELECT 1 FROM task_statuses")) {
     const outside = (p0 as unknown as string[]).filter((id) => taskTeam[id]?.project !== statusProject[p1]);
+    return rows(outside.map(() => ({ "?column?": 1 })));
+  }
+  if (sql.includes("AND NOT EXISTS (SELECT 1 FROM project_phases")) {
+    const outside = (p0 as unknown as string[]).filter((id) => taskTeam[id]?.project !== phaseProject[p1]);
     return rows(outside.map(() => ({ "?column?": 1 })));
   }
   // verifyBulkTaskAccess
@@ -314,6 +321,10 @@ describe("PAT (wlz_st_) access to /api/v1 without cookie or CSRF header", () => 
       reached(await call("PUT", "/api/v1/tasks/bulk/status", { token: TOKEN_RW, body: { tasks: [TASK_A, TASK_A2], status_id: STATUS_A } }), "TasksController");
     });
 
+    it("changes the phase of several tasks through the bulk endpoint", async () => {
+      reached(await call("PUT", "/api/v1/tasks/bulk/phase", { token: TOKEN_RW, body: { tasks: [TASK_A, TASK_A2], phase_id: PHASE_A } }), "TasksController");
+    });
+
     it("changes the status of a task", async () => {
       reached(await call("PUT", `/api/v1/tasks/status/${STATUS_A}/${TASK_A}`, { token: TOKEN_RW, body: { project_id: PROJECT_A } }), "TasksController");
     });
@@ -417,7 +428,7 @@ describe("PAT (wlz_st_) access to /api/v1 without cookie or CSRF header", () => 
       refused(await call("DELETE", `/api/v1/statuses/${STATUS_B}`, { token: TOKEN_RW }));
     });
 
-    it("cannot point the bulk endpoints at a project, member, label or status of another team", async () => {
+    it("cannot point the bulk endpoints at a project, member, label, status or phase of another team", async () => {
       // A team A task is authorised, but the other ids in the body are not the caller's.
       rejected(await call("PUT", "/api/v1/tasks/bulk/members", { token: TOKEN_RW, body: { tasks: [TASK_A], project_id: PROJECT_B, members: [{ id: MEMBER_A }] } }));
       rejected(await call("PUT", "/api/v1/tasks/bulk/members", { token: TOKEN_RW, body: { tasks: [TASK_A], project_id: PROJECT_A, members: [{ id: MEMBER_B }] } }));
@@ -425,6 +436,8 @@ describe("PAT (wlz_st_) access to /api/v1 without cookie or CSRF header", () => 
       rejected(await call("PUT", "/api/v1/tasks/bulk/label", { token: TOKEN_RW, body: { tasks: [TASK_A], labels: [{ id: LABEL_B }] } }));
       rejected(await call("PUT", "/api/v1/tasks/bulk/label", { token: TOKEN_RW, body: { tasks: [TASK_A], labels: [{ id: LABEL_A }, { id: LABEL_B }] } }));
       rejected(await call("PUT", "/api/v1/tasks/bulk/status", { token: TOKEN_RW, body: { tasks: [TASK_A], status_id: STATUS_B } }));
+      rejected(await call("PUT", "/api/v1/tasks/bulk/phase", { token: TOKEN_RW, body: { tasks: [TASK_A], phase_id: PHASE_B } }));
+      rejected(await call("PUT", "/api/v1/tasks/bulk/phase", { token: TOKEN_RW, body: { tasks: [TASK_A], phase_id: "not-a-uuid" } }));
       rejected(await call("PUT", "/api/v1/tasks/bulk/status", { token: TOKEN_RW, body: { tasks: [TASK_A, TASK_A2], status_id: "not-a-uuid" } }));
     });
 

@@ -6,6 +6,7 @@ import {IWorkLenzResponse} from "../interfaces/worklenz-response";
 import {ServerResponse} from "../models/server-response";
 import {isValidUuid} from "../shared/validation-helpers";
 import {log_error} from "../shared/utils";
+import {UNMAPPED} from "../shared/constants";
 
 /**
  * `verifyBulkTaskAccessMiddleware` proves that every task in `body.tasks` belongs to the caller's
@@ -106,6 +107,30 @@ export async function verifyBulkStatusBody(req: IWorkLenzRequest, res: IWorkLenz
       [taskIds, statusId]
     );
     if (outside.rows.length) return reject(res, "Status must belong to the project of every task");
+    return next();
+  } catch (error) {
+    log_error(error);
+    return res.status(500).send(new ServerResponse(false, null, "An error occurred"));
+  }
+}
+
+/** `PUT /tasks/bulk/phase`: the phase must belong to the project of every task (or be the unmapped sentinel). */
+export async function verifyBulkPhaseBody(req: IWorkLenzRequest, res: IWorkLenzResponse, next: NextFunction) {
+  try {
+    const phaseId = String(req.body?.phase_id ?? "");
+    if (phaseId === UNMAPPED) return next();
+    const taskIds = taskIdsOf(req);
+    if (!isValidUuid(phaseId) || !taskIds.length) return reject(res, "Invalid phase or tasks");
+
+    const outside = await db.query(
+      `SELECT 1
+         FROM tasks t
+        WHERE t.id = ANY($1::UUID[])
+          AND NOT EXISTS (SELECT 1 FROM project_phases ph WHERE ph.id = $2 AND ph.project_id = t.project_id)
+        LIMIT 1;`,
+      [taskIds, phaseId]
+    );
+    if (outside.rows.length) return reject(res, "Phase must belong to the project of every task");
     return next();
   } catch (error) {
     log_error(error);

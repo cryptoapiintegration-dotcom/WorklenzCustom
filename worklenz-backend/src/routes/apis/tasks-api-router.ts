@@ -16,7 +16,7 @@ import bulkTasksPhaseValidator from "../../middlewares/validators/bulk-tasks-pha
 import bulkTasksValidator from "../../middlewares/validators/bulk-tasks-validator";
 import bulkTasksDueDateValidator, {bulkTasksStartDateValidator} from "../../middlewares/validators/bulk-tasks-due-date-validator";
 import mapTasksToBulkUpdate from "../../middlewares/map-tasks-to-bulk-update";
-import {verifyBulkLabelsBody, verifyBulkMembersBody, verifyBulkStatusBody} from "../../middlewares/verify-bulk-body-refs";
+import {verifyBulkLabelsBody, verifyBulkMembersBody, verifyBulkPhaseBody, verifyBulkStatusBody} from "../../middlewares/verify-bulk-body-refs";
 import homeTaskBodyValidator from "../../middlewares/validators/home-task-body-validator";
 import TaskListColumnsController from "../../controllers/task-list-columns-controller";
 import safeControllerFunction from "../../shared/safe-controller-function";
@@ -72,7 +72,7 @@ tasksApiRouter.get("/assignees/:id", idParamValidator, verifyProjectAccess('para
 
 tasksApiRouter.put("/bulk/status", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksStatusValidator, verifyBulkStatusBody, safeControllerFunction(TasksController.bulkChangeStatus));
 tasksApiRouter.put("/bulk/priority", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksPriorityValidator, safeControllerFunction(TasksController.bulkChangePriority));
-tasksApiRouter.put("/bulk/phase", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksPhaseValidator, safeControllerFunction(TasksController.bulkChangePhase));
+tasksApiRouter.put("/bulk/phase", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksPhaseValidator, verifyBulkPhaseBody, safeControllerFunction(TasksController.bulkChangePhase));
 
 tasksApiRouter.put("/bulk/delete", verifyBulkTaskAccessMiddleware('body', 'tasks', PROJECT_ROLE_PERMISSIONS.DELETE_TASKS), mapTasksToBulkUpdate, bulkTasksValidator, safeControllerFunction(TasksController.bulkDelete));
 tasksApiRouter.put("/bulk/archive", verifyBulkTaskAccessMiddleware(), mapTasksToBulkUpdate, bulkTasksValidator, safeControllerFunction(TasksController.bulkArchive));
