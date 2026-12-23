@@ -80,7 +80,7 @@
   "userInviteNotSent": "Приглашение ещё не отправлено",
   "userInvited": "Приглашён",
   "visibilityClient": "Виден клиенту",
-  "visibilityInternal": "Только для внутреннего использования",
+  "visibilityInternal": "Только внутри",
   "visibilitySwitchLabel": "Виден клиенту: {{item}}",
   "visibilityToast": {
     "sharedFile": "Файл «{{name}}» теперь доступен клиенту. Пользователи клиента в проекте получили уведомление.",

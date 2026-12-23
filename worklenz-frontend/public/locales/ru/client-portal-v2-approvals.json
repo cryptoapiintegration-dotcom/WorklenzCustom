@@ -94,9 +94,9 @@
     "revisionLabel": "Редакция {{revision}}:",
     "sendFailed": "Не удалось отправить согласование.",
     "sendToClient": "Отправить клиенту",
-    "sent": "Клиент",
-    "sideClient": "Внутренний",
-    "sideInternal": "Видно клиенту",
+    "sent": "{{ref}} отправлено. {{approver}} получит уведомление.",
+    "sideClient": "Клиент",
+    "sideInternal": "Внутренний",
     "visibleToClient": "Видно клиенту",
     "yes": "Да"
   },

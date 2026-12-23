@@ -1,0 +1,12 @@
+{
+  "title": "Проекты: {{items}}",
+  "table": {
+    "header": {
+      "name": "Название",
+      "status": "Статус",
+      "taskProgress": "Прогресс задач",
+      "lastUpdates": "Последние обновления",
+      "members": "Участники"
+    }
+  }
+}
