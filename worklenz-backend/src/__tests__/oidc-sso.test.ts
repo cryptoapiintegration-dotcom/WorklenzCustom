@@ -33,6 +33,8 @@ import { getPublicConfig, isPublicSignupDisabled } from "../shared/public-config
 import { buildOidcContext, resolveReturnTo, sanitizeReturnTo } from "../shared/oidc-context";
 import { MockOidcIdp } from "../test-support/mock-oidc-idp";
 
+jest.setTimeout(30_000);
+
 const query = db.query as jest.Mock;
 
 const FRONTEND = "http://frontend.test";
@@ -49,7 +51,8 @@ const savedEnv: Record<string, string | undefined> = {};
 
 interface IResponse { status: number; headers: http.IncomingHttpHeaders; body: string }
 
-/** Minimal HTTP client with a cookie jar that never follows redirects. */
+/** Minimal HTTP client with a cookie jar that never follows redirects. A fresh connection per request avoids
+ * ECONNRESET from reusing a keep-alive socket the server has already closed after a slow step. */
 class Client {
   cookies: Record<string, string> = {};
   constructor(private readonly origin: string) {}
@@ -62,7 +65,7 @@ class Client {
     const url = new URL(target, this.origin);
     const cookie = Object.entries(this.cookies).map(([k, v]) => `${k}=${v}`).join("; ");
     return new Promise((resolve, reject) => {
-      const req = http.request(url, { method: "GET", headers: cookie ? { cookie } : {} }, (res) => {
+      const req = http.request(url, { method: "GET", agent: false, headers: cookie ? { cookie, connection: "close" } : { connection: "close" } }, (res) => {
         const chunks: Buffer[] = [];
         res.on("data", (c) => chunks.push(c));
         res.on("end", () => {
@@ -232,6 +235,12 @@ describe("login flow", () => {
     expect(whoami.user).toEqual({ id: "user-1" });
   });
 
+  it("applies a lone invitation team to an existing user", async () => {
+    const { callback } = await runLogin(new Client(appOrigin), `?team=${TEAM_ID}`);
+    expect(callback.headers.location).toBe(SUCCESS_REDIRECT);
+    expect(sqlCalls("set_active_team")[0][1]).toEqual(["user-1", TEAM_ID]);
+  });
+
   it("applies the invitation team as the active team of an existing user and clears it from the session", async () => {
     const client = new Client(appOrigin);
     const { callback } = await runLogin(client, `?team=${TEAM_ID}&teamMember=${MEMBER_ID}&teamName=Acme&project=p1`);
@@ -286,6 +295,55 @@ describe("login flow", () => {
       expect(loginSuccess).not.toHaveBeenCalled();
       expect(JSON.parse((await client.request("/whoami")).body).user).toBeNull();
     }
+  });
+
+  describe("claims only available from /userinfo (e.g. Zitadel default)", () => {
+    it("takes email and email_verified from /userinfo when the id_token has only sub", async () => {
+      idp.issueOptions = { claims: { email: undefined, email_verified: undefined } };
+      idp.userinfoClaims = { email: "person@example.com", email_verified: true };
+      const client = new Client(appOrigin);
+      const { callback } = await runLogin(client);
+      expect(callback.headers.location).toBe(SUCCESS_REDIRECT);
+      expect(idp.userinfoRequests).toBe(1);
+      expect(sqlCalls("is_deleted = FALSE")[0][1]).toEqual(["person@example.com"]);
+      expect(JSON.parse((await client.request("/whoami")).body).user).toEqual({ id: "user-1" });
+    });
+
+    it("does not call /userinfo when the id_token already carries the claims", async () => {
+      await runLogin(new Client(appOrigin));
+      expect(idp.userinfoRequests).toBe(0);
+    });
+
+    it("still requires email_verified === true from /userinfo", async () => {
+      for (const email_verified of [false, "true", undefined]) {
+        idp.issueOptions = { claims: { email: undefined, email_verified: undefined } };
+        idp.userinfoClaims = { email: "person@example.com", email_verified };
+        query.mockClear();
+        expectFailure((await runLogin(new Client(appOrigin))).callback, "oidc_unverified_email");
+        expect(query).not.toHaveBeenCalled();
+      }
+    });
+
+    it("rejects a /userinfo response whose sub differs from the id_token sub", async () => {
+      idp.issueOptions = { claims: { email: undefined, email_verified: undefined } };
+      idp.userinfoClaims = { sub: "someone-else", email: "victim@example.com", email_verified: true };
+      expectFailure((await runLogin(new Client(appOrigin))).callback, "oidc_failed");
+      expect(query).not.toHaveBeenCalled();
+    });
+
+    it("rejects an id_token email that disagrees with the verified /userinfo email", async () => {
+      idp.issueOptions = { claims: { email: "attacker@example.com", email_verified: undefined } };
+      idp.userinfoClaims = { email: "person@example.com", email_verified: true };
+      expectFailure((await runLogin(new Client(appOrigin))).callback, "oidc_failed");
+      expect(query).not.toHaveBeenCalled();
+    });
+
+    it("fails cleanly when /userinfo errors", async () => {
+      idp.issueOptions = { claims: { email: undefined, email_verified: undefined } };
+      idp.userinfoClaims = null;
+      expectFailure((await runLogin(new Client(appOrigin))).callback, "oidc_failed");
+      expect(query).not.toHaveBeenCalled();
+    });
   });
 
   it("rejects a verified token that carries no email", async () => {
@@ -385,6 +443,13 @@ describe("registration of unknown users", () => {
     expect(JSON.parse((await client.request("/whoami")).body).user).toEqual({ id: "new-user" });
   });
 
+  it("does not send a lone team id to registration (it needs the member id too)", async () => {
+    await runLogin(new Client(appOrigin), `?team=${TEAM_ID}`);
+    const body = JSON.parse(sqlCalls("register_google_user")[0][1][0]);
+    expect(body.team).toBeNull();
+    expect(body.member_id).toBeNull();
+  });
+
   it("registers an invited user with the invitation team and member id", async () => {
     const { callback } = await runLogin(new Client(appOrigin), `?team=${TEAM_ID}&teamMember=${MEMBER_ID}`);
     expect(callback.headers.location).toBe(SUCCESS_REDIRECT);
@@ -432,7 +497,7 @@ describe("returnTo", () => {
   it("treats invitation query values as untrusted (unit)", () => {
     const ctx = buildOidcContext({ team: [TEAM_ID], teamMember: { a: 1 }, teamName: "x".repeat(500), project: "p\u0000" } as any);
     expect(ctx).toEqual({ team: null, teamMember: null, teamName: null, project: null, returnTo: null });
-    expect(buildOidcContext({ team: TEAM_ID }).team).toBeNull(); // a lone id is not an invitation
+    expect(buildOidcContext({ team: TEAM_ID }).team).toBe(TEAM_ID); // enough for set_active_team
     expect(buildOidcContext({ team: "not-a-uuid", teamMember: MEMBER_ID }).team).toBeNull();
     expect(buildOidcContext({ team: TEAM_ID, teamMember: MEMBER_ID })).toMatchObject({ team: TEAM_ID, teamMember: MEMBER_ID });
   });

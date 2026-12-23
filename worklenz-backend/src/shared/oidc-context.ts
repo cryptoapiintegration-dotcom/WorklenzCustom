@@ -47,9 +47,10 @@ export const buildOidcContext = (query: Record<string, unknown> | undefined): IO
   const team = uuidString(source.team);
   const teamMember = uuidString(source.teamMember);
   return {
-    // An invitation needs both ids; a lone one would only make registration fail.
-    team: team && teamMember ? team : null,
-    teamMember: team && teamMember ? teamMember : null,
+    // `team` alone is enough to switch an existing user's active team; registration pairs it
+    // with `teamMember` (see handleOidcLogin) because a lone id would make it fail.
+    team,
+    teamMember,
     teamName: plainString(source.teamName, MAX_LABEL_LENGTH),
     project: plainString(source.project, MAX_LABEL_LENGTH),
     returnTo: sanitizeReturnTo(source.returnTo),

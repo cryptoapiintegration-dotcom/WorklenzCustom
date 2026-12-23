@@ -151,16 +151,38 @@ type OidcDone = (error: any, user?: any, info?: any) => void;
  * Passport verify step. Runs after openid-client validated state, nonce, PKCE and the id_token.
  * It runs before req.logIn (which regenerates the session), so the invitation context is read here.
  */
-export async function handleOidcLogin(req: Request, tokenset: TokenSet, done: OidcDone) {
+export async function handleOidcLogin(req: Request, tokenset: TokenSet, done: OidcDone, client?: Client) {
   const context = takeOidcContext(req.session as unknown as Record<string, any>);
   try {
     const claims = tokenset.claims() as Record<string, any>;
+    let email: unknown = claims.email;
+    let emailVerified: unknown = claims.email_verified;
 
-    if (claims.email_verified !== true) {
+    // Some IdPs (Zitadel by default) leave email claims out of the id_token. Ask /userinfo only then.
+    const hasEmail = typeof email === "string" && email.trim() !== "";
+    if ((!hasEmail || emailVerified === undefined) && client?.issuer.userinfo_endpoint && tokenset.access_token) {
+      const userinfo = (await client.userinfo(tokenset)) as Record<string, any>;
+      if (typeof userinfo.sub !== "string" || userinfo.sub !== claims.sub) {
+        return done(null, false, { code: OIDC_ERROR.FAILED });
+      }
+      if (emailVerified === undefined) {
+        // the email and its verification flag must describe the same address
+        if (hasEmail && typeof userinfo.email === "string" && userinfo.email.trim().toLowerCase() !== (email as string).trim().toLowerCase()) {
+          return done(null, false, { code: OIDC_ERROR.FAILED });
+        }
+        emailVerified = userinfo.email_verified;
+      }
+      if (!hasEmail) email = userinfo.email;
+      for (const key of ["name", "preferred_username", "picture"]) {
+        if (claims[key] === undefined && userinfo[key] !== undefined) claims[key] = userinfo[key];
+      }
+    }
+
+    if (emailVerified !== true) {
       return done(null, false, { code: OIDC_ERROR.UNVERIFIED_EMAIL });
     }
-    const email = typeof claims.email === "string" ? claims.email.trim() : "";
-    if (!email) {
+    const normalizedEmail = typeof email === "string" ? email.trim() : "";
+    if (!normalizedEmail) {
       return done(null, false, { code: OIDC_ERROR.MISSING_EMAIL });
     }
 
@@ -169,7 +191,7 @@ export async function handleOidcLogin(req: Request, tokenset: TokenSet, done: Oi
        FROM users
        WHERE LOWER(email) = LOWER(TRIM($1))
          AND is_deleted = FALSE;`,
-      [email]
+      [normalizedEmail]
     );
 
     if (existing.rowCount) {
@@ -185,7 +207,7 @@ export async function handleOidcLogin(req: Request, tokenset: TokenSet, done: Oi
     // Suspended accounts must only be restored through a support-led review.
     const deleted = await db.query(
       "SELECT id, email FROM users WHERE LOWER(email) = LOWER(TRIM($1)) AND is_deleted = TRUE;",
-      [email]
+      [normalizedEmail]
     );
     if (deleted.rowCount) {
       return done(null, false, { code: OIDC_ERROR.ACCOUNT_UNAVAILABLE });
@@ -196,17 +218,18 @@ export async function handleOidcLogin(req: Request, tokenset: TokenSet, done: Oi
       return done(null, false, { code: OIDC_ERROR.SIGNUP_DISABLED });
     }
 
-    if (await isSignupEmailDomainBlocked(email)) {
+    if (await isSignupEmailDomainBlocked(normalizedEmail)) {
       return done(null, false, { code: OIDC_ERROR.SIGNUP_BLOCKED, message: getBlockedSignupEmailMessage(req.headers["accept-language"]) });
     }
 
-    const displayName = buildDisplayName(claims, email);
+    const displayName = buildDisplayName(claims, normalizedEmail);
     const body: Record<string, unknown> = {
       id: null, // keeps users.google_id NULL
       displayName,
-      email,
-      team: context.team,
-      member_id: context.teamMember,
+      email: normalizedEmail,
+      // An invitation claim needs both ids; a lone one would make registration fail.
+      team: context.team && context.teamMember ? context.team : null,
+      member_id: context.team && context.teamMember ? context.teamMember : null,
     };
     if (typeof claims.picture === "string") body.picture = claims.picture;
 
@@ -233,7 +256,7 @@ export type OidcPhase = "start" | "callback";
 export interface IOidcStrategyOptions {
   provider?: IOidcClientProvider;
   getConfig?: () => IOidcConfig | null;
-  verify?: (req: Request, tokenset: TokenSet, done: OidcDone) => void | Promise<void>;
+  verify?: (req: Request, tokenset: TokenSet, done: OidcDone, client?: Client) => void | Promise<void>;
 }
 
 /**
@@ -284,7 +307,7 @@ export class OidcLazyStrategy {
     scopes.add("openid");
 
     const verify: StrategyVerifyCallbackReq<any> = (request, tokenset, done) => {
-      void Promise.resolve(this.verify(request as unknown as Request, tokenset, done)).catch((error) => done(error));
+      void Promise.resolve(this.verify(request as unknown as Request, tokenset, done, client)).catch((error) => done(error));
     };
 
     const inner = new OpenIdStrategy(
