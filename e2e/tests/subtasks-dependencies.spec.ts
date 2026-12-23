@@ -52,7 +52,7 @@ test.describe('subtasks and dependencies', () => {
     await expect(drawer.getByRole('heading', { name: 'Blocked task' })).toBeVisible();
 
     await addBlockedByDependency(page, 'Blocker task');
-    await expect.poll(async () => (await owner.api.getDependencies(blockedId)).map((d) => [d.name ?? (d as any).task_name, d.dependency_type]))
+    await expect.poll(async () => (await owner.api.getDependencies(blockedId)).blocked_by.map((d) => [d.task_name, d.dependency_type]))
       .toEqual([['Blocker task', 'blocked_by']]);
 
     await expectDoneRejected(page, owner.api, blockedId, projectId);
@@ -104,7 +104,7 @@ test.describe('subtasks and dependencies', () => {
 
     // The subtask is blocked by another open task.
     await addBlockedByDependency(page, 'Subtask blocker');
-    await expect.poll(async () => (await owner.api.getDependencies(child.id)).length).toBe(1);
+    await expect.poll(async () => (await owner.api.getDependencies(child.id)).blocked_by.length).toBe(1);
 
     // Parent cannot be Done while a (nested) subtask is blocked by an open task.
     await page.goto(projectUrl(projectId, parentId));

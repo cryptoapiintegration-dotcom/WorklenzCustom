@@ -150,7 +150,11 @@ export class ApiClient {
     return this.must('GET', `/api/v1/task-comments/${taskId}`);
   }
 
-  async getDependencies(taskId: string): Promise<Array<{ id: string; name: string; dependency_type: string }>> {
+  /** Both directions of the dependency graph: `blocked_by` (tasks blocking `taskId`) and `blocks` (tasks blocked by it). */
+  async getDependencies(taskId: string): Promise<{
+    blocked_by: Array<{ id: string; related_task_id: string; task_name: string | null; dependency_type: string }>;
+    blocks: Array<{ id: string; related_task_id: string; task_name: string | null; dependency_type: string }>;
+  }> {
     return this.must('GET', `/api/v1/task-dependencies/${taskId}`);
   }
 
