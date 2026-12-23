@@ -9,6 +9,7 @@ import { isTaskCreationRestrictedForTask } from "../shared/task-creation-restric
 import { DomainEventEmitter } from "../services/webhooks/domain-event-emitter";
 import { WEBHOOK_EVENTS } from "../services/webhooks/webhook-events";
 import { getVisibleProjectIds } from "../shared/project-role-permissions";
+import { userHasProjectAccessInTeam } from "../middlewares/verify-project-access";
 
 /**
  * Publishes a dependency webhook event after the DB write has succeeded.
@@ -127,14 +128,27 @@ export default class TaskdependenciesController extends WorklenzControllerBase {
                ORDER BY d.created_at, d.id;`;
     const result = await db.query(q, [id]);
 
+    // A task name/key is only disclosed when the caller can see the other task's project:
+    // the project-role "View project" grant AND project access (member, or owner/admin/team lead).
     const teamId = result.rows[0]?.team_id as string | undefined;
-    const visibleProjectIds = new Set(
-      teamId ? await getVisibleProjectIds(req.user?.id, teamId) : []
+    const userId = req.user?.id;
+    const grantedProjectIds = new Set(
+      teamId ? await getVisibleProjectIds(userId, teamId) : []
     );
+    const accessibleProjectIds = new Set<string>();
+    if (userId && teamId) {
+      const candidateProjectIds = [...new Set<string>(result.rows.map(row => row.project_id))]
+        .filter(projectId => grantedProjectIds.has(projectId));
+      for (const projectId of candidateProjectIds) {
+        if (await userHasProjectAccessInTeam(projectId, userId, teamId, !!req.user?.owner, !!req.user?.is_admin)) {
+          accessibleProjectIds.add(projectId);
+        }
+      }
+    }
 
     const data: { blocked_by: ITaskDependencyItem[]; blocks: ITaskDependencyItem[] } = { blocked_by: [], blocks: [] };
     for (const row of result.rows) {
-      const canSeeOtherTask = visibleProjectIds.has(row.project_id);
+      const canSeeOtherTask = accessibleProjectIds.has(row.project_id);
       data[row.direction as "blocked_by" | "blocks"].push({
         id: row.id,
         related_task_id: row.related_task_id,

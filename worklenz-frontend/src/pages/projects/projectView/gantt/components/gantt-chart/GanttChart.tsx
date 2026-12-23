@@ -15,6 +15,7 @@ import { RightOutlined, CloseOutlined } from '@ant-design/icons';
 import { ITaskDependency, IDependencyType } from '@/types/tasks/task-dependency.types';
 import { tasksApiService } from '@/api/tasks/tasks.api.service';
 import { taskDependenciesApiService } from '@/api/tasks/task-dependencies.api.service';
+import { findBlockedByDependencyId } from '@/utils/task-dependencies';
 import { ITask } from '@/types/tasks/task.types';
 import { GanttTask, GanttViewMode, GanttPhase } from '../../types/gantt-types';
 import { useGanttContext } from '../../context/gantt-context';
@@ -2127,8 +2128,7 @@ const GanttChart = forwardRef<HTMLDivElement, GanttChartProps>(
 
       try {
         const depsRes = await taskDependenciesApiService.getTaskDependencies(line.sourceTaskId);
-        const match = depsRes.body?.find(dep => dep.related_task_id === line.targetTaskId);
-        return match?.id ?? null;
+        return findBlockedByDependencyId(depsRes.body, line.targetTaskId);
       } catch (error) {
         console.error('Failed to resolve dependency id:', error);
         return null;

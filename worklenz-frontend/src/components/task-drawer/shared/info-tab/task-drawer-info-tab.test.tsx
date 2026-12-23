@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next';
 import { MemoryRouter } from 'react-router-dom';
 import { SocketEvents } from '@/shared/socket-events';
 import taskAttachmentsApiService from '@/api/tasks/task-attachments.api.service';
+import { taskDependenciesApiService } from '@/api/tasks/task-dependencies.api.service';
 
 const mockDispatch = vi.hoisted(() => vi.fn());
 
@@ -22,7 +23,14 @@ const mockDrawerState = vi.hoisted(() => ({
 // Heavy drawer children are irrelevant to paste handling.
 vi.mock('./description-editor', () => ({ default: () => <div data-testid="description-editor" /> }));
 vi.mock('./subtask-table', () => ({ default: () => <div data-testid="subtask-table" /> }));
-vi.mock('./dependencies-table', () => ({ default: () => <div data-testid="dependencies-table" /> }));
+vi.mock('./dependencies-table', () => ({
+  default: ({ taskDependencies }: { taskDependencies: Array<{ related_task_id: string }> }) => (
+    <div
+      data-testid="dependencies-table"
+      data-related-ids={taskDependencies.map(dependency => dependency.related_task_id).join(',')}
+    />
+  ),
+}));
 vi.mock('./task-details-form', () => ({ default: () => <div data-testid="task-details-form" /> }));
 vi.mock('./comments/task-comments', () => ({ default: () => <div data-testid="task-comments" /> }));
 vi.mock('./details/task-drawer-custom-fields/task-drawer-custom-fields', () => ({
@@ -103,7 +111,7 @@ vi.mock('@/api/tasks/subtasks.api.service', () => ({
 }));
 vi.mock('@/api/tasks/task-dependencies.api.service', () => ({
   taskDependenciesApiService: {
-    getTaskDependencies: vi.fn().mockResolvedValue({ done: true, body: [] }),
+    getTaskDependencies: vi.fn().mockResolvedValue({ done: true, body: { blocked_by: [], blocks: [] } }),
   },
 }));
 
@@ -163,6 +171,28 @@ describe('TaskDrawerInfoTab', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const description = await screen.findByText('Description');
     expect(description.closest('.ant-collapse-item')).toHaveClass('ant-collapse-item-active');
+  });
+
+  it('lists only the blocked_by side of the dependency response in the dependencies table', async () => {
+    vi.mocked(taskDependenciesApiService.getTaskDependencies).mockResolvedValueOnce({
+      done: true,
+      body: {
+        blocked_by: [
+          { id: 'dep-1', related_task_id: 'blocker-1', task_name: 'Blocker 1', task_key: 'P-1', dependency_type: 'blocked_by' },
+          { id: 'dep-2', related_task_id: 'blocker-2', task_name: null, task_key: null, dependency_type: 'blocked_by' },
+        ],
+        blocks: [
+          { id: 'dep-3', related_task_id: 'blocked-1', task_name: 'Blocked 1', task_key: 'P-9', dependency_type: 'blocked_by' },
+        ],
+      },
+    } as Awaited<ReturnType<typeof taskDependenciesApiService.getTaskDependencies>>);
+
+    render(<MemoryRouter><TaskDrawerInfoTab t={t} canCreateTask /></MemoryRouter>);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('dependencies-table')).toHaveAttribute('data-related-ids', 'blocker-1,blocker-2')
+    );
+    expect(taskDependenciesApiService.getTaskDependencies).toHaveBeenCalledWith('task-1');
   });
 
   it('reveals the attachments section after a valid paste', async () => {
