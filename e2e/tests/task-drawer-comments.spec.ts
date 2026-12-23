@@ -31,8 +31,16 @@ test('drawer accordion, mention comment lifecycle and activity log', async ({ wo
   // --- Post a comment mentioning the other team member ----------------------------------------
   const composer = drawer.locator('.rich-comment-editor-wrapper .ProseMirror[contenteditable="true"]').last();
   await composer.click();
-  await page.keyboard.type('Hello @E2E');
-  await page.getByRole('option', { name: member.name }).click();
+  // The member list is fetched asynchronously; until it arrives the suggestion list is empty, so re-type
+  // the trigger until the mention option appears (the editor only filters the options it already has).
+  const mentionOption = page.getByRole('option', { name: member.name });
+  await expect(async () => {
+    await page.keyboard.press('Control+A');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.type('Hello @E2E');
+    await expect(mentionOption).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
+  await mentionOption.click();
   await page.keyboard.type(' please review');
   await drawer.getByRole('button', { name: 'Comment', exact: true }).click();
 
