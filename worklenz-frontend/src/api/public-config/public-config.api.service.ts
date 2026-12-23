@@ -5,6 +5,10 @@ import { API_BASE_URL } from '@/shared/constants';
 export interface IPublicConfig {
   disable_public_signup: boolean;
   disable_team_creation: boolean;
+  /** Strict boolean: only an explicit `true` enables the OIDC sign-in button. */
+  oidc_enabled: boolean;
+  /** Display name of the OIDC provider; empty when unset (UI falls back to a default label). */
+  oidc_provider_label: string;
 }
 
 const rootUrl = `${API_BASE_URL}/public`;

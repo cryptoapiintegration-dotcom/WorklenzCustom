@@ -35,5 +35,15 @@
     "loginErrorTitle": "Anmeldung fehlgeschlagen",
     "loginErrorMessage": "Bitte überprüfen Sie Ihre E-Mail-Adresse und Ihr Passwort und versuchen Sie es erneut"
   },
-  "rememberMe": "Erinnere dich an mich"
+  "rememberMe": "Erinnere dich an mich",
+  "signInWithOidcButton": "Weiter mit {{provider}}",
+  "signInWithOidcAriaLabel": "Weiter mit {{provider}} per Single Sign-on",
+  "oidcDefaultProviderLabel": "SSO",
+  "oidcErrors": {
+    "oidc_unverified_email": "Ihr Identitätsanbieter hat Ihre E-Mail-Adresse nicht bestätigt. Bestätigen Sie sie beim Anbieter und versuchen Sie es erneut.",
+    "oidc_signup_disabled": "Für diese E-Mail-Adresse existiert kein Konto und die Selbstregistrierung ist deaktiviert. Wenden Sie sich an Ihren Administrator.",
+    "oidc_state_mismatch": "Die Anmeldesitzung ist abgelaufen oder stimmt nicht überein. Bitte versuchen Sie es erneut.",
+    "oidc_unavailable": "Single Sign-on ist derzeit nicht verfügbar. Bitte versuchen Sie es später erneut oder nutzen Sie eine andere Anmeldemethode.",
+    "oidc_failed": "Single Sign-on ist fehlgeschlagen. Bitte versuchen Sie es erneut."
+  }
 }

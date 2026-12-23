@@ -35,5 +35,15 @@
     "loginErrorTitle": "Accesso non riuscito",
     "loginErrorMessage": "Controlla email e password e riprova"
   },
-  "rememberMe": "Ricordami"
+  "rememberMe": "Ricordami",
+  "signInWithOidcButton": "Continua con {{provider}}",
+  "signInWithOidcAriaLabel": "Continua con {{provider}} tramite single sign-on",
+  "oidcDefaultProviderLabel": "SSO",
+  "oidcErrors": {
+    "oidc_unverified_email": "Il tuo provider di identità non ha confermato il tuo indirizzo email. Verificalo con il provider e riprova.",
+    "oidc_signup_disabled": "Non esiste un account per questa email e la registrazione autonoma è disabilitata. Contatta il tuo amministratore.",
+    "oidc_state_mismatch": "La sessione di accesso è scaduta o non corrisponde. Riprova.",
+    "oidc_unavailable": "Il single sign-on non è al momento disponibile. Riprova più tardi o usa un altro metodo di accesso.",
+    "oidc_failed": "Single sign-on non riuscito. Riprova."
+  }
 }

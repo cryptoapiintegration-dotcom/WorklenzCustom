@@ -14,6 +14,8 @@ export interface IPublicConfigState {
 const DEFAULT_CONFIG: IPublicConfig = {
   disable_public_signup: false,
   disable_team_creation: false,
+  oidc_enabled: false,
+  oidc_provider_label: '',
 };
 
 let state: IPublicConfigState = { config: DEFAULT_CONFIG, isLoaded: false };
@@ -45,6 +47,12 @@ export const prefetchPublicConfig = (): Promise<void> => {
           config: {
             disable_public_signup: body?.disable_public_signup === true,
             disable_team_creation: body?.disable_team_creation === true,
+            // Anything but an explicit `true` (including a malformed payload) means no OIDC button.
+            oidc_enabled: body?.oidc_enabled === true,
+            oidc_provider_label:
+              body?.oidc_enabled === true && typeof body?.oidc_provider_label === 'string'
+                ? body.oidc_provider_label.trim()
+                : '',
           },
           isLoaded: true,
         });

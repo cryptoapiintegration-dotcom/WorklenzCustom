@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BrowserRouter } from 'react-router-dom';
 import { Provider } from 'react-redux';
@@ -8,7 +8,10 @@ import { I18nextProvider } from 'react-i18next';
 import i18n from 'i18next';
 
 import LoginPage from '../LoginPage';
+import { resetPublicConfigForTests } from '@/hooks/usePublicConfig';
+import { OIDC_ERROR_CODES } from '../oidc-errors';
 import { login } from '@/features/auth/authSlice';
+import alertService from '@/services/alerts/alertService';
 
 // Mock dependencies
 vi.mock('@/features/auth/authSlice', () => ({
@@ -46,6 +49,16 @@ vi.mock('@/services/alerts/alertService', () => ({
     error: vi.fn(),
   },
 }));
+
+// Mock the public config request (the rest of the API client stays real)
+const mockApiGet = vi.hoisted(() => vi.fn());
+vi.mock('@/api/api-client', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/api/api-client')>();
+  return { ...actual, default: { get: mockApiGet } };
+});
+
+// The backend wraps the config as { done, body }; the real service unwraps it.
+const configResponse = (body: unknown) => ({ data: { done: true, body } });
 
 // Mock navigation
 const mockNavigate = vi.fn();
@@ -96,6 +109,16 @@ i18n.init({
         'validationMessages.password': 'Password must be at least 8 characters!',
         'errorMessages.loginErrorTitle': 'Login Failed',
         'errorMessages.loginErrorMessage': 'Invalid email or password',
+        signInWithOidcButton: 'Continue with {{provider}}',
+        signInWithOidcAriaLabel: 'Continue with {{provider}} single sign-on',
+        oidcDefaultProviderLabel: 'SSO',
+        oidcErrors: {
+          oidc_unverified_email: 'Unverified email message',
+          oidc_signup_disabled: 'Signup disabled message',
+          oidc_state_mismatch: 'State mismatch message',
+          oidc_unavailable: 'Unavailable message',
+          oidc_failed: 'Failed message',
+        },
       },
     },
   },
@@ -143,8 +166,10 @@ const goToPasswordStep = async (
 describe('LoginPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetPublicConfigForTests();
     vi.stubEnv('VITE_ENABLE_GOOGLE_LOGIN', 'true');
     vi.stubEnv('VITE_API_URL', 'http://localhost:3000');
+    mockApiGet.mockResolvedValue(configResponse({ oidc_enabled: false, oidc_provider_label: '' }));
 
     mockDispatch.mockReturnValue({
       unwrap: vi.fn().mockResolvedValue({ authenticated: false }),
@@ -291,5 +316,165 @@ describe('LoginPage', () => {
     await waitFor(() => {
       expect(window.location.href).toBe('/worklenz/home');
     });
+  });
+});
+
+describe('LoginPage OIDC single sign-on', () => {
+  // Waits for the config request and lets its promise chain and re-render flush.
+  const settleConfigRequest = async () => {
+    await waitFor(() => expect(mockApiGet).toHaveBeenCalled());
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+  };
+
+  const setLocation = (search = '') => {
+    Object.defineProperty(window, 'location', {
+      value: { href: '', search },
+      writable: true,
+    });
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetPublicConfigForTests();
+    vi.stubEnv('VITE_ENABLE_GOOGLE_LOGIN', 'true');
+    vi.stubEnv('VITE_ENABLE_APPLE_LOGIN', 'false');
+    vi.stubEnv('VITE_API_URL', 'http://localhost:3000');
+    mockDispatch.mockReturnValue({
+      unwrap: vi.fn().mockResolvedValue({ authenticated: false }),
+    });
+    mockApiGet.mockResolvedValue(
+      configResponse({ oidc_enabled: true, oidc_provider_label: 'Zitadel' })
+    );
+    setLocation();
+  });
+
+  it('requests the public config once, silently, from /public/config', async () => {
+    renderWithProviders(<LoginPage />);
+
+    await screen.findByRole('button', { name: 'Continue with Zitadel single sign-on' });
+    expect(mockApiGet).toHaveBeenCalledTimes(1);
+    expect(mockApiGet).toHaveBeenCalledWith('/api/v1/public/config', {
+      headers: { 'X-Silent-Request': '1' },
+    });
+  });
+
+  it('shows the Continue with <label> button next to Google when OIDC is enabled', async () => {
+    renderWithProviders(<LoginPage />);
+
+    const button = await screen.findByRole('button', {
+      name: 'Continue with Zitadel single sign-on',
+    });
+    expect(button).toHaveTextContent('Continue with Zitadel');
+    expect(screen.getByText('Google')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('you@company.com')).toBeInTheDocument();
+  });
+
+  it('renders the social block when only OIDC is enabled', async () => {
+    vi.stubEnv('VITE_ENABLE_GOOGLE_LOGIN', 'false');
+    renderWithProviders(<LoginPage />);
+
+    expect(await screen.findByText('Continue with Zitadel')).toBeInTheDocument();
+    expect(screen.getByText('Sign in with')).toBeInTheDocument();
+    expect(screen.queryByText('Google')).not.toBeInTheDocument();
+    expect(screen.queryByText('Apple')).not.toBeInTheDocument();
+  });
+
+  it('falls back to a generic label when the provider label is blank', async () => {
+    mockApiGet.mockResolvedValue(configResponse({ oidc_enabled: true, oidc_provider_label: '  ' }));
+    renderWithProviders(<LoginPage />);
+
+    expect(await screen.findByText('Continue with SSO')).toBeInTheDocument();
+  });
+
+  it('navigates to /secure/oidc on click', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<LoginPage />);
+
+    await user.click(await screen.findByText('Continue with Zitadel'));
+
+    expect(window.location.href).toBe('http://localhost:3000/secure/oidc');
+  });
+
+  it('forwards invitation params to /secure/oidc', async () => {
+    setLocation('?team=team-1&user=member-1&project=project-1');
+    const user = userEvent.setup();
+    renderWithProviders(<LoginPage />);
+
+    await user.click(await screen.findByText('Continue with Zitadel'));
+
+    expect(window.location.href).toBe(
+      'http://localhost:3000/secure/oidc?team=team-1&teamMember=member-1&project=project-1'
+    );
+  });
+
+  describe.each([
+    ['oidc_enabled is false', configResponse({ oidc_enabled: false, oidc_provider_label: 'Zitadel' })],
+    ['oidc_enabled is missing', configResponse({ oidc_provider_label: 'Zitadel' })],
+    ['oidc_enabled is not a boolean', configResponse({ oidc_enabled: 'true', oidc_provider_label: 'Z' })],
+    ['the payload is not an object', configResponse('oops')],
+    ['the payload is empty', configResponse(null)],
+  ])('when %s', (_name, response) => {
+    it('shows no OIDC button and keeps the other login options', async () => {
+      mockApiGet.mockResolvedValue(response);
+      renderWithProviders(<LoginPage />);
+
+      await settleConfigRequest();
+      expect(screen.getByText('Google')).toBeInTheDocument();
+      expect(screen.queryByText(/Continue with/)).not.toBeInTheDocument();
+      expect(screen.getByPlaceholderText('you@company.com')).toBeInTheDocument();
+    });
+  });
+
+  it('shows no OIDC button and no error toast when the request fails', async () => {
+    mockApiGet.mockRejectedValue(new Error('Network Error'));
+    renderWithProviders(<LoginPage />);
+
+    await settleConfigRequest();
+    expect(screen.getByText('Google')).toBeInTheDocument();
+    expect(screen.queryByText(/Continue with/)).not.toBeInTheDocument();
+    expect(alertService.error).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('renders no social block when no social login is enabled', async () => {
+    vi.stubEnv('VITE_ENABLE_GOOGLE_LOGIN', 'false');
+    mockApiGet.mockRejectedValue(new Error('Network Error'));
+    renderWithProviders(<LoginPage />);
+
+    await settleConfigRequest();
+    expect(screen.queryByText('Sign in with')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['oidc_unverified_email', 'Unverified email message'],
+    ['oidc_signup_disabled', 'Signup disabled message'],
+    ['oidc_state_mismatch', 'State mismatch message'],
+    ['oidc_unavailable', 'Unavailable message'],
+    ['oidc_failed', 'Failed message'],
+  ])('shows a localized message for ?error=%s', async (code, text) => {
+    setLocation(`?error=${code}`);
+    renderWithProviders(<LoginPage />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+  });
+
+  it('covers every known OIDC error code in these tests', () => {
+    expect([...OIDC_ERROR_CODES].sort()).toEqual([
+      'oidc_failed',
+      'oidc_signup_disabled',
+      'oidc_state_mismatch',
+      'oidc_unavailable',
+      'oidc_unverified_email',
+    ]);
+  });
+
+  it('ignores unknown error codes', async () => {
+    setLocation('?error=something_else');
+    renderWithProviders(<LoginPage />);
+
+    await screen.findByText('Continue with Zitadel');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

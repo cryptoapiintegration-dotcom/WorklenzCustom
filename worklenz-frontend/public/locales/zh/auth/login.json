@@ -35,5 +35,15 @@
     "loginErrorTitle": "登录失败",
     "loginErrorMessage": "请检查您的电子邮件和密码并重试"
   },
-  "rememberMe": "记住我"
+  "rememberMe": "记住我",
+  "signInWithOidcButton": "使用 {{provider}} 继续",
+  "signInWithOidcAriaLabel": "使用 {{provider}} 单点登录继续",
+  "oidcDefaultProviderLabel": "SSO",
+  "oidcErrors": {
+    "oidc_unverified_email": "您的身份提供商未确认您的电子邮件地址。请先向提供商验证后重试。",
+    "oidc_signup_disabled": "此电子邮件没有对应账户，且已禁用自助注册。请联系管理员。",
+    "oidc_state_mismatch": "登录会话已过期或不匹配。请重试。",
+    "oidc_unavailable": "单点登录目前不可用。请稍后再试或使用其他登录方式。",
+    "oidc_failed": "单点登录失败。请重试。"
+  }
 }

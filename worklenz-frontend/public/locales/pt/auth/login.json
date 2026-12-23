@@ -35,5 +35,15 @@
     "loginErrorTitle": "Login falhou",
     "loginErrorMessage": "Por favor, verifique seu e-mail e senha e tente novamente"
   },
-  "rememberMe": "Lembre-se de mim"
+  "rememberMe": "Lembre-se de mim",
+  "signInWithOidcButton": "Continuar com {{provider}}",
+  "signInWithOidcAriaLabel": "Continuar com {{provider}} usando início de sessão único",
+  "oidcDefaultProviderLabel": "SSO",
+  "oidcErrors": {
+    "oidc_unverified_email": "O seu provedor de identidade não confirmou o seu e-mail. Verifique-o com o provedor e tente novamente.",
+    "oidc_signup_disabled": "Não existe conta para este e-mail e o registo próprio está desativado. Contacte o administrador.",
+    "oidc_state_mismatch": "A sessão de início expirou ou não corresponde. Tente novamente.",
+    "oidc_unavailable": "O início de sessão único está indisponível no momento. Tente mais tarde ou use outro método de início de sessão.",
+    "oidc_failed": "Falha no início de sessão único. Tente novamente."
+  }
 }
