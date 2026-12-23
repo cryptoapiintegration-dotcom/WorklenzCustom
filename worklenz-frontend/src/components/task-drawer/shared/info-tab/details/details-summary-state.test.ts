@@ -118,6 +118,34 @@ describe('getDetailsSummaryState', () => {
     ).toBe(false);
   });
 
+  it('never reports estimation, billable or recurring chips under WORKLENZ_SIMPLIFIED_UI', () => {
+    const task = baseTask({ total_hours: 2, total_minutes: 30, billable: true, schedule_id: 'schedule-1' });
+    expect(getDetailsSummaryState(task)).toMatchObject({
+      estimation: true,
+      billable: true,
+      recurring: true,
+    });
+    const simplified = getDetailsSummaryState(task, { isSimplifiedUi: true });
+    expect(simplified).toMatchObject({ estimation: false, billable: false, recurring: false });
+    expect(hasDetailsSummary(simplified)).toBe(false);
+  });
+
+  it('keeps every other chip under WORKLENZ_SIMPLIFIED_UI', () => {
+    const task = baseTask({
+      priority_id: 'high',
+      labels: [{ id: 'l1', name: 'Bug' }],
+      phase_id: 'phase-1',
+      end_date: '2026-12-24',
+      total_hours: 1,
+      billable: true,
+    });
+    const options = { priorities: priorities };
+    const off = getDetailsSummaryState(task, options);
+    const on = getDetailsSummaryState(task, { ...options, isSimplifiedUi: true });
+    expect({ ...on, estimation: off.estimation, billable: off.billable, recurring: off.recurring }).toEqual(off);
+    expect(on).toMatchObject({ priority: true, labels: true, phase: true, dueDate: true });
+  });
+
   it('never creates chips for Notify or Task Key (they are not in the state at all)', () => {
     const keys = Object.keys(getDetailsSummaryState(baseTask()));
     expect(keys).not.toContain('notify');

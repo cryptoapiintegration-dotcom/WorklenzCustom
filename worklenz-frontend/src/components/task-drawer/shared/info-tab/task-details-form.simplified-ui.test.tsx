@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
+import { getDetailsSummaryState } from './details/details-summary-state';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { ITaskFormViewModel } from '@/types/tasks/task.types';
 
@@ -119,5 +120,68 @@ describe('TaskDetailsForm and WORKLENZ_SIMPLIFIED_UI', () => {
     ['key', 'phase', 'assignees', 'due-date', 'priority', 'labels', 'notify'].forEach(id =>
       expect(screen.getByTestId(id)).toBeInTheDocument()
     );
+  });
+
+  describe('collapsed Details summary chips', () => {
+    const chipTask = {
+      id: 'task-1',
+      name: 'Task',
+      sub_tasks_count: 0,
+      total_hours: 2,
+      total_minutes: 0,
+      billable: true,
+      schedule_id: 'schedule-1',
+    };
+    const chipModel = { ...viewModel, task: chipTask } as unknown as ITaskFormViewModel;
+    const fields = (container: HTMLElement) =>
+      Array.from(container.querySelectorAll('.wl-details-field')).map(element =>
+        element.getAttribute('data-details-field')
+      );
+
+    it('flag off: Time Estimation, Billable and Recurring are mounted and flagged as set', () => {
+      const summaryState = getDetailsSummaryState(chipTask as any, { isSimplifiedUi: false });
+      const { container } = render(
+        <TaskDetailsForm taskFormViewModel={chipModel} mode="summary" summaryState={summaryState} />
+      );
+
+      expect(fields(container)).toEqual(
+        expect.arrayContaining(['estimation', 'billable', 'recurring'])
+      );
+      ['estimation', 'billable', 'recurring'].forEach(name =>
+        expect(container.querySelector(`[data-details-field="${name}"]`)).toHaveAttribute(
+          'data-details-set',
+          'true'
+        )
+      );
+    });
+
+    it('flag on: the three controls are not rendered in summary mode, even when set on the task', () => {
+      state.simplifiedUi = true;
+      const summaryState = getDetailsSummaryState(chipTask as any, { isSimplifiedUi: true });
+      const { container } = render(
+        <TaskDetailsForm taskFormViewModel={chipModel} mode="summary" summaryState={summaryState} />
+      );
+
+      expect(fields(container)).not.toContain('estimation');
+      ['estimation', 'billable', 'recurring'].forEach(name =>
+        expect(container.querySelector(`[data-details-field="${name}"]`)).toBeNull()
+      );
+      expect(screen.queryByTestId('estimation')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('billable')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('recurring')).not.toBeInTheDocument();
+      expect(fields(container)).toEqual(expect.arrayContaining(['phase', 'assignees', 'labels']));
+    });
+
+    it('flag on: the expanded field order is the standard order minus the three controls', () => {
+      state.simplifiedUi = true;
+      const { container } = render(
+        <TaskDetailsForm taskFormViewModel={chipModel} mode="expanded" />
+      );
+      const names = fields(container);
+      ['estimation', 'billable', 'recurring'].forEach(name => expect(names).not.toContain(name));
+      expect(names).toEqual(
+        expect.arrayContaining(['taskKey', 'phase', 'assignees', 'priority', 'labels', 'notify'])
+      );
+    });
   });
 });
