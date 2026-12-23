@@ -23,6 +23,7 @@ function restore(name: string, value: string | undefined) {
 }
 
 beforeEach(() => {
+  for (const key of Object.keys(process.env)) if (key.startsWith("OIDC_")) delete process.env[key];
   delete process.env.WORKLENZ_DISABLE_PUBLIC_SIGNUP;
   delete process.env.WORKLENZ_DISABLE_TEAM_CREATION;
 });
@@ -53,9 +54,12 @@ async function request(
   }
 }
 
+// OIDC is unconfigured in this file, so the additive OIDC keys report disabled with the default label.
+const OIDC_OFF = { oidc_enabled: false, oidc_provider_label: "SSO" };
+
 describe("public-config flags", () => {
   it("defaults both flags to false when unset", () => {
-    expect(getPublicConfig()).toEqual({ disable_public_signup: false, disable_team_creation: false });
+    expect(getPublicConfig()).toEqual({ disable_public_signup: false, disable_team_creation: false, ...OIDC_OFF });
   });
 
   it.each([
@@ -76,10 +80,10 @@ describe("public-config flags", () => {
 
   it("toggles each flag independently", () => {
     process.env.WORKLENZ_DISABLE_PUBLIC_SIGNUP = "true";
-    expect(getPublicConfig()).toEqual({ disable_public_signup: true, disable_team_creation: false });
+    expect(getPublicConfig()).toEqual({ disable_public_signup: true, disable_team_creation: false, ...OIDC_OFF });
     delete process.env.WORKLENZ_DISABLE_PUBLIC_SIGNUP;
     process.env.WORKLENZ_DISABLE_TEAM_CREATION = "1";
-    expect(getPublicConfig()).toEqual({ disable_public_signup: false, disable_team_creation: true });
+    expect(getPublicConfig()).toEqual({ disable_public_signup: false, disable_team_creation: true, ...OIDC_OFF });
   });
 });
 
@@ -96,7 +100,7 @@ describe("GET /api/v1/public/config", () => {
     const res = await request(buildApp(), "GET", "/api/v1/public/config");
     expect(res.status).toBe(200);
     expect(res.json.done).toBe(true);
-    expect(res.json.body).toEqual({ disable_public_signup: false, disable_team_creation: false });
+    expect(res.json.body).toEqual({ disable_public_signup: false, disable_team_creation: false, ...OIDC_OFF });
   });
 
   it("reflects env values and exposes nothing else", async () => {
@@ -104,7 +108,7 @@ describe("GET /api/v1/public/config", () => {
     process.env.WORKLENZ_DISABLE_TEAM_CREATION = "1";
     const res = await request(buildApp(), "GET", "/api/v1/public/config");
     expect(res.status).toBe(200);
-    expect(res.json.body).toEqual({ disable_public_signup: true, disable_team_creation: true });
+    expect(res.json.body).toEqual({ disable_public_signup: true, disable_team_creation: true, ...OIDC_OFF });
   });
 
   it("is GET-only", async () => {

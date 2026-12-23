@@ -695,6 +695,9 @@ const csrfRotation = createCsrfRotation(generateToken);
 // Backward compatibility for clients still calling /api/imports (without v1 prefix)
 // Unauthenticated operator flags (signup / team-creation lockdown). Must stay before the isLoggedIn mount.
 app.use("/api/v1/public", publicConfigRouter);
+// Remaining public routes (e.g. /health, /new-subscriber) are also exposed under /api/v1/public, again above
+// the authenticated mount. /config is answered by publicConfigRouter first.
+app.use("/api/v1/public", public_router);
 app.use("/api/v1", isLoggedIn, apiRouter);
 app.use("/api/imports", isLoggedIn, importsApiRouter);
 app.use("/api/client-portal", clientPortalApiRouter);
