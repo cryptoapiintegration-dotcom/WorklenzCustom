@@ -11,6 +11,7 @@ vi.mock('@/hooks/useSimplifiedUi', () => ({
   useSimplifiedUi: () => ({ simplifiedUi: state.simplifiedUi, loaded: true }),
 }));
 
+vi.mock('@/config/theme.config', () => ({ getPropertyControlTheme: () => ({}) }));
 vi.mock('@/i18n', () => ({ default: { t: (key: string) => key } }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -20,7 +21,10 @@ vi.mock('react-i18next', () => ({
 
 vi.mock('@/hooks/useAppSelector', () => ({
   useAppSelector: (selector: (s: unknown) => unknown) =>
-    selector({ projectReducer: { project: { id: 'p1', project_type: 'standard' } } }),
+    selector({
+      projectReducer: { project: { id: 'p1', project_type: 'standard' } },
+      themeReducer: { mode: 'light' },
+    }),
 }));
 vi.mock('@/hooks/useAuth', () => ({
   useAuthService: () => ({ getCurrentSession: () => ({ team_id: 't1' }) }),
