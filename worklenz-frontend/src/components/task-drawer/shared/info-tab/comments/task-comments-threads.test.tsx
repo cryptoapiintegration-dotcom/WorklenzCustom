@@ -327,4 +327,39 @@ describe('task-comments threads', () => {
     await waitFor(() => expect(api.delete).toHaveBeenCalledWith('reply', 'task-1'));
     expect(container.querySelector('.comment-reply')).toBeTruthy();
   });
+
+  it('expands a collapsed thread when a new reply arrives in real time', async () => {
+    const base = [
+      comment('root', { created_at: iso(0) }),
+      ...[1, 2, 3, 4].map(i => comment(`r${i}`, { parent_comment_id: 'root', created_at: iso(i) })),
+    ];
+    setComments(base);
+    await renderComments();
+    await screen.findByText('r4 text');
+    expect(screen.queryByText('r1 text')).not.toBeInTheDocument();
+
+    setComments([...base, comment('r5', { parent_comment_id: 'root', created_at: iso(5) })]);
+    const event = Object.keys(state.listeners)[0];
+    await act(async () => state.listeners[event]('task-1'));
+    expect(await screen.findByText('r5 text')).toBeInTheDocument();
+    expect(await screen.findByText('r1 text')).toBeInTheDocument();
+  });
+
+  it('clears the inline action error after 8 seconds', async () => {
+    api.resolve.mockResolvedValueOnce({ done: false, body: null });
+    setComments([comment('root')]);
+    await renderComments();
+    const resolveBtn = await screen.findByRole('button', { name: /Resolve/ });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      fireEvent.click(resolveBtn);
+      expect(await screen.findByText(/Couldn't resolve thread\./)).toBeInTheDocument();
+      await act(async () => {
+        vi.advanceTimersByTime(8100);
+      });
+      expect(screen.queryByText(/Couldn't resolve thread\./)).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

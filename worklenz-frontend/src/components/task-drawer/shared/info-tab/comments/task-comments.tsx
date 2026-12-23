@@ -204,6 +204,14 @@ const processContent = (content: string, knownNames?: string[]) => {
   return processed;
 };
 
+const ACTION_ERROR_TIMEOUT_MS = 8000;
+
+const omitKey = <T,>(record: Record<string, T>, key: string): Record<string, T> => {
+  const next = { ...record };
+  delete next[key];
+  return next;
+};
+
 /**
  * Renders the task comments thread in the task drawer, displaying existing comments,
  * attachments, reactions, live updates, and inline editing via the rich comment editor.
@@ -247,6 +255,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
   const [replyDrafts, setReplyDrafts] = useState<Record<string, IReplyDraft>>({});
   const [actionStates, setActionStates] = useState<Record<string, ICommentActionState>>({});
   const retryActionsRef = useRef<Record<string, () => void>>({});
+  const knownReplyIdsRef = useRef<Set<string> | null>(null);
 
   // Members for mention dropdown (shared with edit input)
   const [members, setMembers] = useState<ITeamMember[]>([]);
@@ -305,6 +314,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     setActionStates({});
     setExpandedReplies(new Set());
     setExpandedResolved(new Set());
+    knownReplyIdsRef.current = null;
   }, [taskId]);
 
   useEffect(() => {
@@ -510,6 +520,25 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     };
   }, [targetCommentId, loading, dispatch]);
 
+
+  // Replies that arrive in real time (from other users) expand a collapsed thread.
+  useEffect(() => {
+    if (loading || comments.length === 0) return;
+    const replies = comments.filter(c => c.parent_comment_id && c.id);
+    const known = knownReplyIdsRef.current;
+    knownReplyIdsRef.current = new Set(replies.map(r => r.id as string));
+    if (!known) return;
+    const toExpand = replies
+      .filter(r => !known.has(r.id as string))
+      .map(r => r.parent_comment_id as string);
+    if (toExpand.length > 0) {
+      setExpandedReplies(prev => {
+        const next = new Set(prev);
+        toExpand.forEach(id => next.add(id));
+        return next;
+      });
+    }
+  }, [comments, loading]);
 
   // Deep links (#comment-<id>, notifications) must reveal collapsed replies and resolved threads.
   useEffect(() => {
@@ -814,6 +843,17 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     });
   }, []);
 
+  /** Shows the inline action error; it clears itself after 8 s (or on the next action). */
+  const showActionError = useCallback(
+    (id: string, kind: CommentActionKind) => {
+      setActionState(id, { error: kind });
+      setTimeout(() => {
+        setActionStates(prev => (prev[id]?.error === kind ? omitKey(prev, id) : prev));
+      }, ACTION_ERROR_TIMEOUT_MS);
+    },
+    [setActionState]
+  );
+
   const refreshAfterMutation = useCallback(async () => {
     await getComments(false);
     document.dispatchEvent(new CustomEvent('task-comment-update', { detail: { taskId } }));
@@ -836,12 +876,12 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
             delete retryActionsRef.current[commentId];
             await refreshAfterMutation();
           } else {
-            setActionState(commentId, { error: kind });
+            showActionError(commentId, kind);
           }
         } catch (e) {
           logger.error(`Error during comment ${kind}`, e);
           if (activeTaskIdRef.current !== taskId) return;
-          setActionState(commentId, { error: kind });
+          showActionError(commentId, kind);
         }
       };
       retryActionsRef.current[commentId] = execute;

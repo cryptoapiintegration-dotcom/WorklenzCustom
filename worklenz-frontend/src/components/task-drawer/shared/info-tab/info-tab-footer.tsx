@@ -71,7 +71,11 @@ const InfoTabFooter = () => {
   const [selectedFiles, setSelectedFiles] = useState<ITaskAttachment[]>([]);
 
   const { taskFormViewModel, selectedTaskId } = useAppSelector(state => state.taskDrawerReducer);
-  const { projectId } = useAppSelector(state => state.projectReducer);
+  const { projectId, project } = useAppSelector(state => state.projectReducer);
+  const isGuest = project?.is_guest === true;
+  const isAssigneeScopeReadonly = !!taskFormViewModel?.task?.assignee_scope_readonly;
+  // Guests and read-only (assignee-scope) users get none of the comment assignment controls.
+  const canAssignComments = !isGuest && !isAssigneeScopeReadonly;
   const dispatch = useAppDispatch();
   const currentSession = useAuthService().getCurrentSession();
   const hasBusinessAccess = hasBusinessFeatureAccess(currentSession);
@@ -291,7 +295,7 @@ const InfoTabFooter = () => {
           str => JSON.parse(str)
         ),
         attachments: selectedFiles,
-        ...(assigneeId ? { assignee_id: assigneeId } : {}),
+        ...(assigneeId && canAssignComments ? { assignee_id: assigneeId } : {}),
       };
 
       const res = await taskCommentsApiService.create(body);
@@ -333,6 +337,7 @@ const InfoTabFooter = () => {
     commentValue,
     selectedMembers,
     assigneeId,
+    canAssignComments,
     selectedFiles,
     selectedTaskId,
     projectId,
@@ -599,25 +604,27 @@ const InfoTabFooter = () => {
               </Tooltip>
 
               <Space>
-                <AssigneePicker
-                  options={assigneeOptions}
-                  selectedId={assigneeId}
-                  currentUserId={currentSession?.id}
-                  t={t}
-                  placement="topRight"
-                  disabled={uploading}
-                  onSelect={setAssigneeId}
-                >
-                  {selectedAssignee ? (
-                    <AssigneeChip
-                      assignee={selectedAssignee}
-                      t={t}
-                      isMe={selectedAssignee.id === currentSession?.id}
-                      onOpen={() => undefined}
-                      onClear={() => setAssigneeId(null)}
-                    />
-                  ) : undefined}
-                </AssigneePicker>
+                {canAssignComments && (
+                  <AssigneePicker
+                    options={assigneeOptions}
+                    selectedId={assigneeId}
+                    currentUserId={currentSession?.id}
+                    t={t}
+                    placement="topRight"
+                    disabled={uploading}
+                    onSelect={setAssigneeId}
+                  >
+                    {selectedAssignee ? (
+                      <AssigneeChip
+                        assignee={selectedAssignee}
+                        t={t}
+                        isMe={selectedAssignee.id === currentSession?.id}
+                        onOpen={() => undefined}
+                        onClear={() => setAssigneeId(null)}
+                      />
+                    ) : undefined}
+                  </AssigneePicker>
+                )}
                 <Button onClick={handleCancel}>
                   {t('taskInfoTab.comments.cancel', {
                     defaultValue: 'Cancel',
