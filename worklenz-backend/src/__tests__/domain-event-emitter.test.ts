@@ -369,7 +369,7 @@ describe("DomainEventEmitter & mutation coverage", () => {
         teamId: "team-1",
         projectId: "proj-1",
         eventType: WEBHOOK_EVENTS.TASK_DELETED,
-        data: { task_id: "task-del", project_id: "proj-1", name: "Bye" },
+        data: { task_id: "task-del", project_id: "proj-1", name: "Bye", parent_task_id: null },
       }));
     });
 
@@ -436,10 +436,10 @@ describe("DomainEventEmitter & mutation coverage", () => {
         if (sql.includes("SELECT team_id FROM projects")) {
           return { rows: [{ team_id: "team-1" }] };
         }
-        if (sql.includes("SELECT project_id FROM tasks")) {
+        if (sql.includes("SELECT project_id, parent_task_id FROM tasks")) {
           return { rows: [{ project_id: "proj-1" }] };
         }
-        if (sql.includes("tasks.project_id, projects.team_id")) {
+        if (sql.includes("tasks.project_id, tasks.parent_task_id, projects.team_id")) {
           return { rows: [{ project_id: "proj-1", team_id: "team-1" }] };
         }
         if (sql.includes("handle_on_task_status_change")) {

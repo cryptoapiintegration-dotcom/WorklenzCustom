@@ -1472,7 +1472,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
         projectId: req.body.project_id ?? null,
         eventType: WEBHOOK_EVENTS.TASK_UPDATED,
         actor: DomainEventEmitter.buildActorFromRequest(req),
-        data: { task: model },
+        data: { task: model, parent_task_id: null },
         changes: { parent_task_id: { old: undefined, new: null } },
       });
     }
@@ -1612,7 +1612,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
         projectId: req.body.project_id ?? null,
         eventType: WEBHOOK_EVENTS.TASK_UPDATED,
         actor: DomainEventEmitter.buildActorFromRequest(req),
-        data: { task: model },
+        data: { task: model, parent_task_id: req.body.parent_task_id ?? null },
         changes: { parent_task_id: { old: null, new: req.body.parent_task_id ?? null } },
       });
     }
@@ -1806,7 +1806,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
           projectId,
           eventType: WEBHOOK_EVENTS.TASK_UPDATED,
           actor: DomainEventEmitter.buildActorFromRequest(req),
-          data: { task: model },
+          data: { task: model, parent_task_id: newParentTaskId },
           changes: { parent_task_id: { old: oldParentTaskId, new: newParentTaskId } },
         });
       }

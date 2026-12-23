@@ -191,7 +191,7 @@ export async function on_task_status_change(_io: Server, socket: Socket, data?: 
 
     notifyProjectUpdates(socket, body.task_id);
 
-    const projectQuery = `SELECT project_id FROM tasks WHERE id = $1`;
+    const projectQuery = `SELECT project_id, parent_task_id FROM tasks WHERE id = $1`;
     const projectResult = await db.query(projectQuery, [body.task_id]);
     const projectId = projectResult.rows[0]?.project_id;
 
@@ -236,6 +236,7 @@ export async function on_task_status_change(_io: Server, socket: Socket, data?: 
           data: {
             task_id: body.task_id,
             project_id: projectId,
+            parent_task_id: projectResult.rows[0]?.parent_task_id ?? null,
             status_id: body.status_id,
           },
           changes: {
