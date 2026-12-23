@@ -121,7 +121,7 @@ jobs:
           [ -f "$GITHUB_STEP_SUMMARY" ] && cat "$GITHUB_STEP_SUMMARY" || true
 
       - name: Upload Playwright report
-        if: failure()
+        if: ${{ !success() }}
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
@@ -130,7 +130,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload test results (traces, screenshots)
-        if: failure()
+        if: ${{ !success() }}
         uses: actions/upload-artifact@v4
         with:
           name: test-results
@@ -139,7 +139,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload backend log
-        if: failure()
+        if: ${{ !success() }}
         uses: actions/upload-artifact@v4
         with:
           name: backend-log

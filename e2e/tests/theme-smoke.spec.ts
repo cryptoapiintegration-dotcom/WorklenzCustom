@@ -6,11 +6,12 @@ import { projectUrl } from '../support/ui';
  * Smoke test for the light/dark themes at desktop and mobile sizes: the key screens must render
  * without runtime errors and without horizontal page overflow.
  *
- * Allowlist for console errors: only requests to third-party hosts that are intentionally not
- * reachable in CI (analytics, fonts, error reporting). Same-origin / backend failures always fail.
+ * Allowlist for console errors: matched against the URL the error was reported from, never against the
+ * message text, and only for third-party hosts that are intentionally not reachable in CI (analytics,
+ * fonts, error reporting). Same-origin / backend failures and app messages always fail.
  */
 const THIRD_PARTY_ERROR_ALLOWLIST: RegExp[] = [
-  /(mixpanel|sentry|googletagmanager|google-analytics|gstatic|googleapis|recaptcha|crisp|paddle|worklenz\.com)/i,
+  /^https?:\/\/([^/]+\.)?(mixpanel\.com|sentry\.io|googletagmanager\.com|google-analytics\.com|gstatic\.com|googleapis\.com|google\.com|crisp\.chat|paddle\.com|worklenz\.com)(:\d+)?\//i,
 ];
 
 const THEMES = ['light', 'dark'] as const;
@@ -31,10 +32,21 @@ function watchPage(page: Page): PageProblems {
     if (message.type() !== 'error') return;
     const location = message.location().url ?? '';
     const text = `${page.url()} :: ${message.text()} (${location})`;
-    if (THIRD_PARTY_ERROR_ALLOWLIST.some((pattern) => pattern.test(location) || pattern.test(message.text()))) return;
+    if (THIRD_PARTY_ERROR_ALLOWLIST.some((pattern) => pattern.test(location))) return;
     problems.consoleErrors.push(text);
   });
   return problems;
+}
+
+/** The app applies the theme to <html> and <body> (data-theme attribute and light/dark class). */
+async function expectThemeApplied(page: Page, theme: 'light' | 'dark', label: string): Promise<void> {
+  const opposite = theme === 'dark' ? 'light' : 'dark';
+  for (const element of ['html', 'body']) {
+    const locator = page.locator(element);
+    await expect(locator, `${label}: <${element}> data-theme`).toHaveAttribute('data-theme', theme);
+    await expect(locator, `${label}: <${element}> class`).toHaveClass(new RegExp(`(^|\\s)${theme}(\\s|$)`));
+    await expect(locator, `${label}: <${element}> must not carry the ${opposite} class`).not.toHaveClass(new RegExp(`(^|\\s)${opposite}(\\s|$)`));
+  }
 }
 
 async function expectNoHorizontalOverflow(page: Page, label: string): Promise<void> {
@@ -64,6 +76,7 @@ for (const theme of THEMES) {
       const loginProblems = watchPage(loginPage);
       await loginPage.goto('/auth/login');
       await expect(loginPage.getByPlaceholder('you@company.com')).toBeVisible();
+      await expectThemeApplied(loginPage, theme, `login (${viewport.name})`);
       await expectNoHorizontalOverflow(loginPage, `login (${theme}, ${viewport.name})`);
       expect(await loginPage.evaluate(() => window.localStorage.getItem('theme'))).toBe(theme);
       await anonymous.close();
@@ -75,15 +88,18 @@ for (const theme of THEMES) {
 
       await page.goto('/worklenz/projects');
       await expect(page.getByText(/Seed owner/).first()).toBeVisible();
+      await expectThemeApplied(page, theme, `projects list (${viewport.name})`);
       await expectNoHorizontalOverflow(page, `projects list (${theme}, ${viewport.name})`);
 
       await page.goto(projectUrl(owner.seedProjectId));
       await expect(page.getByText(owner.seedTaskName).first()).toBeVisible();
+      await expectThemeApplied(page, theme, `project list view (${viewport.name})`);
       await expectNoHorizontalOverflow(page, `project list view (${theme}, ${viewport.name})`);
 
       await page.goto(projectUrl(owner.seedProjectId, taskId));
       await expect(page.locator('.ant-drawer-open')).toBeVisible();
       await expect(page.locator('.ant-drawer-open').getByText(`Theme smoke task ${theme}`)).toBeVisible();
+      await expectThemeApplied(page, theme, `task drawer (${viewport.name})`);
       await expectNoHorizontalOverflow(page, `task drawer (${theme}, ${viewport.name})`);
 
       expect(loginProblems.pageErrors, 'uncaught page errors on login').toEqual([]);
