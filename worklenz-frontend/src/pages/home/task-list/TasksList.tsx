@@ -50,6 +50,7 @@ import HomeTasksStatusDropdown from '@/components/home-tasks/statusDropdown/Home
 import HomeTasksDatePicker from '@/components/home-tasks/taskDatePicker/home-tasks-date-picker';
 import TaskTimeTracking from '@/components/task-list-v2/TaskTimeTracking';
 import { useTimerInitialization } from '@/hooks/useTimerInitialization';
+import { useIsSimplifiedUi } from '@/hooks/useSimplifiedUi';
 import { fetchLabels } from '@/features/taskAttributes/taskLabelSlice';
 import { fetchPriorities } from '@/features/taskAttributes/taskPrioritySlice';
 import { setProjectId } from '@/features/project/project.slice';
@@ -78,6 +79,7 @@ const TasksList: React.FC<TasksListProps> = React.memo(({ cardTitle }) => {
   // Seeds redux with any timer already running elsewhere, same as project view —
   // without this the timer button below would show "not started" until a socket event arrives.
   useTimerInitialization();
+  const isSimplifiedUi = useIsSimplifiedUi();
 
   const [selectedProjectIds, setSelectedProjectIds] = useState<React.Key[]>([]);
   const [selectedPriorityIds, setSelectedPriorityIds] = useState<React.Key[]>([]);
@@ -220,7 +222,7 @@ const TasksList: React.FC<TasksListProps> = React.memo(({ cardTitle }) => {
     [dispatch, pinTask, unpinTask, refetch, t]
   );
 
-  const columns: TableProps<IMyTask>['columns'] = useMemo(
+  const allColumns: TableProps<IMyTask>['columns'] = useMemo(
     () => [
       {
         key: 'name',
@@ -369,6 +371,12 @@ const TasksList: React.FC<TasksListProps> = React.memo(({ cardTitle }) => {
       },
     ],
     [t, handleSelectTask, handleTogglePin, isMobile, themeMode, projectFilterOptions, priorityFilterOptions, selectedProjectIds, selectedPriorityIds]
+  );
+
+  // Simplified UI: drop the timer column entirely so no empty header/cell is left behind.
+  const columns: TableProps<IMyTask>['columns'] = useMemo(
+    () => (isSimplifiedUi ? allColumns?.filter(column => column.key !== 'timeTracking') : allColumns),
+    [allColumns, isSimplifiedUi]
   );
 
   // Stable, so the menu that holds it doesn't rebuild its items on every render of this table.

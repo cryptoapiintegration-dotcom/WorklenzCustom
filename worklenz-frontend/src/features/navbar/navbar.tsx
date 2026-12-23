@@ -34,6 +34,7 @@ import { fetchCurrentRelease } from '@/features/whats-new/whatsNewSlice';
 import { useMixpanelTracking } from '@/hooks/useMixpanelTracking';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAppSelector } from '@/hooks/useAppSelector';
+import { useIsSimplifiedUi } from '@/hooks/useSimplifiedUi';
 import { selectCurrentProject } from '@/app/selectors';
 import {
   toggleUpgradeModal,
@@ -204,6 +205,7 @@ const Navbar = () => {
   // even before a project is loaded. Project/sessionStorage remain as fallbacks
   // during invite accept / project fetch transitions.
   const isGuest = isSessionGuest(currentSession) || guestProjectStateRef.current.isGuest;
+  const isSimplifiedUi = useIsSimplifiedUi();
   const shouldHideGuestHome = isGuest;
 
   // Filtered NavRoutesType[] — shared by the desktop Menu (mapped below into
@@ -360,7 +362,7 @@ const Navbar = () => {
                         isInviteRestricted={Boolean(currentSession?.is_expired)}
                         isGuest={isGuest}
                       />
-                      {!isGuest && <TimerButton />}
+                      {!isGuest && !isSimplifiedUi && <TimerButton />}
                       <NotificationButton />
                       <GlobalSearchButton />
                       <SwitchTeamButton />
