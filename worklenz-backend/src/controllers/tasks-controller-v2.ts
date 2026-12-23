@@ -1553,26 +1553,49 @@ export default class TasksControllerV2 extends TasksControllerBase {
     const groupType = req.body.group_by;
     let q = ``;
 
-    // The route authorises only the task being converted, so the parent comes from the request
-    // body and must be proven to live in the same project (and therefore the same workspace).
-    // Bearer-token (PAT) callers reach this endpoint, so a foreign parent id must never be linked.
-    if (req.body.parent_task_id) {
-      const parentId = String(req.body.parent_task_id);
-      const scope = isValidUuid(parentId) && isValidUuid(String(req.body.id))
-        ? await db.query(
-          `SELECT t.project_id, p.project_id AS parent_project_id
-             FROM tasks t, tasks p
-            WHERE t.id = $1 AND p.id = $2;`,
-          [req.body.id, parentId]
-        )
-        : null;
-      const [scoped] = scope?.rows ?? [];
-      if (!scoped || scoped.project_id !== scoped.parent_project_id) {
+    // The route authorises only the task being converted, so everything else in the body is
+    // untrusted. Bearer-token (PAT) callers reach this endpoint: the project always comes from the
+    // task itself, the parent must live in that same project (and so the same workspace), and the
+    // target group (status / phase / priority) must belong to it as well.
+    const taskId = String(req.body.id ?? "");
+    const parentId = req.body.parent_task_id ? String(req.body.parent_task_id) : null;
+    if (!isValidUuid(taskId) || (parentId && !isValidUuid(parentId))) {
+      return res
+        .status(400)
+        .send(new ServerResponse(false, null, "Invalid identifiers"));
+    }
+    const scope = await db.query(
+      `SELECT t.project_id, p.project_id AS parent_project_id
+         FROM tasks t
+         LEFT JOIN tasks p ON p.id = $2
+        WHERE t.id = $1;`,
+      [taskId, parentId]
+    );
+    const [scoped] = scope.rows;
+    if (!scoped || (parentId && scoped.project_id !== scoped.parent_project_id)) {
+      return res
+        .status(400)
+        .send(new ServerResponse(false, null, "Parent task must belong to the same project"));
+    }
+    req.body.project_id = scoped.project_id;
+
+    if (req.body.to_group_id === UNMAPPED) req.body.to_group_id = null;
+    if (req.body.to_group_id) {
+      const groupId = String(req.body.to_group_id);
+      const groupTable: Record<string, string> = {
+        status: "SELECT 1 FROM task_statuses WHERE id = $1 AND project_id = $2;",
+        phase: "SELECT 1 FROM project_phases WHERE id = $1 AND project_id = $2;",
+        priority: "SELECT 1 FROM task_priorities WHERE id = $1 AND $2::uuid IS NOT NULL;",
+      };
+      const groupQuery = groupTable[String(groupType)];
+      const groupOk = isValidUuid(groupId) && groupQuery
+        ? (await db.query(groupQuery, [groupId, scoped.project_id])).rows.length > 0
+        : false;
+      if (!groupOk) {
         return res
           .status(400)
-          .send(new ServerResponse(false, null, "Parent task must belong to the same project"));
+          .send(new ServerResponse(false, null, "Target group must belong to the same project"));
       }
-      req.body.project_id = scoped.project_id;
     }
 
     if (groupType == "status") {
@@ -1603,8 +1626,6 @@ export default class TasksControllerV2 extends TasksControllerBase {
       );
       q = `SELECT handle_on_task_phase_change($1, $2);`;
     }
-
-    if (req.body.to_group_id === UNMAPPED) req.body.to_group_id = null;
 
     const params =
       groupType === "phase"

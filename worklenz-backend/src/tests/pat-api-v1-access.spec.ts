@@ -86,6 +86,9 @@ const DEPENDENCY_B = uuid(205);
 const STATUS_A = uuid(106);
 const STATUS_B = uuid(206);
 const MEMBER_A = uuid(107);
+const MEMBER_B = uuid(207);
+const LABEL_A = uuid(108);
+const LABEL_B = uuid(208);
 
 const TOKEN_RW = `${SERVICE_TOKEN_PREFIX}read-write-token-team-a`;
 const TOKEN_RO = `${SERVICE_TOKEN_PREFIX}read-only-token-team-a`;
@@ -104,6 +107,9 @@ const projectTeam: Record<string, string> = { [PROJECT_A]: TEAM_A, [PROJECT_B]: 
 const commentTask: Record<string, string> = { [COMMENT_A]: TASK_A, [COMMENT_B]: TASK_B };
 const dependencyTask: Record<string, string> = { [DEPENDENCY_A]: TASK_A, [DEPENDENCY_B]: TASK_B };
 const statusProject: Record<string, string> = { [STATUS_A]: PROJECT_A, [STATUS_B]: PROJECT_B };
+
+const memberTeam: Record<string, string> = { [MEMBER_A]: TEAM_A, [MEMBER_B]: TEAM_B };
+const labelTeam: Record<string, string> = { [LABEL_A]: TEAM_A, [LABEL_B]: TEAM_B };
 
 const rows = (list: Array<Record<string, unknown>>) => ({ rows: list, rowCount: list.length });
 
@@ -136,6 +142,21 @@ const fakeDb = (rawSql: string, params: unknown[] = []) => {
   }
   if (sql.includes("FROM projects p") && sql.includes("p.team_id = $3") && sql.includes("WHERE p.id = $1")) {
     return rows(projectTeam[p0] === p2 ? [{ "?column?": 1 }] : []);
+  }
+  // verifyBulkMembersBody / verifyBulkLabelsBody / verifyBulkStatusBody (body ids must be in scope)
+  if (sql.includes("SELECT DISTINCT t.project_id")) {
+    const projects = new Set((p0 as unknown as string[]).filter((id) => taskTeam[id]?.team === p1).map((id) => taskTeam[id].project));
+    return rows(Array.from(projects).map((project_id) => ({ project_id })));
+  }
+  if (sql.includes("FROM team_members WHERE id = ANY")) {
+    return rows((p0 as unknown as string[]).filter((id) => memberTeam[id] === p1).map((id) => ({ id })));
+  }
+  if (sql.includes("FROM team_labels WHERE id = ANY")) {
+    return rows((p0 as unknown as string[]).filter((id) => labelTeam[id] === p1).map((id) => ({ id })));
+  }
+  if (sql.includes("AND NOT EXISTS (SELECT 1 FROM task_statuses")) {
+    const outside = (p0 as unknown as string[]).filter((id) => taskTeam[id]?.project !== statusProject[p1]);
+    return rows(outside.map(() => ({ "?column?": 1 })));
   }
   // verifyBulkTaskAccess
   if (sql.includes("WHERE t.id = ANY($1::UUID[]) AND p.team_id = $2")) {
@@ -254,6 +275,11 @@ const reached = (c: ICall, controller: string) => {
   expect({ status: c.status, handler: c.body.handler?.split(".")[0], body: c.status === 200 ? undefined : c.body })
     .toEqual({ status: 200, handler: controller, body: undefined });
 };
+/** The request was stopped by the bulk body-reference checks (400) before reaching the controller. */
+const rejected = (c: ICall) => {
+  expect(c.status).toBe(400);
+  expect(c.body.handler).toBeUndefined();
+};
 const refused = (c: ICall) => {
   expect([403, 404]).toContain(c.status);
   expect(c.body.handler).toBeUndefined();
@@ -281,6 +307,11 @@ describe("PAT (wlz_st_) access to /api/v1 without cookie or CSRF header", () => 
     it("changes the assignees of several tasks through the bulk endpoint", async () => {
       const c = await call("PUT", "/api/v1/tasks/bulk/members", { token: TOKEN_RW, body: { tasks: [TASK_A, TASK_A2], members: [{ id: MEMBER_A }] } });
       reached(c, "TasksController");
+    });
+
+    it("assigns a label and changes the status of several tasks through the bulk endpoints", async () => {
+      reached(await call("PUT", "/api/v1/tasks/bulk/label", { token: TOKEN_RW, body: { tasks: [TASK_A, TASK_A2], labels: [{ id: LABEL_A }] } }), "TasksController");
+      reached(await call("PUT", "/api/v1/tasks/bulk/status", { token: TOKEN_RW, body: { tasks: [TASK_A, TASK_A2], status_id: STATUS_A } }), "TasksController");
     });
 
     it("changes the status of a task", async () => {
@@ -384,6 +415,17 @@ describe("PAT (wlz_st_) access to /api/v1 without cookie or CSRF header", () => 
       refused(await call("POST", "/api/v1/statuses", { token: TOKEN_RW, body: { name: "x", project_id: PROJECT_B, category_id: uuid(9) } }));
       refused(await call("PUT", `/api/v1/statuses/${STATUS_B}`, { token: TOKEN_RW, body: { name: "x", project_id: PROJECT_B, category_id: uuid(9) } }));
       refused(await call("DELETE", `/api/v1/statuses/${STATUS_B}`, { token: TOKEN_RW }));
+    });
+
+    it("cannot point the bulk endpoints at a project, member, label or status of another team", async () => {
+      // A team A task is authorised, but the other ids in the body are not the caller's.
+      rejected(await call("PUT", "/api/v1/tasks/bulk/members", { token: TOKEN_RW, body: { tasks: [TASK_A], project_id: PROJECT_B, members: [{ id: MEMBER_A }] } }));
+      rejected(await call("PUT", "/api/v1/tasks/bulk/members", { token: TOKEN_RW, body: { tasks: [TASK_A], project_id: PROJECT_A, members: [{ id: MEMBER_B }] } }));
+      rejected(await call("PUT", "/api/v1/tasks/bulk/members", { token: TOKEN_RW, body: { tasks: [TASK_A], project_id: PROJECT_A, members: [{ id: "not-a-uuid" }] } }));
+      rejected(await call("PUT", "/api/v1/tasks/bulk/label", { token: TOKEN_RW, body: { tasks: [TASK_A], labels: [{ id: LABEL_B }] } }));
+      rejected(await call("PUT", "/api/v1/tasks/bulk/label", { token: TOKEN_RW, body: { tasks: [TASK_A], labels: [{ id: LABEL_A }, { id: LABEL_B }] } }));
+      rejected(await call("PUT", "/api/v1/tasks/bulk/status", { token: TOKEN_RW, body: { tasks: [TASK_A], status_id: STATUS_B } }));
+      rejected(await call("PUT", "/api/v1/tasks/bulk/status", { token: TOKEN_RW, body: { tasks: [TASK_A, TASK_A2], status_id: "not-a-uuid" } }));
     });
 
     it("never switches the user's active team while refusing", async () => {
