@@ -10,6 +10,7 @@ import { DomainEventEmitter } from "../services/webhooks/domain-event-emitter";
 import { WEBHOOK_EVENTS } from "../services/webhooks/webhook-events";
 import { getVisibleProjectIds } from "../shared/project-role-permissions";
 import { userHasProjectAccessInTeam } from "../middlewares/verify-project-access";
+import { canUserViewTask } from "../shared/assignee-task-scope";
 
 /**
  * Publishes a dependency webhook event after the DB write has succeeded.
@@ -96,7 +97,7 @@ export default class TaskdependenciesController extends WorklenzControllerBase {
    *
    * Every item describes the OTHER task: `{ id (dependency row id), related_task_id, task_name, task_key, dependency_type }`.
    * Both arrays are always present. Only tasks of the same team as `:id` are returned; for tasks in
-   * projects the caller cannot see, `task_name` and `task_key` are `null`.
+   * projects the caller cannot see, or that `restrict_tasks_to_assignee` hides from them, `task_name` and `task_key` are `null`.
    */
   @HandleExceptions()
   public static async getTaskDependencies(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
@@ -146,9 +147,26 @@ export default class TaskdependenciesController extends WorklenzControllerBase {
       }
     }
 
+    // Projects with `restrict_tasks_to_assignee` expose only the member's own tasks (and parents of
+    // their subtasks), so the project-level check is not enough: apply the task-level rule too.
+    // The DB-backed check is used (no session) so Owner/Admin/Team Lead/Guest/PM exemptions are
+    // resolved for the task's own team.
+    const visibleRelatedTaskIds = new Set<string>();
+    if (userId) {
+      const candidateTaskIds = [...new Set<string>(
+        result.rows
+          .filter(row => accessibleProjectIds.has(row.project_id))
+          .map(row => row.related_task_id)
+      )];
+      const verdicts = await Promise.all(candidateTaskIds.map(taskId => canUserViewTask(userId, taskId)));
+      candidateTaskIds.forEach((taskId, index) => {
+        if (verdicts[index]) visibleRelatedTaskIds.add(taskId);
+      });
+    }
+
     const data: { blocked_by: ITaskDependencyItem[]; blocks: ITaskDependencyItem[] } = { blocked_by: [], blocks: [] };
     for (const row of result.rows) {
-      const canSeeOtherTask = accessibleProjectIds.has(row.project_id);
+      const canSeeOtherTask = accessibleProjectIds.has(row.project_id) && visibleRelatedTaskIds.has(row.related_task_id);
       data[row.direction as "blocked_by" | "blocks"].push({
         id: row.id,
         related_task_id: row.related_task_id,

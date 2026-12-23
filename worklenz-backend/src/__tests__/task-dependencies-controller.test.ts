@@ -8,6 +8,9 @@ jest.mock("../shared/project-role-permissions", () => ({
 jest.mock("../middlewares/verify-project-access", () => ({
   userHasProjectAccessInTeam: jest.fn(),
 }));
+jest.mock("../shared/assignee-task-scope", () => ({
+  canUserViewTask: jest.fn(),
+}));
 jest.mock("../shared/task-creation-restriction", () => ({
   isTaskCreationRestrictedForTask: jest.fn().mockResolvedValue(false),
 }));
@@ -16,7 +19,9 @@ import db from "../config/db";
 import TaskdependenciesController from "../controllers/task-dependencies-controller";
 import { getVisibleProjectIds } from "../shared/project-role-permissions";
 import { userHasProjectAccessInTeam } from "../middlewares/verify-project-access";
+import { canUserViewTask } from "../shared/assignee-task-scope";
 
+const mockedCanView = canUserViewTask as jest.Mock;
 const mockedDb = db as unknown as { query: jest.Mock };
 const mockedVisible = getVisibleProjectIds as jest.Mock;
 const mockedAccess = userHasProjectAccessInTeam as jest.Mock;
@@ -53,6 +58,8 @@ describe("TaskdependenciesController.getTaskDependencies", () => {
     mockedDb.query.mockReset();
     mockedVisible.mockReset();
     mockedAccess.mockReset();
+    mockedCanView.mockReset();
+    mockedCanView.mockResolvedValue(true);
   });
 
   const call = async () => {
@@ -126,6 +133,41 @@ describe("TaskdependenciesController.getTaskDependencies", () => {
     expect(JSON.stringify(res.body)).not.toContain("Hidden");
     // No access check is spent on projects the role grant already hides.
     expect(mockedAccess).not.toHaveBeenCalledWith("project-no-grant", expect.anything(), expect.anything(), expect.anything(), expect.anything());
+  });
+
+  it("hides names of tasks that restrict_tasks_to_assignee hides from the caller, even in an accessible project", async () => {
+    mockedDb.query.mockResolvedValueOnce({
+      rows: [
+        row("blocked_by", "dep-1", "task-mine", "project-1", "Mine", "P-1"),
+        row("blocked_by", "dep-2", "task-other", "project-1", "Not mine", "P-2"),
+        row("blocks", "dep-3", "task-other-2", "project-1", "Also not mine", "P-3"),
+      ],
+    });
+    mockedVisible.mockResolvedValueOnce(["project-1"]);
+    mockedAccess.mockResolvedValue(true);
+    mockedCanView.mockImplementation(async (_user: string, taskId: string) => taskId === "task-mine");
+
+    const res = await call();
+    expect(res.body.body.blocked_by).toEqual([
+      { id: "dep-1", related_task_id: "task-mine", task_name: "Mine", task_key: "P-1", dependency_type: "blocked_by" },
+      { id: "dep-2", related_task_id: "task-other", task_name: null, task_key: null, dependency_type: "blocked_by" },
+    ]);
+    expect(res.body.body.blocks[0]).toMatchObject({ related_task_id: "task-other-2", task_name: null, task_key: null });
+    expect(JSON.stringify(res.body)).not.toContain("Not mine");
+    expect(JSON.stringify(res.body)).not.toContain("Also not mine");
+    // Evaluated for the other task and the caller, with the DB-backed check (no session).
+    expect(mockedCanView).toHaveBeenCalledWith(USER, "task-other");
+    expect(mockedCanView).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not run the task-level check for projects the caller cannot access", async () => {
+    mockedDb.query.mockResolvedValueOnce({
+      rows: [row("blocks", "dep-1", "task-x", "project-hidden", "Secret", "H-1")],
+    });
+    mockedVisible.mockResolvedValueOnce([]);
+    const res = await call();
+    expect(res.body.body.blocks[0].task_name).toBeNull();
+    expect(mockedCanView).not.toHaveBeenCalled();
   });
 });
 

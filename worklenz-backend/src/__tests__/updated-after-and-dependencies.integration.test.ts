@@ -334,6 +334,53 @@ integration("updated_after cursor and reverse dependencies (database)", () => {
       await mockPool.query("DELETE FROM tasks WHERE id = $1", [foreignTask]);
     });
 
+    it("applies restrict_tasks_to_assignee: a restricted member only sees names of tasks assigned to them", async () => {
+      // Chain from the first test: t1 is blocked by t2, t2 is blocked by t3. The caller is assigned to t2 and t1 only.
+      const memberUser = { id: ids.otherUser, owner: false, is_admin: false };
+      const otherMemberId = (await mockPool.query(
+        "SELECT id FROM team_members WHERE team_id = $1 AND user_id = $2", [ids.team, ids.otherUser]
+      )).rows[0].id;
+      const projectMemberId = (await mockPool.query(
+        `INSERT INTO project_members (project_id, team_member_id, role_id, project_access_level_id)
+         VALUES ($1, $2, $3, (SELECT id FROM project_access_levels WHERE key = 'MEMBER')) RETURNING id`,
+        [ids.project, otherMemberId, ids.memberRole]
+      )).rows[0].id;
+      for (const taskId of [t2, t1]) {
+        await mockPool.query(
+          "INSERT INTO tasks_assignees (task_id, project_member_id, team_member_id, assigned_by) VALUES ($1, $2, $3, $4)",
+          [taskId, projectMemberId, otherMemberId, ids.user]
+        );
+      }
+
+      try {
+        // Setting OFF: the member is a plain project member and sees both neighbours.
+        const open = await fetchDependencies(t2, memberUser);
+        expect(open.blocked_by.map(item => item.task_name)).toEqual(["ua t3"]);
+        expect(open.blocks.map(item => item.task_name)).toEqual(["ua t1"]);
+
+        await mockPool.query("UPDATE projects SET restrict_tasks_to_assignee = TRUE WHERE id = $1", [ids.project]);
+
+        const restricted = await fetchDependencies(t2, memberUser);
+        // t3 is not assigned to the caller: row kept, name and key hidden.
+        expect(restricted.blocked_by).toEqual([
+          { id: expect.any(String), related_task_id: t3, task_name: null, task_key: null, dependency_type: "blocked_by" },
+        ]);
+        // t1 is assigned to the caller: name stays visible.
+        expect(restricted.blocks).toEqual([
+          { id: expect.any(String), related_task_id: t1, task_name: "ua t1", task_key: expect.stringMatching(/^UA[A-Z0-9]+-\d+$/), dependency_type: "blocked_by" },
+        ]);
+        expect(JSON.stringify(restricted)).not.toContain("ua t3");
+
+        // The workspace owner is exempt from the assignee scope.
+        const asOwner = await fetchDependencies(t2);
+        expect(asOwner.blocked_by.map(item => item.task_name)).toEqual(["ua t3"]);
+      } finally {
+        await mockPool.query("UPDATE projects SET restrict_tasks_to_assignee = FALSE WHERE id = $1", [ids.project]);
+        await mockPool.query("DELETE FROM tasks_assignees WHERE project_member_id = $1", [projectMemberId]);
+        await mockPool.query("DELETE FROM project_members WHERE id = $1", [projectMemberId]);
+      }
+    });
+
     it("keeps rejecting self-dependencies and direct cycles", async () => {
       await expect(add(t5, t5)).rejects.toThrow(/SELF_DEPENDENCY/);
       await add(t5, t6);
