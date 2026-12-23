@@ -113,8 +113,8 @@ export default class TaskdependenciesController extends WorklenzControllerBase {
     const result = await db.query(q, [id]);
     const [data] = result.rows;
     if (data) {
-    // Bump task updated_at so "Updated X ago" reflects the removed dependency
-    if (data.task_id) await db.query(`UPDATE tasks SET updated_at = NOW() WHERE id = $1;`, [data.task_id]);
+      // Bump task updated_at so "Updated X ago" reflects the removed dependency
+      if (data.task_id) await db.query(`UPDATE tasks SET updated_at = NOW() WHERE id = $1;`, [data.task_id]);
       // Nothing is emitted when the delete matched no row.
       await emitDependencyEvent(req, WEBHOOK_EVENTS.TASK_DEPENDENCY_DELETED, data);
     }

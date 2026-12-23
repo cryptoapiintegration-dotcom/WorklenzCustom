@@ -176,7 +176,7 @@ describe("DomainEventEmitter & mutation coverage", () => {
         projectId: "proj-1",
         eventType: "task.updated",
         actor: { user_id: "u-1", team_member_id: "tm-1", name: "AI Bot" },
-        data: { task_id: "task-1" },
+        data: { task_id: "task-1", parent_task_id: null },
         changes: { name: { old: "A", new: "B" } },
       });
     });
