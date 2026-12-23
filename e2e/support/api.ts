@@ -141,6 +141,11 @@ export class ApiClient {
     };
   }
 
+  /** Direct subtasks of `parentTaskId` (id and name), as the drawer lists them. */
+  async getSubtasks(parentTaskId: string): Promise<Array<{ id: string; name: string }>> {
+    return this.must('GET', `/api/v1/sub-tasks/${parentTaskId}`);
+  }
+
   async getComments(taskId: string): Promise<Array<{ id: string; content: string; created_by?: string; user_name?: string }>> {
     return this.must('GET', `/api/v1/task-comments/${taskId}`);
   }
