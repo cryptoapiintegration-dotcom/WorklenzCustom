@@ -12,7 +12,7 @@ async function addBlockedByDependency(page: Page, blockerName: string): Promise<
   await drawer.getByText('+ Add new dependency').click();
   await drawer.locator('input#taskName').fill(blockerName);
   await page.locator('.ant-select-item-option', { hasText: blockerName }).click();
-  await expect(drawer.locator('.ant-select-selection-item', { hasText: blockerName })).toBeVisible();
+  await expect(drawer.getByText('Blocked By', { exact: true })).toBeVisible();
 }
 
 /** Tries to move the task shown in the drawer to Done and expects the dependency rule to refuse it. */

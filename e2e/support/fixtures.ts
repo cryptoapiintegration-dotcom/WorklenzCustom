@@ -30,6 +30,8 @@ export interface Workspace {
 }
 
 interface Fixtures {
+  /** Per-test client address sent as X-Forwarded-For (auto fixture). */
+  clientIdentity: string;
   /** Creates a user with its own team/organization. */
   createActor: (label: string) => Promise<Actor>;
   /** Owner + a member of the owner's team. */
@@ -49,6 +51,25 @@ export async function disableCookieBanner(context: BrowserContext): Promise<void
   });
 }
 
+/**
+ * The backend has a global rate limiter (1000 requests/minute per client IP, `trust proxy` = 1) and every
+ * request of the suite comes from 127.0.0.1. Each test therefore presents its own client address through
+ * `X-Forwarded-For`, so parallel workers do not exhaust one shared bucket and answer 429.
+ */
+let clientIp = '10.0.0.1';
+let testSequence = 0;
+
+/**
+ * Browsers cannot add `X-Forwarded-For` themselves (the backend's CORS preflight does not allow the header),
+ * so it is attached to the API requests at the network layer, after the preflight.
+ */
+export async function presentClientIp(context: BrowserContext): Promise<void> {
+  const ip = clientIp;
+  await context.route(`${API_URL}/**`, (route) =>
+    route.continue({ headers: { ...route.request().headers(), 'x-forwarded-for': ip } }),
+  );
+}
+
 export async function newAppContext(
   browser: Browser,
   options: { storageState?: StorageState; viewport?: { width: number; height: number }; theme?: 'light' | 'dark' } = {},
@@ -59,6 +80,7 @@ export async function newAppContext(
     viewport: options.viewport ?? { width: 1280, height: 800 },
   });
   await disableCookieBanner(context);
+  await presentClientIp(context);
   if (options.theme) {
     const theme = options.theme;
     await context.addInitScript((value) => window.localStorage.setItem('theme', value), theme);
@@ -74,6 +96,15 @@ function slugOf(testInfo: TestInfo): string {
 }
 
 export const test = base.extend<Fixtures>({
+  clientIdentity: [
+    async ({}, use, testInfo) => {
+      testSequence += 1;
+      clientIp = `10.${testInfo.workerIndex + 1}.${Math.floor(testSequence / 250)}.${(testSequence % 250) + 1}`;
+      await use(clientIp);
+    },
+    { auto: true },
+  ],
+
   createActor: async ({}, use, testInfo) => {
     const contexts: Array<{ dispose: () => Promise<void> }> = [];
 
@@ -84,7 +115,7 @@ export const test = base.extend<Fixtures>({
       const email = `e2e.${unique}@example.test`;
       const name = `E2E ${label[0].toUpperCase()}${label.slice(1)} ${counter}`;
 
-      const requestContext = await playwrightRequest.newContext({ baseURL: API_URL });
+      const requestContext = await playwrightRequest.newContext({ baseURL: API_URL, extraHTTPHeaders: { 'x-forwarded-for': clientIp } });
       contexts.push(requestContext);
       const api = new ApiClient(requestContext);
 
@@ -173,6 +204,7 @@ export const test = base.extend<Fixtures>({
   // Every page of every test gets the cookie banner pre-dismissed.
   context: async ({ context }, use) => {
     await disableCookieBanner(context);
+    await presentClientIp(context);
     await use(context);
   },
 });

@@ -99,7 +99,10 @@ test('drawer accordion, mention comment lifecycle and activity log', async ({ wo
   const target = drawer.locator('.comment-wrapper').filter({ hasText: '(edited by e2e)' });
   await target.hover();
   await target.getByRole('img', { name: 'delete' }).click();
-  await page.getByRole('button', { name: 'Yes' }).click();
+  // Move the pointer away so the "Delete" tooltip does not cover the confirmation button.
+  await page.mouse.move(5, 5);
+  await expect(page.getByRole('tooltip').filter({ hasText: 'Delete' })).toBeHidden();
+  await page.locator('.ant-popconfirm').getByRole('button', { name: 'Yes' }).click();
   await expect(drawer.getByText('This message was deleted')).toBeVisible();
   await expect.poll(async () => (await readComments())[0]?.is_deleted).toBe(true);
 
