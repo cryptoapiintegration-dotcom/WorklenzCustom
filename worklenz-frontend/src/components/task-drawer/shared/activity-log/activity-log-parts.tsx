@@ -48,7 +48,7 @@ export const ActivityRow = ({
   const fullDate = createdAt ? formatDateTimeWithLocale(createdAt, language) : '';
   return (
     <li className="wl-activity-row">
-      <span className="wl-activity-rail">
+      <span className="wl-activity-rail" aria-hidden="true">
         <SingleAvatar avatarUrl={actorAvatarUrl} name={actorName} size={18} fontSize={10} marginRight={0} />
       </span>
       <span className="wl-activity-text">
@@ -93,7 +93,7 @@ export const ActivityValue = ({ label, dotColor, fullText, avatar }: ActivityVal
     <span className="wl-activity-value" tabIndex={fullText ? 0 : undefined}>
       {dotColor && <span className="wl-activity-dot" style={{ backgroundColor: dotColor }} aria-hidden="true" />}
       {avatar && (
-        <span className="wl-activity-value-avatar">
+        <span className="wl-activity-value-avatar" aria-hidden="true">
           <SingleAvatar avatarUrl={avatar.url} name={avatar.name} size={14} fontSize={8} marginRight={0} />
         </span>
       )}
@@ -112,9 +112,7 @@ interface ActivityChangeProps {
 export const ActivityChange = ({ previous, next }: ActivityChangeProps) => (
   <>
     {' '}
-    {previous}
-    <ArrowRightOutlined className="wl-activity-arrow" aria-hidden="true" />
-    {next}
+    {previous} <ArrowRightOutlined className="wl-activity-arrow" aria-hidden="true" /> {next}
   </>
 );
 

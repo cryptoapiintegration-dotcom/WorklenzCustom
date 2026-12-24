@@ -135,7 +135,7 @@
 }
 
 .wl-activity-arrow.anticon {
-  margin-inline: 5px;
+  margin-inline: 1px; /* plus the two surrounding spaces: about 5px each side */
   font-size: 12px;
   color: var(--wl-activity-time);
   vertical-align: middle;

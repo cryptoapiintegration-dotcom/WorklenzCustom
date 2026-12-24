@@ -158,6 +158,7 @@ const TaskDrawerActivityLog = ({ refreshTrigger = 0, isActive = true }: TaskDraw
 
   const renderAttributeType = (activity: IActivityLog) => {
     const none = t('taskActivityLogTab.none', { defaultValue: 'None' });
+    const weightLabel = t('taskActivityLogTab.weight', { defaultValue: 'Weight' });
     const colorFor = (item?: IActivityLogsLabel) =>
       (themeMode === 'dark' ? item?.color_code_dark || item?.color_code : item?.color_code) || undefined;
     // Plain text value with an optional dot. The tooltip is always on when `alwaysTooltip` (project,
@@ -206,7 +207,11 @@ const TaskDrawerActivityLog = ({ refreshTrigger = 0, isActive = true }: TaskDraw
             {' '}
             <ActivityMarker
               kind={isAdd ? 'add' : 'remove'}
-              label={isAdd ? t('taskActivityLogTab.add') : t('taskActivityLogTab.remove')}
+              label={
+                isAdd
+                  ? t('taskActivityLogTab.add', { defaultValue: 'ADD' })
+                  : t('taskActivityLogTab.remove', { defaultValue: 'REMOVE' })
+              }
             />
             {renderDotValue(activity.label_data)}
           </>
@@ -260,9 +265,9 @@ const TaskDrawerActivityLog = ({ refreshTrigger = 0, isActive = true }: TaskDraw
         return (
           <ActivityChange
             previous={
-              <ActivityValue label={`${t('taskActivityLogTab.weight')}: ${activity.previous || '100'}`} />
+              <ActivityValue label={`${weightLabel}: ${activity.previous || '100'}`} />
             }
-            next={<ActivityValue label={`${t('taskActivityLogTab.weight')}: ${activity.current || '100'}`} />}
+            next={<ActivityValue label={`${weightLabel}: ${activity.current || '100'}`} />}
           />
         );
 
