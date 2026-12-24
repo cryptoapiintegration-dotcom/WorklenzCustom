@@ -111,12 +111,28 @@ describe('dateUtils', () => {
 
   describe('short due date formats', () => {
     it('renders Russian short month names for due dates', () => {
-      expect(formatDate('2026-12-21T12:00:00', 'MMM DD, YYYY', 'ru')).toBe('дек. 21, 2026');
-      expect(formatDate('2026-12-21T12:00:00', 'MMM DD', 'ru')).toBe('дек. 21');
+      expect(formatDate('2026-12-21T12:00:00', 'MMM DD, YYYY', 'ru')).toBe('21 дек. 2026');
+      expect(formatDate('2026-12-21T12:00:00', 'MMM DD', 'ru')).toBe('21 дек.');
     });
 
     it('keeps English output unchanged', () => {
       expect(formatDate('2026-12-21T12:00:00', 'MMM DD, YYYY', 'en')).toBe('Dec 21, 2026');
+    });
+
+    it('puts the day before the month for Russian without a comma', () => {
+      expect(formatDate('2026-12-22T12:00:00', 'MMM D, YYYY', 'ru')).toBe('22 дек. 2026');
+      expect(formatDate('2026-12-22T12:00:00', 'MMM DD, YYYY', 'ru-RU')).toBe('22 дек. 2026');
+      expect(formatDate('2026-12-22T12:00:00', 'MMM D', 'ru')).toBe('22 дек.');
+    });
+
+    it('renders Dec 22, 2026 in English for the same date', () => {
+      expect(formatDate('2026-12-22T12:00:00', 'MMM D, YYYY', 'en')).toBe('Dec 22, 2026');
+      expect(formatDate('2026-12-22T12:00:00', 'MMM D', 'en')).toBe('Dec 22');
+    });
+
+    it('leaves other formats and languages untouched', () => {
+      expect(formatDate('2026-12-22T12:00:00', 'YYYY-MM-DD', 'ru')).toBe('2026-12-22');
+      expect(formatDate('2026-12-22T12:00:00', 'MMM D, YYYY', 'de')).toMatch(/^Dez\.? 22, 2026$/);
     });
   });
 

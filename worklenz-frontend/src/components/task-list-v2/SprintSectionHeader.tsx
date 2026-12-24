@@ -29,6 +29,7 @@ import {
 } from '@/components/task-management/sprint-form-modal';
 import { ITaskPhase } from '@/types/tasks/taskPhase.types';
 import { formatStoryPoints } from '@/lib/project/story-points';
+import { formatDate as formatLocalizedDate } from '@/utils/dateUtils';
 
 interface SprintSectionHeaderProps {
   /** `null` renders the Backlog (no sprint) section. */
@@ -173,9 +174,9 @@ export const SprintSectionHeader = ({
 
   const sprintDateRange = useMemo(() => {
     if (!sprint?.start_date && !sprint?.end_date) return null;
-    const formatDate = (date?: string | null) => (date ? dayjs(date).format('MMM D') : '?');
+    const formatDate = (date?: string | null) => (date ? formatLocalizedDate(date, 'MMM D') : '?');
     return `${formatDate(sprint.start_date)} – ${formatDate(sprint.end_date)}`;
-  }, [sprint?.start_date, sprint?.end_date]);
+  }, [sprint?.start_date, sprint?.end_date, i18n.language]);
 
   const title = !sprint
     ? t('backlogGroupName', { defaultValue: 'Backlog' })

@@ -76,6 +76,20 @@ export const fromNow = (date: string | Date | dayjs.Dayjs, language?: string): s
   return dayjs(date).locale(locale).fromNow();
 };
 
+// Short month-first formats ("MMM D", "MMM DD", "MMM D, YYYY") used across the app.
+const SHORT_MONTH_FIRST_FORMAT = /^MMM (D{1,2})(?:, (YYYY|yyyy))?$/;
+
+/**
+ * Russian puts the day before the month and has no comma ("22 дек. 2026"). Rewrites the
+ * month-first short formats for `ru`; every other locale and every other format is unchanged.
+ */
+const localizeShortDateFormat = (format: string, locale: string): string => {
+  if (locale !== 'ru') return format;
+  const match = SHORT_MONTH_FIRST_FORMAT.exec(format);
+  if (!match) return format;
+  return match[2] ? `${match[1]} MMM ${match[2]}` : `${match[1]} MMM`;
+};
+
 /**
  * Formats a date to a specific format with locale support
  *
@@ -91,7 +105,7 @@ export const formatDate = (
 ): string => {
   if (!date) return '';
   const locale = resolveDayjsLocale(language);
-  return dayjs(date).locale(locale).format(format);
+  return dayjs(date).locale(locale).format(localizeShortDateFormat(format, locale));
 };
 
 /**

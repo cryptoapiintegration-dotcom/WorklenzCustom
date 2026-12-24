@@ -15,6 +15,7 @@ import { toggleProjectMemberDrawer } from '@/features/projects/singleProject/mem
 import PeopleDropdown from '@/components/common/people-dropdown/PeopleDropdown';
 import AvatarGroup from '@/components/AvatarGroup';
 import dayjs from 'dayjs';
+import { formatDate as formatLocalizedDate } from '@/utils/dateUtils';
 import { useAuthService } from '@/hooks/useAuth';
 import { isFreeUser, hasBusinessFeatureAccess } from '@/utils/subscription-utils';
 import { openUpgradeModal, toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
@@ -613,7 +614,7 @@ const ReadOnlyCustomColumnCell: React.FC<{
           .filter(Boolean)
           .join(', ')
       : fieldType === 'date' && customValue
-        ? dayjs(customValue).format('MMM DD, YYYY')
+        ? formatLocalizedDate(customValue, 'MMM DD, YYYY')
         : Array.isArray(customValue)
           ? customValue.join(', ')
           : String(customValue ?? '');
