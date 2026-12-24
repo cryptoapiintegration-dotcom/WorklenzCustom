@@ -35,10 +35,21 @@ function evictExpiredCacheEntries(): void {
   }
 }
 
+// Upper bound for a single outbound request so an unreachable host cannot hang the API call
+const FETCH_TIMEOUT_MS = 5000;
+
+/** Raised when the currency provider is not configured or cannot be used; mapped to a clear 503. */
+export class CurrencyRatesUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CurrencyRatesUnavailableError";
+  }
+}
+
 function fetchFromUrl(url: string): Promise<string> {
   return new Promise((resolve, reject) => {
-    https
-      .get(url, (res) => {
+    const request = https
+      .get(url, { timeout: FETCH_TIMEOUT_MS }, (res) => {
         if (res.statusCode && res.statusCode >= 400) {
           res.resume();
           reject(new Error(`HTTP ${res.statusCode}`));
@@ -49,6 +60,9 @@ function fetchFromUrl(url: string): Promise<string> {
         res.on("end", () => resolve(data));
       })
       .on("error", (err) => reject(err));
+    request.on("timeout", () => {
+      request.destroy(new Error(`Request timed out after ${FETCH_TIMEOUT_MS}ms`));
+    });
   });
 }
 
@@ -59,7 +73,9 @@ async function fetchRates(base: string): Promise<{ rates: Record<string, number>
   const fallbackBase = process.env.CURRENCY_API_FALLBACK_URL;
 
   if (!primaryBase) {
-    throw new Error("CURRENCY_API_PRIMARY_URL is not set in environment.");
+    throw new CurrencyRatesUnavailableError(
+      "Currency rates API is not configured. Set CURRENCY_API_PRIMARY_URL (and optionally CURRENCY_API_FALLBACK_URL) in the backend environment."
+    );
   }
 
   const primary  = `${primaryBase}/${lowerBase}.json`;
@@ -70,16 +86,33 @@ async function fetchRates(base: string): Promise<{ rates: Record<string, number>
     rawJson = await fetchFromUrl(primary);
   } catch {
     // Primary failed — try mirror if configured
-    if (!fallback) throw new Error("Primary currency API failed and no fallback URL is configured.");
-    rawJson = await fetchFromUrl(fallback);
+    if (!fallback) {
+      throw new CurrencyRatesUnavailableError(
+        "Currency rates API is unreachable and no fallback URL is configured (CURRENCY_API_FALLBACK_URL)."
+      );
+    }
+    try {
+      rawJson = await fetchFromUrl(fallback);
+    } catch {
+      throw new CurrencyRatesUnavailableError(
+        "Currency rates API is unreachable: both the primary and the fallback providers failed."
+      );
+    }
   }
 
-  const json = JSON.parse(rawJson);
+  let json: Record<string, unknown> & { date?: string };
+  try {
+    json = JSON.parse(rawJson);
+  } catch {
+    throw new CurrencyRatesUnavailableError("Currency rates API returned an invalid response.");
+  }
 
   // Response shape: { date: "2026-07-27", "usd": { "eur": 0.877, ... } }
-  const rates = json[lowerBase] as Record<string, number>;
+  const rates = json?.[lowerBase] as Record<string, number> | undefined;
   if (!rates || typeof rates !== "object") {
-    throw new Error(`Unexpected response shape for base currency: ${base}`);
+    throw new CurrencyRatesUnavailableError(
+      `Currency rates API returned an unexpected response for base currency: ${base}`
+    );
   }
 
   // Normalise all keys to uppercase to match our currency codes (USD, EUR, etc.)
@@ -121,7 +154,16 @@ export default class CurrencyRatesController extends WorklenzControllerBase {
       );
     }
 
-    const { rates, date } = await fetchRates(base);
+    let fetched: { rates: Record<string, number>; date: string };
+    try {
+      fetched = await fetchRates(base);
+    } catch (error) {
+      if (error instanceof CurrencyRatesUnavailableError) {
+        return res.status(503).send(new ServerResponse(false, null, error.message));
+      }
+      throw error;
+    }
+    const { rates, date } = fetched;
 
     cache.set(base, { base, rates, date, fetchedAt: Date.now() });
 
