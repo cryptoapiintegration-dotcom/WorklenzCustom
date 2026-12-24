@@ -1,0 +1,64 @@
+{
+  "slack": {
+    "task_created": {
+      "title": "Задача создана"
+    },
+    "task_assigned": {
+      "title": "Задача назначена"
+    },
+    "task_completed": {
+      "title": "Задача выполнена"
+    },
+    "comment_added": {
+      "title": "Комментарий добавлен"
+    },
+    "priority_changed": {
+      "title": "Приоритет изменён"
+    },
+    "due_date_changed": {
+      "title": "Срок изменён"
+    },
+    "task_updated": {
+      "title": "Задача обновлена"
+    },
+    "task_status_changed": {
+      "title": "Статус задачи изменён"
+    },
+    "viewTask": "Открыть задачу",
+    "assignedTo": "👥 Исполнители",
+    "assignedBy": "👤 Назначил(а)",
+    "statusChange": "📊 Изменение статуса",
+    "changedBy": "👤 Изменил(а)",
+    "createdBy": "👤 Создал(а)",
+    "commentedBy": "💬 Автор комментария",
+    "updatedBy": "👤 Обновил(а)",
+    "status": "📊 Статус",
+    "currentStatus": "📊 Текущий статус",
+    "priority": "Приоритет",
+    "dueDate": "Срок",
+    "assignees": "👥 Исполнители",
+    "comment": "Комментарий",
+    "priorityChanged": "🔺 Приоритет изменён",
+    "dueDateChanged": "📅 Срок изменён",
+    "updatedByWithUser": "Обновил(а): {{user}}"
+  },
+  "teams": {
+    "task": "Задача",
+    "project": "Проект",
+    "assignees": "Исполнители",
+    "assignedBy": "Назначил(а)",
+    "createdBy": "Создал(а)",
+    "commentedBy": "Автор комментария",
+    "updatedBy": "Обновил(а)",
+    "status": "Статус",
+    "priority": "Приоритет",
+    "dueDate": "Срок",
+    "previousStatus": "Прежний статус",
+    "newStatus": "Новый статус",
+    "previousPriority": "Прежний приоритет",
+    "newPriority": "Новый приоритет",
+    "statusChange": "Изменение статуса",
+    "changedBy": "Изменил(а)",
+    "viewTask": "Открыть задачу"
+  }
+}

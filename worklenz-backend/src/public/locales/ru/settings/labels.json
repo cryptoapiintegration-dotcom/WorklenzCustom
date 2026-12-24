@@ -1,0 +1,11 @@
+{
+  "labelColumn": "Метка",
+  "deleteConfirmationTitle": "Вы уверены?",
+  "deleteConfirmationOk": "Да",
+  "deleteConfirmationCancel": "Отмена",
+  "associatedTaskColumn": "Связанных задач",
+  "searchPlaceholder": "Поиск по названию",
+  "emptyText": "Метки можно создавать при создании или редактировании задач.",
+  "pinTooltip": "Нажмите, чтобы закрепить в главном меню",
+  "colorChangeTooltip": "Нажмите, чтобы изменить цвет"
+}

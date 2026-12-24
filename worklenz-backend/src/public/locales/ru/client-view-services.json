@@ -1,0 +1,10 @@
+{
+  "modal": {
+    "title": "Запрос услуги",
+    "submitButton": "Отправить запрос"
+  },
+  "uploadLogoText": "Нажмите или перетащите файл для загрузки",
+  "uploadLogoAltText": "Загрузить файл",
+  "title": "Услуги",
+  "requestButton": "Создать запрос"
+}

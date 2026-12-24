@@ -1,0 +1,19 @@
+{
+  "title": "Редактирование шаблона задач",
+  "cancelText": "Отмена",
+  "saveText": "Сохранить",
+  "templateNameText": "Название шаблона",
+  "selectedTasks": "Выбранные задачи",
+  "removeTask": "Убрать",
+  "description": "Описание",
+  "phase": "Этап",
+  "statuses": "Статусы",
+  "priorities": "Приоритеты",
+  "labels": "Метки",
+  "tasks": "Задачи",
+  "noTemplateSelected": "Шаблон не выбран",
+  "noDescription": "Нет описания",
+  "worklenzTemplates": "Шаблоны Worklenz",
+  "yourTemplatesLibrary": "Ваша библиотека",
+  "searchTemplates": "Поиск шаблонов"
+}

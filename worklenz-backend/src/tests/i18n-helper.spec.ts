@@ -97,11 +97,6 @@ describe("I18nHelper and Backend i18n", () => {
   });
 
   describe("Russian (ru) locale", () => {
-    const russianLocaleDir = path.resolve(__dirname, "../public/locales/ru");
-    // The ru translation files are delivered separately from the wiring; the
-    // translation check applies as soon as the notifications namespace exists.
-    const itWhenTranslated = fs.existsSync(path.join(russianLocaleDir, "notifications.json")) ? it : it.skip;
-
     it("should map the ru database language to the ru locale", async () => {
       (db.query as jest.Mock).mockResolvedValueOnce({ rows: [{ language: "ru" }] });
       await expect(I18nHelper.getUserLanguage("user-1")).resolves.toBe("ru");
@@ -112,18 +107,54 @@ describe("I18nHelper and Backend i18n", () => {
       await expect(I18nHelper.getUserLanguage("user-1")).resolves.toBe("zh");
     });
 
-    itWhenTranslated("should translate notification messages in Russian", () => {
+    it("should translate notification messages in Russian", () => {
       const text = I18nHelper.translate("notifications.taskAssigned", "ru", {
         reporter: "Alice",
         task: "Design System",
       });
-      const english = I18nHelper.translate("notifications.taskAssigned", "en", {
-        reporter: "Alice",
-        task: "Design System",
-      });
-      expect(text).not.toBe(english);
-      expect(text).toContain("Alice");
-      expect(text).toContain("Design System");
+      expect(text).toBe("<b>Alice</b> назначил(а) вас исполнителем задачи <b>Design System</b>");
+      expect(I18nHelper.translate("notifications.security.invitationsPaused", "ru")).toBe(
+        "Приглашения временно приостановлены. Обратитесь к администратору."
+      );
+    });
+
+    it("should translate external integration texts in Russian", () => {
+      expect(I18nHelper.translate("external.slack.task_created.title", "ru")).toBe("Задача создана");
+      expect(I18nHelper.translate("external.slack.updatedByWithUser", "ru", { user: "Alice" })).toBe(
+        "Обновил(а): Alice"
+      );
+      expect(I18nHelper.translate("external.teams.assignees", "ru")).toBe("Исполнители");
+    });
+
+    it("should ship a ru copy of every en locale file with the same key tree", () => {
+      const localesDir = path.resolve(__dirname, "../public/locales");
+      const listFiles = (dir: string, prefix = ""): string[] =>
+        fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry =>
+          entry.isDirectory()
+            ? listFiles(path.join(dir, entry.name), `${prefix}${entry.name}/`)
+            : entry.name.endsWith(".json")
+              ? [`${prefix}${entry.name}`]
+              : []
+        );
+      const pluralSuffix = /_(zero|one|two|few|many|other)$/;
+      const leafKeys = (value: unknown, prefix = ""): string[] =>
+        value !== null && typeof value === "object"
+          ? Object.entries(value as Record<string, unknown>).flatMap(([key, child]) =>
+              leafKeys(child, prefix ? `${prefix}.${key}` : key)
+            )
+          : [prefix.replace(pluralSuffix, "_plural")];
+
+      const enFiles = listFiles(path.join(localesDir, "en")).sort();
+      expect(enFiles).toHaveLength(78);
+      expect(listFiles(path.join(localesDir, "ru")).sort()).toEqual(enFiles);
+
+      for (const file of enFiles) {
+        const en = JSON.parse(fs.readFileSync(path.join(localesDir, "en", file), "utf8"));
+        const ru = JSON.parse(fs.readFileSync(path.join(localesDir, "ru", file), "utf8"));
+        const enKeys = new Set(leafKeys(en));
+        const ruKeys = new Set(leafKeys(ru));
+        expect({ file, keys: [...ruKeys].sort() }).toEqual({ file, keys: [...enKeys].sort() });
+      }
     });
   });
 
