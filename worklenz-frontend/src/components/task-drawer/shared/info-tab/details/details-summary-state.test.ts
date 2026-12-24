@@ -6,6 +6,7 @@ import {
   DETAILS_CHIP_ORDER,
   getDetailsSummaryState,
   hasDetailsSummary,
+  mergePriorityValues,
 } from './details-summary-state';
 
 const priorities: ITaskPriority[] = [
@@ -172,5 +173,38 @@ describe('getDetailsSummaryState', () => {
       'billable',
       'recurring',
     ]);
+  });
+});
+
+describe('mergePriorityValues', () => {
+  const fallback: ITaskPriority[] = [
+    { id: 'low', name: 'Low', value: '0' },
+    { id: 'high', name: 'High', value: '2' },
+  ];
+
+  it('returns the primary list untouched when every entry has a value', () => {
+    expect(mergePriorityValues(priorities, fallback)).toBe(priorities);
+  });
+
+  it('fills missing values from the fallback list by id', () => {
+    const primary = [{ id: 'high', name: 'High' }, { id: 'low', name: 'Low', value: '0' }] as ITaskPriority[];
+    const merged = mergePriorityValues(primary, fallback);
+    expect(merged?.map(priority => priority.value)).toEqual(['2', '0']);
+  });
+
+  it('uses the fallback when primary is empty and keeps primary when there is no fallback', () => {
+    expect(mergePriorityValues([], fallback)).toBe(fallback);
+    expect(mergePriorityValues(undefined, fallback)).toBe(fallback);
+    const primary = [{ id: 'high', name: 'High' }] as ITaskPriority[];
+    expect(mergePriorityValues(primary, [])).toBe(primary);
+    expect(mergePriorityValues(undefined, undefined)).toBeUndefined();
+  });
+
+  it('makes a High priority chip resolvable end to end', () => {
+    const primary = [{ id: 'high', name: 'High' }] as ITaskPriority[];
+    const state = getDetailsSummaryState(baseTask({ priority_id: 'high' }), {
+      priorities: mergePriorityValues(primary, fallback),
+    });
+    expect(state.priority).toBe(true);
   });
 });

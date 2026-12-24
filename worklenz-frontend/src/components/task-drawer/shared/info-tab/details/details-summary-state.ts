@@ -56,6 +56,25 @@ export interface DetailsSummaryOptions {
   isBillableRestricted?: boolean;
 }
 
+/**
+ * Returns the task-info priorities with a numeric `value` on every entry, filling missing values from
+ * `fallback` (the globally loaded priority list). Returns `primary` untouched when nothing is missing.
+ */
+export const mergePriorityValues = (
+  primary?: ITaskPriority[] | null,
+  fallback?: ITaskPriority[] | null
+): ITaskPriority[] | undefined => {
+  const hasValue = (priority: ITaskPriority) =>
+    priority.value !== undefined && priority.value !== null && String(priority.value) !== '';
+  if (!primary?.length) return fallback?.length ? fallback : (primary ?? undefined);
+  if (primary.every(hasValue) || !fallback?.length) return primary;
+  return primary.map(priority =>
+    hasValue(priority)
+      ? priority
+      : { ...priority, value: fallback.find(item => item.id === priority.id)?.value as string }
+  );
+};
+
 type PriorityAwareTask = ITaskViewModel & { priority_value?: number | string | null };
 
 const resolvePriorityValue = (

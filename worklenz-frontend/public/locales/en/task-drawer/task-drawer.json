@@ -339,6 +339,7 @@
     "cancelMarkAsDone": "No, keep current status",
     "markAsDoneDescription": "You've set the progress to 100%. Would you like to update the task status to \"Done\"?"
   },
+  "backToParent": "Back to parent task",
   "taskAccessDenied": {
     "title": "No access",
     "subtitle": "You can only open tasks assigned to you in this project. Ask a project manager to assign you if you need access.",

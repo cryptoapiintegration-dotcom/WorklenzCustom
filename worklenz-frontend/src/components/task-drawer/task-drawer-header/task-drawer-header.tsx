@@ -10,6 +10,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
+  ArrowLeftOutlined,
   EllipsisOutlined,
   CopyOutlined,
   DeleteOutlined,
@@ -63,9 +64,11 @@ type TaskDrawerHeaderProps = {
   t: TFunction;
   canCreateTask?: boolean;
   isGuest?: boolean;
+  /** Goes one level up to the parent task. The Back button is shown only when this is provided. */
+  onBack?: () => void;
 };
 
-const TaskDrawerHeader = ({ t, canCreateTask, isGuest = false }: TaskDrawerHeaderProps) => {
+const TaskDrawerHeader = ({ t, canCreateTask, isGuest = false, onBack }: TaskDrawerHeaderProps) => {
   const { token } = theme.useToken();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
@@ -344,18 +347,30 @@ const TaskDrawerHeader = ({ t, canCreateTask, isGuest = false }: TaskDrawerHeade
       justify="space-between"
       style={{ width: '100%', gap: 12 }}
     >
-      {isSoftwareProject ? (
-        <TaskDrawerIssueIdentity
-          taskId={taskFormViewModel?.task?.id ?? selectedTaskId}
-          projectId={sourceProjectId}
-          taskKey={taskFormViewModel?.task?.task_key}
-          issueType={taskFormViewModel?.task?.issue_type}
-          isSubTask={isSubTask}
-          disabled={isGuest || !canCreateTask}
-        />
-      ) : (
-        <div />
-      )}
+      <Flex gap={6} align="center" style={{ minWidth: 0 }}>
+        {isSubTask && onBack && (
+          <Button
+            type="text"
+            data-testid="task-drawer-back"
+            icon={<ArrowLeftOutlined />}
+            onClick={onBack}
+            aria-label={t('backToParent', { defaultValue: 'Back to parent task' })}
+            title={t('backToParent', { defaultValue: 'Back to parent task' })}
+          />
+        )}
+        {isSoftwareProject ? (
+          <TaskDrawerIssueIdentity
+            taskId={taskFormViewModel?.task?.id ?? selectedTaskId}
+            projectId={sourceProjectId}
+            taskKey={taskFormViewModel?.task?.task_key}
+            issueType={taskFormViewModel?.task?.issue_type}
+            isSubTask={isSubTask}
+            disabled={isGuest || !canCreateTask}
+          />
+        ) : (
+          <div />
+        )}
+      </Flex>
 
       <Flex gap={6} align="center" style={{ flexShrink: 0 }}>
         {!isSubTask &&

@@ -5,7 +5,7 @@ import { InputRef } from 'antd/es/input';
 import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
-import { PlusOutlined, CloseOutlined, ArrowLeftOutlined } from '@/shared/antd-imports';
+import { PlusOutlined, CloseOutlined } from '@/shared/antd-imports';
 
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
@@ -184,21 +184,13 @@ const TaskDrawer = () => {
     }
   };
 
-  const handleOnClose = (
-    e?: React.MouseEvent<Element, MouseEvent> | React.KeyboardEvent<Element>
-  ) => {
+  // Closes the whole drawer in one step, whatever the subtask nesting depth. Used by the X button,
+  // the backdrop click and Esc. Going one level up is a separate action: `handleBackToParent`.
+  const handleOnClose = () => {
     isClosingManually.current = true;
     setActiveTab('info');
     clearTaskFromUrl();
-
-    const isClickOutsideDrawer =
-      e?.target && (e.target as HTMLElement).classList.contains('ant-drawer-mask');
-
-    if (isClickOutsideDrawer || taskAccessDenied || !taskFormViewModel?.task?.is_sub_task) {
-      dispatch(setShowTaskDrawer(false));
-    } else {
-      handleBackToParent();
-    }
+    dispatch(setShowTaskDrawer(false));
 
     setTimeout(() => {
       isClosingManually.current = false;
@@ -335,17 +327,23 @@ const TaskDrawer = () => {
   const drawerProps = {
     open: showTaskDrawer,
     onClose: handleOnClose,
-    maskClosable: false,
-    mask: false,
+    mask: true,
+    maskClosable: true,
+    keyboard: true,
     afterOpenChange: handleAfterOpenChange,
     width: isSoftwareProject ? SOFTWARE_DRAWER_WIDTH : 720,
     destroyOnHidden: false,
     title: taskAccessDenied ? (
       t('taskAccessDenied.title', { defaultValue: 'No access' })
     ) : (
-      <TaskDrawerHeader t={t} canCreateTask={canCreateTask} isGuest={isTaskReadOnly} />
+      <TaskDrawerHeader
+        t={t}
+        canCreateTask={canCreateTask}
+        isGuest={isTaskReadOnly}
+        onBack={isSubTask ? handleBackToParent : undefined}
+      />
     ),
-    closeIcon: !taskAccessDenied && isSubTask ? <ArrowLeftOutlined /> : <CloseOutlined />,
+    closeIcon: <CloseOutlined />,
     footer: renderFooter(),
     styles: {
       body: {

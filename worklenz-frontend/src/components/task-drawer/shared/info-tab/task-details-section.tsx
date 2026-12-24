@@ -7,6 +7,7 @@ import { useAppSelector } from '@/hooks/useAppSelector';
 import { isFreeUser, shouldRestrictBillableFeature } from '@/utils/subscription-utils';
 import { isSoftwareProjectType } from '@/lib/project/software-project';
 import type { ITaskFormViewModel, ITaskViewModel } from '@/types/tasks/task.types';
+import { mergePriorityValues } from './details/details-summary-state';
 import TaskDetailsForm from './task-details-form';
 import {
   DetailsChipField,
@@ -48,6 +49,8 @@ const TaskDetailsSection = ({
   const isFreePlan = isFreeUser(currentSession);
   const isBillableRestricted = shouldRestrictBillableFeature(currentSession);
 
+  const globalPriorities = useAppSelector(state => state.priorityReducer?.priorities);
+
   const task = (taskFormViewModel?.task as ITaskViewModel | undefined) ?? undefined;
   const taskId = task?.id ?? null;
   const isReadOnly = isGuest || !canCreateTask;
@@ -64,15 +67,23 @@ const TaskDetailsSection = ({
   const isExpanded = !!taskId && expandedTaskId === taskId;
   const mode = isExpanded ? 'expanded' : 'summary';
 
+  // `GET /tasks/info` priorities are the first-render source, so the Priority chip does not wait for the
+  // Details panel (and its selector) to mount. When they lack the numeric `value`, fall back to the
+  // globally loaded priority list.
+  const priorities = useMemo(
+    () => mergePriorityValues(taskFormViewModel?.priorities, globalPriorities),
+    [taskFormViewModel?.priorities, globalPriorities]
+  );
+
   const summaryState = useMemo(
     () =>
       getDetailsSummaryState(task, {
-        priorities: taskFormViewModel?.priorities,
+        priorities,
         isSoftwareProject,
         isFreePlan,
         isBillableRestricted,
       }),
-    [task, taskFormViewModel?.priorities, isSoftwareProject, isFreePlan, isBillableRestricted]
+    [task, priorities, isSoftwareProject, isFreePlan, isBillableRestricted]
   );
   const hasChips = hasDetailsSummary(summaryState);
 
