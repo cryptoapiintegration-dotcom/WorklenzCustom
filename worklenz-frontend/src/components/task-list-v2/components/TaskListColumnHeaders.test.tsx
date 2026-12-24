@@ -5,6 +5,7 @@ import { TaskListColumnHeaders } from './TaskListColumnHeaders';
 import type { ColumnConfig } from '../constants/columns';
 
 vi.mock('react-i18next', () => ({
+  initReactI18next: { type: '3rdParty', init: vi.fn() },
   useTranslation: () => ({
     t: (key: string, options: { defaultValue: string; column?: string }) =>
       (options.defaultValue || key).replace('{{column}}', options.column || ''),
