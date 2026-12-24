@@ -635,11 +635,11 @@ describe("public config", () => {
   it("is mounted before the authenticated /api/v1 router in app.ts, and /public stays mounted", () => {
     const source = fs.readFileSync(path.join(__dirname, "..", "app.ts"), "utf8");
     const configMount = source.indexOf('app.use("/api/v1/public", publicConfigRouter)');
-    const publicMount = source.indexOf('app.use("/api/v1/public", public_router)');
     const authenticatedMount = source.indexOf('app.use("/api/v1", isLoggedIn, apiRouter)');
     expect(configMount).toBeGreaterThan(-1);
-    expect(publicMount).toBeGreaterThan(configMount);
-    expect(authenticatedMount).toBeGreaterThan(publicMount);
+    expect(authenticatedMount).toBeGreaterThan(configMount);
+    // Only /config is public under /api/v1; the other public_router routes stay behind isLoggedIn there, as on main.
+    expect(source).not.toContain('app.use("/api/v1/public", public_router)');
     expect(source).toContain('app.use("/public", public_router)');
   });
 
