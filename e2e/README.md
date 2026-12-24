@@ -11,6 +11,7 @@ a failure is a signal, not something to re-roll.
 | `project-task-lifecycle.spec.ts` | Create a project and a task, edit name/description/status/priority/assignee/label, verify after reload (list + board) and via API |
 | `subtasks-dependencies.spec.ts` | Subtask with its own assignee, `blocked_by` dependency, Done rejected while the blocker is open (UI message, reload, API), allowed once the blocker is Done; parent with a blocked subtask cannot be Done |
 | `task-drawer-comments.spec.ts` | Details accordion, comment with an @mention (post/edit/delete), Activity Log shows the status change with the actor's name; verified after reload and via API |
+| `task-drawer-ux.spec.ts` | Drawer closes in one step (X, backdrop, Esc) from a nested subtask, Back goes up one level, Priority chip shows on first render in collapsed Details |
 | `theme-smoke.spec.ts` | Light/dark x desktop/mobile: login, projects list, project list, task drawer. Zero `pageerror`, zero `console.error`, no horizontal overflow |
 
 Every test creates its own users/team/project through the API (unique per run id), so tests are independent
