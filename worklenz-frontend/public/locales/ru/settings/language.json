@@ -1,0 +1,8 @@
+{
+  "language": "Язык",
+  "language_required": "Выберите язык",
+  "time_zone": "Часовой пояс",
+  "time_zone_required": "Выберите часовой пояс",
+  "save_changes": "Сохранить изменения",
+  "save": "Сохранить"
+}
