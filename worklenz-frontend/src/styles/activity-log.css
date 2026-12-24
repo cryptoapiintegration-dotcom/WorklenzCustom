@@ -1,0 +1,209 @@
+/* Task Drawer Activity Log: compact single-line timeline rows (TAS-119 spec, TAS-121).
+   Token-only styling: no hex/rgb literals, no `transition: all`. Tokens: styles/design-tokens.css. */
+
+.wl-activity {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.wl-activity-row {
+  position: relative;
+  display: flex;
+  gap: var(--wl-activity-gap);
+  align-items: flex-start;
+  min-height: var(--wl-activity-row-height);
+  padding: var(--wl-activity-row-pad-y) 0;
+  border-radius: var(--wl-radius-chip);
+  font-size: var(--wl-font-size-control);
+  line-height: 18px;
+  transition: background-color var(--wl-motion-fast) ease;
+}
+
+.wl-activity-row:hover {
+  background-color: var(--wl-fill-hover);
+}
+
+.wl-activity-rail {
+  position: relative;
+  display: flex;
+  flex: none;
+  justify-content: center;
+  width: var(--wl-activity-rail-width);
+  height: var(--wl-activity-avatar-size);
+}
+
+.wl-activity-rail .ant-avatar {
+  line-height: var(--wl-activity-avatar-size);
+}
+
+/* Connector: a 1px line in the middle of the rail, drawn above and below the avatar so it never has to be masked.
+   It runs continuously through wrapped rows; it starts at the first avatar and ends at the last one. */
+.wl-activity-row:not(:first-child)::before,
+.wl-activity-row:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--wl-activity-rail-width) / 2 - 0.5px);
+  width: 1px;
+  background-color: var(--wl-activity-rail);
+  pointer-events: none;
+}
+
+.wl-activity-row:not(:first-child)::before {
+  top: 0;
+  height: calc(var(--wl-activity-row-pad-y) - 2px);
+}
+
+.wl-activity-row:not(:last-child)::after {
+  top: calc(var(--wl-activity-row-pad-y) + var(--wl-activity-avatar-size) + 2px);
+  bottom: 0;
+}
+
+.wl-activity-text {
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--wl-text-secondary);
+  font-weight: 400;
+}
+
+.wl-activity-actor,
+.wl-activity-value {
+  color: var(--wl-text);
+  font-weight: 500;
+}
+
+.wl-activity-action {
+  color: var(--wl-text-secondary);
+  font-weight: 400;
+}
+
+.wl-activity-value {
+  display: inline;
+}
+
+.wl-activity-value[tabindex]:focus-visible,
+.wl-activity-source:focus-visible {
+  outline: var(--wl-focus-ring-width) solid var(--wl-focus-ring);
+  outline-offset: -2px;
+  border-radius: 2px;
+}
+
+.wl-activity-dot {
+  display: inline-block;
+  width: var(--wl-activity-dot-size);
+  height: var(--wl-activity-dot-size);
+  margin-inline-end: 5px;
+  border-radius: 50%;
+  vertical-align: middle;
+  position: relative;
+  top: -1px;
+  box-shadow: inset 0 0 0 1px var(--wl-activity-dot-ring);
+}
+
+.wl-activity-value-avatar {
+  display: inline-block;
+  margin-inline-end: 5px;
+  vertical-align: middle;
+  position: relative;
+  top: -1px;
+  line-height: 0;
+}
+
+.wl-activity-value-avatar .ant-avatar {
+  width: var(--wl-activity-avatar-size-inline);
+  height: var(--wl-activity-avatar-size-inline);
+  line-height: var(--wl-activity-avatar-size-inline);
+}
+
+.wl-activity-marker {
+  display: inline-block;
+  margin-inline-end: 4px;
+  font-weight: 600;
+}
+
+.wl-activity-marker--add {
+  color: var(--wl-activity-add);
+}
+
+.wl-activity-marker--remove {
+  color: var(--wl-activity-remove);
+}
+
+.wl-activity-arrow.anticon {
+  margin-inline: 5px;
+  font-size: 12px;
+  color: var(--wl-activity-time);
+  vertical-align: middle;
+}
+
+.wl-activity-time {
+  color: var(--wl-activity-time);
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.wl-activity-source {
+  display: inline-block;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  color: var(--wl-activity-time);
+  font-size: 12px;
+}
+
+/* 90-day gate footer: one 28px row. */
+.wl-activity-locked {
+  min-height: 28px;
+  margin-top: 4px;
+}
+
+.wl-activity-locked-text {
+  font-size: 12px;
+  color: var(--wl-text-secondary);
+}
+
+/* Loading: six rows with the same geometry as real rows. */
+.wl-activity-skeleton-avatar,
+.wl-activity-skeleton-bar {
+  display: block;
+  background-color: var(--wl-fill-active);
+  animation: wl-activity-pulse 1.4s ease-in-out infinite;
+}
+
+.wl-activity-skeleton-avatar {
+  width: var(--wl-activity-avatar-size);
+  height: var(--wl-activity-avatar-size);
+  border-radius: 50%;
+}
+
+.wl-activity-skeleton-bar {
+  height: 12px;
+  margin-top: 3px;
+  border-radius: 4px;
+}
+
+@keyframes wl-activity-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-activity-row {
+    transition: none;
+  }
+
+  .wl-activity-skeleton-avatar,
+  .wl-activity-skeleton-bar {
+    animation: none;
+  }
+}

@@ -1,28 +1,15 @@
-import {
-  Timeline,
-  Typography,
-  Flex,
-  ConfigProvider,
-  Tag,
-  Tooltip,
-  Skeleton,
-  Button,
-  Popover,
-} from '@/shared/antd-imports';
+import { Typography, Flex, Button, Popover } from '@/shared/antd-imports';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowRightOutlined } from '@/shared/antd-imports';
 
 import {
   IActivityLog,
   IActivityLogAttributeTypes,
+  IActivityLogsLabel,
   IActivityLogsResponse,
 } from '@/types/tasks/task-activity-logs-get-request';
-import SingleAvatar from '@/components/common/single-avatar/single-avatar';
 import { taskActivityLogsApiService } from '@/api/tasks/task-activity-logs.api.service';
 import { useAppSelector } from '@/hooks/useAppSelector';
-import { calculateTimeGap } from '@/utils/calculate-time-gap';
-import { formatDateTimeWithLocale } from '@/utils/format-date-time-with-locale';
 import logger from '@/utils/errorLogger';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
@@ -33,6 +20,15 @@ import { AppSumoUpsellEvents } from '@/types/mixpanel-events.types';
 import { useSocket } from '@/socket/socketContext';
 import { SocketEvents } from '@/shared/socket-events';
 import { stripHtmlTags } from '@/utils/sanitizeInput';
+import {
+  ActivityChange,
+  ActivityLogSkeleton,
+  ActivityMarker,
+  ActivityRow,
+  ActivitySource,
+  ActivityValue,
+  truncateActivityText,
+} from './activity-log-parts';
 
 interface TaskDrawerActivityLogProps {
   refreshTrigger?: number;
@@ -161,157 +157,113 @@ const TaskDrawerActivityLog = ({ refreshTrigger = 0, isActive = true }: TaskDraw
   }, [socket, selectedTaskId, fetchActivityLogs]);
 
   const renderAttributeType = (activity: IActivityLog) => {
-    // Strip tags via DOMPurify + textContent — never assign untrusted input to
-    // `innerHTML` (stored XSS when comment activity values contain markup).
-    const truncateText = (text?: string) => {
-      if (!text) return text;
-      const plainText = stripHtmlTags(text);
-      return plainText.length > 28 ? `${plainText.slice(0, 27)}...` : plainText;
+    const none = t('taskActivityLogTab.none', { defaultValue: 'None' });
+    const colorFor = (item?: IActivityLogsLabel) =>
+      (themeMode === 'dark' ? item?.color_code_dark || item?.color_code : item?.color_code) || undefined;
+    // Plain text value with an optional dot. The tooltip is always on when `alwaysTooltip` (project,
+    // time log) and otherwise only when the text was truncated.
+    const renderTextValue = (text?: string | null, alwaysTooltip = false, dotColor?: string) => {
+      const shown = truncateActivityText(text);
+      const isTruncated = !!text && shown !== stripHtmlTags(text);
+      return (
+        <ActivityValue
+          dotColor={dotColor}
+          label={shown || none}
+          fullText={alwaysTooltip || isTruncated ? stripHtmlTags(text || '') || none : undefined}
+        />
+      );
     };
+    // Status, priority, phase and label values carry the color from the API data.
+    const renderDotValue = (item?: IActivityLogsLabel) => renderTextValue(item?.name, false, colorFor(item));
 
-    // API replaces underscores with spaces (e.g. time_log → "time log").
+    // API replaces underscores with spaces (e.g. time_log -> "time log").
     switch (activity.attribute_type?.toLowerCase().replace(/[\s_]+/g, '_')) {
-      case IActivityLogAttributeTypes.ASSIGNEES:
+      case IActivityLogAttributeTypes.ASSIGNEES: {
+        const isAdd = activity.log_type === 'create' || activity.log_type === 'assign';
         return (
-          <Flex gap={4} align="center">
-            <SingleAvatar
-              avatarUrl={activity.assigned_user?.avatar_url}
-              name={activity.assigned_user?.name}
+          <>
+            {' '}
+            <ActivityMarker
+              kind={isAdd ? 'add' : 'remove'}
+              label={
+                isAdd
+                  ? t('taskActivityLogTab.add', { defaultValue: 'ADD' })
+                  : t('taskActivityLogTab.remove', { defaultValue: 'REMOVE' })
+              }
             />
-            <Typography.Text>{truncateText(activity.assigned_user?.name)}</Typography.Text>
-            <ArrowRightOutlined />
-            &nbsp;
-            <Tag color={'default'}>
-              {activity.log_type === 'create' || activity.log_type === 'assign'
-                ? t('taskActivityLogTab.add', { defaultValue: 'ADD' })
-                : t('taskActivityLogTab.remove', { defaultValue: 'REMOVE' })}
-            </Tag>
-          </Flex>
+            <ActivityValue
+              avatar={{ url: activity.assigned_user?.avatar_url, name: activity.assigned_user?.name }}
+              label={truncateActivityText(activity.assigned_user?.name)}
+            />
+          </>
         );
+      }
 
-      case IActivityLogAttributeTypes.LABEL:
+      case IActivityLogAttributeTypes.LABEL: {
+        const isAdd = activity.log_type === 'create';
         return (
-          <Flex gap={4} align="center">
-            <Tag color={activity.label_data?.color_code}>
-              {truncateText(activity.label_data?.name)}
-            </Tag>
-            <ArrowRightOutlined />
-            &nbsp;
-            <Tag color={'default'}>
-              {activity.log_type === 'create'
-                ? t('taskActivityLogTab.add')
-                : t('taskActivityLogTab.remove')}
-            </Tag>
-          </Flex>
+          <>
+            {' '}
+            <ActivityMarker
+              kind={isAdd ? 'add' : 'remove'}
+              label={isAdd ? t('taskActivityLogTab.add') : t('taskActivityLogTab.remove')}
+            />
+            {renderDotValue(activity.label_data)}
+          </>
         );
+      }
 
       case IActivityLogAttributeTypes.STATUS:
         return (
-          <Flex gap={4} align="center">
-            <Tag
-              color={
-                themeMode === 'dark'
-                  ? activity.previous_status?.color_code_dark
-                  : activity.previous_status?.color_code
-              }
-            >
-              {truncateText(activity.previous_status?.name) || t('taskActivityLogTab.none')}
-            </Tag>
-            <ArrowRightOutlined />
-            &nbsp;
-            <Tag
-              color={
-                themeMode === 'dark'
-                  ? activity.next_status?.color_code_dark
-                  : activity.next_status?.color_code
-              }
-            >
-              {truncateText(activity.next_status?.name) || t('taskActivityLogTab.none')}
-            </Tag>
-            {activity.source && (
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {activity.source}
-              </Typography.Text>
-            )}
-          </Flex>
+          <>
+            <ActivityChange
+              previous={renderDotValue(activity.previous_status)}
+              next={renderDotValue(activity.next_status)}
+            />
+            {activity.source && <ActivitySource source={activity.source} />}
+          </>
         );
 
       case IActivityLogAttributeTypes.PRIORITY:
         return (
-          <Flex gap={4} align="center">
-            <Tag
-              color={
-                themeMode === 'dark'
-                  ? activity.previous_priority?.color_code_dark
-                  : activity.previous_priority?.color_code
-              }
-            >
-              {truncateText(activity.previous_priority?.name) || t('taskActivityLogTab.none')}
-            </Tag>
-            <ArrowRightOutlined />
-            &nbsp;
-            <Tag
-              color={
-                themeMode === 'dark'
-                  ? activity.next_priority?.color_code_dark
-                  : activity.next_priority?.color_code
-              }
-            >
-              {truncateText(activity.next_priority?.name) || t('taskActivityLogTab.none')}
-            </Tag>
-          </Flex>
+          <ActivityChange
+            previous={renderDotValue(activity.previous_priority)}
+            next={renderDotValue(activity.next_priority)}
+          />
         );
 
       case IActivityLogAttributeTypes.PHASE:
         return (
-          <Flex gap={4} align="center">
-            <Tag color={activity.previous_phase?.color_code}>
-              {truncateText(activity.previous_phase?.name) || t('taskActivityLogTab.none')}
-            </Tag>
-            <ArrowRightOutlined />
-            &nbsp;
-            <Tag color={activity.next_phase?.color_code}>
-              {truncateText(activity.next_phase?.name) || t('taskActivityLogTab.none')}
-            </Tag>
-          </Flex>
+          <ActivityChange
+            previous={renderDotValue(activity.previous_phase)}
+            next={renderDotValue(activity.next_phase)}
+          />
         );
 
       case IActivityLogAttributeTypes.PROJECT:
         return (
-          <Flex gap={4} align="center">
-            <Tooltip title={activity.previous || t('taskActivityLogTab.none', { defaultValue: 'None' })}>
-              <Tag color={'default'} tabIndex={0}>{truncateText(activity.previous) || t('taskActivityLogTab.none', { defaultValue: 'None' })}</Tag>
-            </Tooltip>
-            <ArrowRightOutlined />
-            &nbsp;
-            <Tooltip title={activity.current || t('taskActivityLogTab.none', { defaultValue: 'None' })}>
-              <Tag color={'default'} tabIndex={0}>{truncateText(activity.current) || t('taskActivityLogTab.none', { defaultValue: 'None' })}</Tag>
-            </Tooltip>
-          </Flex>
+          <ActivityChange
+            previous={renderTextValue(activity.previous, true)}
+            next={renderTextValue(activity.current, true)}
+          />
         );
 
       case IActivityLogAttributeTypes.PROGRESS:
         return (
-          <Flex gap={4} align="center">
-            <Tag color="blue">{activity.previous || '0'}%</Tag>
-            <ArrowRightOutlined />
-            &nbsp;
-            <Tag color="blue">{activity.current || '0'}%</Tag>
-          </Flex>
+          <ActivityChange
+            previous={<ActivityValue label={`${activity.previous || '0'}%`} />}
+            next={<ActivityValue label={`${activity.current || '0'}%`} />}
+          />
         );
 
       case IActivityLogAttributeTypes.WEIGHT:
         return (
-          <Flex gap={4} align="center">
-            <Tag color="purple">
-              {t('taskActivityLogTab.weight')}: {activity.previous || '100'}
-            </Tag>
-            <ArrowRightOutlined />
-            &nbsp;
-            <Tag color="purple">
-              {t('taskActivityLogTab.weight')}: {activity.current || '100'}
-            </Tag>
-          </Flex>
+          <ActivityChange
+            previous={
+              <ActivityValue label={`${t('taskActivityLogTab.weight')}: ${activity.previous || '100'}`} />
+            }
+            next={<ActivityValue label={`${t('taskActivityLogTab.weight')}: ${activity.current || '100'}`} />}
+          />
         );
 
       case IActivityLogAttributeTypes.TIME_LOG: {
@@ -338,40 +290,27 @@ const TaskDrawerActivityLog = ({ refreshTrigger = 0, isActive = true }: TaskDraw
                   defaultValue: 'To another project',
                 })
             : activity.current;
+        // Moves keep a warning accent (a dot, never color alone: the text reads From/To).
+        const accent = isMove ? 'var(--wl-warning-text)' : undefined;
 
         return (
-          <Flex gap={4} align="center" wrap="wrap">
-            <Tooltip title={previousLabel || t('taskActivityLogTab.none', { defaultValue: 'None' })}>
-              <Tag color={isMove ? 'orange' : 'default'} tabIndex={0}>
-                {truncateText(previousLabel || undefined) || t('taskActivityLogTab.none')}
-              </Tag>
-            </Tooltip>
-            <ArrowRightOutlined />
-            &nbsp;
-            <Tooltip title={currentLabel || t('taskActivityLogTab.none', { defaultValue: 'None' })}>
-              <Tag color={isMove ? 'orange' : 'default'} tabIndex={0}>
-                {truncateText(currentLabel || undefined) || t('taskActivityLogTab.none')}
-              </Tag>
-            </Tooltip>
-          </Flex>
+          <ActivityChange
+            previous={renderTextValue(previousLabel, true, accent)}
+            next={renderTextValue(currentLabel, true, accent)}
+          />
         );
       }
 
       default:
         return (
-          <Flex gap={4} align="center">
-            <Tag color={'default'}>
-              {truncateText(activity.previous) || t('taskActivityLogTab.none')}
-            </Tag>
-            <ArrowRightOutlined />
-            &nbsp;
-            <Tag color={'default'}>
-              {truncateText(activity.current) || t('taskActivityLogTab.none')}
-            </Tag>
-          </Flex>
+          <ActivityChange
+            previous={renderTextValue(activity.previous)}
+            next={renderTextValue(activity.current)}
+          />
         );
     }
   };
+
 
   const getLocalizedAttribute = (rawAttribute?: string): string => {
     if (!rawAttribute) return '';
@@ -420,6 +359,7 @@ const TaskDrawerActivityLog = ({ refreshTrigger = 0, isActive = true }: TaskDraw
     }
   };
 
+  // Compact action text: "updated the status" (the trailing period is no longer rendered).
   const renderActivityAction = (activity: IActivityLog) => {
     const attribute = getLocalizedAttribute(activity.attribute_type);
     const logType = activity.log_type?.toLowerCase();
@@ -439,15 +379,7 @@ const TaskDrawerActivityLog = ({ refreshTrigger = 0, isActive = true }: TaskDraw
       prefix = t('taskActivityLogTab.removedA', { defaultValue: 'removed ' });
     }
 
-    const suffix = t('taskActivityLogTab.periodSuffix', { defaultValue: '.' });
-
-    return (
-      <>
-        <Typography.Text>{prefix}</Typography.Text>
-        <Typography.Text strong>{attribute}</Typography.Text>
-        <Typography.Text>{suffix}</Typography.Text>
-      </>
-    );
+    return `${prefix}${attribute}`.trim();
   };
 
   const ninetyDaysAgo = Date.now() - 90 * 24 * 60 * 60 * 1000;
@@ -460,129 +392,86 @@ const TaskDrawerActivityLog = ({ refreshTrigger = 0, isActive = true }: TaskDraw
       });
   const lockedCount = hasBusinessAccess ? 0 : allLogs.length - visibleLogs.length;
 
-  return (
-    <ConfigProvider
-      theme={{
-        components: {
-          Timeline: { itemPaddingBottom: 32, dotBorderWidth: '1.5px' },
-        },
-      }}
-    >
-      <Skeleton active loading={loading}>
-        <Timeline style={{ marginBlockStart: 24 }}>
-          {visibleLogs.map((activity, index) => (
-            <Timeline.Item key={index}>
-              <Flex gap={8} align="center">
-                <SingleAvatar
-                  avatarUrl={activity.done_by?.avatar_url}
-                  name={activity.done_by?.name}
-                />
-                <Flex vertical gap={4}>
-                  <Flex gap={4} align="center">
-                    <Typography.Text strong>{activity.done_by?.name}</Typography.Text>
-                    {renderActivityAction(activity)}
-                    <Tooltip
-                      title={
-                        activity.created_at
-                          ? formatDateTimeWithLocale(activity.created_at, i18n.language)
-                          : ''
-                      }
-                    >
-                      <Typography.Text strong type="secondary">
-                        {activity.created_at
-                          ? calculateTimeGap(activity.created_at, i18n.language)
-                          : ''}
-                      </Typography.Text>
-                    </Tooltip>
-                  </Flex>
-                  {renderAttributeType(activity)}
-                </Flex>
-              </Flex>
-            </Timeline.Item>
-          ))}
-          <Timeline.Item>
-            <Flex gap={8} align="center">
-              <SingleAvatar avatarUrl={activityLogs.avatar_url} name={activityLogs.name} />
-              <Flex vertical gap={4}>
-                <Flex gap={4} align="center">
-                  <Typography.Text strong>{activityLogs.name}</Typography.Text>
-                  <Typography.Text>
-                    {t('taskActivityLogTab.createdTask', { defaultValue: 'created the task.' })}
-                  </Typography.Text>
-                  <Tooltip
-                    title={
-                      activityLogs.created_at
-                        ? formatDateTimeWithLocale(activityLogs.created_at, i18n.language)
-                        : ''
-                    }
-                  >
-                    <Typography.Text strong type="secondary">
-                      {activityLogs.created_at
-                        ? calculateTimeGap(activityLogs.created_at, i18n.language)
-                        : ''}
-                    </Typography.Text>
-                  </Tooltip>
-                </Flex>
-              </Flex>
-            </Flex>
-          </Timeline.Item>
-        </Timeline>
-        {lockedCount > 0 && (
-          <Flex gap={8} style={{ marginTop: 8, marginBottom: 8 }} align="center" justify="space-between">
-            <Typography.Text type="secondary">
-              {t('taskActivityLogTab.historyLockedBoundary', {
-                defaultValue: 'Activity history is limited to the last 90 days on this plan',
-              })}
-            </Typography.Text>
-            <Popover
-              trigger="click"
-              open={isHistoryPopoverOpen}
-              onOpenChange={open => {
-                setIsHistoryPopoverOpen(open);
-                if (isAppSumoUser) {
-                  trackAppSumoEvent(
-                    open ? AppSumoUpsellEvents.UPGRADE_PROMPT_SHOWN : AppSumoUpsellEvents.UPGRADE_PROMPT_DISMISSED,
-                    { feature: 'task_activity_history' }
-                  );
-                }
-              }}
-              title={t('taskActivityLogTab.historyLockedTitle', {
-                defaultValue: 'Activity History Locked',
-              })}
-              content={
-                <Flex vertical gap={12} style={{ maxWidth: 280 }}>
-                  <Typography.Text>
-                    {t('taskActivityLogTab.historyLockedBody', {
-                      defaultValue:
-                        'Task activity beyond 90 days is available on the Business plan.',
-                    })}
-                  </Typography.Text>
-                  <Button
-                    type="primary"
-                    onClick={() => {
-                      setIsHistoryPopoverOpen(false);
-                      if (isAppSumoUser) {
-                        trackAppSumoEvent(AppSumoUpsellEvents.LOCKED_HISTORY_VIEW_CLICKED, { feature: 'task_activity_history' });
-                        trackAppSumoEvent(AppSumoUpsellEvents.UPGRADE_NOW_CLICKED, { feature: 'task_activity_history' });
-                      }
-                      dispatch(toggleUpgradeModal());
-                    }}
-                  >
-                    {t('upgradeNow', { defaultValue: 'Upgrade Now' })}
-                  </Button>
-                </Flex>
+  return loading ? (
+    <ActivityLogSkeleton />
+  ) : (
+    <>
+      <ol className="wl-activity" role="list" aria-label={t('taskActivityLogTab.title', { defaultValue: 'Activity Log' })}>
+        {visibleLogs.map((activity, index) => (
+          <ActivityRow
+            key={`${activity.created_at ?? 'log'}-${index}`}
+            actorName={activity.done_by?.name}
+            actorAvatarUrl={activity.done_by?.avatar_url}
+            action={renderActivityAction(activity)}
+            createdAt={activity.created_at}
+            language={i18n.language}
+          >
+            {renderAttributeType(activity)}
+          </ActivityRow>
+        ))}
+        <ActivityRow
+          actorName={activityLogs.name}
+          actorAvatarUrl={activityLogs.avatar_url}
+          action={t('taskActivityLogTab.createdTask', { defaultValue: 'created the task.' }).replace(/[.\u3002]$/, '')}
+          createdAt={activityLogs.created_at}
+          language={i18n.language}
+        />
+      </ol>
+      {lockedCount > 0 && (
+        <Flex className="wl-activity-locked" gap={8} align="center" justify="space-between">
+          <Typography.Text className="wl-activity-locked-text" type="secondary">
+            {t('taskActivityLogTab.historyLockedBoundary', {
+              defaultValue: 'Activity history is limited to the last 90 days on this plan',
+            })}
+          </Typography.Text>
+          <Popover
+            trigger="click"
+            open={isHistoryPopoverOpen}
+            onOpenChange={open => {
+              setIsHistoryPopoverOpen(open);
+              if (isAppSumoUser) {
+                trackAppSumoEvent(
+                  open ? AppSumoUpsellEvents.UPGRADE_PROMPT_SHOWN : AppSumoUpsellEvents.UPGRADE_PROMPT_DISMISSED,
+                  { feature: 'task_activity_history' }
+                );
               }
-            >
-              <Button size="small">
-                {t('taskActivityLogTab.viewFullActivity', {
-                  defaultValue: 'View activity history',
-                })}
-              </Button>
-            </Popover>
-          </Flex>
-        )}
-      </Skeleton>
-    </ConfigProvider>
+            }}
+            title={t('taskActivityLogTab.historyLockedTitle', {
+              defaultValue: 'Activity History Locked',
+            })}
+            content={
+              <Flex vertical gap={12} style={{ maxWidth: 280 }}>
+                <Typography.Text>
+                  {t('taskActivityLogTab.historyLockedBody', {
+                    defaultValue:
+                      'Task activity beyond 90 days is available on the Business plan.',
+                  })}
+                </Typography.Text>
+                <Button
+                  type="primary"
+                  onClick={() => {
+                    setIsHistoryPopoverOpen(false);
+                    if (isAppSumoUser) {
+                      trackAppSumoEvent(AppSumoUpsellEvents.LOCKED_HISTORY_VIEW_CLICKED, { feature: 'task_activity_history' });
+                      trackAppSumoEvent(AppSumoUpsellEvents.UPGRADE_NOW_CLICKED, { feature: 'task_activity_history' });
+                    }
+                    dispatch(toggleUpgradeModal());
+                  }}
+                >
+                  {t('upgradeNow', { defaultValue: 'Upgrade Now' })}
+                </Button>
+              </Flex>
+            }
+          >
+            <Button size="small">
+              {t('taskActivityLogTab.viewFullActivity', {
+                defaultValue: 'View activity history',
+              })}
+            </Button>
+          </Popover>
+        </Flex>
+      )}
+    </>
   );
 };
 
