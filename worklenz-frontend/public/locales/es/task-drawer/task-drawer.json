@@ -1,5 +1,8 @@
 {
   "upgradeNow": "Actualizar ahora",
+  "resizeHandle": {
+    "label": "Cambiar el tamaño del panel de la tarea"
+  },
   "description": {
     "loadingEditor": "Cargando el editor...",
     "mentionSuggestions": "Sugerencias de miembros del equipo",

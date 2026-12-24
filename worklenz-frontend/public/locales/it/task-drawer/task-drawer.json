@@ -1,5 +1,8 @@
 {
   "upgradeNow": "Aggiorna ora",
+  "resizeHandle": {
+    "label": "Ridimensiona il pannello dell’attività"
+  },
   "description": {
     "loadingEditor": "Caricamento editore...",
     "mentionSuggestions": "Suggerimenti dei membri del team",
