@@ -709,7 +709,12 @@ const ProjectList: React.FC = () => {
         }}
       >
         <Typography.Text strong style={{ fontSize: 16, flexShrink: 0 }}>
-          {projectCount} {t('projects', { defaultValue: 'Projects' })}
+          {t('projectCount', {
+            count: projectCount,
+            defaultValue_one: '{{count}} project',
+            defaultValue_other: '{{count}} projects',
+            defaultValue: '{{count}} projects',
+          })}
         </Typography.Text>
 
         {/* flex-basis 260px (not 0) so this wraps onto its own full-width row

@@ -3,7 +3,7 @@ import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { getUserSession } from '@/utils/session-helper';
 import { getLanguageFromLocalStorage } from '@/utils/language-utils';
-import { formatDate } from '@/utils/dateUtils';
+import { formatDate, getLongDateFormat } from '@/utils/dateUtils';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { theme } from '@/shared/antd-imports';
 
@@ -65,7 +65,7 @@ const GreetingWithTime: React.FC = () => {
   const { token }   = theme.useToken();
   const { t }       = useTranslation('home');
 
-  const dateStr = formatDate(dayjs(), 'dddd, MMMM D, YYYY');
+  const dateStr = formatDate(dayjs(), getLongDateFormat());
 
   return (
     <div

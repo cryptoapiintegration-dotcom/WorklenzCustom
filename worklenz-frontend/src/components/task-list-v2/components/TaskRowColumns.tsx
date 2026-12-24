@@ -7,7 +7,7 @@ import { Checkbox } from '@/shared/antd-imports';
 import { Task } from '@/types/task-management.types';
 import { InlineMember } from '@/types/teamMembers/inlineMember.types';
 import AssigneeSelector from '@/components/AssigneeSelector';
-import { format } from 'date-fns';
+import { formatDate as formatLocalized } from '@/utils/dateUtils';
 import AvatarGroup from '../../AvatarGroup';
 import { DEFAULT_TASK_NAME } from '@/shared/constants';
 import TaskProgress from './TaskProgress';
@@ -39,14 +39,14 @@ export const formatDate = (dateString: string): string => {
     // (e.g. 11:30 PM UTC = next day in UTC+5:30).
     if (dateString.includes('T')) {
       const d = new Date(dateString);
-      return format(d, 'MMM d, yyyy'); // date-fns formats using local timezone by default
+      return formatLocalized(d, 'MMM D, YYYY'); // dayjs formats using local timezone by default
     }
 
     // Date-only string ("YYYY-MM-DD") from start_date / end_date (stored as DATE type in DB):
     // Parse as local date to avoid UTC midnight shifting the date backward in negative-offset zones.
     const [year, month, day] = dateString.split('-').map(Number);
     const date = new Date(year, month - 1, day);
-    return format(date, 'MMM d, yyyy');
+    return formatLocalized(date, 'MMM D, YYYY');
   } catch {
     return '';
   }

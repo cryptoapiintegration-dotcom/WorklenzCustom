@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import dayjs from 'dayjs';
-import { fromNow, formatDate } from './dateUtils';
+import { fromNow, formatDate, getLongDateFormat, getIntlLocale } from './dateUtils';
 
 describe('dateUtils', () => {
   const FIXED_DATE = '2026-09-30T10:00:00.000Z';
@@ -89,6 +89,42 @@ describe('dateUtils', () => {
     it('formats dates using Russian month names', () => {
       expect(formatDate(FIXED_DATE, 'LL', 'ru')).toContain('сентября');
       expect(formatDate(FIXED_DATE, 'LL', 'ru-RU')).toContain('сентября');
+    });
+  });
+
+  describe('getLongDateFormat', () => {
+    const THURSDAY = '2026-12-24T12:00:00';
+
+    it('puts the day before the genitive month for Russian', () => {
+      expect(formatDate(THURSDAY, getLongDateFormat('ru'), 'ru')).toBe('четверг, 24 декабря 2026');
+    });
+
+    it('keeps the existing English format', () => {
+      expect(formatDate(THURSDAY, getLongDateFormat('en'), 'en')).toBe('Thursday, December 24, 2026');
+    });
+
+    it('keeps the existing format for other languages', () => {
+      expect(getLongDateFormat('de')).toBe('dddd, MMMM D, YYYY');
+      expect(getLongDateFormat('fr')).toBe('dddd, MMMM D, YYYY');
+    });
+  });
+
+  describe('short due date formats', () => {
+    it('renders Russian short month names for due dates', () => {
+      expect(formatDate('2026-12-21T12:00:00', 'MMM DD, YYYY', 'ru')).toBe('дек. 21, 2026');
+      expect(formatDate('2026-12-21T12:00:00', 'MMM DD', 'ru')).toBe('дек. 21');
+    });
+
+    it('keeps English output unchanged', () => {
+      expect(formatDate('2026-12-21T12:00:00', 'MMM DD, YYYY', 'en')).toBe('Dec 21, 2026');
+    });
+  });
+
+  describe('getIntlLocale', () => {
+    it('maps app languages to Intl locales', () => {
+      expect(getIntlLocale('en')).toBe('en-US');
+      expect(getIntlLocale('ru')).toBe('ru');
+      expect(getIntlLocale('ru-RU')).toBe('ru');
     });
   });
 });

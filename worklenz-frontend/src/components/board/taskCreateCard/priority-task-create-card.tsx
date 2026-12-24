@@ -2,6 +2,7 @@ import { Avatar, Button, DatePicker, Input, InputRef } from '@/shared/antd-impor
 import React, { forwardRef, useEffect, useRef, useState } from 'react';
 import AddMembersDropdown from '../../add-members-dropdown/add-members-dropdown';
 import dayjs, { Dayjs } from 'dayjs';
+import { formatDate as formatLocalizedDate } from '@/utils/dateUtils';
 import './TaskCreateCard.css';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { addTask, addTaskToTop } from '../../../features/tasks/tasks.slice';
@@ -55,7 +56,7 @@ const PriorityTaskCreateCard = forwardRef<InputRef, PriorityProps>(({ status, po
     } else if (date.isSame(tomorrow, 'day')) {
       return 'Tomorrow';
     } else {
-      return date.isSame(today, 'year') ? date.format('MMM DD') : date.format('MMM DD, YYYY');
+      return formatLocalizedDate(date, date.isSame(today, 'year') ? 'MMM DD' : 'MMM DD, YYYY');
     }
   };
 

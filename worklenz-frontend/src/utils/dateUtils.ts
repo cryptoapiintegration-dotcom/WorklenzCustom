@@ -44,6 +44,13 @@ const getLocaleFromLanguage = (language?: string): string => {
   );
 };
 
+// Resolves the dayjs locale from an explicit language, the active i18n language or local storage.
+const resolveDayjsLocale = (language?: string): string => {
+  const currentLanguage =
+    language || (typeof i18n !== 'undefined' && i18n?.language) || getLanguageFromLocalStorage();
+  return getLocaleFromLanguage(currentLanguage);
+};
+
 /**
  * Returns the English weekday name (e.g. "Monday") for a date, independent of the
  * app's currently active dayjs GLOBAL locale (see ThemeWrapper.tsx, which calls
@@ -65,9 +72,7 @@ export const getEnglishWeekdayName = (date: dayjs.Dayjs): string =>
  */
 export const fromNow = (date: string | Date | dayjs.Dayjs, language?: string): string => {
   if (!date) return '';
-  const currentLanguage =
-    language || (typeof i18n !== 'undefined' && i18n?.language) || getLanguageFromLocalStorage();
-  const locale = getLocaleFromLanguage(currentLanguage);
+  const locale = resolveDayjsLocale(language);
   return dayjs(date).locale(locale).fromNow();
 };
 
@@ -85,8 +90,22 @@ export const formatDate = (
   language?: string
 ): string => {
   if (!date) return '';
-  const currentLanguage =
-    language || (typeof i18n !== 'undefined' && i18n?.language) || getLanguageFromLocalStorage();
-  const locale = getLocaleFromLanguage(currentLanguage);
+  const locale = resolveDayjsLocale(language);
   return dayjs(date).locale(locale).format(format);
+};
+
+/**
+ * Returns the dayjs format for a long date with weekday (e.g. the home greeting).
+ * Russian puts the day before the month and uses the genitive month name
+ * ("четверг, 24 декабря 2026"); all other languages keep "dddd, MMMM D, YYYY".
+ */
+export const getLongDateFormat = (language?: string): string =>
+  resolveDayjsLocale(language) === 'ru' ? 'dddd, D MMMM YYYY' : 'dddd, MMMM D, YYYY';
+
+/**
+ * Returns the BCP 47 tag used by Intl.DateTimeFormat for the active (or given) language.
+ */
+export const getIntlLocale = (language?: string): string => {
+  const locale = resolveDayjsLocale(language);
+  return locale === 'en' ? 'en-US' : locale;
 };
