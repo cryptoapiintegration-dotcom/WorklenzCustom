@@ -1,0 +1,71 @@
+# TEMPORARY acceptance evidence for TAS-120 - not meant to be merged to main.
+name: Fresh stack check (TAS-120)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'issues-87cbe8d1-1041-4219-9654-e6fa6d7ed6ca'
+
+permissions:
+  contents: read
+
+jobs:
+  fresh-stack:
+    name: Fresh stack from .env.example
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Create .env from an otherwise unmodified .env.example (secrets only)
+        run: |
+          set -euo pipefail
+          sed \
+            -e "s|^DB_PASSWORD=.*|DB_PASSWORD=$(openssl rand -hex 16)|" \
+            -e "s|^SESSION_SECRET=.*|SESSION_SECRET=$(openssl rand -hex 32)|" \
+            -e "s|^COOKIE_SECRET=.*|COOKIE_SECRET=$(openssl rand -hex 32)|" \
+            -e "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -hex 32)|" \
+            -e "s|^ENCRYPTION_KEY=.*|ENCRYPTION_KEY=$(openssl rand -hex 32)|" \
+            -e "s|^S3_SECRET_ACCESS_KEY=.*|S3_SECRET_ACCESS_KEY=$(openssl rand -hex 24)|" \
+            .env.example > .env
+          echo "--- email / currency settings in .env ---"
+          grep -E '^(EMAIL_PROVIDER|SMTP_HOST|SMTP_USER|SMTP_PASSWORD|CURRENCY_API_[A-Z_]+)=' .env | sed -E 's/(PASSWORD=).+/\1***/'
+
+      - name: Build backend from this branch and start the backend stack
+        run: |
+          set -euo pipefail
+          COMPOSE="docker compose -f docker-compose.yml -f docker-compose.local.yml"
+          $COMPOSE up -d --build backend
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:3000/csrf-token | grep -q '"token"'; then echo "backend ready"; exit 0; fi
+            sleep 3
+          done
+          echo "backend did not become ready" >&2
+          $COMPOSE logs --tail=100 backend >&2
+          exit 1
+
+      - name: "Phase 1: SMTP_HOST empty (default from .env.example)"
+        run: node .github/scripts/fresh-stack-check.mjs phase1
+
+      - name: "Phase 2: unreachable SMTP_HOST=10.255.255.1"
+        run: |
+          set -euo pipefail
+          sed -i -e 's|^SMTP_HOST=.*|SMTP_HOST=10.255.255.1|' \
+                 -e 's|^SMTP_USER=.*|SMTP_USER=ci-user|' \
+                 -e 's|^SMTP_PASSWORD=.*|SMTP_PASSWORD=ci-password|' .env
+          COMPOSE="docker compose -f docker-compose.yml -f docker-compose.local.yml"
+          $COMPOSE up -d --force-recreate --no-build --no-deps backend
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:3000/csrf-token | grep -q '"token"'; then break; fi
+            sleep 3
+          done
+          node .github/scripts/fresh-stack-check.mjs phase2
+
+      - name: Backend log tail
+        if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.local.yml logs --tail=150 backend || true
