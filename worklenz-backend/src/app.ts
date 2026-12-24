@@ -18,6 +18,7 @@ import importsApiRouter from "./routes/apis/imports-api-router";
 import authRouter from "./routes/auth";
 import emailTemplatesRouter from "./routes/email-templates";
 import public_router from "./routes/public";
+import publicConfigRouter from "./routes/public-config-router";
 import clientPortalApiRouter from "./routes/apis/client-portal-api-router";
 import { loadAddonRouters } from "./addons/load-addons";
 import { isInternalServer, isProduction, log_error } from "./shared/utils";
@@ -692,6 +693,8 @@ const csrfRotation = createCsrfRotation(generateToken);
 // Add CSRF token rotation to state-changing routes
 // TEMPORARY: Disable CSRF rotation to prevent token conflicts with concurrent requests
 // Backward compatibility for clients still calling /api/imports (without v1 prefix)
+// Unauthenticated operator flags (signup / team-creation lockdown). Must stay before the isLoggedIn mount.
+app.use("/api/v1/public", publicConfigRouter);
 app.use("/api/v1", isLoggedIn, apiRouter);
 app.use("/api/imports", isLoggedIn, importsApiRouter);
 app.use("/api/client-portal", clientPortalApiRouter);

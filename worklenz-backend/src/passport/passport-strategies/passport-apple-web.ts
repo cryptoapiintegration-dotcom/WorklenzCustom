@@ -7,6 +7,7 @@ import { log_error } from "../../shared/utils";
 import { ERROR_KEY } from "./passport-constants";
 import { sendWelcomeEmail } from "../../shared/email-templates";
 import { getBlockedSignupEmailMessage, isSignupEmailDomainBlocked } from "../../shared/signup-email-domain-policy";
+import { isPublicSignupDisabled, SIGNUP_DISABLED_CODE, SIGNUP_DISABLED_MESSAGE } from "../../shared/public-config";
 
 /**
  * Apple Web OAuth Handler
@@ -135,6 +136,10 @@ export async function handleAppleWebAuth(
 
       return done(null, user, { message: "User successfully logged in" });
     }
+
+    // Lockdown: existing users were handled above, so reaching here means brand-new account creation.
+    if (isPublicSignupDisabled())
+      return done(null, false, { message: SIGNUP_DISABLED_MESSAGE, code: SIGNUP_DISABLED_CODE } as any);
 
     // New user - registration flow
     // Email is required for new user registration

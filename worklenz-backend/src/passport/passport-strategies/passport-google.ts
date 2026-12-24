@@ -5,6 +5,7 @@ import db from "../../config/db";
 import { ERROR_KEY } from "./passport-constants";
 import { getBlockedSignupEmailMessage, isSignupEmailDomainBlocked } from "../../shared/signup-email-domain-policy";
 import { Request } from "express";
+import { isPublicSignupDisabled, SIGNUP_DISABLED_CODE, SIGNUP_DISABLED_MESSAGE } from "../../shared/public-config";
 
 async function handleGoogleLogin(req: Request, _accessToken: string, _refreshToken: string, profile: GoogleStrategy.Profile, done: GoogleStrategy.VerifyCallback) {
   try {
@@ -63,6 +64,10 @@ async function handleGoogleLogin(req: Request, _accessToken: string, _refreshTok
     if (deletedCheck.rowCount) {
       return done(null, false, { message: req.flash(ERROR_KEY, "This account is unavailable. Please contact support.") });
     }
+
+    // Lockdown: existing users were handled above, so reaching here means brand-new account creation.
+    if (isPublicSignupDisabled())
+      return done(null, false, { message: SIGNUP_DISABLED_MESSAGE, code: SIGNUP_DISABLED_CODE } as any);
 
     if (await isSignupEmailDomainBlocked(body.email))
       return done(null, false, { message: req.flash(ERROR_KEY, getBlockedSignupEmailMessage(req.headers["accept-language"])) });

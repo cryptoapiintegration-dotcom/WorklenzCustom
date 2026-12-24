@@ -11,6 +11,7 @@ import passwordValidator from "../../middlewares/validators/password-validator";
 import safeControllerFunction from "../../shared/safe-controller-function";
 import FileConstants from "../../shared/file-constants";
 import { log_error } from "../../shared/utils";
+import { rejectPublicSignupUnlessInvited, SIGNUP_DISABLED_CODE, sendOAuthSignupDisabled } from "../../shared/public-config";
 import { appleDesktopCallback } from "../../shared/apple-desktop-relay";
 import { resetPasswordLimiter, updatePasswordLimiter } from "../../middlewares/reset-password-rate-limiter";
 import { logAuditEvent, resolveOrganizationIdForUserId } from "../../services/audit-log.service";
@@ -51,8 +52,8 @@ const options = (key: string): passport.AuthenticateOptions => ({
 });
 
 authRouter.post("/login", passport.authenticate("local-login", options("login")));
-authRouter.post("/signup", signUpValidator, passwordValidator, passport.authenticate("local-signup", options("signup")));
-authRouter.post("/signup/check", signUpValidator, passwordValidator, safeControllerFunction(AuthController.status_check));
+authRouter.post("/signup", rejectPublicSignupUnlessInvited, signUpValidator, passwordValidator, passport.authenticate("local-signup", options("signup")));
+authRouter.post("/signup/check", rejectPublicSignupUnlessInvited, signUpValidator, passwordValidator, safeControllerFunction(AuthController.status_check));
 authRouter.get("/verify", AuthController.verify);
 authRouter.post("/check-password", safeControllerFunction(AuthController.checkPasswordStrength));
 
@@ -99,6 +100,8 @@ authRouter.get("/google/verify", (req, res, next) => {
       log_error(err);
       return res.redirect(failureRedirect || "/");
     }
+
+    if (!user && info?.code === SIGNUP_DISABLED_CODE) return sendOAuthSignupDisabled(req, res);
 
     if (!user) {
       console.error("[Google OAuth] verify - no user returned. info:", JSON.stringify(info));
@@ -154,6 +157,8 @@ authRouter.post("/apple/verify", (req, res, next) => {
       log_error(err);
       return res.redirect(failureRedirect || "/");
     }
+
+    if (!user && info?.code === SIGNUP_DISABLED_CODE) return sendOAuthSignupDisabled(req, res);
 
     if (!user) {
       return res.redirect(failureRedirect || "/");

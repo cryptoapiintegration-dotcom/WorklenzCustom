@@ -26,6 +26,7 @@ import {
 const evt_login_with_apple_click = 'login_with_apple_click';
 import { useMixpanelTracking } from '@/hooks/useMixpanelTracking';
 import { useDocumentTitle } from '@/hooks/useDoumentTItle';
+import { usePublicConfig } from '@/hooks/usePublicConfig';
 import alertService from '@/services/alerts/alertService';
 import { WORKLENZ_REDIRECT_PROJ_KEY, AUTH_PRIMARY_BUTTON_COLOR } from '@/shared/constants';
 import { validateEmail } from '@/utils/validateEmail';
@@ -39,6 +40,7 @@ interface LoginFormValues {
 const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const { t } = useTranslation('auth/login');
+  const { config: publicConfig } = usePublicConfig();
   const dispatch = useAppDispatch();
   const { isLoading } = useAppSelector(state => state.auth);
   const { trackMixpanelEvent } = useMixpanelTracking();
@@ -407,12 +409,14 @@ const LoginPage: React.FC = () => {
         )}
       </Form>
 
-      <Flex justify="center" gap={4} style={{ marginTop: 26, fontSize: 12.5 }}>
-        <Typography.Text type="secondary">{t('dontHaveAccountText')}</Typography.Text>
-        <Link to="/auth/signup" className="blue-link" style={{ fontWeight: 600 }}>
-          {t('signupButton')}
-        </Link>
-      </Flex>
+      {!publicConfig.disable_public_signup && (
+        <Flex justify="center" gap={4} style={{ marginTop: 26, fontSize: 12.5 }}>
+          <Typography.Text type="secondary">{t('dontHaveAccountText')}</Typography.Text>
+          <Link to="/auth/signup" className="blue-link" style={{ fontWeight: 600 }}>
+            {t('signupButton')}
+          </Link>
+        </Flex>
+      )}
     </>
   );
 };

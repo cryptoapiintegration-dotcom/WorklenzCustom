@@ -24,6 +24,7 @@ import TokenService from "../services/token-service";
 import { logAuditEvent, resolveOrganizationIdForUserId } from "../services/audit-log.service";
 import { AUDIT_EVENT_TYPE } from "../shared/audit-log-constants";
 import { IO } from "../shared/io";
+import { isPublicSignupDisabled, SIGNUP_DISABLED_CODE, SIGNUP_DISABLED_MESSAGE, signupDisabledResponse } from "../shared/public-config";
 import { SocketEvents } from "../socket.io/events";
 
 // see the identical note in routes/auth/index.ts: mobile OAuth success
@@ -376,6 +377,15 @@ export default class AuthController extends WorklenzControllerBase {
       }
 
       if (!user) {
+        if (info?.code === SIGNUP_DISABLED_CODE) {
+          return res.status(403).send({
+            done: false,
+            message: SIGNUP_DISABLED_MESSAGE,
+            body: null,
+            errorCode: SIGNUP_DISABLED_CODE
+          });
+        }
+
         // Extract error code if present
         const errorCode = info?.ERROR_KEY || "AUTHENTICATION_FAILED";
         const statusCode = errorCode === "USER_NOT_FOUND" ? 404 : 400;
@@ -464,6 +474,15 @@ export default class AuthController extends WorklenzControllerBase {
 
       // Handle authentication failure (invalid token, user not found, etc.)
       if (!user) {
+        if (info?.code === SIGNUP_DISABLED_CODE) {
+          return res.status(403).send({
+            done: false,
+            message: SIGNUP_DISABLED_MESSAGE,
+            body: null,
+            errorCode: SIGNUP_DISABLED_CODE
+          });
+        }
+
         // Extract error code if present
         const errorCode = info?.ERROR_KEY || "AUTHENTICATION_FAILED";
         const statusCode = errorCode === "USER_NOT_FOUND" ? 404 : 400;
@@ -587,6 +606,9 @@ export default class AuthController extends WorklenzControllerBase {
           }
         }
       } else {
+        if (isPublicSignupDisabled())
+          return res.status(403).send(signupDisabledResponse());
+
         if (await isSignupEmailDomainBlocked(normalizedProfileEmail))
           return res.status(400).send(new ServerResponse(false, null, getBlockedSignupEmailMessage(req.headers["accept-language"])));
 
