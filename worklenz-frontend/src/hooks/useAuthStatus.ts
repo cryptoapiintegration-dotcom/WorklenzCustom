@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useAuthService } from '@/hooks/useAuth';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { ISUBSCRIPTION_TYPE } from '@/shared/constants';
+import { isSelfHostedSession } from '@/utils/subscription-utils';
 
 const isFreePlanSession = (session: {
   subscription_type?: string;
@@ -42,12 +43,14 @@ export const useAuthStatus = () => {
       }
 
       const currentSession = authService.getCurrentSession();
-      const isFreePlan = isFreePlanSession(currentSession);
+      // Self-hosted installs have no SaaS plans: never treat them as free or expired
+      const isSelfHosted = isSelfHostedSession(currentSession);
+      const isFreePlan = !isSelfHosted && isFreePlanSession(currentSession);
       const isAdmin = authService.isOwnerOrAdmin() && !isFreePlan;
       const isSetupComplete = currentSession?.setup_completed ?? false;
 
       const isLicenseExpired = () => {
-        if (!currentSession || isFreePlan) return false;
+        if (!currentSession || isFreePlan || isSelfHosted) return false;
         if (currentSession.is_expired) return true;
 
         // Check using valid_till_date for subscription types that can expire

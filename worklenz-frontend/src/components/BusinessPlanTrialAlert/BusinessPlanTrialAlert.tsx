@@ -25,10 +25,11 @@ import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { setUser } from '@/features/user/userSlice';
 import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
 import logger from '@/utils/errorLogger';
+import { withSelfHostedHidden } from '@/components/self-hosted/withSelfHostedHidden';
 
 const DISMISS_KEY = 'business-trial-alert-dismissed';
 
-export const BusinessPlanTrialAlert = () => {
+const BusinessPlanTrialAlertContent = () => {
   const { t } = useTranslation('common');
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
@@ -453,5 +454,7 @@ export const BusinessPlanTrialAlert = () => {
 
   return null;
 };
+
+export const BusinessPlanTrialAlert = withSelfHostedHidden(BusinessPlanTrialAlertContent);
 
 export default BusinessPlanTrialAlert;

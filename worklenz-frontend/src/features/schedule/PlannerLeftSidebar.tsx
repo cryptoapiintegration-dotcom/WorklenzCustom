@@ -19,6 +19,7 @@ import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAuthService } from '@/hooks/useAuth';
 import { ISUBSCRIPTION_TYPE } from '@/shared/constants';
+import { isSelfHostedSession } from '@/utils/subscription-utils';
 import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
 import { toggleTheme } from '@/features/theme/themeSlice';
 import { useNavigate } from 'react-router-dom';
@@ -129,7 +130,10 @@ const PlannerLeftSidebar: React.FC<PlannerLeftSidebarProps> = ({ activeView, onV
     [t]
   );
 
-  const isTrial = currentSession?.subscription_type === ISUBSCRIPTION_TYPE.TRIAL;
+  // Self-hosted installs have no SaaS trial, whatever the stored license type is
+  const isTrial =
+    !isSelfHostedSession(currentSession) &&
+    currentSession?.subscription_type === ISUBSCRIPTION_TYPE.TRIAL;
 
   const trialDaysLeft = React.useMemo(() => {
     if (!isTrial) return null;

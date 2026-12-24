@@ -4,8 +4,9 @@ import { colors } from '../../../styles/colors';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useAppSelector } from '@/hooks/useAppSelector';
+import { withSelfHostedHidden } from '@/components/self-hosted/withSelfHostedHidden';
 
-const UpgradePlanButton = () => {
+const UpgradePlanButtonContent = () => {
   // localization
   const { t } = useTranslation('navbar');
   const navigate = useNavigate();
@@ -29,5 +30,7 @@ const UpgradePlanButton = () => {
     </Tooltip>
   );
 };
+
+const UpgradePlanButton = withSelfHostedHidden(UpgradePlanButtonContent);
 
 export default UpgradePlanButton;

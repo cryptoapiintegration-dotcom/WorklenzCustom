@@ -4,6 +4,7 @@ import { Modal, Button, Typography, Flex, CrownOutlined } from '@/shared/antd-im
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { hideUpgradePrompt, toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
+import { withSelfHostedHidden } from '@/components/self-hosted/withSelfHostedHidden';
 
 const { Title, Paragraph } = Typography;
 
@@ -11,7 +12,7 @@ const { Title, Paragraph } = Typography;
 // that don't have a full page to show a blurred preview on (quick actions,
 // project integrations, etc.) — mirrors the popover the top nav used to
 // show. Mounted once globally; triggered via dispatch(showUpgradePrompt(...)).
-const UpgradePromptModal: React.FC = () => {
+const UpgradePromptModalContent: React.FC = () => {
   const dispatch = useAppDispatch();
   const { t } = useTranslation('upgrade-preview');
   const { open, title, description } = useAppSelector(
@@ -64,5 +65,7 @@ const UpgradePromptModal: React.FC = () => {
     </Modal>
   );
 };
+
+const UpgradePromptModal = withSelfHostedHidden(UpgradePromptModalContent);
 
 export default UpgradePromptModal;

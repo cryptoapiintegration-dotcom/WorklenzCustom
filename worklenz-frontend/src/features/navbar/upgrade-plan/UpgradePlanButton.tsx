@@ -23,6 +23,7 @@ import {
   PricingModalEventProps,
   UserType,
 } from '@/types/mixpanel-events.types';
+import { withSelfHostedHidden } from '@/components/self-hosted/withSelfHostedHidden';
 
 // PricingModal removed in favor of global UpgradePlans modal
 
@@ -31,7 +32,7 @@ interface UpgradePlanButtonProps {
   redirectToBilling?: boolean;
 }
 
-const UpgradePlanButton: React.FC<UpgradePlanButtonProps> = ({
+const UpgradePlanButtonContent: React.FC<UpgradePlanButtonProps> = ({
   showModal = false,
   redirectToBilling = true,
 }) => {
@@ -327,6 +328,8 @@ const UpgradePlanButton: React.FC<UpgradePlanButtonProps> = ({
     </>
   );
 };
+
+const UpgradePlanButton = withSelfHostedHidden(UpgradePlanButtonContent);
 
 export default UpgradePlanButton;
 
