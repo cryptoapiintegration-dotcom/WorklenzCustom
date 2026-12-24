@@ -4,6 +4,7 @@ import {
   hasBusinessFeatureAccess,
   isExpiredTrialSession,
   isFreeUser,
+  isLicenseExpired,
   isSelfHostedSession,
 } from './subscription-utils';
 import type { ILocalSession } from '@/types/auth/local-session.types';
@@ -75,5 +76,23 @@ describe('business feature access on self-hosted', () => {
     const cloudFree = session({ deployment_mode: 'cloud', subscription_type: 'FREE' });
     expect(hasBusinessFeatureAccess(cloudFree)).toBe(false);
     expect(canUseFeature(cloudFree, 'finance_module')).toBe(false);
+  });
+});
+
+describe('isLicenseExpired', () => {
+  it('cloud: follows is_expired', () => {
+    expect(isLicenseExpired(session({ subscription_type: 'TRIAL', is_expired: true }))).toBe(true);
+    expect(isLicenseExpired(session({ deployment_mode: 'cloud', is_expired: true }))).toBe(true);
+    expect(isLicenseExpired(session({ subscription_type: 'TRIAL', is_expired: false }))).toBe(false);
+    expect(isLicenseExpired(null)).toBe(false);
+  });
+
+  it('self-hosted: a really expired legacy TRIAL license is never treated as expired', () => {
+    expect(
+      isLicenseExpired(session({ deployment_mode: 'self_hosted', subscription_type: 'TRIAL', is_expired: true }))
+    ).toBe(false);
+    expect(
+      isLicenseExpired(session({ deployment_mode: 'self_hosted', subscription_type: 'FREE', is_expired: true }))
+    ).toBe(false);
   });
 });

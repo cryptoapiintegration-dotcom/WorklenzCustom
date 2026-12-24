@@ -60,7 +60,7 @@ import {
 import PinRouteToNavbarButton from '@components/PinRouteToNavbarButton';
 import { message } from '@/shared/antd-imports';
 import { fetchBillingInfo, toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
-import { hasReachedSeatLimit as hasReachedSeatLimitForPlan } from '@/utils/subscription-utils';
+import { hasReachedSeatLimit as hasReachedSeatLimitForPlan, isLicenseExpired } from '@/utils/subscription-utils';
 import { SeatLimitModal } from '@/components/common/seat-limit-modal/SeatLimitModal';
 import { useAppSumoTracking } from '@/hooks/useAppSumoTracking';
 import { AppSumoUpsellEvents } from '@/types/mixpanel-events.types';
@@ -167,7 +167,7 @@ const TeamMembersSettings = () => {
   const { socket } = useSocket();
   const auth = useAuthService();
   const currentSession = auth.getCurrentSession();
-  const isInviteRestricted = Boolean(currentSession?.is_expired);
+  const isInviteRestricted = isLicenseExpired(currentSession);
   const refreshTeamMembers = useAppSelector(state => state.memberReducer.refreshTeamMembers);
   const billingInfo = useAppSelector(state => state.adminCenterReducer.billingInfo);
 

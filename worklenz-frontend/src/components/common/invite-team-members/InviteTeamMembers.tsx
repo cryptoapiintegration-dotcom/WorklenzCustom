@@ -32,6 +32,7 @@ import { SeatLimitModal } from '@/components/common/seat-limit-modal';
 import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { isLicenseExpired } from '@/utils/subscription-utils';
 
 interface FormValues {
   emails: string[] | string;
@@ -69,7 +70,7 @@ const InviteTeamMembers = () => {
   const { trackMixpanelEvent } = useMixpanelTracking();
   const authService = useAuthService();
   const currentSession = authService.getCurrentSession();
-  const isInviteRestricted = Boolean(currentSession?.is_expired);
+  const isInviteRestricted = isLicenseExpired(currentSession);
   const inviteRestrictedMessage = t('license-expired-subtitle', {
     ns: 'common',
     defaultValue:

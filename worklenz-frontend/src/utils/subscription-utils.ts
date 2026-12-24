@@ -34,6 +34,15 @@ export const isSelfHostedSession = (session: ILocalSession | null | undefined): 
 };
 
 /**
+ * True when the session's license is expired. Self-hosted installs have no SaaS license expiry, so a
+ * legacy trial row with a past date must never disable invites or show "subscription ended" UI.
+ */
+export const isLicenseExpired = (session: ILocalSession | null | undefined): boolean => {
+  if (!session || isSelfHostedSession(session)) return false;
+  return Boolean(session.is_expired);
+};
+
+/**
  * Checks if user has access to business features (client portal, project finance)
  * PADDLE users with business or enterprise plans, ANNUAL_BUSINESS users, SELF_HOSTED users,
  * users on active Business plan trials, manual overrides, and AppSumo Business (5+ codes) have access.
