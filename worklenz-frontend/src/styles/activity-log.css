@@ -69,6 +69,16 @@
   overflow-wrap: anywhere;
   color: var(--wl-text-secondary);
   font-weight: 400;
+  line-height: 18px;
+}
+
+/* Smaller inline pieces must not stretch the 18px line box (that would make a single-line row 27px). */
+.wl-activity-time,
+.wl-activity-source,
+.wl-activity-arrow.anticon,
+.wl-activity-dot,
+.wl-activity-marker {
+  line-height: 1;
 }
 
 .wl-activity-actor,

@@ -100,7 +100,7 @@ export const ActivityValue = ({ label, dotColor, fullText, avatar }: ActivityVal
       {label}
     </span>
   );
-  return fullText ? <Tooltip title={fullText}>{content}</Tooltip> : content;
+  return fullText ? <Tooltip title={fullText} trigger={['hover', 'focus']}>{content}</Tooltip> : content;
 };
 
 interface ActivityChangeProps {
@@ -137,7 +137,7 @@ export const ActivityMarker = ({ kind, label }: ActivityMarkerProps) => (
 export const ActivitySource = ({ source }: { source: string }) => (
   <>
     {' '}
-    <Tooltip title={source}>
+    <Tooltip title={source} trigger={['hover', 'focus']}>
       <span className="wl-activity-source" tabIndex={0}>
         {source}
       </span>

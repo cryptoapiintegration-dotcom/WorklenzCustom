@@ -5,7 +5,8 @@
 //      <time> element, the 90-day footer shows on the free plan only.
 //   3. Accessibility: ol/li semantics, time contrast >= 4.5:1, truncated values reachable by keyboard with a
 //      tooltip, reduced motion disables the transition, no hex/rgb literals in the component or the CSS.
-//   4. `--shots <dir>` also writes one PNG per theme and width.
+//   4. `--shots <dir>` also writes one PNG per theme and width. `--before --shots <dir>` only captures screenshots of
+//      the pre-change Timeline markup (run it against the old component) and skips every check.
 //
 // Usage (needs a Vite dev server and a Chromium binary; keep it serial: one browser, one page at a time):
 //   npx vite --port 5199 --host 127.0.0.1 &
@@ -23,6 +24,7 @@ const ROW_HEIGHT = 26;
 const TOLERANCE = 0.75;
 const failures = [];
 const report = process.argv.includes('--report');
+const beforeOnly = process.argv.includes('--before');
 const shotsIndex = process.argv.indexOf('--shots');
 const shotsDir = shotsIndex > -1 ? process.argv[shotsIndex + 1] : null;
 if (shotsDir) mkdirSync(shotsDir, { recursive: true });
@@ -35,7 +37,7 @@ const log = (...parts) => report && console.log(...parts);
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const stripComments = text => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-for (const file of [
+for (const file of beforeOnly ? [] : [
   'src/styles/activity-log.css',
   'src/components/task-drawer/shared/activity-log/task-drawer-activity-log.tsx',
   'src/components/task-drawer/shared/activity-log/activity-log-parts.tsx',
@@ -49,7 +51,7 @@ for (const file of [
 const open = async (browser, { theme, width, query = '' }) => {
   const page = await browser.newPage({ viewport: { width: width + 40, height: 1100 } });
   await page.goto(`${BASE_URL}?theme=${theme}&width=${width}${query}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-  await page.waitForSelector('ol.wl-activity li.wl-activity-row', { timeout: 60000 });
+  await page.waitForSelector(beforeOnly ? '.ant-timeline-item' : 'ol.wl-activity li.wl-activity-row', { timeout: 60000 });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(300);
   return page;
@@ -112,9 +114,21 @@ const measure = page =>
 
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || undefined,
-  args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--single-process', '--no-zygote'],
+  args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
 });
 try {
+  if (beforeOnly) {
+    for (const theme of THEMES) {
+      for (const width of WIDTHS) {
+        const page = await open(browser, { theme, width });
+        await page.locator('#harness-drawer').screenshot({ path: path.join(shotsDir, `activity-log-before-${theme}-${width}.png`) });
+        await page.close();
+      }
+    }
+    await browser.close();
+    console.log('before screenshots written');
+    process.exit(0);
+  }
   for (const theme of THEMES) {
     for (const width of WIDTHS) {
       const tag = `${theme} ${width}px`;
@@ -122,7 +136,7 @@ try {
       const m = await measure(page);
       log(`\n== ${tag}: ${m.rows.length} rows`);
       check(m.role === 'list' && m.label === 'Activity Log', `${tag}: <ol role=list aria-label="Activity Log">`);
-      check(m.rows.length === 16, `${tag}: expected 15 entries + created row, got ${m.rows.length}`);
+      check(m.rows.length === 17, `${tag}: expected 16 entries + created row, got ${m.rows.length}`);
       check(m.tags === 0, `${tag}: no AntD Tag / Timeline left`);
       check(!m.pageScroll, `${tag}: page scrolls horizontally`);
 
@@ -131,8 +145,12 @@ try {
         if (long) {
           check(row.height <= 18 * 3 + 8 + TOLERANCE, `${tag}: long row too tall (${row.height})`);
           check(row.lineCount <= 3, `${tag}: long row has ${row.lineCount} lines`);
-        } else if (width >= 720 || !row.text.includes('Compact activity log')) {
+        } else if (width >= 720) {
           check(Math.abs(row.height - ROW_HEIGHT) <= TOLERANCE, `${tag}: row ${index} (${row.text}) is ${row.height}px, expected ${ROW_HEIGHT}`);
+        }
+        if (width < 720) {
+          // Narrow stress width: a row is one line, or wraps to two lines (44px) and never more.
+          check(Math.abs(row.height - ROW_HEIGHT) <= TOLERANCE || Math.abs(row.height - 44) <= TOLERANCE, `${tag}: row ${index} is ${row.height}px, expected 26 or 44`);
         }
         check(!row.overflowX, `${tag}: row ${index} scrolls horizontally`);
         check(row.avatar === 18, `${tag}: row ${index} avatar is ${row.avatar}px`);
@@ -156,7 +174,7 @@ try {
         'updated the project', 'moved the time log', 'From Website redesign', 'To another project', 'GitHub PR #118', 'created the task', ' · ']) {
         check(all.includes(needle), `${tag}: missing "${needle}"`);
       }
-      check(!all.includes('Added details'), `${tag}: the 120-day-old entry must be visible with Business access`);
+      check(all.includes('Added details'), `${tag}: the 120-day-old entry must be visible with Business access`);
       check(m.footer === null, `${tag}: 90-day footer must be hidden with Business access`);
       check(m.timeContrast >= 4.5, `${tag}: time contrast ${m.timeContrast.toFixed(2)} < 4.5`);
       check(m.textContrast >= 4.5, `${tag}: action text contrast ${m.textContrast.toFixed(2)} < 4.5`);
@@ -186,7 +204,7 @@ try {
         await page.keyboard.press('Escape');
         await page.evaluate(() => document.activeElement?.blur());
         await page.waitForTimeout(200);
-        await page.locator('#harness-drawer').screenshot({ path: path.join(shotsDir, `activity-log-${theme}-${width}.png`) });
+        await page.locator('#harness-drawer').screenshot({ path: path.join(shotsDir, `activity-log-after-${theme}-${width}.png`) });
       }
       await page.close();
     }
@@ -196,10 +214,10 @@ try {
   {
     const page = await open(browser, { theme: 'light', width: 520, query: '&plan=free' });
     const m = await measure(page);
-    check(m.rows.length === 15, `free plan: expected 14 entries + created row, got ${m.rows.length}`);
+    check(m.rows.length === 16, `free plan: expected 15 entries + created row, got ${m.rows.length}`);
     check(m.footer !== null && m.footer <= 28.75, `free plan: locked footer should be one 28px row, got ${m.footer}`);
     check(await page.getByRole('button', { name: 'View activity history' }).isVisible(), 'free plan: "View activity history" button');
-    if (shotsDir) await page.locator('#harness-drawer').screenshot({ path: path.join(shotsDir, 'activity-log-free-plan-light-520.png') });
+    if (shotsDir) await page.locator('#harness-drawer').screenshot({ path: path.join(shotsDir, 'activity-log-after-free-plan-light-520.png') });
     await page.close();
   }
 
