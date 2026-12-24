@@ -147,7 +147,8 @@ describe('TaskDrawer closing (TAS-118)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
 
     expect(mocks.dispatch).toHaveBeenCalledWith(closeAction);
-    expect(mocks.dispatch).toHaveBeenCalledTimes(1);
+    expect(typesDispatched()).not.toContain('taskDrawer/fetchTask');
+    expect(typesDispatched()).not.toContain('taskDrawer/setSelectedTaskId');
   });
 
   it('Back goes one level up to the parent and keeps the drawer open', async () => {

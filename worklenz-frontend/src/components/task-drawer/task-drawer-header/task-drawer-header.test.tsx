@@ -29,6 +29,7 @@ vi.mock('@/hooks/useAppSelector', () => ({
         },
       },
       taskStatusReducer: { status: [] },
+      projectReducer: { projectId: 'project-1', project: null, statusCategoryOrder: null },
     }),
 }));
 
@@ -200,6 +201,7 @@ describe('TaskDrawerHeader task deletion', () => {
 describe('TaskDrawerHeader Back button (TAS-118)', () => {
   beforeEach(() => {
     taskState.isSubTask = false;
+    mocks.dispatch.mockClear();
   });
 
   it('is shown on a subtask and calls onBack once per click', () => {
