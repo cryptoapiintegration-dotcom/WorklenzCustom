@@ -1,5 +1,8 @@
 {
   "upgradeNow": "Uaktualnij teraz",
+  "resizeHandle": {
+    "label": "Zmień rozmiar panelu zadania"
+  },
   "description": {
     "loadingEditor": "Ładowanie edytora...",
     "mentionSuggestions": "Sugestie członków zespołu",

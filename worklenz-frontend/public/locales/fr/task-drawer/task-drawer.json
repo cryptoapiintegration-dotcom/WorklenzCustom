@@ -1,5 +1,8 @@
 {
   "upgradeNow": "Mettre à niveau maintenant",
+  "resizeHandle": {
+    "label": "Redimensionner le panneau de la tâche"
+  },
   "description": {
     "loadingEditor": "Chargement de l'éditeur...",
     "mentionSuggestions": "Suggestions de membres de l’équipe",

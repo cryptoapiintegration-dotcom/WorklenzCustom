@@ -1,5 +1,8 @@
 {
   "upgradeNow": "Fazer upgrade agora",
+  "resizeHandle": {
+    "label": "Redimensionar o painel da tarefa"
+  },
   "description": {
     "loadingEditor": "A carregar o editor...",
     "mentionSuggestions": "Sugestões de membros da equipa",
