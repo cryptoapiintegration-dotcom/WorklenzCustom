@@ -1,0 +1,55 @@
+{
+  "title": "Интеграции",
+  "tooltip": "Управление интеграциями проекта",
+  "upgradeRequired": "Интеграции доступны на тарифе Business",
+  "manageAll": "Управление всеми интеграциями",
+  "comingSoon": "Скоро",
+  "cancel": "Отмена",
+  "slack": {
+    "title": "Slack",
+    "description": "Получайте обновления по задачам, статусам и комментариям в каналах Slack",
+    "notConnected": "Сначала подключите рабочее пространство Slack в настройках",
+    "quickAddTitle": "Добавить Slack в проект",
+    "currentProject": "Проект",
+    "selectChannel": "Канал Slack",
+    "selectChannelPlaceholder": "Выберите канал Slack...",
+    "selectNotifications": "Типы уведомлений",
+    "selectNotificationsPlaceholder": "Выберите типы уведомлений...",
+    "refresh": "Обновить",
+    "addButton": "Добавить интеграцию",
+    "inviteBotTip": "Совет: сначала пригласите бота @Worklenz в свой канал Slack!"
+  },
+  "teams": {
+    "title": "Microsoft Teams",
+    "description": "Публикуйте обновления по задачам и статусам в каналах Teams"
+  },
+  "github": {
+    "title": "GitHub",
+    "description": "Отслеживайте ветки, пул-реквесты и коммиты в задачах",
+    "softwareDescription": "Ветки, пул-реквесты и коммиты в каждой задаче с автоматическим обновлением статусов",
+    "softwareOnly": "Проекты по разработке ПО",
+    "connectDescription": "Подключите GitHub, чтобы связывать репозитории, отслеживать пул-реквесты и автоматизировать статусы задач"
+  },
+  "notificationTypes": {
+    "taskCreated": "Задача создана",
+    "taskAssigned": "Задача назначена",
+    "statusChanged": "Статус изменён",
+    "taskCompleted": "Задача завершена",
+    "commentAdded": "Комментарий добавлен",
+    "dueDateChanged": "Срок изменён"
+  },
+  "validation": {
+    "selectChannel": "Выберите канал Slack",
+    "selectNotifications": "Выберите хотя бы один тип уведомлений"
+  },
+  "messages": {
+    "integrationAdded": "Интеграция со Slack добавлена!",
+    "channelsRefreshed": "Каналы обновлены"
+  },
+  "errors": {
+    "loadChannelsFailed": "Не удалось загрузить каналы",
+    "refreshChannelsFailed": "Не удалось обновить каналы",
+    "addIntegrationFailed": "Не удалось добавить интеграцию"
+  },
+  "businessPlan": "Business"
+}
