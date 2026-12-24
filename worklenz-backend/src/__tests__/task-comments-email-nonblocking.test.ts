@@ -148,4 +148,37 @@ describe("task comment email dispatch", () => {
     // log_error reports through console.error; the rejection was handled, not left unhandled.
     expect(errorSpy).toHaveBeenCalledWith(smtpError);
   });
+
+  it("update() responds without waiting for a never-resolving mention email send", async () => {
+    sendTaskCommentMock.mockReturnValue(NEVER);
+    const mentioned = { id: "tm-2", user_name: "Mentioned", email: "mentioned@example.com", email_notifications_enabled: true };
+    mockClient.query.mockImplementation(async (sql: string) => {
+      if (sql.includes("FOR UPDATE")) return { rows: [{ id: "comment-1", text_content: "old" }], rowCount: 1 };
+      if (sql.includes("RETURNING id, task_id")) {
+        return { rows: [{ id: "comment-1", task_id: "task-1", user_id: "user-author", team_member_id: "tm-1" }] };
+      }
+      return { rows: [{ has_attachments: false }], rowCount: 0 };
+    });
+    dbQuery.mockImplementation(async (sql: string) => {
+      if (sql.includes("FROM users")) return { rows: [mentioned] };
+      if (sql.includes("FROM tasks") && sql.includes("task_name")) {
+        return { rows: [{ id: "task-1", task_name: "Task", project_id: "project-1", project_name: "Project", team_name: "Team" }] };
+      }
+      if (sql.includes("SELECT project_id FROM tasks")) return { rows: [{ project_id: "project-1" }] };
+      return { rows: [] };
+    });
+    const req = {
+      ...createRequest(),
+      params: { id: "comment-1" },
+      body: { content: "edited [0]", mentions: [{ index: 0, team_member_id: "tm-2", user_name: "Mentioned" }], task_id: "task-1" },
+    };
+    const res = mockResponse();
+
+    // Would hang (and time out the test) if update() still awaited the mail send.
+    await TaskCommentsController.update(req, res);
+
+    expect(sendTaskCommentMock).toHaveBeenCalledTimes(1);
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.send.mock.calls[0][0].done).toBe(true);
+  });
 });
