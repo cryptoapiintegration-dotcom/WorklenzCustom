@@ -1,12 +1,12 @@
 import { API_BASE_URL } from '@/shared/constants';
 import apiClient from '../api-client';
-import { ITaskDependency } from '@/types/tasks/task-dependency.types';
+import { ITaskDependencies, ITaskDependency } from '@/types/tasks/task-dependency.types';
 import { IServerResponse } from '@/types/common.types';
 
 const rootUrl = `${API_BASE_URL}/task-dependencies`;
 
 export const taskDependenciesApiService = {
-  getTaskDependencies: async (taskId: string): Promise<IServerResponse<ITaskDependency[]>> => {
+  getTaskDependencies: async (taskId: string): Promise<IServerResponse<ITaskDependencies>> => {
     const response = await apiClient.get(`${rootUrl}/${taskId}`);
     return response.data;
   },

@@ -6,6 +6,7 @@ import db from "../../config/db";
 import { log_error } from "../../shared/utils";
 import { ERROR_KEY } from "./passport-constants";
 import { getBlockedSignupEmailMessage, isSignupEmailDomainBlocked } from "../../shared/signup-email-domain-policy";
+import { isPublicSignupDisabled, SIGNUP_DISABLED_CODE, SIGNUP_DISABLED_MESSAGE } from "../../shared/public-config";
 
 /**
  * Apple ID Token Payload Interface
@@ -211,6 +212,14 @@ async function handleAppleMobileAuth(req: Request, done: any) {
       return done(null, false, {
         message: "No account found with this Apple ID. Please sign up first.",
         [ERROR_KEY]: "USER_NOT_FOUND"
+      });
+    }
+
+    if (isPublicSignupDisabled()) {
+      return done(null, false, {
+        message: SIGNUP_DISABLED_MESSAGE,
+        code: SIGNUP_DISABLED_CODE,
+        [ERROR_KEY]: SIGNUP_DISABLED_CODE
       });
     }
 

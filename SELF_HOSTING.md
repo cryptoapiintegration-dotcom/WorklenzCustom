@@ -35,6 +35,17 @@ Serve the frontend and API from the same site so that the session's `SameSite=La
 
 The backend validates the Google signature, issuer, audience, expiration, verified email and optional hosted domain. Each attempt uses a five-minute, session-bound nonce consumed atomically in PostgreSQL, along with Worklenz CSRF protection, an exact origin check and rate limits. Login regenerates the Passport session. Access tokens and ID tokens should not be logged or included in URLs. Changes to these settings require a backend restart in typical container deployments.
 
+## Locking down self-registration
+
+Operators can restrict who may create accounts and teams with two backend environment variables (both default to `false`; accepted truthy values are `true` and `1`):
+
+| Variable | Effect when enabled |
+| --- | --- |
+| `WORKLENZ_DISABLE_PUBLIC_SIGNUP` | Brand-new account creation returns HTTP 403 (`PUBLIC_SIGNUP_DISABLED`) on `POST /secure/signup`, `POST /secure/signup/check`, and for new users of the Google and Apple sign-in flows (web and mobile). Existing users can still sign in, and signup through a valid team invitation stays allowed. |
+| `WORKLENZ_DISABLE_TEAM_CREATION` | `POST /api/v1/teams` returns HTTP 403 (`TEAM_CREATION_DISABLED`). Listing and switching teams are unaffected. |
+
+The flags are exposed without authentication at `GET /api/v1/public/config` as `{ "done": true, "body": { "disable_public_signup": false, "disable_team_creation": false } }`. The web app reads it at startup to hide the sign-up links and the create-team button; the server-side checks above are what enforce the policy. A new user who arrives through Google or Apple sign-in with team-invitation state is also blocked while public signup is disabled, because the OAuth flow carries no verifiable invitation token; invited users must register with email and password through the invitation link. Restart the backend after changing either variable.
+
 ## Network use and AGPLv3 §13
 
 If you modify the AGPLv3-licensed parts of Worklenz and make the result

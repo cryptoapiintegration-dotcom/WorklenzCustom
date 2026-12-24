@@ -1,8 +1,8 @@
 import { test, expect } from '../support/fixtures';
-import { drawerOf, projectUrl, setDrawerStatus } from '../support/ui';
+import { detailsToggleOf, drawerOf, projectUrl, setDrawerStatus } from '../support/ui';
 
 /**
- * Task drawer: Details accordion, comments with an @mention (post / edit / delete)
+ * Task drawer: Details section, comments with an @mention (post / edit / delete)
  * and the Activity Log tab. Everything is verified in the UI, after a reload and via the API.
  */
 test('drawer accordion, mention comment lifecycle and activity log', async ({ workspace, openAs }) => {
@@ -16,17 +16,17 @@ test('drawer accordion, mention comment lifecycle and activity log', async ({ wo
   const drawer = drawerOf(page);
   await expect(drawer.getByRole('heading', { name: taskName })).toBeVisible();
 
-  // --- Details accordion (collapse key "details") ---------------------------------------------
-  const detailsHeader = drawer.locator('.ant-collapse-header').filter({ hasText: /^Details$/ });
+  // --- Details section (collapsed on every task open, toggled by its own button) -------------
+  const detailsToggle = detailsToggleOf(page);
   const priorityLabel = drawer.getByText('Priority', { exact: true });
-  await expect(detailsHeader).toHaveAttribute('aria-expanded', 'true');
-  await expect(priorityLabel).toBeVisible();
-  await detailsHeader.click();
-  await expect(detailsHeader).toHaveAttribute('aria-expanded', 'false');
+  await expect(detailsToggle).toHaveAttribute('aria-expanded', 'false');
   await expect(priorityLabel).toBeHidden();
-  await detailsHeader.click();
-  await expect(detailsHeader).toHaveAttribute('aria-expanded', 'true');
+  await detailsToggle.click();
+  await expect(detailsToggle).toHaveAttribute('aria-expanded', 'true');
   await expect(priorityLabel).toBeVisible();
+  await detailsToggle.click();
+  await expect(detailsToggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(priorityLabel).toBeHidden();
 
   // --- Post a comment mentioning the other team member ----------------------------------------
   const composer = drawer.locator('.rich-comment-editor-wrapper .ProseMirror[contenteditable="true"]').last();

@@ -136,6 +136,7 @@
       "blockedBy": "被阻止",
       "searchTask": "输入以搜索任务",
       "noTasksFound": "未找到任务",
+      "restrictedTask": "您无权访问的项目中的任务",
       "confirmDeleteDependency": "您确定要删除吗？"
     },
     "attachments": {

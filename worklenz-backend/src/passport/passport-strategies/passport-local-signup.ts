@@ -10,6 +10,7 @@ import { getBlockedSignupEmailMessage, isSignupEmailDomainBlocked } from "../../
 import db from "../../config/db";
 import { Request } from "express";
 import { ERROR_KEY, SUCCESS_KEY } from "./passport-constants";
+import { isPublicSignupDisabled, SIGNUP_DISABLED_MESSAGE } from "../../shared/public-config";
 
 async function isGoogleAccountFound(email: string) {
   const q = `
@@ -81,6 +82,10 @@ async function handleSignUp(req: Request, email: string, password: string, done:
       return done(null, null, req.flash(ERROR_KEY, DEFAULT_ERROR_MESSAGE));
     }
   }
+
+  // Lockdown: only a verified invitation (checked above) may create an account.
+  if (isPublicSignupDisabled() && !invitationId)
+    return done(null, null, req.flash(ERROR_KEY, SIGNUP_DISABLED_MESSAGE));
 
   // Sanitize user name to prevent HTML injection attacks
   // This ensures malicious HTML/JavaScript cannot be stored in the database or rendered in emails

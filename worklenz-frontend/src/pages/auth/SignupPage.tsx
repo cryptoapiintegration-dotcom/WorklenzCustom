@@ -13,6 +13,8 @@ import { authApiService } from '@/api/auth/auth.api.service';
 import { IUserSignUpRequest } from '@/types/auth/signup.types';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAppSelector } from '@/hooks/useAppSelector';
+import { usePublicConfig } from '@/hooks/usePublicConfig';
+import { getSignupInvitationFields } from './signup-invitation';
 import { signUp } from '@/features/auth/authSlice';
 import { useMixpanelTracking } from '@/hooks/useMixpanelTracking';
 import {
@@ -45,6 +47,7 @@ const SignupPage = () => {
   const { trackMixpanelEvent } = useMixpanelTracking();
 
   const { t } = useTranslation('auth/signup');
+  const { config: publicConfig } = usePublicConfig();
 
   useDocumentTitle('Signup');
 
@@ -73,8 +76,12 @@ const SignupPage = () => {
     return localStorage.getItem(WORKLENZ_REDIRECT_PROJ_KEY);
   };
 
-  const enableGoogleLogin = import.meta.env.VITE_ENABLE_GOOGLE_LOGIN === 'true' || false;
-  const enableAppleLogin = import.meta.env.VITE_ENABLE_APPLE_LOGIN === 'true' || false;
+  // With public signup disabled only invitation signup remains, and the server rejects new
+  // Google/Apple accounts, so the OAuth sign-up entry points are hidden.
+  const enableGoogleLogin =
+    !publicConfig.disable_public_signup && import.meta.env.VITE_ENABLE_GOOGLE_LOGIN === 'true';
+  const enableAppleLogin =
+    !publicConfig.disable_public_signup && import.meta.env.VITE_ENABLE_APPLE_LOGIN === 'true';
   const enableRecaptcha =
     import.meta.env.VITE_ENABLE_RECAPTCHA === 'true' &&
     import.meta.env.VITE_RECAPTCHA_SITE_KEY &&
@@ -218,15 +225,17 @@ const SignupPage = () => {
         }
       }
 
-      const body = {
+      const body: IUserSignUpRequest = {
         name: values.name,
         email: values.email.toLowerCase().trim(),
         password: values.password,
       };
 
-      const res = await authApiService.signUpCheck(body);
+      // Invitation fields must reach the check endpoint too (see getSignupInvitationFields).
+      const invitationFields = getSignupInvitationFields(urlParams, values.invitation_token);
+      const res = await authApiService.signUpCheck({ ...body, ...invitationFields });
       if (res.done) {
-        await signUpWithEmail(body, values.invitation_token);
+        await signUpWithEmail({ ...body, ...invitationFields });
       }
     } catch (error: any) {
       message.error(error?.response?.data?.message || 'Failed to validate signup details');
@@ -235,20 +244,13 @@ const SignupPage = () => {
     }
   };
 
-  const signUpWithEmail = async (body: IUserSignUpRequest, invitationToken?: string) => {
+  const signUpWithEmail = async (body: IUserSignUpRequest) => {
     try {
       setLoading(true);
       trackMixpanelEvent(evt_signup_with_email_click, {
         email: body.email,
         name: body.name,
       });
-      if (urlParams.teamId) {
-        body.team_id = urlParams.teamId;
-      }
-      if (urlParams.teamMemberId) {
-        body.team_member_id = urlParams.teamMemberId;
-        body.invitation_token = invitationToken;
-      }
       if (urlParams.projectId) {
         body.project_id = urlParams.projectId;
       }
