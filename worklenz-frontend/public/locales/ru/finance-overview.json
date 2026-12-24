@@ -1,0 +1,63 @@
+{
+  "pageTitle": "Обзор финансов",
+  "pageSubTitle": "Бюджет, фактические затраты и отклонение по всем проектам. Откройте проект, чтобы перейти на его вкладку «Финансы».",
+  "noBudgetSet": "Бюджет не задан",
+  "emptyValue": "—",
+  "viewFinanceButton": "Открыть финансы",
+  "viewButton": "Открыть",
+  "exportButton": "Экспорт в Excel",
+  "exportSuccess": "Экспорт выполнен.",
+  "exportFailed": "Не удалось выполнить экспорт.",
+  "kpiCard": {
+    "totalManualBudget": "Общий ручной бюджет",
+    "totalActualCost": "Общие фактические затраты",
+    "totalVariance": "Общее отклонение",
+    "budgetUtilization": "Расход бюджета",
+    "estimatedHours": "Плановые часы",
+    "mixedCurrencyWarning": "В проектах используются разные валюты. Итог не пересчитан в одну валюту.",
+    "mixedCurrencyNote": "Показана валюта {{dominant}} для проектов: {{count}} из {{total}}. Также учтены: {{others}}.",
+    "prevCurrency": "Предыдущая валюта",
+    "nextCurrency": "Следующая валюта"
+  },
+  "attention": {
+    "title": "Проекты, требующие внимания",
+    "emptyState": "Все проекты укладываются в бюджет.",
+    "overBudget": "Превышение бюджета",
+    "watch": "Под наблюдением",
+    "ofBudgetSpent": "бюджета израсходовано"
+  },
+  "distribution": {
+    "title": "Распределение по статусу бюджета",
+    "onTrack": "По плану (≤65% израсходовано)",
+    "watch": "Под наблюдением (65–100% израсходовано)",
+    "overBudget": "Превышение бюджета (>100% израсходовано)",
+    "projects": "проектов",
+    "total": "Всего",
+    "breakdown": "Структура фактических затрат: {{fixed}} фиксированные · {{timeBased}} по времени"
+  },
+  "tableCard": {
+    "title": "Финансовое состояние проектов"
+  },
+  "currencyNote": {
+    "convertedPrefix": "Итоги KPI пересчитаны в валюту",
+    "convertedSuffix": "по актуальным курсам. Курсы обновлены: {{time}}.",
+    "changeCurrency": "Изменить валюту",
+    "unavailable": "Курсы валют недоступны — итоги KPI нельзя пересчитать.",
+    "checkSettings": "Проверить настройки валюты",
+    "fetchUnavailable": "Сервис курсов валют недоступен.",
+    "fetchFailed": "Не удалось получить курсы валют."
+  },
+  "table": {
+    "project": "Проект",
+    "client": "Клиент",
+    "manualBudget": "Ручной бюджет",
+    "actualCost": "Факт. затраты",
+    "variance": "Отклонение",
+    "budgetUtilization": "Расход бюджета",
+    "estHours": "План. часы",
+    "searchPlaceholder": "Поиск проектов"
+  },
+  "myTasksView": {
+    "rowsPerPage": "Строк на странице:"
+  }
+}
