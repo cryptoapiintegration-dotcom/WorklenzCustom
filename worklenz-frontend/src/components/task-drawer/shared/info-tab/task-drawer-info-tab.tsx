@@ -404,11 +404,13 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
         selectedTaskIdRef.current === requestedTaskId &&
         lastDeletedTaskIdRef.current !== requestedTaskId
       ) {
-        setTaskDependencies(res.body);
+        // The drawer lists the tasks that block this one; `res.body.blocks` is the reverse direction.
+        const blockedBy = res.body?.blocked_by ?? [];
+        setTaskDependencies(blockedBy);
         dispatch(
           updateTaskCounts({
             taskId: requestedTaskId,
-            counts: { has_dependencies: res.body.length > 0 },
+            counts: { has_dependencies: blockedBy.length > 0 },
           })
         );
       }

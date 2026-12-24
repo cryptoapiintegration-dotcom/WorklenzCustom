@@ -137,14 +137,26 @@ const DependenciesTable = ({
   const columns: TableProps<ITaskDependency>['columns'] = [
     {
       key: 'name',
-      render: (record: ITaskDependency) => (
-        <Flex align="center" gap={8}>
-          <Typography.Text ellipsis={{ tooltip: decodeHtmlEntities(record.task_name) }}>
-            {decodeHtmlEntities(record.task_name)}
-          </Typography.Text>
-          <Tag>{record.task_key}</Tag>
-        </Flex>
-      ),
+      render: (record: ITaskDependency) => {
+        // The API omits name and key for tasks in projects the viewer cannot access.
+        if (record.task_name == null) {
+          return (
+            <Typography.Text type="secondary">
+              {t('taskInfoTab.dependencies.restrictedTask', {
+                defaultValue: 'Task in a project you cannot access',
+              })}
+            </Typography.Text>
+          );
+        }
+        return (
+          <Flex align="center" gap={8}>
+            <Typography.Text ellipsis={{ tooltip: decodeHtmlEntities(record.task_name) }}>
+              {decodeHtmlEntities(record.task_name)}
+            </Typography.Text>
+            {record.task_key && <Tag>{record.task_key}</Tag>}
+          </Flex>
+        );
+      },
     },
     {
       key: 'blockedBy',

@@ -36,7 +36,21 @@ export async function setDrawerStatus(page: Page, status: string): Promise<void>
   await page.locator(`.ant-select-dropdown:visible .ant-select-item-option[title="${status}"]`).click();
 }
 
+/** The Details toggle of the drawer: Details is its own section and is collapsed on every task open. */
+export function detailsToggleOf(page: Page) {
+  return drawerOf(page).getByRole('button', { name: 'Details', exact: true });
+}
+
+/** Expands the Details section when it is collapsed (its field labels and pickers are hidden otherwise). */
+export async function expandDetails(page: Page): Promise<void> {
+  const toggle = detailsToggleOf(page);
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+}
+
 export async function setDrawerPriority(page: Page, priority: string): Promise<void> {
+  await expandDetails(page);
   const drawer = drawerOf(page);
   await drawer.getByText('Priority', { exact: true }).locator('xpath=following::div[contains(@class,"ant-select")][1]').click();
   await page.locator('.ant-select-dropdown:visible').getByText(priority, { exact: true }).click();
@@ -63,6 +77,7 @@ export async function setDescriptionInDrawer(page: Page, text: string): Promise<
 }
 
 export async function assignInDrawer(page: Page, memberName: string): Promise<void> {
+  await expandDetails(page);
   const drawer = drawerOf(page);
   await drawer.getByText('Assignees', { exact: true }).locator('xpath=following::button[1]').click();
   await page.locator('.ant-popover:visible, .ant-dropdown:visible').getByText(memberName, { exact: true }).click();
@@ -73,6 +88,7 @@ export async function assignInDrawer(page: Page, memberName: string): Promise<vo
 
 /** Creates (or picks) a label from the drawer's label popup by typing the name and pressing Enter. */
 export async function addLabelInDrawer(page: Page, label: string): Promise<void> {
+  await expandDetails(page);
   const drawer = drawerOf(page);
   await drawer.getByText('Labels', { exact: true }).locator('xpath=following::button[1]').click();
   const search = visibleSearchBox(page);

@@ -3,6 +3,7 @@ import AuthLayout from '@/layouts/AuthLayout';
 import { Navigate } from 'react-router-dom';
 import { SuspenseFallback } from '@/components/suspense-fallback/suspense-fallback';
 import ChunkErrorHandler from '@/utils/chunk-error-handler';
+import { SignupRouteGuard } from './SignupRouteGuard';
 
 // Lazy load auth page components for better code splitting with chunk error handling
 const LoginPage = lazy(
@@ -59,9 +60,11 @@ const authRoutes = [
       {
         path: 'signup',
         element: (
-          <Suspense fallback={<SuspenseFallback />}>
-            <SignupPage />
-          </Suspense>
+          <SignupRouteGuard>
+            <Suspense fallback={<SuspenseFallback />}>
+              <SignupPage />
+            </Suspense>
+          </SignupRouteGuard>
         ),
       },
       {

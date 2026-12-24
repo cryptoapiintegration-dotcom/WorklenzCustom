@@ -17,6 +17,7 @@ import { useAppSelector } from './hooks/useAppSelector';
 import { useSentryIntegration } from './hooks/useSentryIntegration';
 import { initMixpanel } from './utils/mixpanelInit';
 import { initializeCsrfToken } from './api/api-client';
+import { prefetchPublicConfig } from './hooks/usePublicConfig';
 import CacheCleanup from './utils/cache-cleanup';
 import ChunkErrorHandler from './utils/chunk-error-handler';
 import { consentManager } from './utils/consentManager';
@@ -92,6 +93,11 @@ const App: React.FC = memo(() => {
   useEffect(() => {
     handleLanguageChange(language || Language.EN);
   }, [language, handleLanguageChange]);
+
+  // Fetch operator lockdown flags once at app start (defaults to "not locked down" on error)
+  useEffect(() => {
+    void prefetchPublicConfig();
+  }, []);
 
   // Initialize critical app functionality
   useEffect(() => {

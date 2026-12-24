@@ -3,6 +3,7 @@ import {
   addLabelInDrawer,
   assignInDrawer,
   drawerOf,
+  expandDetails,
   renameInDrawer,
   setDescriptionInDrawer,
   setDrawerPriority,
@@ -96,6 +97,8 @@ test('create a project and a task, edit it, move it To Do -> Doing -> Done, and 
     await expect(drawer.getByRole('heading', { name: taskName })).toBeVisible();
     await expect(drawer.locator('.task-drawer-status-select')).toContainText('Done');
     await expect(drawer.getByText(description)).toBeVisible();
+    // Details is collapsed on every task open: expand it so the Priority / Labels values are shown in full.
+    await expandDetails(page);
     await expect(drawer.getByText('High', { exact: true })).toBeVisible();
     await expect(drawer.getByText(labelName)).toBeVisible();
   });

@@ -136,6 +136,7 @@
       "blockedBy": "Bloccato da",
       "searchTask": "Digita per cercare l'attività",
       "noTasksFound": "Nessuna attività trovata",
+      "restrictedTask": "Attività in un progetto a cui non hai accesso",
       "confirmDeleteDependency": "Sei sicuro di voler eliminare?"
     },
     "attachments": {

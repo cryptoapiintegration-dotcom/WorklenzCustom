@@ -5,6 +5,7 @@ import GuestSeatController from "../../controllers/guest-seat-controller";
 
 import teamsActivateBodyValidator from "../../middlewares/validators/teams-activate-body-validator";
 import teamOwnerOrAdminValidator from "../../middlewares/validators/team-owner-or-admin-validator";
+import { rejectTeamCreationWhenDisabled } from "../../shared/public-config";
 import safeControllerFunction from "../../shared/safe-controller-function";
 
 const teamsApiRouter = express.Router();
@@ -14,6 +15,6 @@ teamsApiRouter.get("/invites", safeControllerFunction(TeamsController.getTeamInv
 teamsApiRouter.get("/guest-usage", safeControllerFunction(GuestSeatController.getUsage));
 teamsApiRouter.put("/activate", teamsActivateBodyValidator, safeControllerFunction(TeamsController.activate));
 teamsApiRouter.put("/", safeControllerFunction(TeamsController.update));
-teamsApiRouter.post("/", teamOwnerOrAdminValidator, safeControllerFunction(TeamsController.create));
+teamsApiRouter.post("/", rejectTeamCreationWhenDisabled, teamOwnerOrAdminValidator, safeControllerFunction(TeamsController.create));
 
 export default teamsApiRouter;
