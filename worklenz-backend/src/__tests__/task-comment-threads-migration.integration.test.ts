@@ -6,7 +6,7 @@ interface Migration {
   down(pgm: { sql(statement: string): void }): void;
 }
 
-const migration: Migration = require("../../database/pg-migrations/1798000000000_add_task_comment_threads");
+const migration: Migration = require("../../database/pg-migrations/1798100000000_add_task_comment_threads");
 const integration = process.env.TEST_SECURITY_DATABASE_URL ? describe : describe.skip;
 
 const NEW_COLUMNS = ["parent_comment_id", "assignee_id", "resolved_at", "resolved_by"];
