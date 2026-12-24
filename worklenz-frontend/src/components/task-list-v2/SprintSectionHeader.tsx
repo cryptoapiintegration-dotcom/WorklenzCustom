@@ -58,7 +58,7 @@ export const SprintSectionHeader = ({
   showLifecycleActions = true,
   extraControls,
 }: SprintSectionHeaderProps) => {
-  const { t } = useTranslation('task-management');
+  const { t, i18n } = useTranslation('task-management');
   const { token } = theme.useToken();
   const { goToProjectTab } = useProjectTabNavigation();
   const sprintActions = useSprintActions(projectId);
