@@ -354,8 +354,8 @@ const TaskDrawerHeader = ({ t, canCreateTask, isGuest = false, onBack }: TaskDra
             data-testid="task-drawer-back"
             icon={<ArrowLeftOutlined />}
             onClick={onBack}
-            aria-label={t('backToParent', { defaultValue: 'Back to parent task' })}
-            title={t('backToParent', { defaultValue: 'Back to parent task' })}
+            aria-label={t('taskHeader.backToParent', { defaultValue: 'Back to Parent Task' })}
+            title={t('taskHeader.backToParent', { defaultValue: 'Back to Parent Task' })}
           />
         )}
         {isSoftwareProject ? (
