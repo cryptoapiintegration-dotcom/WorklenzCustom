@@ -346,6 +346,8 @@ const TaskDrawer = () => {
     closeIcon: <CloseOutlined />,
     footer: renderFooter(),
     styles: {
+      // Transparent backdrop: click-outside closes the drawer without dimming the page behind it.
+      mask: { background: 'transparent' },
       body: {
         padding: 0,
         overflow: 'auto',

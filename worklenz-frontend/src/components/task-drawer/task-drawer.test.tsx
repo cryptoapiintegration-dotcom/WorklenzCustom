@@ -121,6 +121,9 @@ describe('TaskDrawer closing (TAS-118)', () => {
       return element as HTMLElement;
     });
 
+    // Click-outside works without dimming the page behind the drawer.
+    expect(mask.style.background).toBe('transparent');
+
     fireEvent.click(mask);
 
     expect(mocks.dispatch).toHaveBeenCalledWith(closeAction);

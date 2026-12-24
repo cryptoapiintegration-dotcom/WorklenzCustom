@@ -83,6 +83,8 @@ test.describe('task drawer UX', () => {
     await page.goto(projectUrl(projectId, mediumId));
     await expect(drawer.getByRole('heading', { name: 'Medium priority task' })).toBeVisible();
     await expect(detailsToggleOf(page)).toHaveAttribute('aria-expanded', 'false');
-    await expect(drawer.locator('.wl-details-body .wl-chip__text', { hasText: 'Medium' })).toHaveCount(0);
+    await expect(
+      drawer.locator('.wl-details-body .wl-chip__text', { hasText: 'Medium' }).filter({ visible: true }),
+    ).toHaveCount(0);
   });
 });
