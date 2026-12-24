@@ -221,8 +221,8 @@ for (const theme of ['light', 'dark'] as const) {
     await expect.poll(compactLevel).toBeLessThanOrEqual(narrowLevel);
     await expectNoOverflow('maximum width again');
 
-    // The dark theme is applied to the handle as well (it uses the antd border token, not a fixed colour).
-    const idleColor = await handleOf(page).evaluate((element) => getComputedStyle(element, '::after').backgroundColor);
-    expect(idleColor).not.toBe('rgba(0, 0, 0, 0)');
+    // The hover highlight comes from the antd primary token (works in Light and Dark).
+    await handleOf(page).hover();
+    await expect.poll(() => handleOf(page).evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
   });
 }
