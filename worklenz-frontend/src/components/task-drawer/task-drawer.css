@@ -82,27 +82,9 @@
   width: 6px;
   cursor: col-resize;
   touch-action: none;
+  /* The drawer root has `pointer-events: none` (no mask); only .ant-drawer-content re-enables it. */
+  pointer-events: auto;
   background: transparent;
   transition: background-color 0.15s ease;
   outline: none;
-}
-
-.wl-task-drawer-resize-handle:hover,
-.wl-task-drawer-resize-handle[data-dragging='true'] {
-  background: var(--wl-resize-handle-active);
-}
-
-.wl-task-drawer-resize-handle:focus-visible {
-  background: var(--wl-resize-handle-active);
-}
-
-/* Subtle always-visible hint line so the edge is discoverable in Light and Dark. */
-.wl-task-drawer-resize-handle::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 1px;
-  background: var(--wl-resize-handle-idle);
 }
