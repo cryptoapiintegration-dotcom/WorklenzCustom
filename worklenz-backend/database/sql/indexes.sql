@@ -182,6 +182,10 @@ ON task_subscribers(task_id);
 CREATE INDEX IF NOT EXISTS idx_task_dependencies_task
 ON task_dependencies(task_id);
 
+-- Reverse dependency lookup (`blocks` in GET /task-dependencies/:id)
+CREATE INDEX IF NOT EXISTS idx_task_dependencies_related_task
+ON task_dependencies(related_task_id);
+
 -- Index for timers lookup
 CREATE INDEX IF NOT EXISTS idx_task_timers_task_user
 ON task_timers(task_id, user_id);
@@ -286,3 +290,7 @@ ON failed_task_notifications(user_id);
 
 CREATE INDEX IF NOT EXISTS idx_failed_task_notifications_failed_at
 ON failed_task_notifications(failed_at);
+
+-- `updated_after` reconciliation cursor: WHERE project_id = $1 AND updated_at >= $2 ORDER BY updated_at, id
+CREATE INDEX IF NOT EXISTS idx_tasks_project_updated_at
+ON tasks(project_id, updated_at, id);

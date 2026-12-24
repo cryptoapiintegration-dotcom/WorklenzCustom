@@ -147,6 +147,60 @@ A subtask is a task. Creation, update, status change, assignment and deletion us
 | `team.member_removed` | `team` | Member removed from workspace |
 | `webhook.ping` | `system` | Manual test ping triggered from API or UI |
 
+## Reconciling with the `updated_after` Cursor
+
+Webhooks are best-effort. A connector that needs to catch up after downtime, or verify that it did not miss an event, can poll the task endpoints with an `updated_after` cursor:
+
+```http
+GET /api/v1/tasks/list/v2/:projectId?updated_after=2026-05-01T12:30:45.123456Z
+GET /api/v1/tasks/list/v3/:projectId?updated_after=2026-05-01T12:30:45.123456Z
+GET /api/v1/tasks/search?projectId=:projectId&taskId=:excludedTaskId&searchQuery=&updated_after=...
+GET /api/v1/tasks/quick-search?search=&updated_after=...&size=100&index=1
+```
+
+- **Which endpoint to reconcile with.** Use `list/v2`/`list/v3` (the whole project in one response) or `quick-search` (pages with `size`/`index`). `search` accepts the cursor only as a convenience for the task-picker lookup: it returns at most 15 rows, has no offset and requires a `projectId`/`taskId` pair, so if more than 15 tasks share the boundary timestamp (for example after a bulk update) a `>=` cursor on `search` can never advance. Do not use it to catch up.
+- **Value.** A single strict ISO-8601 date-time with `Z` or an explicit offset (`+02:00`). It is normalized to UTC. Anything else (empty, date-only, epoch numbers, repeated or array/object values, impossible dates) returns **HTTP 400** before any query runs.
+- **Filter and order.** Only tasks with `updated_at >= updated_after` are returned, ordered by `updated_at ASC, id ASC`. The order replaces any `field`/`order` sort. On `list/v2` and `list/v3` the response keeps its grouped shape (`group=status|priority|phase|...`) and tasks inside each group follow this order. `search` and `quick-search` also return `updated_at` when the cursor is used. `search` returns at most 15 rows per call and `quick-search` pages with `size`/`index`. Without `updated_after` every endpoint behaves exactly as before.
+- **Precision and de-duplication.** Timestamps are compared with microsecond precision (`timestamptz`); fractional digits beyond microseconds are truncated. The comparison is `>=`, so the boundary task is returned again. Send the last `updated_at` you saw and de-duplicate by task `id`. JSON responses carry millisecond-truncated timestamps, which is safe because truncation only moves the cursor backwards.
+- **Overlap window.** `updated_at` is the transaction start time (`CURRENT_TIMESTAMP`). A long transaction can commit after a later one, so a cursor read can pass a row that commits a moment later. Re-read a small window (for example the last 1-2 minutes) behind the last seen value and de-duplicate by `id`.
+- **Default visibility filters still apply.** The list hides subtasks, archived tasks and Closed/Cancelled tasks unless asked. A reconciling client should add `isSubtasksInclude=true&include_archived=true&include_closed=true`.
+- **Deleted tasks.** Hard-deleted tasks no longer exist, so they never appear in the cursor. They are reported only by the `task.deleted` webhook.
+- **Child-only changes.** The cursor only sees changes that bump `tasks.updated_at`:
+
+  | Change | Bumps `tasks.updated_at` |
+  | --- | --- |
+  | Any update of the task row (name, status, priority, dates, ...) | yes (`set_task_updated_at` trigger) |
+  | Assignee added or removed | yes (`touch_task_on_assignee_change` trigger) |
+  | Label added or removed | yes (`touch_task_on_label_change` trigger) |
+  | Comment created, edited, deleted | yes (comment controllers, and the `touch_task_on_comment_*` triggers) |
+  | Dependency added or removed | yes, on both the blocked task and the blocker |
+  | Attachment added or removed, checklist changes | yes (controllers) |
+  | Custom field values, time logs, subscribers, changes of a subtask on its parent | no (not covered) |
+
+## Task Dependencies API
+
+`GET /api/v1/task-dependencies/:id` returns both directions for task `:id`:
+
+```json
+{
+  "done": true,
+  "body": {
+    "blocked_by": [
+      { "id": "<dependency row id>", "related_task_id": "<blocker task id>", "task_name": "Design API", "task_key": "WL-12", "dependency_type": "blocked_by" }
+    ],
+    "blocks": [
+      { "id": "<dependency row id>", "related_task_id": "<blocked task id>", "task_name": "Build UI", "task_key": "WL-15", "dependency_type": "blocked_by" }
+    ]
+  }
+}
+```
+
+- `blocked_by`: tasks that block `:id` (`task_dependencies.task_id = :id`).
+- `blocks`: tasks that are blocked by `:id` (`task_dependencies.related_task_id = :id`).
+- In both arrays `related_task_id`, `task_name` and `task_key` describe the **other** task; `id` is the dependency row id (used by `DELETE /task-dependencies/:id`). Both arrays are always present and `[]` when empty.
+- Only tasks of the same team as `:id` are returned. `task_name` and `task_key` are `null` for a task in a project the caller cannot access.
+- This replaces the earlier flat array (breaking change for API consumers).
+
 ## SSRF Protection
 
 Target URLs are validated both when creating/updating a subscription and immediately before every HTTP delivery (`validateWebhookUrl`):

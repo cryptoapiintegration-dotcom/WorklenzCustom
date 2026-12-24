@@ -28,6 +28,27 @@ vi.mock('@/api/tasks/task-dependencies.api.service', () => ({
 
 const t = ((key: string) => key) as TFunction;
 
+describe('dependency rows', () => {
+  it('shows name and key of a visible blocker and a placeholder for a restricted one', () => {
+    render(
+      <DependenciesTable
+        task={{ id: 'task-1' } as ITaskViewModel}
+        t={t}
+        taskDependencies={[
+          { id: 'dep-1', related_task_id: 'blocker-1', task_name: 'Visible blocker', task_key: 'PRJ-7', dependency_type: IDependencyType.BLOCKED_BY },
+          { id: 'dep-2', related_task_id: 'blocker-2', task_name: null, task_key: null, dependency_type: IDependencyType.BLOCKED_BY },
+        ]}
+        loadingTaskDependencies={false}
+        refreshTaskDependencies={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('Visible blocker')).toBeInTheDocument();
+    expect(screen.getByText('PRJ-7')).toBeInTheDocument();
+    expect(screen.getByText('taskInfoTab.dependencies.restrictedTask')).toBeInTheDocument();
+  });
+});
+
 describe('dependency task selector', () => {
   it('keeps typed search results when the opening search finishes later', async () => {
     const user = userEvent.setup();

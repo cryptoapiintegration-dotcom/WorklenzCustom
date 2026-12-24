@@ -136,6 +136,7 @@
       "blockedBy": "Bloqué par",
       "searchTask": "Tapez pour rechercher une tâche",
       "noTasksFound": "Aucune tâche trouvée",
+      "restrictedTask": "Tâche dans un projet auquel vous n'avez pas accès",
       "confirmDeleteDependency": "Êtes-vous sûr de vouloir supprimer ?"
     },
     "attachments": {

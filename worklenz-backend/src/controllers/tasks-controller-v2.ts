@@ -7,6 +7,7 @@ import { PoolClient } from "pg";
 
 import db from "../config/db";
 import { buildTaskSearchQuery } from "../shared/task-search-query-builder";
+import { parseUpdatedAfter, rejectInvalidUpdatedAfter } from "../shared/updated-after";
 import HandleExceptions from "../decorators/handle-exceptions";
 import { IWorkLenzRequest } from "../interfaces/worklenz-request";
 import { IWorkLenzResponse } from "../interfaces/worklenz-response";
@@ -387,9 +388,19 @@ export default class TasksControllerV2 extends TasksControllerBase {
       }
     }
 
+    // `updated_after` is a reconciliation cursor: a stable, total order on (updated_at, id)
+    // replaces any requested/default sort so that clients can resume from the last seen value.
+    const updatedAfter = parseUpdatedAfter(options.updated_after);
+    if (updatedAfter.present && !updatedAfter.valid) {
+      // Handlers validate before calling getQuery; this guards any future caller.
+      throw new Error(updatedAfter.message);
+    }
+    const updatedAfterValue = updatedAfter.present && updatedAfter.valid ? updatedAfter.value : null;
+
     // Construct final sort clause
-    const sortFields =
-      mappedSortField && sortOrder
+    const sortFields = updatedAfterValue
+      ? "t.updated_at ASC, t.id ASC"
+      : mappedSortField && sortOrder
         ? `${mappedSortField} ${sortOrder.toUpperCase()}`
         : defaultSortColumn;
 
@@ -486,6 +497,12 @@ export default class TasksControllerV2 extends TasksControllerBase {
     if (epicResult.params.length > 0) {
       queryParams.push(...epicResult.params);
       paramOffset += epicResult.params.length;
+    }
+
+    let updatedAfterClause = "";
+    if (updatedAfterValue) {
+      queryParams.push(updatedAfterValue);
+      updatedAfterClause = `t.updated_at >= $${paramOffset++}::timestamptz`;
     }
 
     let enhancedSearchQuery = searchQuery;
@@ -668,6 +685,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
       membersResult.clause,
       assigneeScopeResult.clause,
       projectsResult.clause,
+      updatedAfterClause,
     ]
       .filter((i) => !!i)
       .join(" AND ");
@@ -1252,6 +1270,8 @@ export default class TasksControllerV2 extends TasksControllerBase {
     req: IWorkLenzRequest,
     res: IWorkLenzResponse
   ): Promise<IWorkLenzResponse> {
+    const invalidUpdatedAfter = rejectInvalidUpdatedAfter(req, res);
+    if (invalidUpdatedAfter) return invalidUpdatedAfter;
     if (TasksControllerV2.hasInvalidCustomColumnIds(req.query.custom_column_ids)) {
       return res.status(400).send(new ServerResponse(false, null, "Invalid custom column IDs"));
     }
@@ -1388,6 +1408,8 @@ export default class TasksControllerV2 extends TasksControllerBase {
     req: IWorkLenzRequest,
     res: IWorkLenzResponse
   ): Promise<IWorkLenzResponse> {
+    const invalidUpdatedAfter = rejectInvalidUpdatedAfter(req, res);
+    if (invalidUpdatedAfter) return invalidUpdatedAfter;
     if (TasksControllerV2.hasInvalidCustomColumnIds(req.query.custom_column_ids)) {
       return res.status(400).send(new ServerResponse(false, null, "Invalid custom column IDs"));
     }
@@ -1914,14 +1936,21 @@ export default class TasksControllerV2 extends TasksControllerBase {
     searchString: string,
     projectId: string,
     taskId: string,
-    assigneeScope?: AssigneeTaskScope
+    assigneeScope?: AssigneeTaskScope,
+    updatedAfter?: ReturnType<typeof parseUpdatedAfter>
   ) {
     const scopeFilter = buildAssigneeScopeFilter(
       assigneeScope || { applyFilter: false, teamMemberId: null },
       "t.id",
       4
     );
-    const { query, params } = buildTaskSearchQuery(searchString, projectId, taskId, scopeFilter);
+    const { query, params } = buildTaskSearchQuery(
+      searchString,
+      projectId,
+      taskId,
+      scopeFilter,
+      updatedAfter && updatedAfter.present && updatedAfter.valid ? updatedAfter.value : undefined
+    );
     const result = await db.query(query, params);
 
     return result.rows;
@@ -1941,6 +1970,8 @@ export default class TasksControllerV2 extends TasksControllerBase {
     req: IWorkLenzRequest,
     res: IWorkLenzResponse
   ): Promise<IWorkLenzResponse> {
+    const invalidUpdatedAfter = rejectInvalidUpdatedAfter(req, res);
+    if (invalidUpdatedAfter) return invalidUpdatedAfter;
     const { projectId, taskId, searchQuery } = req.query;
     const assigneeScope = await resolveAssigneeTaskScope(
       req.user?.id,
@@ -1951,7 +1982,8 @@ export default class TasksControllerV2 extends TasksControllerBase {
       searchQuery as string,
       projectId as string,
       taskId as string,
-      assigneeScope
+      assigneeScope,
+      parseUpdatedAfter(req.query.updated_after)
     );
     return res.status(200).send(new ServerResponse(true, tasks));
   }
@@ -2501,6 +2533,8 @@ export default class TasksControllerV2 extends TasksControllerBase {
     req: IWorkLenzRequest,
     res: IWorkLenzResponse
   ): Promise<IWorkLenzResponse> {
+    const invalidUpdatedAfter = rejectInvalidUpdatedAfter(req, res);
+    if (invalidUpdatedAfter) return invalidUpdatedAfter;
     if (TasksControllerV2.hasInvalidCustomColumnIds(req.query.custom_column_ids)) {
       return res.status(400).send(new ServerResponse(false, null, "Invalid custom column IDs"));
     }
