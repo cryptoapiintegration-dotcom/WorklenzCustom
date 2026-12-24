@@ -67,6 +67,8 @@
       "show-start-date": "Показать дату начала",
       "hours": "Часы",
       "minutes": "Минуты",
+      "hours-short": "ч",
+      "minutes-short": "мин",
       "hoursMinError": "Часы не могут быть отрицательными",
       "minutesRangeError": "Минуты должны быть от 0 до 59",
       "progressValue": "Значение прогресса",
@@ -86,7 +88,16 @@
         "updateError": "Не удалось обновить пользовательское поле",
         "enterText": "Введите текст"
       },
-      "recurring": "Повторение"
+      "recurring": "Повторение",
+      "due-time": "Время срока",
+      "add-details": "Добавить детали",
+      "no-details": "Детали не указаны",
+      "summary-label": "Сводка деталей",
+      "more-details": "Ещё {{count}} деталей",
+      "more-details_one": "Ещё {{count}} деталь",
+      "more-details_few": "Ещё {{count}} детали",
+      "more-details_many": "Ещё {{count}} деталей",
+      "more-details_other": "Ещё {{count}} детали"
     },
     "customFields": {
       "title": "Пользовательские поля",
@@ -120,7 +131,8 @@
       "deleteSubTask": "Удалить подзадачу",
       "loadError": "Не удалось загрузить подзадачи",
       "maxDepthReached": "Достигнута максимальная глубина вложенности: {{count}}",
-      "loadingSubTasks": "Загрузка подзадач..."
+      "loadingSubTasks": "Загрузка подзадач...",
+      "phaseLabel": "Этап"
     },
     "dependencies": {
       "title": "Зависимости",
@@ -128,6 +140,7 @@
       "blockedBy": "Блокируется",
       "searchTask": "Введите для поиска задачи",
       "noTasksFound": "Задачи не найдены",
+      "restrictedTask": "Задача в проекте, к которому у вас нет доступа",
       "confirmDeleteDependency": "Вы уверены, что хотите удалить?"
     },
     "attachments": {
