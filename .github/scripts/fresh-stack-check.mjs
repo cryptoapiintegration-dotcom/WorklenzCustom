@@ -68,9 +68,11 @@ async function auth(path, name, email) {
   return s;
 }
 
-function sql(query) {
+function sql(query, capture = false) {
   const env = Object.fromEntries(readFileSync(".env", "utf8").split("\n").filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
-  execFileSync("docker", ["exec", "worklenz_db", "psql", "-U", env.DB_USER || "postgres", "-d", env.DB_NAME || "worklenz_db", "-v", "ON_ERROR_STOP=1", "-c", query], { stdio: "inherit" });
+  const out = execFileSync("docker", ["exec", "worklenz_db", "psql", "-U", env.DB_USER || "postgres", "-d", env.DB_NAME || "worklenz_db", "-v", "ON_ERROR_STOP=1", "-At", "-c", query], { encoding: "utf8" });
+  if (!capture) console.log(out.trim());
+  return out.trim();
 }
 
 const run = Date.now();
@@ -89,6 +91,10 @@ await member.must("PUT", "/api/v1/teams/activate", { id: ownerMe.team_id });
 
 const projects = (await owner.must("GET", "/api/v1/projects?index=1&size=100")).data;
 const projectId = projects.find((p) => p.name === projectName).id;
+// The member must also belong to the project, otherwise commenting is (correctly) forbidden with 403.
+const memberTeamMemberId = sql(`SELECT tm.id FROM team_members tm JOIN users u ON u.id = tm.user_id WHERE u.email = '${memberEmail}' AND tm.team_id = '${ownerMe.team_id}';`, true);
+if (!memberTeamMemberId) throw new Error("member is not a member of the owner's team");
+await owner.must("POST", "/api/v1/project-members", { project_id: projectId, team_member_id: memberTeamMemberId });
 const taskId = (await owner.must("POST", "/api/v1/tasks/quick-task", { name: "Comment target", project_id: projectId })).task_id.id;
 sql(`SELECT create_bulk_task_assignees('${ownerMe.team_member_id}', '${projectId}', '${taskId}', '${ownerMe.id}');`);
 
