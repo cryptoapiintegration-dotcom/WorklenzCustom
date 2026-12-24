@@ -37,7 +37,7 @@ beyond the English source are accepted by `locales:compare`.
 
 Russian text uses the formal "вы" form, sentence case like the English source,
 and the shared glossary (for example task = задача, project = проект,
-workspace = команда). Do not machine-translate it with `translate-locales.py`;
+workspace = рабочее пространство, team = команда). Do not machine-translate it with `translate-locales.py`;
 the script's Russian entry only exists so its glossary stays complete.
 
 Only allow identical English values for technical identifiers or valid shared

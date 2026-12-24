@@ -1,9 +1,6 @@
 import i18next from "i18next";
 import Backend from "i18next-fs-backend";
-import fs from "fs";
 import path from "path";
-
-const PRELOAD_LANGUAGES = ["en", "de", "es", "pt", "alb", "zh", "pl", "fr", "it", "ru"];
 
 let initialized = false;
 
@@ -12,13 +9,7 @@ export async function initializeI18n(): Promise<typeof i18next> {
     return i18next;
   }
 
-  const localesRoot = path.resolve(__dirname, "../public/locales");
-  const localesPath = path.join(localesRoot, "{{lng}}/{{ns}}.json");
-  // A language without a locale folder is not preloaded (missing files would make
-  // init fail); it resolves through the "en" fallback until its folder exists.
-  const preload = PRELOAD_LANGUAGES.filter(
-    (lng) => lng === "en" || fs.existsSync(path.join(localesRoot, lng))
-  );
+  const localesPath = path.resolve(__dirname, "../public/locales/{{lng}}/{{ns}}.json");
 
   return new Promise((resolve, reject) => {
     i18next
@@ -26,7 +17,7 @@ export async function initializeI18n(): Promise<typeof i18next> {
       .init(
         {
           fallbackLng: "en",
-          preload,
+          preload: ["en", "de", "es", "pt", "alb", "zh", "pl", "fr", "it", "ru"],
           ns: ["notifications", "external"],
           defaultNS: "notifications",
           backend: {

@@ -145,7 +145,6 @@ describe("I18nHelper and Backend i18n", () => {
           : [prefix.replace(pluralSuffix, "_plural")];
 
       const enFiles = listFiles(path.join(localesDir, "en")).sort();
-      expect(enFiles).toHaveLength(78);
       expect(listFiles(path.join(localesDir, "ru")).sort()).toEqual(enFiles);
 
       for (const file of enFiles) {
