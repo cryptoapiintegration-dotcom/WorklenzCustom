@@ -109,6 +109,8 @@ const releaseCapture = (event: PointerEvent<HTMLElement>): void => {
 
 interface DragSession {
   pointerId: number;
+  /** Width when the drag started: a drag that ends at it is a plain click and stores nothing. */
+  startWidth: number;
   /** Last clamped width of this drag, committed on pointer-up. */
   width: number;
 }
@@ -193,6 +195,7 @@ export const useResizableDrawerWidth = (defaultWidth: number): ResizableDrawerWi
       }
       sessionRef.current = {
         pointerId: event.pointerId,
+        startWidth: width ?? fallbackWidth,
         width: width ?? fallbackWidth,
       };
       bodyStyleRef.current = {
@@ -223,8 +226,11 @@ export const useResizableDrawerWidth = (defaultWidth: number): ResizableDrawerWi
       if (!session || session.pointerId !== event.pointerId) return;
       releaseCapture(event);
       const finalWidth = session.width;
+      const hasChanged = finalWidth !== session.startWidth;
       endSession();
-      commitWidth(finalWidth);
+      // A click without a width change must not write: it would turn the project-type default
+      // (or a larger stored value that is only clamped by a small viewport) into a stored width.
+      if (hasChanged) commitWidth(finalWidth);
     },
     [commitWidth, endSession]
   );

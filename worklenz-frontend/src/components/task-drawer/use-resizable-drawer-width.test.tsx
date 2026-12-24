@@ -217,6 +217,35 @@ describe('useResizableDrawerWidth', () => {
       expect(window.localStorage.getItem(TASK_DRAWER_WIDTH_STORAGE_KEY)).toBe('900');
     });
 
+    it('stores nothing when the handle is only clicked (pointer-down + pointer-up without a move)', () => {
+      const { hook, handle } = renderResizable(520);
+      fireEvent.pointerDown(handle(), { pointerId: 1, button: 0, clientX: 760 });
+      fireEvent.pointerUp(handle(), { pointerId: 1, clientX: 760 });
+      expect(hook.result.current.width).toBe(520);
+      expect(hook.result.current.isDragging).toBe(false);
+      expect(window.localStorage.getItem(TASK_DRAWER_WIDTH_STORAGE_KEY)).toBeNull();
+      expect(document.body.style.userSelect).toBe('');
+    });
+
+    it('does not overwrite a larger stored width when it is only clamped by a small viewport', () => {
+      window.localStorage.setItem(TASK_DRAWER_WIDTH_STORAGE_KEY, '1100');
+      setViewport(1000);
+      const { hook, handle } = renderResizable();
+      expect(hook.result.current.width).toBe(850);
+      fireEvent.pointerDown(handle(), { pointerId: 1, button: 0, clientX: 150 });
+      fireEvent.pointerUp(handle(), { pointerId: 1, clientX: 150 });
+      expect(window.localStorage.getItem(TASK_DRAWER_WIDTH_STORAGE_KEY)).toBe('1100');
+    });
+
+    it('stores nothing when the pointer returns to the starting width', () => {
+      const { handle } = renderResizable();
+      fireEvent.pointerDown(handle(), { pointerId: 1, button: 0, clientX: 880 });
+      fireEvent.pointerMove(handle(), { pointerId: 1, clientX: 700 });
+      fireEvent.pointerMove(handle(), { pointerId: 1, clientX: 880 });
+      fireEvent.pointerUp(handle(), { pointerId: 1, clientX: 880 });
+      expect(window.localStorage.getItem(TASK_DRAWER_WIDTH_STORAGE_KEY)).toBeNull();
+    });
+
     it('goes back to the previous width and stores nothing on pointer-cancel', () => {
       const { hook, handle } = renderResizable();
       fireEvent.pointerDown(handle(), { pointerId: 1, button: 0, clientX: 880 });
