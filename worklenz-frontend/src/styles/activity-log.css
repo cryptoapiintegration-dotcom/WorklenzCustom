@@ -94,6 +94,12 @@
 
 .wl-activity-value {
   display: inline;
+  white-space: nowrap; /* values are at most 28 characters, so they never need to break */
+}
+
+/* "· 5 minutes ago" stays together at the end of the flow. */
+.wl-activity-meta {
+  white-space: nowrap;
 }
 
 .wl-activity-value[tabindex]:focus-visible,

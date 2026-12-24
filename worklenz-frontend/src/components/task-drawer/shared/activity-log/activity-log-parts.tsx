@@ -58,18 +58,20 @@ export const ActivityRow = ({
         {createdAt && (
           <>
             {' '}
-            <span className="wl-activity-time" aria-hidden="true">
-              ·
-            </span>{' '}
-            <Tooltip title={fullDate}>
-              <time
-                className="wl-activity-time"
-                dateTime={toIsoDate(createdAt)}
-                aria-label={fullDate || undefined}
-              >
-                {calculateTimeGap(createdAt, language)}
-              </time>
-            </Tooltip>
+            <span className="wl-activity-meta">
+              <span className="wl-activity-time" aria-hidden="true">
+                ·
+              </span>{' '}
+              <Tooltip title={fullDate}>
+                <time
+                  className="wl-activity-time"
+                  dateTime={toIsoDate(createdAt)}
+                  aria-label={fullDate || undefined}
+                >
+                  {calculateTimeGap(createdAt, language)}
+                </time>
+              </Tooltip>
+            </span>
           </>
         )}
       </span>
