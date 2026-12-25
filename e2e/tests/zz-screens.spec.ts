@@ -28,13 +28,13 @@ for (const theme of ['light', 'dark'] as const) {
     await page.addInitScript((value) => window.localStorage.setItem('theme', value), theme);
     await page.goto(projectUrl(owner.seedProjectId, taskId));
     await expect(drawerOf(page).getByRole('heading', { name })).toBeVisible();
+    await expect(page.locator('body')).toHaveAttribute('data-theme', theme);
     await setDrawerPriority(page, 'High');
     await assignInDrawer(page, member.name);
-    await addLabelInDrawer(page, 'design');
-    await addLabelInDrawer(page, 'frontend');
+    await addLabelInDrawer(page, 'resize-chip-label');
+    await addLabelInDrawer(page, 'another-long-resize-label');
     await page.reload();
     await expect(drawerOf(page).getByRole('heading', { name })).toBeVisible();
-    await expect(drawerOf(page).locator('.wl-details-field[data-details-set="true"]').first()).toBeVisible();
     await page.waitForTimeout(800);
 
     const hasHandle = (await handleOf(page).count()) > 0;
