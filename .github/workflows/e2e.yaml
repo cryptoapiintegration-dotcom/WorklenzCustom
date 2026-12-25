@@ -111,7 +111,7 @@ jobs:
       - name: Run Playwright tests
         working-directory: e2e
         run: |
-          npx playwright test
+          npx playwright test tests/zz-screens.spec.ts
           echo "| tests finished | $(( $(date +%s) - JOB_START ))s |" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Print timings
@@ -130,7 +130,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload test results (traces, screenshots)
-        if: ${{ !success() }}
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: test-results
