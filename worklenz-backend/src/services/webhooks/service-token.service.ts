@@ -30,6 +30,8 @@ export interface ICreateServiceTokenInput {
   name: string;
   scopes?: unknown;
   expiresAt?: string | null;
+  /** Runs the insert on this connection (e.g. inside a transaction) instead of the shared pool. */
+  client?: { query: (text: string, params?: unknown[]) => Promise<{ rows: any[] }> };
 }
 
 const VALID_SCOPES = new Set<string>(MCP_SCOPES);
@@ -113,7 +115,7 @@ export class ServiceTokenService {
     const tokenHash = hashToken(plainToken);
     const tokenPrefix = toTokenPrefix(plainToken);
 
-    const result = await db.query(
+    const result = await (input.client ?? db).query(
       `INSERT INTO mcp_service_tokens (
          team_id,
          organization_id,
