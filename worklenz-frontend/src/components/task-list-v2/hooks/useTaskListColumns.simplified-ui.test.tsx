@@ -1,7 +1,7 @@
 import React from 'react';
 import { renderHook } from '@testing-library/react';
 import { Provider } from 'react-redux';
-import { configureStore } from '@reduxjs/toolkit';
+import { combineReducers, configureStore } from '@reduxjs/toolkit';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { useTaskListColumns } from './useTaskListColumns';
 import taskManagementReducer from '@/features/task-management/task-management.slice';
@@ -17,12 +17,12 @@ vi.mock('react-i18next', () => ({
 
 const renderColumns = (simplifiedUi: boolean) => {
   const store = configureStore({
-    reducer: {
+    reducer: combineReducers({
       taskManagement: taskManagementReducer,
       taskManagementFields: taskManagementFieldsReducer,
       customColumns: customColumnsReducer,
       publicConfigReducer,
-    },
+    }),
     preloadedState: {
       publicConfigReducer: { simplifiedUi, loaded: true, loading: false },
     } as never,
