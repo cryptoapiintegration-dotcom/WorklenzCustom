@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState, useRef } from 'react';
-import { Input, Flex, Button, Typography, Form, Divider, message } from '@/shared/antd-imports';
+import { Input, Flex, Button, Typography, Form, Divider, Alert, message } from '@/shared/antd-imports';
+import { LoginOutlined } from '@ant-design/icons';
 import { Rule } from 'antd/es/form';
 
 import { Link, useNavigate } from 'react-router-dom';
@@ -24,6 +25,7 @@ import {
 
 // Add Apple login event (following existing pattern)
 const evt_login_with_apple_click = 'login_with_apple_click';
+const evt_login_with_oidc_click = 'login_with_oidc_click';
 import { useMixpanelTracking } from '@/hooks/useMixpanelTracking';
 import { useDocumentTitle } from '@/hooks/useDoumentTItle';
 import { usePublicConfig } from '@/hooks/usePublicConfig';
@@ -31,6 +33,7 @@ import alertService from '@/services/alerts/alertService';
 import { WORKLENZ_REDIRECT_PROJ_KEY, AUTH_PRIMARY_BUTTON_COLOR } from '@/shared/constants';
 import { validateEmail } from '@/utils/validateEmail';
 import { getDefaultAuthenticatedPath } from '@/utils/guest-session';
+import { parseOidcErrorCode } from './oidc-errors';
 
 interface LoginFormValues {
   email: string;
@@ -55,6 +58,13 @@ const LoginPage: React.FC = () => {
 
   const enableGoogleLogin = import.meta.env.VITE_ENABLE_GOOGLE_LOGIN === 'true' || false;
   const enableAppleLogin = import.meta.env.VITE_ENABLE_APPLE_LOGIN === 'true' || false;
+
+  const enableOidcLogin = publicConfig.oidc_enabled;
+  const oidcProviderLabel = publicConfig.oidc_provider_label || t('oidcDefaultProviderLabel');
+  // Set by the backend when it redirects back after a failed OIDC sign-in; unknown codes are ignored.
+  const [oidcErrorCode] = useState(() =>
+    parseOidcErrorCode(new URLSearchParams(window.location.search).get('error'))
+  );
 
   const emailValue = Form.useWatch('email', form);
   const passwordValue = Form.useWatch('password', form);
@@ -253,6 +263,25 @@ const LoginPage: React.FC = () => {
     }
   }, [trackMixpanelEvent, urlParams]);
 
+  const handleOidcLogin = useCallback(() => {
+    try {
+      trackMixpanelEvent(evt_login_page_login);
+      trackMixpanelEvent(evt_login_with_oidc_click);
+
+      // Include invitation parameters in the OIDC redirect
+      const params = new URLSearchParams();
+      if (urlParams.teamId) params.append('team', urlParams.teamId);
+      if (urlParams.userId) params.append('teamMember', urlParams.userId);
+      if (urlParams.projectId) params.append('project', urlParams.projectId);
+
+      const queryString = params.toString();
+      const url = `${import.meta.env.VITE_API_URL}/secure/oidc${queryString ? `?${queryString}` : ''}`;
+      window.location.href = url;
+    } catch (error) {
+      logger.error('OIDC login failed', error);
+    }
+  }, [trackMixpanelEvent, urlParams]);
+
   const goNext = useCallback(async () => {
     try {
       await form.validateFields(['email']);
@@ -271,7 +300,17 @@ const LoginPage: React.FC = () => {
     <>
       <PageHeader title={t('headline')} description={t('headerDescription')} />
 
-      {(enableGoogleLogin || enableAppleLogin) && (
+      {oidcErrorCode && (
+        <Alert
+          type="error"
+          showIcon
+          role="alert"
+          message={t(`oidcErrors.${oidcErrorCode}`)}
+          style={{ marginBottom: 16 }}
+        />
+      )}
+
+      {(enableGoogleLogin || enableAppleLogin || enableOidcLogin) && (
         <>
           <Typography.Text
             type="secondary"
@@ -279,27 +318,42 @@ const LoginPage: React.FC = () => {
           >
             {t('signInWithLabel')}
           </Typography.Text>
-          <Flex gap={10} style={{ marginBottom: 24 }}>
-            {enableGoogleLogin && (
-              <Button
-                size="large"
-                onClick={handleGoogleLogin}
-                aria-label={t('signInWithGoogleAriaLabel')}
-                style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
-              >
-                <img src={googleIcon} alt="" style={{ width: 18, height: 18 }} />
-                {t('signInWithGoogleButton')}
-              </Button>
+          <Flex vertical gap={10} style={{ marginBottom: 24 }}>
+            {(enableGoogleLogin || enableAppleLogin) && (
+              <Flex gap={10}>
+                {enableGoogleLogin && (
+                  <Button
+                    size="large"
+                    onClick={handleGoogleLogin}
+                    aria-label={t('signInWithGoogleAriaLabel')}
+                    style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                  >
+                    <img src={googleIcon} alt="" style={{ width: 18, height: 18 }} />
+                    {t('signInWithGoogleButton')}
+                  </Button>
+                )}
+                {enableAppleLogin && (
+                  <Button
+                    size="large"
+                    onClick={handleAppleLogin}
+                    aria-label={t('signInWithAppleAriaLabel')}
+                    style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                  >
+                    <img src={appleIcon} alt="" style={{ width: 16, height: 16 }} />
+                    {t('signInWithAppleButton')}
+                  </Button>
+                )}
+              </Flex>
             )}
-            {enableAppleLogin && (
+            {enableOidcLogin && (
               <Button
+                block
                 size="large"
-                onClick={handleAppleLogin}
-                aria-label={t('signInWithAppleAriaLabel')}
-                style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                onClick={handleOidcLogin}
+                aria-label={t('signInWithOidcAriaLabel', { provider: oidcProviderLabel })}
+                icon={<LoginOutlined />}
               >
-                <img src={appleIcon} alt="" style={{ width: 16, height: 16 }} />
-                {t('signInWithAppleButton')}
+                {t('signInWithOidcButton', { provider: oidcProviderLabel })}
               </Button>
             )}
           </Flex>

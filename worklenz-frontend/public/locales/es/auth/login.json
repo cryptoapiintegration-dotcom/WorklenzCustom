@@ -35,5 +35,15 @@
     "loginErrorTitle": "Iniciar sesión falló",
     "loginErrorMessage": "Por favor verifica tu correo electrónico y contraseña y vuelve a intentarlo"
   },
-  "rememberMe": "Recuérdame"
+  "rememberMe": "Recuérdame",
+  "signInWithOidcButton": "Continuar con {{provider}}",
+  "signInWithOidcAriaLabel": "Continuar con {{provider}} mediante inicio de sesión único",
+  "oidcDefaultProviderLabel": "inicio de sesión único",
+  "oidcErrors": {
+    "oidc_unverified_email": "Tu proveedor de identidad no confirmó tu correo electrónico. Verifícalo con el proveedor e inténtalo de nuevo.",
+    "oidc_signup_disabled": "No existe una cuenta para este correo y el registro propio está desactivado. Contacta con tu administrador.",
+    "oidc_state_mismatch": "La sesión de inicio expiró o no coincide. Inténtalo de nuevo.",
+    "oidc_unavailable": "El inicio de sesión único no está disponible en este momento. Inténtalo más tarde o usa otro método.",
+    "oidc_failed": "Error en el inicio de sesión único. Inténtalo de nuevo."
+  }
 }

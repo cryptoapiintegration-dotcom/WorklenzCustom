@@ -35,5 +35,15 @@
     "loginErrorTitle": "Hyrja dështoi",
     "loginErrorMessage": "Ju lutemi kontrolloni email-in dhe fjalëkalimin dhe provoni përsëri"
   },
-  "rememberMe": "Më kujto mua"
+  "rememberMe": "Më kujto mua",
+  "signInWithOidcButton": "Vazhdo me {{provider}}",
+  "signInWithOidcAriaLabel": "Vazhdo me {{provider}} përmes hyrjes së vetme",
+  "oidcDefaultProviderLabel": "hyrje e vetme",
+  "oidcErrors": {
+    "oidc_unverified_email": "Ofruesi juaj i identitetit nuk e konfirmoi adresën tuaj të email-it. Verifikojeni te ofruesi dhe provoni përsëri.",
+    "oidc_signup_disabled": "Nuk ekziston llogari për këtë email dhe vetë-regjistrimi është çaktivizuar. Kontaktoni administratorin.",
+    "oidc_state_mismatch": "Seanca e hyrjes ka skaduar ose nuk përputhet. Provoni përsëri.",
+    "oidc_unavailable": "Hyrja e vetme aktualisht nuk është e disponueshme. Provoni më vonë ose përdorni një mënyrë tjetër hyrjeje.",
+    "oidc_failed": "Hyrja e vetme dështoi. Provoni përsëri."
+  }
 }

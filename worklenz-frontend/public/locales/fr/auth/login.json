@@ -35,5 +35,15 @@
     "loginErrorTitle": "La connexion a échoué",
     "loginErrorMessage": "Veuillez vérifier votre e-mail et votre mot de passe et réessayer"
   },
-  "rememberMe": "Souviens-toi de moi"
+  "rememberMe": "Souviens-toi de moi",
+  "signInWithOidcButton": "Continuer avec {{provider}}",
+  "signInWithOidcAriaLabel": "Continuer avec {{provider}} via l'authentification unique",
+  "oidcDefaultProviderLabel": "authentification unique",
+  "oidcErrors": {
+    "oidc_unverified_email": "Votre fournisseur d'identité n'a pas confirmé votre adresse e-mail. Vérifiez-la auprès du fournisseur et réessayez.",
+    "oidc_signup_disabled": "Aucun compte n'existe pour cet e-mail et l'inscription libre est désactivée. Contactez votre administrateur.",
+    "oidc_state_mismatch": "La session de connexion a expiré ou ne correspond pas. Veuillez réessayer.",
+    "oidc_unavailable": "L'authentification unique est actuellement indisponible. Réessayez plus tard ou utilisez une autre méthode de connexion.",
+    "oidc_failed": "Échec de l'authentification unique. Veuillez réessayer."
+  }
 }
