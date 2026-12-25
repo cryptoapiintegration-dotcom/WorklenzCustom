@@ -92,6 +92,11 @@ test('create a project and a task, edit it, move it To Do -> Doing -> Done, and 
     await expect(row).toContainText('Done');
     await expect(row).toContainText(labelName);
 
+    // The task stays in the URL, so the drawer reopens after the reload; its backdrop covers the list.
+    // Close it first, then open the row's own drawer.
+    await drawer.locator('.ant-drawer-close').click();
+    await expect(drawer).toHaveCount(0);
+
     await row.locator('[data-column-id="title"]').hover();
     await row.getByRole('button', { name: 'Open' }).click();
     await expect(drawer.getByRole('heading', { name: taskName })).toBeVisible();

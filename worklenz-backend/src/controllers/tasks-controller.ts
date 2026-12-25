@@ -8,7 +8,13 @@ import { IWorkLenzResponse } from "../interfaces/worklenz-response";
 import db from "../config/db";
 
 import { ServerResponse } from "../models/server-response";
-import { S3_URL, TASK_STATUS_COLOR_ALPHA, UNMAPPED } from "../shared/constants";
+import {
+  PriorityColorCodes,
+  PriorityColorCodesDark,
+  S3_URL,
+  TASK_STATUS_COLOR_ALPHA,
+  UNMAPPED,
+} from "../shared/constants";
 import { advanceBacklogIssuesToTodo } from "../shared/software-sprint-utils";
 import {
   getDates,
@@ -1338,6 +1344,17 @@ export default class TasksController extends TasksControllerBase {
     ]);
 
     data.view_model.custom_columns = customColumns;
+
+    // `get_task_form_view_model` returns priorities as `{ id, name }` only. The drawer needs the numeric
+    // `value` (and colors) to resolve `task.priority_id` for the collapsed Details chips on first render.
+    const priorityRows = await db.query(
+      "SELECT id, name, value FROM task_priorities ORDER BY value;"
+    );
+    data.view_model.priorities = priorityRows.rows.map((priority: any) => ({
+      ...priority,
+      color_code: PriorityColorCodes[priority.value] || PriorityColorCodes["0"],
+      color_code_dark: PriorityColorCodesDark[priority.value] || PriorityColorCodesDark["0"],
+    }));
 
     if (task) {
       task.custom_column_values = customColumnValues;
