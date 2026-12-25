@@ -15,6 +15,7 @@ import {
 import { ToolOutlined, ThunderboltOutlined, MobileOutlined, ReadOutlined, MailOutlined, MessageOutlined } from '@ant-design/icons';
 import { useAuthService } from '@/hooks/useAuth';
 import { ISUBSCRIPTION_TYPE } from '@/shared/constants';
+import { isSelfHostedSession } from '@/utils/subscription-utils';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
 import { toggleTheme } from '@/features/theme/themeSlice';
@@ -120,7 +121,10 @@ const HomeLeftSidebar: React.FC<HomeLeftSidebarProps> = ({ activeView, onViewCha
     [t]
   );
 
-  const isTrial = currentSession?.subscription_type === ISUBSCRIPTION_TYPE.TRIAL;
+  // Self-hosted installs have no SaaS trial, whatever the stored license type is
+  const isTrial =
+    !isSelfHostedSession(currentSession) &&
+    currentSession?.subscription_type === ISUBSCRIPTION_TYPE.TRIAL;
 
   const trialDaysLeft = React.useMemo(() => {
     if (!isTrial) return null;

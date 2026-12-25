@@ -32,6 +32,7 @@ import {
 import { IMcpAuthorizeParams, IMcpAuthorizePreview, McpScope } from '@/types/mcp/mcp-oauth.types';
 import logo from '@/assets/images/worklenz-light-mode.png';
 import logoDark from '@/assets/images/worklenz-dark-mode.png';
+import { isSelfHostedSession } from '@/utils/subscription-utils';
 
 import '../invite/invite.css';
 
@@ -243,7 +244,10 @@ export const McpAuthorizePage: React.FC = () => {
         return (
           <BlockedView
             preview={state.preview}
-            canManageBilling={!!(currentUser?.owner || currentUser?.is_admin)}
+            // Self-hosted installs have no billing page, so the billing CTA is never offered
+            canManageBilling={
+              !isSelfHostedSession(currentUser) && !!(currentUser?.owner || currentUser?.is_admin)
+            }
             isSubmitting={isSubmitting}
             onCancel={handleCancel}
             onBilling={() => {

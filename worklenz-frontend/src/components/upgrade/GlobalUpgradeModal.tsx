@@ -8,6 +8,7 @@ import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
 import { isAppSumoUser as checkIsAppSumoUser } from '@/utils/subscription-utils';
 import UpgradePlansSwitch from '@/components/admin-center/billing/drawers/upgrade-plans-per-user/UpgradePlansSwitch';
 import UpgradePlansLKR from '@/components/admin-center/billing/drawers/upgrade-plans-lkr/upgrade-plans-lkr';
+import { withSelfHostedHidden } from '@/components/self-hosted/withSelfHostedHidden';
 
 // The single "Upgrade Now" pricing modal, driven by isUpgradeModalOpen and
 // mounted once per top-level layout (MainLayout, ReportingLayout,
@@ -16,7 +17,7 @@ import UpgradePlansLKR from '@/components/admin-center/billing/drawers/upgrade-p
 // the three copies can't drift apart the way MainLayout's and
 // ReportingLayout's previously did (LKR region check + zIndex 1050 vs. a
 // plain UpgradePlans + zIndex 1000).
-const GlobalUpgradeModal: React.FC = () => {
+const GlobalUpgradeModalContent: React.FC = () => {
   const dispatch = useAppDispatch();
   const { isUpgradeModalOpen, billingInfo } = useAppSelector(state => state.adminCenterReducer);
   const currentSession = useAuthService().getCurrentSession();
@@ -60,5 +61,7 @@ const GlobalUpgradeModal: React.FC = () => {
     </Modal>
   );
 };
+
+const GlobalUpgradeModal = withSelfHostedHidden(GlobalUpgradeModalContent);
 
 export default GlobalUpgradeModal;

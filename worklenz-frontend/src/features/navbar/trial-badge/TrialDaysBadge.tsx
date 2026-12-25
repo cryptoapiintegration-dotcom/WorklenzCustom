@@ -4,6 +4,7 @@ import { ClockCircleOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useAuthService } from '@/hooks/useAuth';
 import { ISUBSCRIPTION_TYPE } from '@/shared/constants';
+import { isSelfHostedSession } from '@/utils/subscription-utils';
 import { useNavigate } from 'react-router-dom';
 import './TrialDaysBadge.css';
 
@@ -14,6 +15,9 @@ export const TrialDaysBadge = () => {
   const navigate = useNavigate();
 
   const trialInfo = useMemo(() => {
+    // Self-hosted deployments have no SaaS trial, whatever the stored license type is
+    if (isSelfHostedSession(currentSession)) return null;
+
     // Show for the full trial period in navbar (not only near expiry)
     if (currentSession?.subscription_type !== ISUBSCRIPTION_TYPE.TRIAL) {
       return null;

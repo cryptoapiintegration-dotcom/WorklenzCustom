@@ -20,6 +20,29 @@ export const isAppSumoBusiness = (session: ILocalSession | null): boolean => {
 };
 
 /**
+ * True when the session belongs to a self-hosted deployment. Self-hosted installs have no SaaS
+ * billing, so trial, upgrade and paywall UI must stay hidden regardless of the stored license type.
+ * Cloud sessions (or sessions without deployment info) are never treated as self-hosted.
+ */
+export const isSelfHostedSession = (session: ILocalSession | null | undefined): boolean => {
+  if (!session) return false;
+  return (
+    session.deployment_mode === 'self_hosted' ||
+    session.business_features_enabled === true ||
+    session.subscription_type === ISUBSCRIPTION_TYPE.SELF_HOSTED
+  );
+};
+
+/**
+ * True when the session's license is expired. Self-hosted installs have no SaaS license expiry, so a
+ * legacy trial row with a past date must never disable invites or show "subscription ended" UI.
+ */
+export const isLicenseExpired = (session: ILocalSession | null | undefined): boolean => {
+  if (!session || isSelfHostedSession(session)) return false;
+  return Boolean(session.is_expired);
+};
+
+/**
  * Checks if user has access to business features (client portal, project finance)
  * PADDLE users with business or enterprise plans, ANNUAL_BUSINESS users, SELF_HOSTED users,
  * users on active Business plan trials, manual overrides, and AppSumo Business (5+ codes) have access.
@@ -30,7 +53,7 @@ export const hasBusinessFeatureAccess = (session: ILocalSession | null): boolean
 
   // Self-hosted deployments include Business features. The backend provides
   // this UI hint and remains the enforcement point for protected APIs.
-  if (session.business_features_enabled === true) {
+  if (isSelfHostedSession(session)) {
     return true;
   }
 
@@ -139,6 +162,8 @@ export const canUseFeature = (
     }
     return ['ANNUAL_PRO', 'PADDLE', 'CUSTOM', 'CREDIT', 'LIFE_TIME_DEAL', 'ENTERPRISE_TRIAL'].includes(session.subscription_type ?? '');
   }
+  // Self-hosted installs have no plan tiers; the backend stays the enforcement point for APIs.
+  if (isSelfHostedSession(session)) return true;
   // `legacy` keeps today's behavior for gates that differ from "Business only" (not in the set above).
   if (legacy) return legacy(session);
   return LEGACY_BUSINESS_FEATURES.has(feature) ? hasBusinessFeatureAccess(session) : true;
@@ -149,6 +174,9 @@ export const canUseFeature = (
  */
 export const isBusinessPlan = (session: ILocalSession | null): boolean => {
   if (!session) return false;
+
+  // Self-hosted deployments have Business plan privileges whatever the stored license type is
+  if (isSelfHostedSession(session)) return true;
 
   // PRIORITY 1: Manual override flag (highest priority)
   if (isTruthyFlag(session.business_plan_override)) {
@@ -196,6 +224,9 @@ export const isBusinessPlan = (session: ILocalSession | null): boolean => {
 export const isEnterprisePlan = (session: ILocalSession | null): boolean => {
   if (!session) return false;
 
+  // Self-hosted deployments have Enterprise plan privileges whatever the stored license type is
+  if (isSelfHostedSession(session)) return true;
+
   // SELF_HOSTED users are considered to have enterprise plan privileges
   if (session.subscription_type === ISUBSCRIPTION_TYPE.SELF_HOSTED) {
     return true;
@@ -214,6 +245,7 @@ export const isEnterprisePlan = (session: ILocalSession | null): boolean => {
  */
 export const isFreeUser = (session: ILocalSession | null): boolean => {
   if (!session) return true;
+  if (isSelfHostedSession(session)) return false;
   return session.subscription_type === ISUBSCRIPTION_TYPE.FREE;
 };
 
@@ -222,6 +254,7 @@ export const isFreeUser = (session: ILocalSession | null): boolean => {
  */
 export const isExpiredTrialSession = (session: ILocalSession | null): boolean => {
   if (!session) return false;
+  if (isSelfHostedSession(session)) return false;
   if (
     session.subscription_type === ISUBSCRIPTION_TYPE.FREE ||
     session.subscription_status?.toLowerCase() === 'free'

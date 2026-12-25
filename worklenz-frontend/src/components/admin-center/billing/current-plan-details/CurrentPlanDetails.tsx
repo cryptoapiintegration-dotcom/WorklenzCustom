@@ -39,6 +39,7 @@ import { calculateTimeGap } from '@/utils/calculate-time-gap';
 import { ISUBSCRIPTION_TYPE, SUBSCRIPTION_STATUS } from '@/shared/constants';
 import { billingApiService } from '@/api/admin-center/billing.api.service';
 import { useAuthService } from '@/hooks/useAuth';
+import { withSelfHostedHidden } from '@/components/self-hosted/withSelfHostedHidden';
 
 type SubscriptionAction = 'pause' | 'resume';
 type SeatOption = { label: string; value: number | string };
@@ -56,7 +57,7 @@ const STATISTIC_VALUE_STYLE = {
   fontWeight: 'bold' as const,
 };
 
-const CurrentPlanDetails = () => {
+const CurrentPlanDetailsContent = () => {
   const dispatch = useAppDispatch();
   const { t, i18n } = useTranslation('admin-center/current-bill');
   const { trackMixpanelEvent } = useMixpanelTracking();
@@ -994,5 +995,7 @@ const CurrentPlanDetails = () => {
     </Card>
   );
 };
+
+const CurrentPlanDetails = withSelfHostedHidden(CurrentPlanDetailsContent);
 
 export default CurrentPlanDetails;

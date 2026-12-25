@@ -32,6 +32,7 @@ import { navigateAfterTeamSwitch } from '@/utils/team-switch-navigation';
 import { setSession } from '@/utils/session-helper';
 import CustomAvatar from '@/components/CustomAvatar';
 import { colors } from '@/styles/colors';
+import { withSelfHostedHidden } from '@/components/self-hosted/withSelfHostedHidden';
 import './LicenseExpiredModal.css';
 
 const { Title, Text, Paragraph } = Typography;
@@ -41,7 +42,7 @@ interface LicenseExpiredModalProps {
   subscriptionType?: ISUBSCRIPTION_TYPE;
 }
 
-export const LicenseExpiredModal = ({
+const LicenseExpiredModalContent = ({
   open,
   subscriptionType = ISUBSCRIPTION_TYPE.TRIAL,
 }: LicenseExpiredModalProps) => {
@@ -387,3 +388,5 @@ export const LicenseExpiredModal = ({
     </Modal>
   );
 };
+
+export const LicenseExpiredModal = withSelfHostedHidden(LicenseExpiredModalContent);

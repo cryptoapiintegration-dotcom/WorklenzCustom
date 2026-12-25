@@ -94,3 +94,11 @@ cache for the three lockfiles, Playwright browser cache keyed by the `@playwrigh
 builds in parallel with the browser install, DB init, tests with 2 workers. On failure the HTML report,
 `test-results` (traces, screenshots) and the backend log are uploaded for 7 days. Step timings are printed to the
 job summary.
+
+## Self-hosted UI evidence
+
+`tests/self-hosted-no-saas-ui.spec.ts` asserts that a self-hosted organization with a legacy `TRIAL` (9999 days),
+`FREE` or `SELF_HOSTED` license key sees no trial badge, upgrade button, crown icon or Billing entry. The license is
+set directly in the database by `support/db.ts`. `tests/self-hosted-ui-screenshots.spec.ts` is skipped unless
+`E2E_SCREENSHOT_DIR` is set; with it, it saves Light/Dark screenshots (header, task drawer, Admin Center) named
+`<E2E_SCREENSHOT_LABEL>-<license>-<theme>-<surface>.png`.

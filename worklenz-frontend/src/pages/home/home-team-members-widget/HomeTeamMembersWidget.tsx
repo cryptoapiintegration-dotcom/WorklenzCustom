@@ -18,6 +18,7 @@ import {
   WidgetLoading,
 } from '../home-widgets/HomeWidgetCard';
 import { WIDGET_DATA_ATTRIBUTE } from '../home-widgets/widgetInteraction';
+import { isLicenseExpired } from '@/utils/subscription-utils';
 
 const MEMBER_LIMIT = 6;
 const MY_TEAM_PATH = '/worklenz/home/my-team';
@@ -76,7 +77,7 @@ export const HomeTeamMembersWidget: React.FC = () => {
   // that action opens (mounted by the navbar) is the one used here.
   const session = useAuthService().getCurrentSession();
   const canInviteMembers = ROLE_DEFINITIONS[getSessionRoleName(session)]?.canInviteMembers ?? false;
-  const isInviteRestricted = Boolean(session?.is_expired);
+  const isInviteRestricted = isLicenseExpired(session);
   const menuItems = useMemo<MenuProps['items']>(
     () =>
       canInviteMembers

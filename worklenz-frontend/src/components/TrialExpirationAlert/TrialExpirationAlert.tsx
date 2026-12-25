@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 import { CloseOutlined, ExclamationCircleOutlined } from '@ant-design/icons';
 import { useAuthService } from '@/hooks/useAuth';
 import { ISUBSCRIPTION_TYPE } from '@/shared/constants';
+import { isSelfHostedSession } from '@/utils/subscription-utils';
 
 export const TrialExpirationAlert = () => {
   const { t } = useTranslation('common');
@@ -14,8 +15,15 @@ export const TrialExpirationAlert = () => {
   const [daysRemaining, setDaysRemaining] = useState<number | null>(null);
 
   const currentSession = authService.getCurrentSession();
+  const isSelfHosted = isSelfHostedSession(currentSession);
 
   useEffect(() => {
+    // Self-hosted deployments have no SaaS trial or license expiry warnings
+    if (isSelfHosted) {
+      setVisible(false);
+      return;
+    }
+
     // Check if user has already dismissed this alert today
     const dismissedDate = localStorage.getItem('license-alert-dismissed');
     const todayString = new Date().toDateString();
@@ -65,7 +73,7 @@ export const TrialExpirationAlert = () => {
     } else {
       setVisible(false);
     }
-  }, [currentSession]);
+  }, [currentSession, isSelfHosted]);
 
   const handleClose = () => {
     setVisible(false);
@@ -77,7 +85,7 @@ export const TrialExpirationAlert = () => {
     navigate('/worklenz/admin-center/billing');
   };
 
-  if (!visible || daysRemaining === null) {
+  if (isSelfHosted || !visible || daysRemaining === null) {
     return null;
   }
 

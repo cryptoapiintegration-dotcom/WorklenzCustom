@@ -8,6 +8,7 @@ import {
 } from '@/config/appsumo-promo.config';
 import { profileSettingsApiService } from '@/api/settings/profile/profile-settings.api.service';
 import { AppSumoUpgradeModal } from './AppSumoUpgradeModal';
+import { withSelfHostedHidden } from '@/components/self-hosted/withSelfHostedHidden';
 
 interface AppSumoPopupProps {
   isAppSumoUser: boolean;
@@ -15,7 +16,7 @@ interface AppSumoPopupProps {
   frequencyDays?: number;
 }
 
-export const AppSumoPopup = ({ isAppSumoUser, frequencyDays }: AppSumoPopupProps) => {
+const AppSumoPopupContent = ({ isAppSumoUser, frequencyDays }: AppSumoPopupProps) => {
   const { trackMixpanelEvent } = useMixpanelTracking();
   const [open, setOpen] = useState(false);
 
@@ -104,5 +105,7 @@ export const AppSumoPopup = ({ isAppSumoUser, frequencyDays }: AppSumoPopupProps
     />
   );
 };
+
+export const AppSumoPopup = withSelfHostedHidden(AppSumoPopupContent);
 
 export default AppSumoPopup;

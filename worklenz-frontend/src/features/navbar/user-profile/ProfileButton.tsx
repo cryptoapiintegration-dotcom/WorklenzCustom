@@ -29,6 +29,7 @@ import { RootState } from '@/app/store';
 import { selectCurrentProject } from '@/app/selectors';
 
 import { getRole } from '@/utils/session-helper';
+import { isSelfHostedSession } from '@/utils/subscription-utils';
 import { RoleName } from '@/types/roles/role.types';
 import { useAuthService } from '@/hooks/useAuth';
 import { isSessionGuest } from '@/utils/guest-session';
@@ -169,7 +170,7 @@ const ProfileButton = ({ isOwnerOrAdmin }: ProfileButtonProps) => {
               {t('adminCenter', { defaultValue: 'Admin Center' })}
             </Link>
           )}
-          {isOwnerOrAdmin && (
+          {isOwnerOrAdmin && !isSelfHostedSession(authSession) && (
             <Link
               to="/worklenz/admin-center/billing"
               style={itemStyle}

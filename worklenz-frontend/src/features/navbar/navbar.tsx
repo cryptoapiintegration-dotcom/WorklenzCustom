@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Col, ConfigProvider, Flex, Menu, Tooltip } from '@/shared/antd-imports';
 import { CrownOutlined } from '@ant-design/icons';
+import { isSelfHostedSession, isLicenseExpired } from '@/utils/subscription-utils';
 import { createPortal } from 'react-dom';
 
 import InviteTeamMembers from '../../components/common/invite-team-members/InviteTeamMembers';
@@ -63,12 +64,11 @@ const Navbar = () => {
   const isOwnerOrAdmin = useMemo(() => authService.isOwnerOrAdmin(), [authService]);
   const { permissions: organizationPermissions } = useOrganizationPermissions();
   const currentRole = useMemo(() => getSessionRoleName(currentSession), [currentSession]);
-  const isFreePlan = currentSession?.subscription_type === ISUBSCRIPTION_TYPE.FREE;
-  // Self-hosted deployments are licensed at the deployment level, so trial and
-  // upgrade prompts never apply (even if the org row still carries a trial license).
-  const isSelfHostedDeployment =
-    currentSession?.deployment_mode === 'self_hosted' ||
-    currentSession?.subscription_type === ISUBSCRIPTION_TYPE.SELF_HOSTED;
+  // Self-hosted deployments are licensed at the deployment level, so trial, upgrade and paywall
+  // UI never applies (even if the org row still carries a trial/free license).
+  const isSelfHostedDeployment = isSelfHostedSession(currentSession);
+  const isFreePlan =
+    !isSelfHostedDeployment && currentSession?.subscription_type === ISUBSCRIPTION_TYPE.FREE;
   const canInviteMembers = ROLE_DEFINITIONS[currentRole].canInviteMembers;
 
   const { setIdentity } = useMixpanelTracking();
@@ -211,7 +211,7 @@ const Navbar = () => {
   // original route objects (route.name, route.path, ...) rather than the
   // mapped-down menu items.
   const filteredRoutes = useMemo(() => {
-    const isSelfHosted = currentSession?.subscription_type === ISUBSCRIPTION_TYPE.SELF_HOSTED;
+    const isSelfHosted = isSelfHostedDeployment;
     const isTeamLead = currentSession?.role_name ? isTeamLeadRole(currentSession.role_name) : false;
 
     return navRoutesList.filter(route => {
@@ -224,7 +224,14 @@ const Navbar = () => {
       if (route.guestExcluded && shouldHideGuestHome) return false; // Hide Home for guest-only users
       return true;
     });
-  }, [navRoutesList, isOwnerOrAdmin, organizationPermissions, currentSession, shouldHideGuestHome]);
+  }, [
+    navRoutesList,
+    isOwnerOrAdmin,
+    organizationPermissions,
+    currentSession,
+    isSelfHostedDeployment,
+    shouldHideGuestHome,
+  ]);
 
   const visibleRoutes = useMemo(() => {
     return filteredRoutes
@@ -357,7 +364,7 @@ const Navbar = () => {
                       <WhatsNewTag />
                       <QuickActionButton
                         canInviteMembers={canInviteMembers}
-                        isInviteRestricted={Boolean(currentSession?.is_expired)}
+                        isInviteRestricted={isLicenseExpired(currentSession)}
                         isGuest={isGuest}
                       />
                       {!isGuest && <TimerButton />}
