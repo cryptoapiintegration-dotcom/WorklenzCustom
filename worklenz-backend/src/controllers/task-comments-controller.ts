@@ -1,6 +1,7 @@
 import { IWorkLenzRequest } from "../interfaces/worklenz-request";
 import { IWorkLenzResponse } from "../interfaces/worklenz-response";
 
+import { PoolClient } from "pg";
 import db from "../config/db";
 import { ServerResponse } from "../models/server-response";
 import WorklenzControllerBase from "./worklenz-controller-base";
@@ -21,6 +22,8 @@ import { logCommentActivity } from "../services/activity-logs/activity-logs.serv
 import { IActivityLogChangeType } from "../services/activity-logs/interfaces";
 import { DomainEventEmitter } from "../services/webhooks/domain-event-emitter";
 import { WEBHOOK_EVENTS } from "../services/webhooks/webhook-events";
+import { isValidUuid } from "../shared/validation-helpers";
+import { NON_GUEST_ACCESS_JOIN, NON_GUEST_ACCESS_PREDICATE } from "../shared/guest-access-sql";
 
 interface ITaskAssignee {
   team_member_id: string;
@@ -66,6 +69,39 @@ interface IMention {
   name: string;
 }
 
+interface IThreadError {
+  status: number;
+  message: string;
+}
+
+interface ICommentAssignee {
+  id: string;
+  team_member_id: string | null;
+  name: string;
+  email: string;
+  avatar_url: string | null;
+}
+
+interface IThreadCommentRow {
+  id: string;
+  task_id: string;
+  project_id: string;
+  team_id: string;
+  parent_comment_id: string | null;
+  assignee_id: string | null;
+  resolved_at: Date | string | null;
+  resolved_by: string | null;
+  is_deleted: boolean | null;
+}
+
+type CommentThreadEventType =
+  | typeof WEBHOOK_EVENTS.TASK_COMMENT_ASSIGNED
+  | typeof WEBHOOK_EVENTS.TASK_COMMENT_RESOLVED
+  | typeof WEBHOOK_EVENTS.TASK_COMMENT_REOPENED;
+
+const toIsoOrNull = (value: Date | string | null | undefined): string | null =>
+  value ? new Date(value).toISOString() : null;
+
 async function getAssignees(taskId: string): Promise<Array<ITaskAssignee>> {
   const result1 = await db.query("SELECT get_task_assignees($1) AS assignees;", [taskId]);
   const [d] = result1.rows;
@@ -86,6 +122,140 @@ export default class TaskCommentsController extends WorklenzControllerBase {
     } catch (e) {
       log_error(e);
     }
+  }
+
+  private static threadFail(res: IWorkLenzResponse, status: number, message: string): IWorkLenzResponse {
+    return res.status(status).send(new ServerResponse(false, null, message));
+  }
+
+  /** Active member of the team, looked up by users.id (comment assignees are user ids). */
+  private static async findTeamAssignee(
+    client: Pick<PoolClient, "query">,
+    teamId: string,
+    assigneeId: string
+  ): Promise<ICommentAssignee | null> {
+    const result = await client.query(
+      `SELECT u.id, tm.id AS team_member_id, u.name, u.email, u.avatar_url
+       FROM team_members tm
+       INNER JOIN users u ON u.id = tm.user_id
+       WHERE tm.team_id = $1
+         AND tm.user_id = $2
+         AND tm.active = TRUE
+         AND u.is_deleted IS NOT TRUE
+       LIMIT 1;`,
+      [teamId, assigneeId]
+    );
+    return result.rows[0] ?? null;
+  }
+
+  /**
+   * Validates the thread fields of a new comment inside the create transaction.
+   * The parent row is locked FOR SHARE so it cannot be soft-deleted between the
+   * check and the insert.
+   */
+  private static async validateThreadFields(
+    client: Pick<PoolClient, "query">,
+    input: { taskId: string; userId: string; parentCommentId: string | null; assigneeId: string | null }
+  ): Promise<{ error?: IThreadError; assignee?: ICommentAssignee }> {
+    const { taskId, userId, parentCommentId, assigneeId } = input;
+
+    if (assigneeId) {
+      const guardResult = await client.query(
+        `SELECT 1
+         FROM tasks t
+         INNER JOIN projects p ON p.id = t.project_id
+         ${NON_GUEST_ACCESS_JOIN("$2")}
+         WHERE t.id = $1
+           AND ${NON_GUEST_ACCESS_PREDICATE}
+         LIMIT 1;`,
+        [taskId, userId]
+      );
+      if (!guardResult.rowCount) {
+        return { error: { status: 403, message: "Guests cannot assign comments" } };
+      }
+    }
+
+    if (parentCommentId) {
+      const parentResult = await client.query(
+        `SELECT id, task_id, parent_comment_id, is_deleted
+         FROM task_comments
+         WHERE id = $1
+         FOR SHARE;`,
+        [parentCommentId]
+      );
+      const parent = parentResult.rows[0];
+      if (!parent) return { error: { status: 400, message: "Parent comment not found" } };
+      if (parent.task_id !== taskId) return { error: { status: 400, message: "Parent comment belongs to a different task" } };
+      if (parent.parent_comment_id) return { error: { status: 400, message: "Cannot reply to a reply" } };
+      if (parent.is_deleted) return { error: { status: 400, message: "Cannot reply to a deleted comment" } };
+    }
+
+    if (assigneeId) {
+      if (parentCommentId) return { error: { status: 400, message: "Replies cannot be assigned" } };
+      const teamResult = await client.query(
+        `SELECT p.team_id FROM tasks t INNER JOIN projects p ON p.id = t.project_id WHERE t.id = $1;`,
+        [taskId]
+      );
+      const teamId = teamResult.rows[0]?.team_id;
+      const assignee = teamId ? await this.findTeamAssignee(client, teamId, assigneeId) : null;
+      if (!assignee) {
+        return { error: { status: 400, message: "Assignee must be an active member of the project's team" } };
+      }
+      return { assignee };
+    }
+
+    return {};
+  }
+
+  private static async emitCommentThreadEvent(
+    req: IWorkLenzRequest,
+    eventType: CommentThreadEventType,
+    comment: {
+      id: string;
+      task_id: string;
+      parent_comment_id: string | null;
+      assignee_id: string | null;
+      resolved_at: Date | string | null;
+      resolved_by: string | null;
+    },
+    projectId: string | null,
+    changes: Record<string, { old: unknown; new: unknown }>
+  ) {
+    const teamId = (req.user?.team_id as string | undefined)
+      || (projectId ? await DomainEventEmitter.resolveTeamIdByProject(projectId) : null);
+    if (!teamId) return;
+    await DomainEventEmitter.emit({
+      teamId,
+      projectId,
+      eventType,
+      actor: DomainEventEmitter.buildActorFromRequest(req),
+      data: {
+        id: comment.id,
+        task_id: comment.task_id,
+        parent_comment_id: comment.parent_comment_id,
+        assignee_id: comment.assignee_id,
+        resolved_at: toIsoOrNull(comment.resolved_at),
+        resolved_by: comment.resolved_by,
+      },
+      changes,
+    });
+  }
+
+  private static async loadThreadCommentForUpdate(
+    client: Pick<PoolClient, "query">,
+    commentId: string
+  ): Promise<IThreadCommentRow | null> {
+    const result = await client.query(
+      `SELECT tc.id, tc.task_id, t.project_id, p.team_id,
+              tc.parent_comment_id, tc.assignee_id, tc.resolved_at, tc.resolved_by, tc.is_deleted
+       FROM task_comments tc
+       INNER JOIN tasks t ON t.id = tc.task_id
+       INNER JOIN projects p ON p.id = t.project_id
+       WHERE tc.id = $1
+       FOR UPDATE OF tc;`,
+      [commentId]
+    );
+    return result.rows[0] ?? null;
   }
 
   private static replaceContent(messageContent: string, mentions: IMention[]) {
@@ -200,6 +370,9 @@ export default class TaskCommentsController extends WorklenzControllerBase {
     req.body.user_id = req.user?.id;
     req.body.team_id = req.user?.team_id;
     const { mentions, attachments, task_id } = req.body;
+    const parentCommentId: string | null = req.body.parent_comment_id ?? null;
+    const assigneeId: string | null = req.body.assignee_id ?? null;
+    let assigneeInfo: ICommentAssignee | null = null;
 
     let commentContent = req.body.content || '';
     let restoredContentForEmail = commentContent; // Keep original for email restoration
@@ -238,9 +411,31 @@ export default class TaskCommentsController extends WorklenzControllerBase {
       await client.query("BEGIN");
       transactionStarted = true;
 
+      if (parentCommentId || assigneeId) {
+        const validation = await this.validateThreadFields(client, {
+          taskId: task_id,
+          userId: req.user?.id as string,
+          parentCommentId,
+          assigneeId,
+        });
+        if (validation.error) {
+          await client.query("ROLLBACK");
+          transactionStarted = false;
+          return this.threadFail(res, validation.error.status, validation.error.message);
+        }
+        assigneeInfo = validation.assignee ?? null;
+      }
+
       const result = await client.query(q, [JSON.stringify(req.body)]);
       response = result.rows[0].comment;
       commentId = response.id;
+
+      if (parentCommentId || assigneeId) {
+        await client.query(
+          `UPDATE task_comments SET parent_comment_id = $2, assignee_id = $3 WHERE id = $1;`,
+          [commentId, parentCommentId, assigneeId]
+        );
+      }
 
       for (const attachment of attachments) {
         const attachmentResult = await client.query(
@@ -411,6 +606,11 @@ export default class TaskCommentsController extends WorklenzControllerBase {
       id: response.id,
       member_name: req.user?.name || "",
       mentions: mentions || [],
+      parent_comment_id: parentCommentId,
+      assignee_id: assigneeId,
+      assignee: assigneeInfo,
+      resolved_at: null,
+      resolved_by: null,
       rawContent: req.body.content,
       reactions: {},
       task_id,
@@ -451,8 +651,25 @@ export default class TaskCommentsController extends WorklenzControllerBase {
         projectId: response.project_id ?? null,
         eventType: WEBHOOK_EVENTS.TASK_COMMENT_CREATED,
         actor: DomainEventEmitter.buildActorFromRequest(req),
-        data: { task_id, comment: commentdata },
+        data: { task_id, comment: commentdata, parent_comment_id: parentCommentId },
       });
+    }
+
+    if (assigneeId) {
+      await this.emitCommentThreadEvent(
+        req,
+        WEBHOOK_EVENTS.TASK_COMMENT_ASSIGNED,
+        {
+          id: commentId,
+          task_id,
+          parent_comment_id: null,
+          assignee_id: assigneeId,
+          resolved_at: null,
+          resolved_by: null,
+        },
+        response.project_id ?? null,
+        { assignee_id: { old: null, new: assigneeId } }
+      );
     }
 
     return res.status(200).send(new ServerResponse(true, commentdata));
@@ -672,13 +889,206 @@ export default class TaskCommentsController extends WorklenzControllerBase {
     }));
   } // ← end of update()
 
+  /**
+   * Shared flow for resolve/reopen: lock the root comment, apply the change
+   * unless it is already in the requested state (idempotent no-op), then
+   * emit the socket and webhook events once.
+   */
+  private static async setThreadResolved(
+    req: IWorkLenzRequest,
+    res: IWorkLenzResponse,
+    resolve: boolean
+  ): Promise<IWorkLenzResponse> {
+    const commentId = req.params.id;
+    const userId = req.user?.id as string;
+    const client = await db.connect();
+    let transactionStarted = false;
+    let row: IThreadCommentRow | null;
+    let changed = false;
+    let resolvedAt: Date | string | null = null;
+    let resolvedBy: string | null = null;
+
+    try {
+      await client.query("BEGIN");
+      transactionStarted = true;
+
+      row = await this.loadThreadCommentForUpdate(client, commentId);
+      if (!row) {
+        await client.query("ROLLBACK");
+        transactionStarted = false;
+        return this.threadFail(res, 404, "Comment not found");
+      }
+      if (row.parent_comment_id) {
+        await client.query("ROLLBACK");
+        transactionStarted = false;
+        return this.threadFail(res, 400, `Only root comments can be ${resolve ? "resolved" : "reopened"}`);
+      }
+
+      resolvedAt = row.resolved_at;
+      resolvedBy = row.resolved_by;
+      const alreadyInState = resolve ? row.resolved_at !== null : row.resolved_at === null;
+
+      if (!alreadyInState) {
+        const updateResult = await client.query(
+          resolve
+            ? `UPDATE task_comments SET resolved_at = NOW(), resolved_by = $2 WHERE id = $1 RETURNING resolved_at, resolved_by;`
+            : `UPDATE task_comments SET resolved_at = NULL, resolved_by = NULL WHERE id = $1 RETURNING resolved_at, resolved_by;`,
+          resolve ? [commentId, userId] : [commentId]
+        );
+        resolvedAt = updateResult.rows[0].resolved_at;
+        resolvedBy = updateResult.rows[0].resolved_by;
+        await client.query(
+          `UPDATE tasks SET updated_at = GREATEST(updated_at, statement_timestamp()) WHERE id = $1;`,
+          [row.task_id]
+        );
+        changed = true;
+      }
+
+      await client.query("COMMIT");
+      transactionStarted = false;
+    } catch (error) {
+      if (transactionStarted) {
+        await client.query("ROLLBACK");
+      }
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    if (changed && row) {
+      this.emitTaskCommentsUpdated(row.project_id, row.task_id);
+      await this.emitCommentThreadEvent(
+        req,
+        resolve ? WEBHOOK_EVENTS.TASK_COMMENT_RESOLVED : WEBHOOK_EVENTS.TASK_COMMENT_REOPENED,
+        {
+          id: row.id,
+          task_id: row.task_id,
+          parent_comment_id: null,
+          assignee_id: row.assignee_id,
+          resolved_at: resolvedAt,
+          resolved_by: resolvedBy,
+        },
+        row.project_id ?? null,
+        {
+          resolved_at: {
+            old: resolve ? null : toIsoOrNull(row.resolved_at),
+            new: resolve ? toIsoOrNull(resolvedAt) : null,
+          },
+          resolved_by: {
+            old: resolve ? null : row.resolved_by,
+            new: resolve ? resolvedBy : null,
+          },
+        }
+      );
+    }
+
+    const view = await TaskCommentsController.getTaskComments(row.task_id, commentId);
+    return res.status(200).send(new ServerResponse(true, view.rows[0] ?? null));
+  }
+
+  @HandleExceptions()
+  public static async resolve(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    return this.setThreadResolved(req, res, true);
+  }
+
+  @HandleExceptions()
+  public static async reopen(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    return this.setThreadResolved(req, res, false);
+  }
+
+  @HandleExceptions()
+  public static async assign(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const commentId = req.params.id;
+    const body = req.body as { assignee_id?: unknown } | undefined;
+
+    if (!body || typeof body !== "object" || !Object.prototype.hasOwnProperty.call(body, "assignee_id")) {
+      return this.threadFail(res, 400, "assignee_id is required (use null to clear the assignee)");
+    }
+    const requested = body.assignee_id;
+    if (requested !== null && (typeof requested !== "string" || !isValidUuid(requested))) {
+      return this.threadFail(res, 400, "assignee_id must be a valid UUID or null");
+    }
+    const assigneeId = requested as string | null;
+
+    const client = await db.connect();
+    let transactionStarted = false;
+    let row: IThreadCommentRow | null;
+    let changed = false;
+
+    try {
+      await client.query("BEGIN");
+      transactionStarted = true;
+
+      row = await this.loadThreadCommentForUpdate(client, commentId);
+      if (!row) {
+        await client.query("ROLLBACK");
+        transactionStarted = false;
+        return this.threadFail(res, 404, "Comment not found");
+      }
+
+      let error: IThreadError | null = null;
+      if (row.parent_comment_id) {
+        error = { status: 400, message: "Replies cannot be assigned" };
+      } else if (row.is_deleted) {
+        error = { status: 400, message: "Cannot assign a deleted comment" };
+      } else if (assigneeId && !(await this.findTeamAssignee(client, row.team_id, assigneeId))) {
+        error = { status: 400, message: "Assignee must be an active member of the project's team" };
+      }
+      if (error) {
+        await client.query("ROLLBACK");
+        transactionStarted = false;
+        return this.threadFail(res, error.status, error.message);
+      }
+
+      if ((row.assignee_id ?? null) !== assigneeId) {
+        await client.query(`UPDATE task_comments SET assignee_id = $2 WHERE id = $1;`, [commentId, assigneeId]);
+        await client.query(
+          `UPDATE tasks SET updated_at = GREATEST(updated_at, statement_timestamp()) WHERE id = $1;`,
+          [row.task_id]
+        );
+        changed = true;
+      }
+
+      await client.query("COMMIT");
+      transactionStarted = false;
+    } catch (err) {
+      if (transactionStarted) {
+        await client.query("ROLLBACK");
+      }
+      throw err;
+    } finally {
+      client.release();
+    }
+
+    if (changed && row) {
+      this.emitTaskCommentsUpdated(row.project_id, row.task_id);
+      await this.emitCommentThreadEvent(
+        req,
+        WEBHOOK_EVENTS.TASK_COMMENT_ASSIGNED,
+        {
+          id: row.id,
+          task_id: row.task_id,
+          parent_comment_id: null,
+          assignee_id: assigneeId,
+          resolved_at: row.resolved_at,
+          resolved_by: row.resolved_by,
+        },
+        row.project_id ?? null,
+        { assignee_id: { old: row.assignee_id ?? null, new: assigneeId } }
+      );
+    }
+
+    const view = await TaskCommentsController.getTaskComments(row.task_id, commentId);
+    return res.status(200).send(new ServerResponse(true, view.rows[0] ?? null));
+  }
+
   @HandleExceptions()
   public static async getByTaskId(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
     const result = await TaskCommentsController.getTaskComments(req.params.id);
     return res.status(200).send(new ServerResponse(true, result.rows));
   }
 
-  private static async getTaskComments(taskId: string) {
+  private static async getTaskComments(taskId: string, commentId?: string) {
     const url = `${S3_URL}/${getRootDir()}`;
 
     const q = `SELECT task_comments.id,
@@ -692,6 +1102,27 @@ export default class TaskCommentsController extends WorklenzControllerBase {
                     u.avatar_url,
                     task_comments.created_at,
                     task_comments.updated_at,
+                    task_comments.parent_comment_id,
+                    task_comments.assignee_id,
+                    (SELECT JSON_BUILD_OBJECT(
+                              'id', au.id,
+                              'team_member_id', (SELECT atm.id
+                                                 FROM team_members atm
+                                                 WHERE atm.user_id = au.id
+                                                   AND atm.team_id = (SELECT p.team_id
+                                                                      FROM tasks t
+                                                                      INNER JOIN projects p ON p.id = t.project_id
+                                                                      WHERE t.id = task_comments.task_id)
+                                                 LIMIT 1),
+                              'name', au.name,
+                              'email', au.email,
+                              'avatar_url', au.avatar_url)
+                     FROM users au
+                     WHERE au.id = task_comments.assignee_id) AS assignee,
+                    task_comments.resolved_at,
+                    (SELECT JSON_BUILD_OBJECT('id', ru.id, 'name', ru.name)
+                     FROM users ru
+                     WHERE ru.id = task_comments.resolved_by) AS resolved_by,
                     (SELECT COALESCE(JSON_AGG(rec), '[]'::JSON)
                       FROM (SELECT tmiv.name AS user_name,
                                   tmiv.email AS user_email
@@ -726,9 +1157,9 @@ export default class TaskCommentsController extends WorklenzControllerBase {
                       LEFT JOIN task_comment_contents tc ON task_comments.id = tc.comment_id
                       INNER JOIN team_members tm ON task_comments.team_member_id = tm.id
                       LEFT JOIN users u ON tm.user_id = u.id
-              WHERE task_comments.task_id = $1
+              WHERE task_comments.task_id = $1${commentId ? "\n                AND task_comments.id = $2" : ""}
               ORDER BY task_comments.created_at;`;
-    const result = await db.query(q, [taskId]);
+    const result = await db.query(q, commentId ? [taskId, commentId] : [taskId]);
 
     for (const comment of result.rows) {
       if (!comment.content) comment.content = "";

@@ -695,6 +695,92 @@ paths:
                       body:
                         $ref: '#/components/schemas/TaskComment'
 
+  /task-comments/{id}/assign:
+    patch:
+      operationId: patchTaskCommentsAssign
+      tags:
+        - Task Comments
+      summary: Assign or unassign a comment
+      description: >
+        Sets or clears (null) the comment assignee. The assignee must be an active member of the project's team.
+        Root comments only; not available to guests. Responds with real HTTP statuses: 400 invalid input
+        (malformed uuid, reply, deleted comment, non-team assignee), 403 not permitted, 404 unknown comment.
+      parameters:
+        - $ref: '#/components/parameters/idParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - assignee_id
+              properties:
+                assignee_id:
+                  type: string
+                  format: uuid
+                  nullable: true
+      responses:
+        '200':
+          description: Comment updated (no-op when the assignee is unchanged)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ServerResponse'
+                  - type: object
+                    properties:
+                      body:
+                        $ref: '#/components/schemas/TaskComment'
+
+  /task-comments/{id}/resolve:
+    patch:
+      operationId: patchTaskCommentsResolve
+      tags:
+        - Task Comments
+      summary: Resolve a comment thread
+      description: >
+        Resolves a root comment (400 for a reply). Idempotent: resolving an already resolved comment returns 200
+        without emitting events. Not available to guests.
+      parameters:
+        - $ref: '#/components/parameters/idParam'
+      responses:
+        '200':
+          description: Comment resolved
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ServerResponse'
+                  - type: object
+                    properties:
+                      body:
+                        $ref: '#/components/schemas/TaskComment'
+
+  /task-comments/{id}/reopen:
+    patch:
+      operationId: patchTaskCommentsReopen
+      tags:
+        - Task Comments
+      summary: Reopen a comment thread
+      description: >
+        Reopens a resolved root comment (400 for a reply). Idempotent: reopening an open comment returns 200
+        without emitting events. Not available to guests.
+      parameters:
+        - $ref: '#/components/parameters/idParam'
+      responses:
+        '200':
+          description: Comment reopened
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ServerResponse'
+                  - type: object
+                    properties:
+                      body:
+                        $ref: '#/components/schemas/TaskComment'
+
   /notifications:
     get:
       operationId: getNotifications
@@ -3887,6 +3973,48 @@ components:
           type: string
           format: date-time
           nullable: true
+        parent_comment_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Root comment this comment replies to (null for root comments; replies are single-level)
+        assignee_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: users.id of the comment assignee (root comments only)
+        assignee:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            team_member_id:
+              type: string
+              format: uuid
+              nullable: true
+            name:
+              type: string
+            email:
+              type: string
+            avatar_url:
+              type: string
+              nullable: true
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Set when a root comment thread is resolved (always null for replies)
+        resolved_by:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
 
     TaskCommentCreateRequest:
       type: object
@@ -3903,6 +4031,16 @@ components:
           minLength: 1
           maxLength: 4000
           description: Comment content (HTML allowed)
+        parent_comment_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Optional root comment of the same task to reply to (400 for a reply, a deleted comment or another task's comment)
+        assignee_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Optional users.id of an active member of the project's team (root comments only; not allowed for guests)
 
     Notification:
       type: object
