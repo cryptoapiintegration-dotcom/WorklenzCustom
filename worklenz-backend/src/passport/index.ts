@@ -7,6 +7,8 @@ import GoogleLogin from "./passport-strategies/passport-google";
 import GoogleMobileLogin from "./passport-strategies/passport-google-mobile";
 import AppleMobileLogin from "./passport-strategies/passport-apple-mobile";
 import AppleWebLogin from "./passport-strategies/passport-apple-web";
+import { createOidcStrategy, OIDC_STRATEGY_NAME } from "./passport-strategies/passport-oidc";
+import { isOidcEnabled } from "../shared/oidc-config";
 import LocalLogin from "./passport-strategies/passport-local-login";
 import LocalSignup from "./passport-strategies/passport-local-signup";
 
@@ -26,6 +28,11 @@ export default (passport: PassportStatic) => {
   // Only register Apple Web strategy if it's configured
   if (AppleWebLogin) {
     passport.use("apple", AppleWebLogin);
+  }
+
+  // OIDC SSO is registered only when fully configured; discovery happens lazily on the first login request.
+  if (isOidcEnabled()) {
+    passport.use(OIDC_STRATEGY_NAME, createOidcStrategy() as any);
   }
 
   passport.serializeUser(serialize);
