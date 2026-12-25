@@ -133,6 +133,9 @@ import seatLimitReducer from '@/features/seat-limit/seatLimitSlice';
 // Org Configuration
 import orgConfigReducer from '@/features/org-config/org-config.slice';
 
+// Public instance config (WORKLENZ_SIMPLIFIED_UI)
+import publicConfigReducer from '@/features/public-config/public-config.slice';
+
 import { addonReducers, addonMiddlewares } from 'virtual:addons-registry';
 
 const coreReducers = {
@@ -252,6 +255,7 @@ const coreReducers = {
 
   // Org Configuration
   orgConfigReducer: orgConfigReducer,
+  publicConfigReducer: publicConfigReducer,
 
   // What's New
   whatsNewReducer: whatsNewReducer,

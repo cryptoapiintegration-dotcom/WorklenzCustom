@@ -1,6 +1,7 @@
 import React from 'react';
 import TaskTimer from '@/components/taskListCommon/task-timer/task-timer';
 import { useTaskTimerWithConflictCheck } from '@/hooks/useTaskTimerWithConflictCheck';
+import { useIsSimplifiedUi } from '@/hooks/useSimplifiedUi';
 
 interface TaskTimeTrackingProps {
   taskId: string;
@@ -8,7 +9,7 @@ interface TaskTimeTrackingProps {
   disabled?: boolean;
 }
 
-const TaskTimeTracking: React.FC<TaskTimeTrackingProps> = React.memo(({ taskId, isDarkMode, disabled = false }) => {
+const TaskTimeTrackingTimer: React.FC<TaskTimeTrackingProps> = ({ taskId, disabled = false }) => {
   const { started, timeString, handleStartTimer, handleStopTimer } = useTaskTimerWithConflictCheck(
     taskId,
     null // The hook will get the timer start time from Redux
@@ -25,6 +26,12 @@ const TaskTimeTracking: React.FC<TaskTimeTrackingProps> = React.memo(({ taskId, 
       deferLogPopover
     />
   );
+};
+
+/** Renders nothing in the simplified UI, so no timer hook (or request) is started for the row. */
+const TaskTimeTracking: React.FC<TaskTimeTrackingProps> = React.memo(props => {
+  const isSimplifiedUi = useIsSimplifiedUi();
+  return isSimplifiedUi ? null : <TaskTimeTrackingTimer {...props} />;
 });
 
 TaskTimeTracking.displayName = 'TaskTimeTracking';

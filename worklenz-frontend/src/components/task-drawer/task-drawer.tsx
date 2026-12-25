@@ -9,6 +9,8 @@ import { PlusOutlined, CloseOutlined } from '@/shared/antd-imports';
 
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
+import { useIsSimplifiedUi } from '@/hooks/useSimplifiedUi';
+import { isTaskDrawerTabAvailable } from './task-drawer-tabs';
 import {
   setSelectedTaskId,
   setShowTaskDrawer,
@@ -67,6 +69,7 @@ const TaskDrawer = () => {
   const authService = useAuthService();
   const currentSession = authService.getCurrentSession();
   const isFree = isFreeUser(currentSession);
+  const isSimplifiedUi = useIsSimplifiedUi();
   const taskNameInputRef = useRef<InputRef>(null);
   const isClosingManually = useRef(false);
   const hydratedProjectIdRef = useRef<string | null>(null);
@@ -94,6 +97,12 @@ const TaskDrawer = () => {
   useEffect(() => {
     if (!showTaskDrawer || !targetDrawerTab || !selectedTaskId) return;
 
+    // Simplified UI has no Time Log tab: ignore the deep link and stay on Info.
+    if (!isTaskDrawerTabAvailable(targetDrawerTab, isSimplifiedUi)) {
+      dispatch(setTargetDrawerTab(null));
+      return;
+    }
+
     if (isSoftwareProject) {
       dispatch(setTargetDrawerTab(null));
       return;
@@ -107,7 +116,15 @@ const TaskDrawer = () => {
 
     setActiveTab(targetDrawerTab);
     dispatch(setTargetDrawerTab(null));
-  }, [showTaskDrawer, targetDrawerTab, selectedTaskId, isFree, isSoftwareProject, dispatch]);
+  }, [
+    showTaskDrawer,
+    targetDrawerTab,
+    selectedTaskId,
+    isFree,
+    isSoftwareProject,
+    isSimplifiedUi,
+    dispatch,
+  ]);
 
   useEffect(() => {
     if (!showTaskDrawer || taskAccessDenied) return;
@@ -206,6 +223,7 @@ const TaskDrawer = () => {
   };
 
   const handleTabChange = (key: string) => {
+    if (!isTaskDrawerTabAvailable(key, isSimplifiedUi)) return;
     if (isFree && (key === 'timeLog' || key === 'activityLog')) {
       dispatch(toggleUpgradeModal());
       return;
@@ -231,7 +249,7 @@ const TaskDrawer = () => {
 
   const handlePremiumTabClick = () => dispatch(toggleUpgradeModal());
 
-  const tabItems: TabsProps['items'] = [
+  const allTabItems: NonNullable<TabsProps['items']> = [
     {
       key: 'info',
       label: t('taskInfoTab.title', { defaultValue: 'Info' }),
@@ -286,6 +304,10 @@ const TaskDrawer = () => {
       disabled: isFree,
     },
   ];
+
+  const tabItems: TabsProps['items'] = allTabItems.filter(item =>
+    isTaskDrawerTabAvailable(item.key, isSimplifiedUi)
+  );
 
   const renderFooter = () => {
     if (taskAccessDenied) return null;
