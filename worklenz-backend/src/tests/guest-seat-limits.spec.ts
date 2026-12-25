@@ -14,8 +14,33 @@ jest.mock("../shared/utils", () => ({
 describe("guest-seat-limits", () => {
   const teamId = "c8f5f4b0-3940-42f0-8c29-873b22cf3100";
 
+  const originalMode = process.env.WORKLENZ_DEPLOYMENT_MODE;
+
   beforeEach(() => {
     jest.clearAllMocks();
+    // The plan limits below are SaaS limits; a self-hosted deployment does not apply them.
+    process.env.WORKLENZ_DEPLOYMENT_MODE = "cloud";
+  });
+
+  afterAll(() => {
+    if (originalMode === undefined) delete process.env.WORKLENZ_DEPLOYMENT_MODE;
+    else process.env.WORKLENZ_DEPLOYMENT_MODE = originalMode;
+  });
+
+  describe("self-hosted deployment", () => {
+    it.each([
+      { subscription_status: "trialing", subscription_type: "TRIAL" },
+      { subscription_status: "free", subscription_type: "FREE" },
+      null
+    ])("does not limit guests for %p", async subscriptionData => {
+      process.env.WORKLENZ_DEPLOYMENT_MODE = "self_hosted";
+      (paddleUtils.checkTeamSubscriptionStatus as jest.Mock).mockResolvedValue(subscriptionData);
+      (paddleUtils.getActiveGuestCount as jest.Mock).mockResolvedValue(12);
+
+      const result = await getGuestSeatLimit(teamId);
+
+      expect(result).toMatchObject({ plan_tier: "SELF_HOSTED", guest_limit: -1, can_add_guest: true });
+    });
   });
 
   describe("getGuestSeatLimit", () => {

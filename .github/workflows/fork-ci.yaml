@@ -111,6 +111,7 @@ jobs:
           REACTIONS_TEST_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_test
           TEST_UPDATED_AFTER_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_db
           TEST_PROVISIONING_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_db
+          TEST_SEAT_LIMITS_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_db
         run: |
           # --testPathIgnorePatterns overrides jest.config.js defaults, so node_modules, build/, and src/private/ are repeated.
           # Pre-existing failures on upstream main (c5a6371a) are explicitly excluded below.
