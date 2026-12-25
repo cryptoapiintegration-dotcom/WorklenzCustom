@@ -144,13 +144,21 @@ describe('ProjectMembersController.create', () => {
 });
 
 describe('ProjectMembersController.createByEmail', () => {
+  const originalMode = process.env.WORKLENZ_DEPLOYMENT_MODE;
+
   beforeEach(() => {
     jest.clearAllMocks();
     const db = require('../config/db').default;
     db.query.mockResolvedValue({ rows: [], rowCount: 0 });
   });
 
-  it('blocks a project invitation when a trial team has reached its member limit', async () => {
+  afterAll(() => {
+    if (originalMode === undefined) delete process.env.WORKLENZ_DEPLOYMENT_MODE;
+    else process.env.WORKLENZ_DEPLOYMENT_MODE = originalMode;
+  });
+
+  it('blocks a project invitation when a trial team has reached its member limit in cloud mode', async () => {
+    process.env.WORKLENZ_DEPLOYMENT_MODE = 'cloud';
     mockedCheckTeamSubscriptionStatus.mockResolvedValue({
       subscription_status: 'trialing',
       current_count: 10,
@@ -178,6 +186,38 @@ describe('ProjectMembersController.createByEmail', () => {
       }),
     );
     expect(createOrInviteMembersSpy).not.toHaveBeenCalled();
+  });
+
+  it('does not apply the trial member limit in self_hosted mode', async () => {
+    process.env.WORKLENZ_DEPLOYMENT_MODE = 'self_hosted';
+    // The real status lookup is the subject: it lifts the limit for the stored trial row.
+    const { checkTeamSubscriptionStatus: readStatus } = jest.requireActual('../shared/paddle-utils');
+    mockedCheckTeamSubscriptionStatus.mockImplementation(readStatus);
+    jest.mocked(db.query).mockImplementation(async sql => ({
+      rows: sql.includes('FROM organizations ud')
+        ? [{ subscription_status: 'trialing', current_count: 10, team_member_limit_override: false }] : [],
+      rowCount: 1,
+    } as Awaited<ReturnType<typeof db.query>>));
+    jest.spyOn(projectAccess, 'getProjectAccessForRequest').mockResolvedValue(projectAccess.buildProjectAccess({
+      teamRole: 'Owner', isGuest: false, isActive: true, accessLevel: null,
+      financeAccess: true, canCreateProjectsFromTemplates: true, isProjectMember: true,
+    }));
+    jest.spyOn(emailTemplates, 'sendInvitationEmail').mockResolvedValue(undefined);
+    jest.spyOn(ProjectMembersController, 'checkIfUserAlreadyExistsInTeam').mockResolvedValue(false);
+    jest.spyOn(ProjectMembersController, 'checkIfUserAlreadyExists').mockResolvedValue(false);
+    const createOrInviteMembersSpy = jest.spyOn(TeamMembersController, 'createOrInviteMembers')
+      .mockResolvedValue([{ team_member_id: 'member-123' }]);
+    jest.spyOn(ProjectMembersController, 'createOrInviteMembers').mockResolvedValue({ member: { id: 'member-123' } });
+    const req = createMockRequest({
+      body: { project_id: 'project-123', email: 'invitee@example.com' },
+      user: { id: 'user-123', team_id: 'team-123', owner_id: 'owner-123' },
+    });
+    const res = createMockResponse();
+
+    await ProjectMembersController.createByEmail(req, res);
+
+    expect(res.send).toHaveBeenCalledWith(expect.objectContaining({ done: true }));
+    expect(createOrInviteMembersSpy).toHaveBeenCalled();
   });
 });
 
