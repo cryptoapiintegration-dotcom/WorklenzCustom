@@ -100,6 +100,13 @@ function getSmtpPort(): number | null {
   return Number.isInteger(port) && port >= 1 && port <= 65535 ? port : null;
 }
 
+const SMTP_TIMEOUT_MS = 10_000;
+
+/** True when SMTP is the selected provider but no relay host is configured (email intentionally disabled). */
+function isSmtpDisabled(): boolean {
+  return getEmailProvider() === "smtp" && !process.env.SMTP_HOST?.trim();
+}
+
 /** Creates an SMTP transport after getEmailConfigurationErrors has validated it. */
 function createSmtpTransport() {
   const port = getSmtpPort();
@@ -115,6 +122,10 @@ function createSmtpTransport() {
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASSWORD,
     },
+    // Bound every phase so an unreachable relay cannot hold a request open indefinitely.
+    connectionTimeout: SMTP_TIMEOUT_MS,
+    greetingTimeout: SMTP_TIMEOUT_MS,
+    socketTimeout: SMTP_TIMEOUT_MS,
   });
 }
 
@@ -398,6 +409,18 @@ export async function sendEmail(email: IEmail): Promise<string | null> {
 }
 
 export async function sendEmailEnhanced(email: IEmail): Promise<IEmailResult> {
+  // Email is intentionally disabled until SMTP_HOST is set: skip before any DB
+  // filtering/logging or transport work, and without error-level logging.
+  if (isSmtpDisabled()) {
+    return {
+      success: false,
+      error: {
+        code: "EMAIL_DISABLED",
+        message: "Email is disabled: SMTP_HOST is not set",
+      },
+    };
+  }
+
   const logIds: string[] = [];
 
   try {

@@ -159,6 +159,18 @@ export default class TaskCommentsController extends WorklenzControllerBase {
     }
   }
 
+  /**
+   * Fire-and-forget email dispatch: delivery (SMTP/SES) must never delay or fail the HTTP response.
+   * Any rejection is logged here, so no unhandled rejection can escape.
+   */
+  private static dispatchMail(config: IMailConfig): void {
+    try {
+      this.sendMail(config).catch(log_error);
+    } catch (e) {
+      log_error(e);
+    }
+  }
+
   private static async sendMail(config: IMailConfig) {
     // Names are stored HTML-escaped via sanitizePlainText; decode before Pug
     // re-escapes them so & < > render as characters, not &amp; &lt; &gt;.
@@ -322,7 +334,7 @@ export default class TaskCommentsController extends WorklenzControllerBase {
 
 
       if (member.email_notifications_enabled)
-        await this.sendMail({
+        this.dispatchMail({
           message: commentMessage,
           receiverEmail: member.email,
           receiverName: member.name,
@@ -357,7 +369,7 @@ export default class TaskCommentsController extends WorklenzControllerBase {
           });
 
           if (member.email_notifications_enabled)
-            await this.sendMail({
+            this.dispatchMail({
               message: mentionMessage,
               receiverEmail: member.email,
               receiverName: member.user_name,
@@ -596,7 +608,7 @@ export default class TaskCommentsController extends WorklenzControllerBase {
           if (mention) {
             const member = await this.getUserDataByTeamMemberId(senderUserId, mention.team_member_id, taskDetails.project_id);
             if (member && member.email_notifications_enabled) {
-              await this.sendMail({
+              this.dispatchMail({
                 message: mentionMessage,
                 receiverEmail: member.email,
                 receiverName: member.user_name,
@@ -1182,7 +1194,7 @@ export default class TaskCommentsController extends WorklenzControllerBase {
       });
 
       if (member.email_notifications_enabled)
-        await this.sendMail({
+        this.dispatchMail({
           message: commentMessage,
           receiverEmail: member.email,
           receiverName: member.name,
