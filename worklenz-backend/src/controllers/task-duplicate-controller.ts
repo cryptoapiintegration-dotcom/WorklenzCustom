@@ -39,6 +39,29 @@ interface Queryable {
   query: (text: string, params?: any[]) => Promise<{ rows: any[] }>;
 }
 
+/**
+ * Keeps copied replies attached to their copied root. Assignee and resolved
+ * state are intentionally not copied: the duplicate starts with open, unassigned threads.
+ */
+export async function remapCopiedCommentParents(
+  client: Queryable,
+  sourceComments: Array<{ source_comment_id: string; parent_comment_id: string | null }>,
+  copiedCommentIds: Map<string, string>
+): Promise<void> {
+  for (const sourceComment of sourceComments) {
+    const copiedId = copiedCommentIds.get(sourceComment.source_comment_id);
+    const copiedParentId = sourceComment.parent_comment_id
+      ? copiedCommentIds.get(sourceComment.parent_comment_id)
+      : undefined;
+    if (copiedId && copiedParentId) {
+      await client.query(
+        `UPDATE task_comments SET parent_comment_id = $2 WHERE id = $1`,
+        [copiedId, copiedParentId]
+      );
+    }
+  }
+}
+
 export default class TaskDuplicateController extends WorklenzControllerBase {
   private static readonly MISSING_PHASES_QUERY = `
     WITH RECURSIVE task_tree AS (
@@ -954,7 +977,8 @@ export default class TaskDuplicateController extends WorklenzControllerBase {
       }
 
       const sourceCommentsResult = await client.query(
-        `SELECT comments.user_id, comments.team_member_id, comments.created_at, comments.updated_at,
+        `SELECT comments.id AS source_comment_id, comments.parent_comment_id,
+                comments.user_id, comments.team_member_id, comments.created_at, comments.updated_at,
                 contents.index, contents.team_member_id AS content_team_member_id,
                 contents.text_content
          FROM task_comments comments
@@ -965,6 +989,8 @@ export default class TaskDuplicateController extends WorklenzControllerBase {
       );
 
       if (comments) {
+        // source comment id -> copied comment id, used to keep replies attached to their copied root
+        const copiedCommentIds = new Map<string, string>();
         for (const sourceComment of sourceCommentsResult.rows) {
           // Check if comment author is a member of the destination project
           let destinationTeamMemberId = sourceComment.team_member_id;
@@ -995,6 +1021,10 @@ export default class TaskDuplicateController extends WorklenzControllerBase {
             ]
           );
 
+          if (!copiedCommentIds.has(sourceComment.source_comment_id)) {
+            copiedCommentIds.set(sourceComment.source_comment_id, copiedCommentResult.rows[0].id);
+          }
+
           if (sourceComment.index !== null && sourceComment.text_content !== null) {
             // Check if content author is a valid member
             let contentTeamMemberId = sourceComment.content_team_member_id;
@@ -1020,6 +1050,8 @@ export default class TaskDuplicateController extends WorklenzControllerBase {
             );
           }
         }
+
+        await remapCopiedCommentParents(client, sourceCommentsResult.rows, copiedCommentIds);
       }
 
       if (customFields) {

@@ -229,10 +229,9 @@ const LANGUAGE_SOURCE_VALUES = {
     '{{count}} story point', 'Home', 'Account', 'AppSumo Expansion', 'KPI',
     '{{metric}} per sprint', 'WIP', 'Budget',
   ]),
-  // Russian is Cyrillic, so Latin brand names are handled above. Add legitimate
-  // shared spellings (technical terms, loanwords) here only after the `ru`
-  // translations exist and a real exception shows up in the strict check.
-  ru: new Set([]),
+  // Russian is Cyrillic, so Latin brand names are handled above. This lists technical
+  // terms that are written in Latin script in Russian UIs too.
+  ru: new Set(['SSO']),
 };
 const namespaceArgument = process.argv.find(argument => argument.startsWith('--namespace='));
 const namespaceFilter = namespaceArgument?.split('=', 2)[1];

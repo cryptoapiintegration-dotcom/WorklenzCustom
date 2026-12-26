@@ -84,7 +84,7 @@ test('drawer accordion, mention comment lifecycle and activity log', async ({ wo
   await setDrawerStatus(page, 'Done');
   await expect.poll(async () => (await owner.api.getTask(taskId, projectId)).statusName).toBe('Done');
   await drawer.getByRole('tab', { name: 'Activity Log' }).click();
-  const statusEntry = drawer.locator('.ant-timeline-item').filter({ hasText: 'updated the' }).filter({ hasText: 'status' });
+  const statusEntry = drawer.locator('ol.wl-activity li.wl-activity-row').filter({ hasText: 'updated the' }).filter({ hasText: 'status' });
   await expect(statusEntry).toContainText(owner.name);
   await expect(statusEntry).toContainText('To Do');
   await expect(statusEntry).toContainText('Done');
@@ -100,7 +100,7 @@ test('drawer accordion, mention comment lifecycle and activity log', async ({ wo
   await page.reload();
   await expect(drawer.getByRole('heading', { name: taskName })).toBeVisible();
   await drawer.getByRole('tab', { name: 'Activity Log' }).click();
-  await expect(drawer.locator('.ant-timeline-item').filter({ hasText: 'status' }).first()).toContainText(owner.name);
+  await expect(drawer.locator('ol.wl-activity li.wl-activity-row').filter({ hasText: 'status' }).first()).toContainText(owner.name);
 
   // --- Delete the comment ----------------------------------------------------------------------
   await drawer.getByRole('tab', { name: 'Info' }).click();

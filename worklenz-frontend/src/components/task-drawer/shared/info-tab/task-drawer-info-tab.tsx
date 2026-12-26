@@ -725,7 +725,10 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
     const isDifferentTask = selectedTaskId !== taskFormViewModel?.task?.id;
     const hasIncompleteTaskData =
       isDifferentTask ||
-      !taskFormViewModel?.task?.name ||
+      // Only a missing name means incomplete data. An empty string is a title the user
+      // just cleared in the drawer: refetching then flips loadingTask, swaps the whole
+      // info tab for a skeleton, and overwrites the draft name with the stale server one.
+      taskFormViewModel?.task?.name == null ||
       (!taskFormViewModel?.task?.assignee_names?.length && !!taskFormViewModel?.task?.assignees?.length) ||
       (!taskFormViewModel?.task?.names?.length && !!taskFormViewModel?.task?.assignees?.length);
 

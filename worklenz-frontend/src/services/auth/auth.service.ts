@@ -4,6 +4,7 @@ import { ROLE_NAMES } from '@/types/roles/role.types';
 import logger from '@/utils/errorLogger';
 import { deleteSession, getUserSession, hasSession, setSession } from '@/utils/session-helper';
 import { NavigateFunction } from 'react-router-dom';
+import { isLicenseExpired } from '@/utils/subscription-utils';
 
 class AuthService {
   private readonly navigate: NavigateFunction;
@@ -25,7 +26,7 @@ class AuthService {
   }
 
   public isExpired(): boolean {
-    return !!this.getCurrentSession()?.is_expired;
+    return isLicenseExpired(this.getCurrentSession());
   }
 
   public setCurrentSession(user: ILocalSession): void {

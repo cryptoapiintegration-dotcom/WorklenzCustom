@@ -130,6 +130,9 @@ A subtask is a task. Creation, update, status change, assignment and deletion us
 | `task.comment_created` | `task` | Task comment created |
 | `task.comment_updated` | `task` | Task comment updated |
 | `task.comment_deleted` | `task` | Task comment deleted |
+| `task.comment_assigned` | `task` | Task comment assigned to a user or unassigned |
+| `task.comment_resolved` | `task` | Task comment thread resolved |
+| `task.comment_reopened` | `task` | Task comment thread reopened |
 | `task.attachment_created` | `task` | Task attachment added |
 | `task.attachment_deleted` | `task` | Task attachment deleted |
 | `task.checklist_created` | `task` | Task checklist created |
@@ -146,6 +149,16 @@ A subtask is a task. Creation, update, status change, assignment and deletion us
 | `team.member_added` | `team` | Member added to workspace |
 | `team.member_removed` | `team` | Member removed from workspace |
 | `webhook.ping` | `system` | Manual test ping triggered from API or UI |
+
+### Task comment threads
+
+Task comments support single-level replies, a comment assignee, and resolve/reopen of root comment threads.
+
+- A reply emits the existing `task.comment_created`; its `data` additively carries `parent_comment_id` (`null` for root comments).
+- Assigning or unassigning a comment emits `task.comment_assigned`, resolving a root comment emits `task.comment_resolved`, and reopening it emits `task.comment_reopened`.
+- For these three events `data` is `{ id, task_id, parent_comment_id, assignee_id, resolved_at, resolved_by }` with the current values (`resolved_by` is a user id), and `changes` carries `{ old, new }` for the fields that changed (`assignee_id` for assign/unassign; `resolved_at` and `resolved_by` for resolve/reopen).
+- Creating a comment with an `assignee_id` emits `task.comment_created` followed by `task.comment_assigned`.
+- Resolving an already resolved comment, reopening an open one, or assigning the current assignee are no-ops and emit no event.
 
 ## Reconciling with the `updated_after` Cursor
 
@@ -238,6 +251,8 @@ All endpoints require an authenticated workspace **Owner** or **Admin** (`teamOw
 | `POST` | `/api/v1/webhooks/tokens` | Create a service token (`name`, `scopes`, optional `expires_at`; returns one-time `token`) |
 | `POST` | `/api/v1/webhooks/tokens/:id/rotate` | Rotate a service token (returns new one-time `token`) |
 | `DELETE` | `/api/v1/webhooks/tokens/:id` | Revoke a service token |
+
+> **Provisioning:** creating a workspace together with a webhook through the master-key API (`POST /api/v1/admin/provisioning/workspaces`) is documented in [`worklenz-backend/docs/provisioning-api.md`](worklenz-backend/docs/provisioning-api.md).
 
 ## Emplair Connector Authorization
 

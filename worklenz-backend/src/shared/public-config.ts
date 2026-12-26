@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import { ServerResponse } from "../models/server-response";
+import { DEFAULT_OIDC_PROVIDER_LABEL, getOidcConfig } from "./oidc-config";
 
 /**
  * Operator-controlled lockdown flags for self-registration.
@@ -20,6 +21,9 @@ export const TEAM_CREATION_DISABLED_MESSAGE = "Team creation is disabled on this
 export interface IPublicConfig {
   disable_public_signup: boolean;
   disable_team_creation: boolean;
+  /** True when OIDC SSO is fully configured (see oidc-config.ts). Safe for anonymous visitors. */
+  oidc_enabled: boolean;
+  oidc_provider_label: string;
 }
 
 function isFlagEnabled(value: string | undefined): boolean {
@@ -36,9 +40,12 @@ export function isTeamCreationDisabled(): boolean {
 }
 
 export function getPublicConfig(): IPublicConfig {
+  const oidc = getOidcConfig();
   return {
     disable_public_signup: isPublicSignupDisabled(),
     disable_team_creation: isTeamCreationDisabled(),
+    oidc_enabled: oidc !== null,
+    oidc_provider_label: oidc?.providerLabel ?? DEFAULT_OIDC_PROVIDER_LABEL,
   };
 }
 

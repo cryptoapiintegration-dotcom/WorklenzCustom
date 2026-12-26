@@ -20,6 +20,7 @@ import { hasBusinessFeatureAccess } from '@/utils/subscription-utils';
 import { RichCommentEditor, RichCommentChange, MentionMemberOption } from '@/components/common/rich-comment-editor';
 import { useAppSumoTracking } from '@/hooks/useAppSumoTracking';
 import { AppSumoUpsellEvents } from '@/types/mixpanel-events.types';
+import { AssigneeChip, AssigneePicker, ICommentAssigneeOption } from './comments/comment-thread-parts';
 import './info-tab-footer.css';
 
 /**
@@ -70,7 +71,11 @@ const InfoTabFooter = () => {
   const [selectedFiles, setSelectedFiles] = useState<ITaskAttachment[]>([]);
 
   const { taskFormViewModel, selectedTaskId } = useAppSelector(state => state.taskDrawerReducer);
-  const { projectId } = useAppSelector(state => state.projectReducer);
+  const { projectId, project } = useAppSelector(state => state.projectReducer);
+  const isGuest = project?.is_guest === true;
+  const isAssigneeScopeReadonly = !!taskFormViewModel?.task?.assignee_scope_readonly;
+  // Guests and read-only (assignee-scope) users get none of the comment assignment controls.
+  const canAssignComments = !isGuest && !isAssigneeScopeReadonly;
   const dispatch = useAppDispatch();
   const currentSession = useAuthService().getCurrentSession();
   const hasBusinessAccess = hasBusinessFeatureAccess(currentSession);
@@ -84,6 +89,7 @@ const InfoTabFooter = () => {
     { team_member_id: string; name: string }[]
   >([]);
   const [commentValue, setCommentValue] = useState<string>('');
+  const [assigneeId, setAssigneeId] = useState<string | null>(null);
   const [uploading, setUploading] = useState<boolean>(false);
   // Synchronous guard: state updates are async, so rapid Enter presses could otherwise submit twice.
   const isSubmittingComment = useRef(false);
@@ -144,6 +150,7 @@ const InfoTabFooter = () => {
     setAttachmentComment(false);
     setCommentValue('');
     setSelectedMembers([]);
+    setAssigneeId(null);
   };
 
   const isCommentValid = useCallback(() => {
@@ -208,6 +215,25 @@ const InfoTabFooter = () => {
     return merged;
   }, [members, projectMembersList, selectedMembers]);
 
+  // Assignee candidates: project members; the API takes a users.id (not a team_member id).
+  const assigneeOptions: ICommentAssigneeOption[] = useMemo(() => {
+    const seen = new Set<string>();
+    const list: ICommentAssigneeOption[] = [];
+    for (const member of Array.isArray(projectMembersList) ? projectMembersList : []) {
+      const userId = (member as { user_id?: string }).user_id;
+      if (!userId || !member.name || seen.has(userId)) continue;
+      seen.add(userId);
+      list.push({
+        id: userId,
+        name: member.name,
+        email: (member as { email?: string }).email,
+        avatar_url: (member as { avatar_url?: string }).avatar_url,
+      });
+    }
+    return list;
+  }, [projectMembersList]);
+  const selectedAssignee = assigneeOptions.find(o => o.id === assigneeId) ?? null;
+
   /** Stores comment HTML and mentions, using plain-text length to enable submission. */
   const handleCommentChange = useCallback(({ html, text, mentions }: RichCommentChange) => {
     setCommentValue(html);
@@ -269,6 +295,7 @@ const InfoTabFooter = () => {
           str => JSON.parse(str)
         ),
         attachments: selectedFiles,
+        ...(assigneeId && canAssignComments ? { assignee_id: assigneeId } : {}),
       };
 
       const res = await taskCommentsApiService.create(body);
@@ -280,6 +307,7 @@ const InfoTabFooter = () => {
         setIsCommentBoxExpand(false);
         setCommentValue('');
         setSelectedMembers([]);
+        setAssigneeId(null);
 
         document.dispatchEvent(
           new CustomEvent('task-comment-create', {
@@ -308,6 +336,8 @@ const InfoTabFooter = () => {
   }, [
     commentValue,
     selectedMembers,
+    assigneeId,
+    canAssignComments,
     selectedFiles,
     selectedTaskId,
     projectId,
@@ -574,6 +604,27 @@ const InfoTabFooter = () => {
               </Tooltip>
 
               <Space>
+                {canAssignComments && (
+                  <AssigneePicker
+                    options={assigneeOptions}
+                    selectedId={assigneeId}
+                    currentUserId={currentSession?.id}
+                    t={t}
+                    placement="topRight"
+                    disabled={uploading}
+                    onSelect={setAssigneeId}
+                  >
+                    {selectedAssignee ? (
+                      <AssigneeChip
+                        assignee={selectedAssignee}
+                        t={t}
+                        isMe={selectedAssignee.id === currentSession?.id}
+                        onOpen={() => undefined}
+                        onClear={() => setAssigneeId(null)}
+                      />
+                    ) : undefined}
+                  </AssigneePicker>
+                )}
                 <Button onClick={handleCancel}>
                   {t('taskInfoTab.comments.cancel', {
                     defaultValue: 'Cancel',

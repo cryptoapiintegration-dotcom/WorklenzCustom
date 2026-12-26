@@ -25,6 +25,7 @@
     "test:ui": "vitest --ui",
     "test:e2e-layout": "node e2e/details-layout.mjs --report",
     "test:e2e-icons": "node e2e/icon-centering.mjs --report",
+    "test:e2e-activity-log": "node e2e/activity-log.mjs --report",
     "locales:usage": "node scripts/check-locale-usage.js",
     "locales:test": "node scripts/check-locale-usage.regression.js"
   },

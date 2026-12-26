@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const formProps = vi.hoisted(() => ({ current: null as null | Record<string, any> }));
 const isFreeUserMock = vi.hoisted(() => vi.fn(() => false));
 const restrictBillableMock = vi.hoisted(() => vi.fn(() => false));
+const globalPriorities = vi.hoisted(() => ({ current: [] as Array<Record<string, string>> }));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -17,7 +18,10 @@ vi.mock('@/hooks/useAuth', () => ({
 }));
 vi.mock('@/hooks/useAppSelector', () => ({
   useAppSelector: (selector: (state: unknown) => unknown) =>
-    selector({ projectReducer: { project: { project_type: 'standard' } } }),
+    selector({
+      projectReducer: { project: { project_type: 'standard' } },
+      priorityReducer: { priorities: globalPriorities.current },
+    }),
 }));
 vi.mock('@/utils/subscription-utils', () => ({
   isFreeUser: isFreeUserMock,
@@ -58,6 +62,7 @@ const toggleButton = () => screen.getByRole('button', { name: 'Details' });
 describe('TaskDetailsSection', () => {
   beforeEach(() => {
     formProps.current = null;
+    globalPriorities.current = [];
     isFreeUserMock.mockReturnValue(false);
     restrictBillableMock.mockReturnValue(false);
   });
@@ -205,5 +210,33 @@ describe('TaskDetailsSection', () => {
       fireEvent.click(screen.getByRole('button', { name: 'icon-only chip' }));
     });
     expect(toggleButton()).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  describe('Priority chip on first render (TAS-118)', () => {
+    const noValuePriorities = [
+      { id: 'medium', name: 'Medium' },
+      { id: 'high', name: 'High' },
+    ];
+
+    it('shows the chip from the task-info priorities without expanding Details', () => {
+      render(<TaskDetailsSection taskFormViewModel={viewModel({ priority_id: 'high' })} canCreateTask />);
+      expect(toggleButton()).toHaveAttribute('aria-expanded', 'false');
+      expect(formProps.current?.summaryState.priority).toBe(true);
+    });
+
+    it('resolves the value from the globally loaded priorities when task-info priorities carry none', () => {
+      globalPriorities.current = [
+        { id: 'medium', name: 'Medium', value: '1' },
+        { id: 'high', name: 'High', value: '2' },
+      ];
+      const model = { ...viewModel({ priority_id: 'high' }), priorities: noValuePriorities };
+      render(<TaskDetailsSection taskFormViewModel={model} canCreateTask />);
+      expect(formProps.current?.summaryState.priority).toBe(true);
+    });
+
+    it('keeps the chip hidden for the default Medium priority', () => {
+      render(<TaskDetailsSection taskFormViewModel={viewModel({ priority_id: 'medium' })} canCreateTask />);
+      expect(formProps.current?.summaryState.priority).toBe(false);
+    });
   });
 });

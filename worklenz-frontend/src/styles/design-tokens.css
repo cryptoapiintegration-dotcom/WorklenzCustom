@@ -63,6 +63,15 @@
   --wl-focus-ring-offset: 1px;
   --wl-touch-min-height: 40px;
 
+  /* Task Drawer Activity Log (TAS-119) */
+  --wl-activity-row-height: 26px;
+  --wl-activity-row-pad-y: 4px;
+  --wl-activity-rail-width: 20px;
+  --wl-activity-avatar-size: 18px;
+  --wl-activity-avatar-size-inline: 14px;
+  --wl-activity-dot-size: 8px;
+  --wl-activity-gap: 8px;
+
   /* Themed: light */
   --wl-fill-hover: rgba(0, 0, 0, 0.04);
   --wl-fill-active: rgba(0, 0, 0, 0.07);
@@ -85,6 +94,11 @@
   --wl-danger: #ff4d4f;
   --wl-warning: #faad14;
   --wl-warning-text: #ad6800;
+  --wl-activity-time: rgba(0, 0, 0, 0.55); /* 4.76:1 on white */
+  --wl-activity-rail: rgba(0, 0, 0, 0.14); /* decorative connector */
+  --wl-activity-add: #389e0d; /* non-text glyph, >=3:1 */
+  --wl-activity-remove: #cf1322;
+  --wl-activity-dot-ring: rgba(0, 0, 0, 0.15);
   --wl-elevation: 0 6px 16px 0 rgba(0, 0, 0, 0.08), 0 3px 6px -4px rgba(0, 0, 0, 0.12),
     0 9px 28px 8px rgba(0, 0, 0, 0.05);
 }
@@ -112,6 +126,11 @@ html[data-theme='dark'] {
   --wl-danger: #ff7875;
   --wl-warning: #d89614;
   --wl-warning-text: #d89614;
+  --wl-activity-time: rgba(255, 255, 255, 0.55); /* 5.87:1 on #1f1f1f */
+  --wl-activity-rail: rgba(255, 255, 255, 0.16);
+  --wl-activity-add: #73d13d;
+  --wl-activity-remove: #ff7875;
+  --wl-activity-dot-ring: rgba(255, 255, 255, 0.2);
   --wl-elevation: 0 6px 16px 0 rgba(0, 0, 0, 0.32), 0 3px 6px -4px rgba(0, 0, 0, 0.48),
     0 9px 28px 8px rgba(0, 0, 0, 0.2);
 }

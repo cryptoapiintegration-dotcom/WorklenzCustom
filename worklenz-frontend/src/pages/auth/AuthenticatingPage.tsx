@@ -14,6 +14,7 @@ import { postLoginRedirectService } from '@/services/post-login-redirect.service
 import { WorklenzLogoLoader } from '@/components/worklenz-loader/worklenz-loader';
 import { getDefaultAuthenticatedPath } from '@/utils/guest-session';
 import { ILocalSession } from '@/types/auth/local-session.types';
+import { parseOidcErrorCode } from './oidc-errors';
 
 const REDIRECT_DELAY = 500; // Delay in milliseconds before redirecting
 
@@ -56,12 +57,20 @@ const AuthenticatingPage: React.FC = () => {
   };
 
   useEffect(() => {
+    // A failed OIDC sign-in lands here with ?error=<code>; hand a known code to the login page.
+    const redirectToLogin = () => {
+      const oidcError = parseOidcErrorCode(
+        new URLSearchParams(window.location.search).get('error')
+      );
+      return navigate(oidcError ? `/auth/login?error=${oidcError}` : '/auth/login');
+    };
+
     const handleAuthentication = async () => {
       try {
         const session = await dispatch(verifyAuthentication()).unwrap();
 
         if (!session.authenticated) {
-          return navigate('/auth/login');
+          return redirectToLogin();
         }
 
         // Set user session and state
@@ -78,7 +87,7 @@ const AuthenticatingPage: React.FC = () => {
         }, REDIRECT_DELAY);
       } catch (error) {
         logger.error('Authentication verification failed:', error);
-        navigate('/auth/login');
+        redirectToLogin();
       }
     };
 

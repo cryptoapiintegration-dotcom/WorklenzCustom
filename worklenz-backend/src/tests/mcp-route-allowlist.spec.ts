@@ -80,6 +80,9 @@ const SAMPLES: Sample[] = [
   ["GET", "/api/v1/task-comments/download?id=1", "read"],
   ["DELETE", `/api/v1/task-comments/attachment/${U}/${V}`, "write"],
   ["POST", "/api/v1/task-comments", "write"],
+  ["PATCH", `/api/v1/task-comments/${U}/assign`, "write"],
+  ["PATCH", `/api/v1/task-comments/${U}/resolve`, "write"],
+  ["PATCH", `/api/v1/task-comments/${U}/reopen`, "write"],
 
   // attachments
   ["GET", `/api/v1/attachments/tasks/${U}`, "read"],

@@ -1227,3 +1227,71 @@ export function verifyTaskAccessViaChecklistItem(
 }
 
 
+
+/**
+ * Answers 404 for a comment id that does not exist at all. Comments that exist
+ * in another team are left to verifyTaskAccessViaComment, which answers 403.
+ */
+export function commentExistsOr404(
+  location: 'params' | 'body' | 'query' = 'params',
+  fieldName: string = 'id'
+) {
+  return async (req: IWorkLenzRequest, res: IWorkLenzResponse, next: NextFunction) => {
+    const commentId = req[location]?.[fieldName];
+    try {
+      const result = await db.query("SELECT 1 FROM task_comments WHERE id = $1 LIMIT 1;", [commentId]);
+      if (!result.rowCount) {
+        return res.status(404).send(new ServerResponse(false, null, "Comment not found"));
+      }
+      return next();
+    } catch (error) {
+      log_error(error);
+      return res.status(500).send(
+        new ServerResponse(false, null, "An error occurred while verifying comment access")
+      );
+    }
+  };
+}
+
+/**
+ * Rejects guests (and inactive members) with 403 for actions on a comment.
+ * Run after verifyTaskAccessViaComment, which has already checked VIEW/COMMENT
+ * permission and the assignee-scope restrictions.
+ */
+export function rejectGuestViaComment(
+  location: 'params' | 'body' | 'query' = 'params',
+  fieldName: string = 'id'
+) {
+  return async (req: IWorkLenzRequest, res: IWorkLenzResponse, next: NextFunction) => {
+    const userId = req.user?.id;
+    const commentId = req[location]?.[fieldName];
+
+    if (!userId) {
+      return res.status(401).send(new ServerResponse(false, null, "Authentication required"));
+    }
+
+    try {
+      const q = `
+        SELECT 1
+        FROM task_comments tc
+        INNER JOIN tasks t ON t.id = tc.task_id
+        INNER JOIN projects p ON p.id = t.project_id
+        ${NON_GUEST_ACCESS_JOIN('$2')}
+        WHERE tc.id = $1
+          AND ${NON_GUEST_ACCESS_PREDICATE}
+        LIMIT 1;
+      `;
+      const result = await db.query(q, [commentId, userId]);
+      if (result.rowCount && result.rowCount > 0) return next();
+
+      return res.status(403).send(
+        new ServerResponse(false, null, "Guests cannot manage comment threads")
+      );
+    } catch (error) {
+      log_error(error);
+      return res.status(500).send(
+        new ServerResponse(false, null, "An error occurred while verifying comment access")
+      );
+    }
+  };
+}

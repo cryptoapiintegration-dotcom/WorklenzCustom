@@ -495,6 +495,80 @@ async function activateTaskNameInput(page, inputSelector, maxAttempts = 4) {
   }
 }
 
+// Records focus changes, title-input removals and task-info fetches so a vanishing
+// `.task-name-input` can be explained from the uploaded artifacts instead of guessed.
+async function installTitleInputRecorder(page) {
+  await page.evaluate(() => {
+    if (window.__titleInputLog) return;
+    const log = [];
+    const t0 = performance.now();
+    const describe = el =>
+      el && el.tagName
+        ? `${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 3).join('.') : ''}`
+        : String(el);
+    const push = (kind, detail) =>
+      log.push({ at: Math.round(performance.now() - t0), kind, ...detail });
+    window.__titleInputLog = log;
+    document.addEventListener(
+      'focusout',
+      e => {
+        if (e.target?.closest?.('.task-name-input')) {
+          push('title-focusout', {
+            relatedTarget: describe(e.relatedTarget),
+            active: describe(document.activeElement),
+          });
+        }
+      },
+      true
+    );
+    document.addEventListener(
+      'focusin',
+      e => push('focusin', { target: describe(e.target) }),
+      true
+    );
+    new MutationObserver(records => {
+      for (const r of records) {
+        for (const n of r.removedNodes) {
+          if (n.nodeType === 1 && (n.matches?.('.task-name-input') || n.querySelector?.('.task-name-input'))) {
+            push('title-input-removed', { parent: describe(r.target), skeleton: Boolean(document.querySelector('.ant-drawer-content .ant-skeleton')) });
+          }
+        }
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+    new PerformanceObserver(list => {
+      for (const entry of list.getEntries()) {
+        if (/\/api\/v1\/tasks\/info/.test(entry.name)) {
+          push('task-info-request', { start: Math.round(entry.startTime - t0), durationMs: Math.round(entry.duration) });
+        }
+      }
+    }).observe({ type: 'resource', buffered: false });
+  });
+}
+
+async function dumpTitleInputDiagnostics(page, level, taskId, err) {
+  try {
+    mkdirSync(SCREENSHOTS_DIR, { recursive: true });
+    mkdirSync(HTML_DIR, { recursive: true });
+    const diag = await page.evaluate(() => ({
+      log: window.__titleInputLog || [],
+      activeElement: document.activeElement?.outerHTML?.slice(0, 300) || null,
+      hasInput: Boolean(document.querySelector('.ant-drawer-content .task-name-input')),
+      hasDisplay: Boolean(document.querySelector('.ant-drawer-content .task-name-display')),
+      hasSkeleton: Boolean(document.querySelector('.ant-drawer-content .ant-skeleton')),
+      titleHtml: document.querySelector('.ant-drawer-content .task-drawer-title-name')?.outerHTML?.slice(0, 1500) || null,
+    }));
+    const base = `edit-level-${level}-failure`;
+    writeFileSync(
+      join(HTML_DIR, `${base}.json`),
+      JSON.stringify({ level, taskId, error: String(err?.message || err), ...diag }, null, 2)
+    );
+    await page.screenshot({ path: join(SCREENSHOTS_DIR, `${base}.png`), fullPage: false });
+    console.error(`Title input diagnostics for level ${level}: ${JSON.stringify(diag.log)}`);
+  } catch (dumpErr) {
+    console.error(`Could not capture title input diagnostics: ${dumpErr?.message || dumpErr}`);
+  }
+}
+
 async function verifyEditAllNineLevels(context, projectUrl, projectId, chain1Ids) {
   const page = await context.newPage();
   const levelEdits = [];
@@ -503,6 +577,7 @@ async function verifyEditAllNineLevels(context, projectUrl, projectId, chain1Ids
     await page.goto(projectUrl, { waitUntil: 'networkidle2', timeout: 60000 });
     await dismissCookieBanner(page);
     await expandNineLevelChain(page, chain1Ids);
+    await installTitleInputRecorder(page);
 
     for (let level = 1; level <= 9; level += 1) {
       const taskId = chain1Ids[level - 1];
@@ -540,15 +615,20 @@ async function verifyEditAllNineLevels(context, projectUrl, projectId, chain1Ids
       // Edit task name in drawer
       const editedName = `${beforeState.name} [E${level}]`;
       const inputSelector = '.ant-drawer-content input.task-name-input, .ant-drawer-content .task-name-input input';
-      await activateTaskNameInput(page, inputSelector);
-      await page.click(inputSelector, { clickCount: 3 });
-      await page.keyboard.down('Control');
-      await page.keyboard.press('KeyA');
-      await page.keyboard.up('Control');
-      await page.keyboard.press('Backspace');
-      await page.type(inputSelector, editedName, { delay: 5 });
-      await page.keyboard.press('Enter');
-      await sleep(300);
+      try {
+        await activateTaskNameInput(page, inputSelector);
+        await page.click(inputSelector, { clickCount: 3 });
+        await page.keyboard.down('Control');
+        await page.keyboard.press('KeyA');
+        await page.keyboard.up('Control');
+        await page.keyboard.press('Backspace');
+        await page.type(inputSelector, editedName, { delay: 5 });
+        await page.keyboard.press('Enter');
+        await sleep(300);
+      } catch (err) {
+        await dumpTitleInputDiagnostics(page, level, taskId, err);
+        throw err;
+      }
 
       // Edit task status in drawer
       await page.click('.ant-drawer-content .task-drawer-status-select .ant-select-selector');

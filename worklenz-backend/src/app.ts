@@ -14,6 +14,7 @@ import rateLimit from "express-rate-limit";
 
 import passportConfig from "./passport";
 import apiRouter from "./routes/apis";
+import provisioningRouter from "./routes/provisioning-router";
 import importsApiRouter from "./routes/apis/imports-api-router";
 import authRouter from "./routes/auth";
 import emailTemplatesRouter from "./routes/email-templates";
@@ -248,6 +249,12 @@ app.options("*", cors());
 // Service tokens (wlz_st_...) and MCP OAuth tokens (wlz_at_...) authenticate via mcpBearerAuth
 // and skip session/CSRF regardless of ENABLE_MCP.
 app.use(mcpBearerAuth);
+
+// Master-key provisioning API. Mounted after mcpBearerAuth so that a wlz_st_/wlz_at_ token is refused (403, the
+// route is not on the MCP allowlist), and before the session, CSRF and isLoggedIn middleware: the key is a header,
+// not a cookie, so the browser-only protections do not apply and no session row is created.
+app.use("/api/v1/admin/provisioning", provisioningRouter);
+
 app.use(skipForMcp(sessionMiddleware));
 
 // Passport initialization

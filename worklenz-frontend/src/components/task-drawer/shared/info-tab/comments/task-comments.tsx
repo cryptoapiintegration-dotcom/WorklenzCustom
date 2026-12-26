@@ -8,9 +8,18 @@ import {
   Popover,
   message,
   Typography,
+  Switch,
   theme,
 } from '@/shared/antd-imports';
-import { EditOutlined, DeleteOutlined, LinkOutlined } from '@ant-design/icons';
+import {
+  EditOutlined,
+  DeleteOutlined,
+  LinkOutlined,
+  CheckCircleFilled,
+  DownOutlined,
+  UpOutlined,
+  UndoOutlined,
+} from '@ant-design/icons';
 import { Comment } from '@ant-design/compatible';
 import dayjs from 'dayjs';
 
@@ -34,6 +43,16 @@ import { formatDate } from '@/utils/dateUtils';
 import SingleAvatar from '@/components/common/single-avatar/single-avatar';
 import { sanitizeCommentContent } from '@/utils/sanitizeInput';
 import { linkifyUrls } from './commentContentUtils';
+import { buildCommentThreads, countThreadComments, ICommentThread } from './comment-threads';
+import {
+  AssigneeChip,
+  CommentActionKind,
+  ICommentActionState,
+  ICommentAssigneeOption,
+  OrphanPlaceholder,
+  ThreadActionRow,
+} from './comment-thread-parts';
+import { EMPTY_REPLY_DRAFT, IReplyDraft, ReplyComposer } from './comment-reply-composer';
 import { REACTION_CONFIGS } from '@/shared/reaction-config';
 import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
 import { hasBusinessFeatureAccess } from '@/utils/subscription-utils';
@@ -185,6 +204,14 @@ const processContent = (content: string, knownNames?: string[]) => {
   return processed;
 };
 
+const ACTION_ERROR_TIMEOUT_MS = 8000;
+
+const omitKey = <T,>(record: Record<string, T>, key: string): Record<string, T> => {
+  const next = { ...record };
+  delete next[key];
+  return next;
+};
+
 /**
  * Renders the task comments thread in the task drawer, displaying existing comments,
  * attachments, reactions, live updates, and inline editing via the rich comment editor.
@@ -219,6 +246,16 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
   const isSavingEditRef = useRef(false);
   const [editSelectedMembers, setEditSelectedMembers] = useState<{ team_member_id: string; name: string }[]>([]);
   const [editingInitialMentions, setEditingInitialMentions] = useState<MentionMemberOption[]>([]);
+
+  // Thread UI state (local only)
+  const [showResolved, setShowResolved] = useState(false);
+  const [expandedResolved, setExpandedResolved] = useState<Set<string>>(() => new Set());
+  const [expandedReplies, setExpandedReplies] = useState<Set<string>>(() => new Set());
+  const [openReplyId, setOpenReplyId] = useState<string | null>(null);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, IReplyDraft>>({});
+  const [actionStates, setActionStates] = useState<Record<string, ICommentActionState>>({});
+  const retryActionsRef = useRef<Record<string, () => void>>({});
+  const knownReplyIdsRef = useRef<Set<string> | null>(null);
 
   // Members for mention dropdown (shared with edit input)
   const [members, setMembers] = useState<ITeamMember[]>([]);
@@ -272,6 +309,12 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     setEditingInitialMentions([]);
     setEditLoading(false);
     isSavingEditRef.current = false;
+    setOpenReplyId(null);
+    setReplyDrafts({});
+    setActionStates({});
+    setExpandedReplies(new Set());
+    setExpandedResolved(new Set());
+    knownReplyIdsRef.current = null;
   }, [taskId]);
 
   useEffect(() => {
@@ -477,6 +520,42 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     };
   }, [targetCommentId, loading, dispatch]);
 
+
+  // Replies that arrive in real time (from other users) expand a collapsed thread.
+  useEffect(() => {
+    if (loading || comments.length === 0) return;
+    const replies = comments.filter(c => c.parent_comment_id && c.id);
+    const known = knownReplyIdsRef.current;
+    knownReplyIdsRef.current = new Set(replies.map(r => r.id as string));
+    if (!known) return;
+    const toExpand = replies
+      .filter(r => !known.has(r.id as string))
+      .map(r => r.parent_comment_id as string);
+    if (toExpand.length > 0) {
+      setExpandedReplies(prev => {
+        const next = new Set(prev);
+        toExpand.forEach(id => next.add(id));
+        return next;
+      });
+    }
+  }, [comments, loading]);
+
+  // Deep links (#comment-<id>, notifications) must reveal collapsed replies and resolved threads.
+  useEffect(() => {
+    if (!targetCommentId || loading) return;
+    const target = comments.find(c => c.id === targetCommentId);
+    if (!target) return;
+    const rootId = target.parent_comment_id ?? target.id;
+    if (!rootId) return;
+    const root = comments.find(c => c.id === rootId);
+    if (target.parent_comment_id) {
+      setExpandedReplies(prev => (prev.has(rootId) ? prev : new Set(prev).add(rootId)));
+    }
+    if (root?.resolved_at) {
+      setShowResolved(true);
+      setExpandedResolved(prev => (prev.has(rootId) ? prev : new Set(prev).add(rootId)));
+    }
+  }, [targetCommentId, loading, comments]);
 
   // ─── Copy Comment Link ────────────────────────────────────────────────────
 
@@ -734,8 +813,647 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
   }, [visibleComments, currentUserId]);
   const [isHistoryPopoverOpen, setIsHistoryPopoverOpen] = useState(false);
 
+
+  // ─── Threads: reply / assign / resolve / reopen ──────────────────────────
+
+  const assigneeOptions: ICommentAssigneeOption[] = useMemo(() => {
+    const seen = new Set<string>();
+    const list: ICommentAssigneeOption[] = [];
+    const source = Array.isArray(projectMembersList) ? projectMembersList : [];
+    for (const m of source) {
+      const userId = (m as { user_id?: string }).user_id;
+      if (!userId || !m.name || seen.has(userId)) continue;
+      seen.add(userId);
+      list.push({
+        id: userId,
+        name: m.name,
+        email: (m as { email?: string }).email,
+        avatar_url: (m as { avatar_url?: string }).avatar_url,
+      });
+    }
+    return list;
+  }, [projectMembersList]);
+
+  const setActionState = useCallback((id: string, state: ICommentActionState | null) => {
+    setActionStates(prev => {
+      const next = { ...prev };
+      if (state) next[id] = state;
+      else delete next[id];
+      return next;
+    });
+  }, []);
+
+  /** Shows the inline action error; it clears itself after 8 s (or on the next action). */
+  const showActionError = useCallback(
+    (id: string, kind: CommentActionKind) => {
+      setActionState(id, { error: kind });
+      setTimeout(() => {
+        setActionStates(prev => (prev[id]?.error === kind ? omitKey(prev, id) : prev));
+      }, ACTION_ERROR_TIMEOUT_MS);
+    },
+    [setActionState]
+  );
+
+  const refreshAfterMutation = useCallback(async () => {
+    await getComments(false);
+    document.dispatchEvent(new CustomEvent('task-comment-update', { detail: { taskId } }));
+  }, [getComments, taskId]);
+
+  /** Runs a PATCH action with busy/error state; failures keep the thread unchanged and offer Retry. */
+  const runThreadAction = useCallback(
+    async (
+      commentId: string,
+      kind: CommentActionKind,
+      request: () => Promise<{ done: boolean; message?: string }>
+    ) => {
+      const execute = async () => {
+        setActionState(commentId, { busy: kind });
+        try {
+          const res = await request();
+          if (activeTaskIdRef.current !== taskId) return;
+          if (res.done) {
+            setActionState(commentId, null);
+            delete retryActionsRef.current[commentId];
+            await refreshAfterMutation();
+          } else {
+            showActionError(commentId, kind);
+          }
+        } catch (e) {
+          logger.error(`Error during comment ${kind}`, e);
+          if (activeTaskIdRef.current !== taskId) return;
+          showActionError(commentId, kind);
+        }
+      };
+      retryActionsRef.current[commentId] = execute;
+      await execute();
+    },
+    [taskId, setActionState, refreshAfterMutation]
+  );
+
+  const resolveThread = (rootId: string) =>
+    runThreadAction(rootId, 'resolve', () => taskCommentsApiService.resolve(rootId));
+  const reopenThread = (rootId: string) =>
+    runThreadAction(rootId, 'reopen', () => taskCommentsApiService.reopen(rootId));
+  const assignComment = (commentId: string, assigneeId: string | null) =>
+    runThreadAction(commentId, 'assign', () => taskCommentsApiService.assign(commentId, assigneeId));
+
+  const openReplyComposer = (rootId: string) => {
+    setOpenReplyId(rootId);
+    setExpandedReplies(prev => new Set(prev).add(rootId));
+  };
+
+  const submitReply = useCallback(
+    async (rootId: string, draft: IReplyDraft): Promise<boolean> => {
+      if (!taskId) return false;
+      const uniqueMentions = Array.from(
+        new Map(draft.mentions.map(m => [m.team_member_id, m])).values()
+      );
+      const res = await taskCommentsApiService.create({
+        task_id: taskId,
+        parent_comment_id: rootId,
+        content: draft.html || '',
+        mentions: uniqueMentions,
+        attachments: draft.attachments,
+      });
+      if (activeTaskIdRef.current !== taskId) return true;
+      if (!res.done) return false;
+      setReplyDrafts(prev => {
+        const next = { ...prev };
+        delete next[rootId];
+        return next;
+      });
+      setOpenReplyId(current => (current === rootId ? null : current));
+      setExpandedReplies(prev => new Set(prev).add(rootId));
+      await refreshAfterMutation();
+      return true;
+    },
+    [taskId, refreshAfterMutation]
+  );
+
+  const toggleInSet = (setter: React.Dispatch<React.SetStateAction<Set<string>>>, id: string) =>
+    setter(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const getSnippet = (item: ITaskCommentViewModel) => {
+    const html = item.raw_content ?? item.content ?? '';
+    if (typeof document === 'undefined') return html;
+    const tpl = document.createElement('template');
+    tpl.innerHTML = sanitizeCommentContent(html);
+    return (tpl.content.textContent ?? '').replace(/\s+/g, ' ').trim();
+  };
+
+  const canMutateThreads = !isGuest;
+
+  const renderComment = (
+    item: ITaskCommentViewModel,
+    opts: { separatorDate?: string; isReply?: boolean } = {}
+  ) => {
+    const { separatorDate, isReply = false } = opts;
+    const isUserComment = isCurrentUser(item.user_id);
+    const existingReactions = getExistingReactions(item);
+    const isEditing = editingCommentId === item.id;
+    const isDeleted = item.is_deleted === true;
+
+    return (
+      <div
+        key={item.id}
+        id={`comment-${item.id}`}
+        style={
+          highlightedCommentId === item.id
+            ? {
+              borderRadius: 6,
+              transition: 'background-color 0.4s ease',
+              backgroundColor: themeMode === 'dark'
+                ? 'rgba(24, 144, 255, 0.18)'
+                : 'rgba(24, 144, 255, 0.12)',
+              outline: themeMode === 'dark'
+                ? '1.5px solid rgba(24, 144, 255, 0.45)'
+                : '1.5px solid rgba(24, 144, 255, 0.35)',
+            }
+            : { transition: 'background-color 0.4s ease', outline: '1.5px solid transparent' }
+
+        }
+      >
+        {separatorDate && renderTimeSeparator(separatorDate)}
+
+        <Comment
+          key={item.id}
+          author={<span style={authorStyle}>{item.member_name}</span>}
+          datetime={
+            <span style={dateStyle}>
+              {fromNow(item.created_at || '')}
+              {/* ── Edited indicator ── */}
+              {item.is_edited && (
+                <span
+                  style={{
+                    marginLeft: 6,
+                    fontSize: '10px',
+                    color: themeWiseColor(colors.lightGray, colors.deepLightGray, themeMode),
+                    fontStyle: 'italic',
+                  }}
+                >
+                  {t('taskInfoTab.comments.edited', { defaultValue: '(edited)' })}
+                </span>
+              )}
+            </span>
+          }
+          avatar={<SingleAvatar name={item.member_name} avatarUrl={item.avatar_url} />}
+          content={
+            <div className="comment-wrapper">
+              {/* ── Hover action bar — hidden for deleted comments ── */}
+              {!isEditing && !isDeleted && (
+                <div className={`comment-hover-bar theme-${themeMode}`}>
+                  {/* Quick emoji reactions */}
+                  <div className="quick-reactions">
+                    {REACTION_CONFIGS.slice(0, 6).map(config => (
+                      <Tooltip
+                        key={config.type}
+                        title={t(`reactions.${config.type}`, {
+                          defaultValue: config.label,
+                        })}
+                      >
+                        <span
+                          className={`quick-emoji${hasUserReacted(item, config.type) ? ' reacted-emoji' : ''}`}
+                          onClick={() => handleReactionClick(item, config.type)}
+                        >
+                          {config.emoji}
+                        </span>
+                      </Tooltip>
+                    ))}
+                  </div>
+
+                  {/* Copy Link Button */}
+                  <div className={`hover-divider theme-${themeMode}`} />
+                  <Tooltip
+                    title={t('taskInfoTab.comments.copyLink', {
+                      defaultValue: 'Copy Link',
+                    })}
+                  >
+                    <Button
+                      type="text"
+                      size="small"
+                      icon={<LinkOutlined />}
+                      className="hover-action-btn comment-copy-link-btn"
+                      aria-label={t('taskInfoTab.comments.copyLink', {
+                        defaultValue: 'Copy Link',
+                      })}
+                      onClick={() => copyCommentLink(item.id)}
+                    />
+                  </Tooltip>
+
+                  {/* Edit + Delete (own comments only) */}
+                  {isUserComment && (
+                    <>
+                      <div className={`hover-divider theme-${themeMode}`} />
+                      {/* WhatsApp-style: edit only available on the last own comment */}
+                      {item.id === lastOwnCommentId && (
+                        <Tooltip
+                          title={t('taskInfoTab.comments.edit', {
+                            defaultValue: 'Edit',
+                          })}
+                        >
+                          <Button
+                            type="text"
+                            size="small"
+                            icon={<EditOutlined />}
+                            className="hover-action-btn"
+                            onClick={() => startEdit(item)}
+                          />
+                        </Tooltip>
+                      )}
+                      <Popconfirm
+                        title={t('taskInfoTab.comments.confirmDeleteComment', {
+                          defaultValue: 'Delete this comment?',
+                        })}
+                        onConfirm={() => deleteComment(item.id)}
+                        okText={t('common.yes', { defaultValue: 'Yes' })}
+                        cancelText={t('common.no', { defaultValue: 'No' })}
+                        placement="topRight"
+                      >
+                        <Tooltip
+                          title={t('taskInfoTab.comments.delete', {
+                            defaultValue: 'Delete',
+                          })}
+                        >
+                          <Button
+                            type="text"
+                            size="small"
+                            icon={<DeleteOutlined />}
+                            className="hover-action-btn"
+                            danger
+                          />
+                        </Tooltip>
+                      </Popconfirm>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* ── Comment body ───────────────────────────────── */}
+              <div className={`comment-content-${themeMode}`}>
+                {isDeleted ? (
+                  <p
+                    style={{
+                      fontStyle: 'italic',
+                      color: themeWiseColor(colors.lightGray, colors.deepLightGray, themeMode),
+                      margin: 0,
+                    }}
+                  >
+                    {t('taskInfoTab.comments.messageDeleted', {
+                      defaultValue: 'This message was deleted',
+                    })}
+                  </p>
+                ) : isEditing ? (
+                  <div className="comment-edit-container">
+                    <div className="comment-edit-input">
+                      <RichCommentEditor
+                        value={editContent}
+                        controlled
+                        onChange={({ html, mentions }: RichCommentChange) => {
+                          setEditContent(html);
+                          setEditSelectedMembers(
+                            mentions.map(m => ({
+                              team_member_id: m.id,
+                              name: m.name,
+                            }))
+                          );
+                        }}
+                        onSubmit={() => saveEdit(item)}
+                        mentionOptions={editMentionMemberOptions}
+                        disabled={editLoading}
+                        themeMode={themeMode}
+                        autoFocus
+                        placeholder={t('taskInfoTab.comments.addCommentPlaceholder', {
+                          defaultValue: 'Add a comment...',
+                        })}
+                        minHeight={90}
+                        maxHeight={200}
+                      />
+                    </div>
+
+                    <div className="comment-edit-actions">
+                      <Typography.Text
+                        type="secondary"
+                        style={{ fontSize: 11, marginRight: 'auto' }}
+                      >
+                        {t('taskInfoTab.comments.pressCmdEnterToSubmit', {
+                          defaultValue: 'Press Ctrl+Enter (or Cmd+Enter) to submit',
+                        })}
+                      </Typography.Text>
+
+                      <Button
+                        size="small"
+                        disabled={editLoading}
+                        onClick={cancelEdit}
+                      >
+                        {t('taskInfoTab.comments.cancel', {
+                          defaultValue: 'Cancel',
+                        })}
+                      </Button>
+
+                      <Button
+                        size="small"
+                        type="primary"
+                        loading={editLoading}
+                        onClick={() => saveEdit(item)}
+                      >
+                        {t('taskInfoTab.comments.save', {
+                          defaultValue: 'Save',
+                        })}
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="rich-comment-rendered" style={renderedCssVars} dangerouslySetInnerHTML={{ __html: sanitizeCommentContent(item.content || '') }} />
+                    {item.attachments && item.attachments.length > 0 && (
+                      <div className="ant-upload-list ant-upload-list-picture-card">
+                        <AttachmentsGrid
+                          attachments={item.attachments}
+                          t={t}
+                          loadingTask={false}
+                          uploading={false}
+                          handleFilesSelected={() => { }}
+                          isCommentAttachment={true}
+                          isGuest={isGuest}
+                        />
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {/* ── Existing reaction badges ─────────────────── */}
+                {existingReactions.length > 0 && !isEditing && !isDeleted && (
+                  <div className="reaction-badges-row">
+                    {existingReactions.map(reaction => (
+                      <Tooltip
+                        key={reaction.type}
+                        title={
+                          reaction.members.length > 0 ? (
+                            <div>
+                              {reaction.members.map((member, i) => (
+                                <div key={i}>{member}</div>
+                              ))}
+                            </div>
+                          ) : null
+                        }
+                      >
+                        <span
+                          className={`reaction ${reaction.isUserReacted ? 'reacted' : ''} theme-${themeMode}`}
+                          onClick={() => handleReactionClick(item, reaction.type)}
+                        >
+                          {reaction.emoji} {reaction.count}
+                        </span>
+                      </Tooltip>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          }
+          className={`${isUserComment ? 'current-user-comment' : ''} ${isEditing ? 'is-editing-comment' : ''} ${isReply ? 'comment-reply' : ''} theme-${themeMode}`}
+        />
+      </div>
+    );
+  };
+
+
+  const renderReplies = (thread: ICommentThread) => {
+    const rootId = thread.threadId;
+    const replies = thread.replies;
+    const hasMoreThanLimit = replies.length > 3;
+    const isExpanded = expandedReplies.has(rootId);
+    const hiddenCount = hasMoreThanLimit && !isExpanded ? replies.length - 2 : 0;
+    const shown = hiddenCount > 0 ? replies.slice(-2) : replies;
+    const isComposerOpen = openReplyId === rootId && canMutateThreads && !thread.isResolved && !thread.isOrphan;
+
+    if (replies.length === 0 && !isComposerOpen) return null;
+
+    return (
+      <div
+        className={`comment-replies${thread.isResolved ? ' is-resolved' : ''}`}
+        data-testid="comment-replies"
+      >
+        {hiddenCount > 0 && (
+          <Button
+            type="link"
+            size="small"
+            className="comment-show-earlier"
+            icon={<DownOutlined style={{ fontSize: 10 }} />}
+            onClick={() => setExpandedReplies(prev => new Set(prev).add(rootId))}
+          >
+            {t('taskInfoTab.comments.showEarlierReplies', {
+              count: hiddenCount,
+              defaultValue: 'Show {{count}} earlier replies',
+            })}
+          </Button>
+        )}
+        {replies.length > 0 && (
+          <ul
+            className="comment-replies-list"
+            aria-label={t('taskInfoTab.comments.replyCount', {
+              count: replies.length,
+              defaultValue: '{{count}} replies',
+            })}
+          >
+            {shown.map(reply => (
+              <li key={reply.id}>{renderComment(reply, { isReply: true })}</li>
+            ))}
+          </ul>
+        )}
+        {isComposerOpen && taskId && (
+          <ReplyComposer
+            t={t}
+            taskId={taskId}
+            projectId={projectId ?? undefined}
+            parentName={thread.root?.member_name}
+            draft={replyDrafts[rootId] ?? EMPTY_REPLY_DRAFT}
+            onDraftChange={draft => setReplyDrafts(prev => ({ ...prev, [rootId]: draft }))}
+            mentionOptions={mentionMemberOptions}
+            themeMode={themeMode}
+            canAttachLargeFiles={hasBusinessAccess}
+            onSubmit={draft => submitReply(rootId, draft)}
+            onClose={() => setOpenReplyId(null)}
+          />
+        )}
+      </div>
+    );
+  };
+
+  const renderThread = (thread: ICommentThread, separatorDate?: string) => {
+    const { root } = thread;
+    const rootId = thread.threadId;
+    const authorName = root?.member_name ?? thread.replies[0]?.member_name ?? '';
+    const isResolved = thread.isResolved && Boolean(root);
+    const isCollapsedResolved = isResolved && !expandedResolved.has(rootId);
+    const rootDeleted = root?.is_deleted === true;
+    const state = actionStates[rootId];
+
+    return (
+      <div
+        key={thread.threadId}
+        role="group"
+        aria-label={t('taskInfoTab.comments.threadBy', {
+          name: authorName,
+          defaultValue: 'Thread by {{name}}',
+        })}
+        className={`comment-thread${isResolved ? ' is-resolved' : ''}`}
+        data-testid="comment-thread"
+      >
+        {separatorDate && renderTimeSeparator(separatorDate)}
+
+        {isResolved && root && (
+          <div className="comment-resolved-summary" data-testid="resolved-summary">
+            <CheckCircleFilled className="comment-resolved-summary-icon" />
+            <div className="comment-resolved-summary-text">
+              <div className="comment-resolved-summary-line1">
+                <strong>{root.member_name}:</strong> {getSnippet(root)}
+              </div>
+              <div className="comment-resolved-summary-line2">
+                {t('taskInfoTab.comments.resolvedBy', {
+                  name: root.resolved_by?.name ?? '',
+                  time: fromNow(root.resolved_at || ''),
+                  count: countThreadComments(thread),
+                  defaultValue: 'Resolved by {{name}} · {{time}} · {{count}} comments',
+                })}
+              </div>
+            </div>
+            {root.assignee && <AssigneeChip assignee={root.assignee} t={t} readOnly />}
+            {canMutateThreads && (
+              <Button
+                type="text"
+                size="small"
+                className="comment-action-btn"
+                icon={<UndoOutlined />}
+                disabled={Boolean(state?.busy)}
+                onClick={() => reopenThread(rootId)}
+              >
+                {state?.busy === 'reopen'
+                  ? t('taskInfoTab.comments.reopening', { defaultValue: 'Reopening…' })
+                  : t('taskInfoTab.comments.reopen', { defaultValue: 'Reopen' })}
+              </Button>
+            )}
+            <Tooltip
+              title={
+                isCollapsedResolved
+                  ? t('taskInfoTab.comments.expandThread', { defaultValue: 'Expand thread' })
+                  : t('taskInfoTab.comments.collapseThread', { defaultValue: 'Collapse thread' })
+              }
+            >
+              <Button
+                type="text"
+                size="small"
+                icon={isCollapsedResolved ? <DownOutlined /> : <UpOutlined />}
+                aria-expanded={!isCollapsedResolved}
+                aria-label={
+                  isCollapsedResolved
+                    ? t('taskInfoTab.comments.expandThread', { defaultValue: 'Expand thread' })
+                    : t('taskInfoTab.comments.collapseThread', { defaultValue: 'Collapse thread' })
+                }
+                onClick={() => toggleInSet(setExpandedResolved, rootId)}
+              />
+            </Tooltip>
+            {state?.error && (
+              <span className="comment-action-error" role="alert">
+                {t('taskInfoTab.comments.reopenFailed', { defaultValue: "Couldn't reopen thread." })}{' '}
+                <button
+                  type="button"
+                  className="comment-action-retry"
+                  onClick={() => retryActionsRef.current[rootId]?.()}
+                >
+                  {t('taskInfoTab.comments.retry', { defaultValue: 'Retry' })}
+                </button>
+              </span>
+            )}
+          </div>
+        )}
+
+        {!isCollapsedResolved && (
+          <>
+            {root ? renderComment(root) : <OrphanPlaceholder t={t} />}
+
+            {root && !rootDeleted && (canMutateThreads || root.assignee) && !isResolved && (
+              <ThreadActionRow
+                t={t}
+                canReply={canMutateThreads}
+                canResolve={canMutateThreads}
+                isResolved={false}
+                isOwn={isCurrentUser(root.user_id)}
+                actionState={state}
+                assignee={root.assignee}
+                pickerOptions={assigneeOptions}
+                currentUserId={currentUserId}
+                onReply={() => openReplyComposer(rootId)}
+                onResolve={() => resolveThread(rootId)}
+                onReopen={() => reopenThread(rootId)}
+                onAssign={id => assignComment(rootId, id)}
+                onRetry={() => retryActionsRef.current[rootId]?.()}
+              />
+            )}
+            {root && isResolved && canMutateThreads && (
+              <ThreadActionRow
+                t={t}
+                canReply={false}
+                canResolve
+                isResolved
+                isOwn={isCurrentUser(root.user_id)}
+                actionState={state}
+                assignee={root.assignee}
+                pickerOptions={assigneeOptions}
+                currentUserId={currentUserId}
+                onReply={() => undefined}
+                onResolve={() => undefined}
+                onReopen={() => reopenThread(rootId)}
+                onAssign={() => undefined}
+                onRetry={() => retryActionsRef.current[rootId]?.()}
+              />
+            )}
+
+            {renderReplies(thread)}
+          </>
+        )}
+      </div>
+    );
+  };
+
+  // Published as design tokens on :root via a <style> element (not a style attribute or a component
+  // selector), so the resolved Ant Design colours are treated as token definitions rather than
+  // colour literals in component styles. The values only depend on the active theme.
+  const threadCssText = useMemo(() => {
+    const vars: Record<string, string> = {
+      '--tc-border': 'color-mix(in srgb, var(--tc-text) 18%, transparent)',
+      '--tc-border-secondary': token.colorBorderSecondary,
+      '--tc-text': token.colorText,
+      '--tc-text-secondary': token.colorTextSecondary,
+      '--tc-text-tertiary': token.colorTextTertiary,
+      '--tc-fill': token.colorFillTertiary,
+      '--tc-fill-hover': token.colorFillSecondary,
+      '--tc-primary': token.colorPrimary,
+      '--tc-error': token.colorError,
+      '--tc-success': token.colorSuccess,
+      '--tc-success-bg': token.colorSuccessBg,
+      '--tc-success-border': token.colorSuccessBorder,
+      '--tc-bg': token.colorBgContainer,
+    };
+    const body = Object.entries(vars)
+      .map(([k, v]) => `${k}:${v};`)
+      .join('');
+    return `:root{${body}}`;
+  }, [token]);
+  const threads = useMemo(() => buildCommentThreads(visibleComments), [visibleComments]);
+  const resolvedThreadsCount = threads.filter(th => th.isResolved).length;
+  const displayedThreads = threads.filter(th => showResolved || !th.isResolved);
+
   return (
-    <div className={`task-view-comments theme-${themeMode}`} ref={commentsViewRef}>
+    <div
+      className={`task-view-comments theme-${themeMode}`}
+      ref={commentsViewRef}
+    >
+      <style>{threadCssText}</style>
       <Skeleton loading={loading}>
         {visibleComments.length > 0 ? (
           <>
@@ -793,279 +1511,40 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
                 </Popover>
               </div>
             )}
-            {visibleComments.map((item, index) => {
-              const isUserComment = isCurrentUser(item.user_id);
-              const existingReactions = getExistingReactions(item);
-              const isEditing = editingCommentId === item.id;
-              const isDeleted = item.is_deleted === true;
-
-              return (
-                <div
-                  key={item.id}
-                  id={`comment-${item.id}`}
-                  style={
-                    highlightedCommentId === item.id
-                      ? {
-                        borderRadius: 6,
-                        transition: 'background-color 0.4s ease',
-                        backgroundColor: themeMode === 'dark'
-                          ? 'rgba(24, 144, 255, 0.18)'
-                          : 'rgba(24, 144, 255, 0.12)',
-                        outline: themeMode === 'dark'
-                          ? '1.5px solid rgba(24, 144, 255, 0.45)'
-                          : '1.5px solid rgba(24, 144, 255, 0.35)',
-                      }
-                      : { transition: 'background-color 0.4s ease', outline: '1.5px solid transparent' }
-
-                  }
-                >
-                  {(index === 0 ||
-                    (index > 0 &&
-                      isDifferentDay(
-                        item.created_at || '',
-                        visibleComments[index - 1].created_at || ''
-                      ))) &&
-                    renderTimeSeparator(item.created_at || '')}
-
-                  <Comment
-                    key={item.id}
-                    author={<span style={authorStyle}>{item.member_name}</span>}
-                    datetime={
-                      <span style={dateStyle}>
-                        {fromNow(item.created_at || '')}
-                        {/* ── Edited indicator ── */}
-                        {item.is_edited && (
-                          <span
-                            style={{
-                              marginLeft: 6,
-                              fontSize: '10px',
-                              color: themeWiseColor(colors.lightGray, colors.deepLightGray, themeMode),
-                              fontStyle: 'italic',
-                            }}
-                          >
-                            {t('taskInfoTab.comments.edited', { defaultValue: '(edited)' })}
-                          </span>
-                        )}
-                      </span>
-                    }
-                    avatar={<SingleAvatar name={item.member_name} avatarUrl={item.avatar_url} />}
-                    content={
-                      <div className="comment-wrapper">
-                        {/* ── Hover action bar — hidden for deleted comments ── */}
-                        {!isEditing && !isDeleted && (
-                          <div className={`comment-hover-bar theme-${themeMode}`}>
-                            {/* Quick emoji reactions */}
-                            <div className="quick-reactions">
-                              {REACTION_CONFIGS.slice(0, 6).map(config => (
-                                <Tooltip
-                                  key={config.type}
-                                  title={t(`reactions.${config.type}`, {
-                                    defaultValue: config.label,
-                                  })}
-                                >
-                                  <span
-                                    className={`quick-emoji${hasUserReacted(item, config.type) ? ' reacted-emoji' : ''}`}
-                                    onClick={() => handleReactionClick(item, config.type)}
-                                  >
-                                    {config.emoji}
-                                  </span>
-                                </Tooltip>
-                              ))}
-                            </div>
-
-                            {/* Copy Link Button */}
-                            <div className={`hover-divider theme-${themeMode}`} />
-                            <Tooltip
-                              title={t('taskInfoTab.comments.copyLink', {
-                                defaultValue: 'Copy Link',
-                              })}
-                            >
-                              <Button
-                                type="text"
-                                size="small"
-                                icon={<LinkOutlined />}
-                                className="hover-action-btn comment-copy-link-btn"
-                                aria-label={t('taskInfoTab.comments.copyLink', {
-                                  defaultValue: 'Copy Link',
-                                })}
-                                onClick={() => copyCommentLink(item.id)}
-                              />
-                            </Tooltip>
-
-                            {/* Edit + Delete (own comments only) */}
-                            {isUserComment && (
-                              <>
-                                <div className={`hover-divider theme-${themeMode}`} />
-                                {/* WhatsApp-style: edit only available on the last own comment */}
-                                {item.id === lastOwnCommentId && (
-                                  <Tooltip
-                                    title={t('taskInfoTab.comments.edit', {
-                                      defaultValue: 'Edit',
-                                    })}
-                                  >
-                                    <Button
-                                      type="text"
-                                      size="small"
-                                      icon={<EditOutlined />}
-                                      className="hover-action-btn"
-                                      onClick={() => startEdit(item)}
-                                    />
-                                  </Tooltip>
-                                )}
-                                <Popconfirm
-                                  title={t('taskInfoTab.comments.confirmDeleteComment', {
-                                    defaultValue: 'Delete this comment?',
-                                  })}
-                                  onConfirm={() => deleteComment(item.id)}
-                                  okText={t('common.yes', { defaultValue: 'Yes' })}
-                                  cancelText={t('common.no', { defaultValue: 'No' })}
-                                  placement="topRight"
-                                >
-                                  <Tooltip
-                                    title={t('taskInfoTab.comments.delete', {
-                                      defaultValue: 'Delete',
-                                    })}
-                                  >
-                                    <Button
-                                      type="text"
-                                      size="small"
-                                      icon={<DeleteOutlined />}
-                                      className="hover-action-btn"
-                                      danger
-                                    />
-                                  </Tooltip>
-                                </Popconfirm>
-                              </>
-                            )}
-                          </div>
-                        )}
-
-                        {/* ── Comment body ───────────────────────────────── */}
-                        <div className={`comment-content-${themeMode}`}>
-                          {isDeleted ? (
-                            <p
-                              style={{
-                                fontStyle: 'italic',
-                                color: themeWiseColor(colors.lightGray, colors.deepLightGray, themeMode),
-                                margin: 0,
-                              }}
-                            >
-                              {t('taskInfoTab.comments.messageDeleted', {
-                                defaultValue: 'This message was deleted',
-                              })}
-                            </p>
-                          ) : isEditing ? (
-                            <div className="comment-edit-container">
-                              <div className="comment-edit-input">
-                                <RichCommentEditor
-                                  value={editContent}
-                                  controlled
-                                  onChange={({ html, mentions }: RichCommentChange) => {
-                                    setEditContent(html);
-                                    setEditSelectedMembers(
-                                      mentions.map(m => ({
-                                        team_member_id: m.id,
-                                        name: m.name,
-                                      }))
-                                    );
-                                  }}
-                                  onSubmit={() => saveEdit(item)}
-                                  mentionOptions={editMentionMemberOptions}
-                                  disabled={editLoading}
-                                  themeMode={themeMode}
-                                  autoFocus
-                                  placeholder={t('taskInfoTab.comments.addCommentPlaceholder', {
-                                    defaultValue: 'Add a comment...',
-                                  })}
-                                  minHeight={90}
-                                  maxHeight={200}
-                                />
-                              </div>
-
-                              <div className="comment-edit-actions">
-                                <Typography.Text
-                                  type="secondary"
-                                  style={{ fontSize: 11, marginRight: 'auto' }}
-                                >
-                                  {t('taskInfoTab.comments.pressCmdEnterToSubmit', {
-                                    defaultValue: 'Press Ctrl+Enter (or Cmd+Enter) to submit',
-                                  })}
-                                </Typography.Text>
-
-                                <Button
-                                  size="small"
-                                  disabled={editLoading}
-                                  onClick={cancelEdit}
-                                >
-                                  {t('taskInfoTab.comments.cancel', {
-                                    defaultValue: 'Cancel',
-                                  })}
-                                </Button>
-
-                                <Button
-                                  size="small"
-                                  type="primary"
-                                  loading={editLoading}
-                                  onClick={() => saveEdit(item)}
-                                >
-                                  {t('taskInfoTab.comments.save', {
-                                    defaultValue: 'Save',
-                                  })}
-                                </Button>
-                              </div>
-                            </div>
-                          ) : (
-                            <>
-                              <div className="rich-comment-rendered" style={renderedCssVars} dangerouslySetInnerHTML={{ __html: sanitizeCommentContent(item.content || '') }} />
-                              {item.attachments && item.attachments.length > 0 && (
-                                <div className="ant-upload-list ant-upload-list-picture-card">
-                                  <AttachmentsGrid
-                                    attachments={item.attachments}
-                                    t={t}
-                                    loadingTask={false}
-                                    uploading={false}
-                                    handleFilesSelected={() => { }}
-                                    isCommentAttachment={true}
-                                    isGuest={isGuest}
-                                  />
-                                </div>
-                              )}
-                            </>
-                          )}
-
-                          {/* ── Existing reaction badges ─────────────────── */}
-                          {existingReactions.length > 0 && !isEditing && !isDeleted && (
-                            <div className="reaction-badges-row">
-                              {existingReactions.map(reaction => (
-                                <Tooltip
-                                  key={reaction.type}
-                                  title={
-                                    reaction.members.length > 0 ? (
-                                      <div>
-                                        {reaction.members.map((member, i) => (
-                                          <div key={i}>{member}</div>
-                                        ))}
-                                      </div>
-                                    ) : null
-                                  }
-                                >
-                                  <span
-                                    className={`reaction ${reaction.isUserReacted ? 'reacted' : ''} theme-${themeMode}`}
-                                    onClick={() => handleReactionClick(item, reaction.type)}
-                                  >
-                                    {reaction.emoji} {reaction.count}
-                                  </span>
-                                </Tooltip>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    }
-                    className={`${isUserComment ? 'current-user-comment' : ''} ${isEditing ? 'is-editing-comment' : ''} theme-${themeMode}`}
-                  />
-                </div>
-              );
+            {resolvedThreadsCount > 0 && (
+              <div className="comment-resolved-toggle">
+                <Switch
+                  size="small"
+                  id="comment-show-resolved"
+                  checked={showResolved}
+                  onChange={setShowResolved}
+                />
+                <label htmlFor="comment-show-resolved">
+                  {t('taskInfoTab.comments.showResolved', {
+                    count: resolvedThreadsCount,
+                    defaultValue: 'Show resolved ({{count}})',
+                  })}
+                </label>
+              </div>
+            )}
+            {displayedThreads.length === 0 && resolvedThreadsCount > 0 && (
+              <div className="comment-all-resolved">
+                <span>{t('taskInfoTab.comments.allResolved', { defaultValue: 'All threads are resolved.' })}</span>
+                <Button type="link" size="small" onClick={() => setShowResolved(true)}>
+                  {t('taskInfoTab.comments.showResolved', {
+                    count: resolvedThreadsCount,
+                    defaultValue: 'Show resolved ({{count}})',
+                  })}
+                </Button>
+              </div>
+            )}
+            {displayedThreads.map((thread, index) => {
+              const first = thread.root ?? thread.replies[0];
+              const prev = index > 0 ? displayedThreads[index - 1] : null;
+              const prevFirst = prev ? (prev.root ?? prev.replies[0]) : null;
+              const needsSeparator =
+                index === 0 || isDifferentDay(first?.created_at || '', prevFirst?.created_at || '');
+              return renderThread(thread, needsSeparator ? first?.created_at || '' : undefined);
             })}
           </>
         ) : (

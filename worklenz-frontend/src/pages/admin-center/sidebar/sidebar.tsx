@@ -6,8 +6,7 @@ import { adminCenterItems } from '../../../lib/admin-center-constants';
 import { getSidebarMenuTheme } from '@/config/theme.config';
 import { useThemeMode } from '@/hooks/useThemeMode';
 import { useAuthService } from '@/hooks/useAuth';
-import { isBusinessPlan } from '@/utils/subscription-utils';
-import { ISUBSCRIPTION_TYPE } from '@/shared/constants';
+import { isBusinessPlan, isSelfHostedSession } from '@/utils/subscription-utils';
 
 const AdminCenterSidebar: React.FC = () => {
   const { t } = useTranslation('admin-center/sidebar');
@@ -17,7 +16,7 @@ const AdminCenterSidebar: React.FC = () => {
   const currentSession = authService.getCurrentSession();
 
   type MenuItem = Required<MenuProps>['items'][number];
-  const isSelfHosted = currentSession?.subscription_type === ISUBSCRIPTION_TYPE.SELF_HOSTED;
+  const isSelfHosted = isSelfHostedSession(currentSession);
   const isOwnerOrAdmin = authService.isOwnerOrAdmin();
 
   const menuItems = adminCenterItems.filter(item => {

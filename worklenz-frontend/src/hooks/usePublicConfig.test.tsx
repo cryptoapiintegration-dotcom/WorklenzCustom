@@ -21,6 +21,8 @@ describe('usePublicConfig', () => {
     expect(result.current.config).toEqual({
       disable_public_signup: false,
       disable_team_creation: false,
+      oidc_enabled: false,
+      oidc_provider_label: '',
     });
   });
 
@@ -31,6 +33,8 @@ describe('usePublicConfig', () => {
     expect(result.current.config).toEqual({
       disable_public_signup: true,
       disable_team_creation: true,
+      oidc_enabled: false,
+      oidc_provider_label: '',
     });
   });
 
@@ -41,6 +45,8 @@ describe('usePublicConfig', () => {
     expect(result.current.config).toEqual({
       disable_public_signup: false,
       disable_team_creation: false,
+      oidc_enabled: false,
+      oidc_provider_label: '',
     });
   });
 
@@ -51,5 +57,52 @@ describe('usePublicConfig', () => {
     const second = renderHook(() => usePublicConfig());
     expect(second.result.current.config.disable_team_creation).toBe(true);
     expect(getConfig).toHaveBeenCalledTimes(1);
+  });
+
+  it('exposes the OIDC flags and trims the provider label', async () => {
+    getConfig.mockResolvedValue({
+      disable_public_signup: false,
+      disable_team_creation: false,
+      oidc_enabled: true,
+      oidc_provider_label: '  Zitadel ',
+    });
+    const { result } = renderHook(() => usePublicConfig());
+    await waitFor(() => expect(result.current.isLoaded).toBe(true));
+    expect(result.current.config.oidc_enabled).toBe(true);
+    expect(result.current.config.oidc_provider_label).toBe('Zitadel');
+  });
+
+  it.each([
+    ['a string', 'true'],
+    ['a number', 1],
+    ['missing', undefined],
+    ['null', null],
+  ])('treats oidc_enabled as disabled when it is %s', async (_name, value) => {
+    getConfig.mockResolvedValue({
+      disable_public_signup: false,
+      disable_team_creation: false,
+      oidc_enabled: value,
+      oidc_provider_label: 'Zitadel',
+    });
+    const { result } = renderHook(() => usePublicConfig());
+    await waitFor(() => expect(result.current.isLoaded).toBe(true));
+    expect(result.current.config.oidc_enabled).toBe(false);
+    expect(result.current.config.oidc_provider_label).toBe('');
+  });
+
+  it('ignores a non-string provider label', async () => {
+    getConfig.mockResolvedValue({ oidc_enabled: true, oidc_provider_label: 42 });
+    const { result } = renderHook(() => usePublicConfig());
+    await waitFor(() => expect(result.current.isLoaded).toBe(true));
+    expect(result.current.config.oidc_enabled).toBe(true);
+    expect(result.current.config.oidc_provider_label).toBe('');
+  });
+
+  it('treats a malformed payload as everything disabled', async () => {
+    getConfig.mockResolvedValue('oops');
+    const { result } = renderHook(() => usePublicConfig());
+    await waitFor(() => expect(result.current.isLoaded).toBe(true));
+    expect(result.current.config.oidc_enabled).toBe(false);
+    expect(result.current.config.disable_public_signup).toBe(false);
   });
 });

@@ -261,6 +261,30 @@ describe('TaskDrawerInfoTab', () => {
     expect(await screen.findByLabelText(/specification\.pdf/i)).toBeInTheDocument();
   });
 
+  it('does not refetch the task when the title is cleared to an empty string while editing', async () => {
+    const { rerender } = render(<MemoryRouter><TaskDrawerInfoTab t={t} canCreateTask /></MemoryRouter>);
+    await screen.findByTestId('task-details-form');
+    mockDispatch.mockClear();
+
+    // The title input dispatches name '' on Ctrl+A + Backspace; this must not look like missing data.
+    mockDrawerState.taskFormViewModel = {
+      task: { id: 'task-1', name: '', task_level: 0, sub_tasks_count: 0 },
+    };
+    rerender(<MemoryRouter><TaskDrawerInfoTab t={t} canCreateTask /></MemoryRouter>);
+
+    const dispatchedThunks = mockDispatch.mock.calls.filter(([action]) => typeof action === 'function');
+    expect(dispatchedThunks).toHaveLength(0);
+  });
+
+  it('still refetches the task when the name is missing entirely', async () => {
+    mockDrawerState.taskFormViewModel = { task: { id: 'task-1', task_level: 0, sub_tasks_count: 0 } };
+    render(<MemoryRouter><TaskDrawerInfoTab t={t} canCreateTask /></MemoryRouter>);
+
+    await waitFor(() => {
+      expect(mockDispatch.mock.calls.some(([action]) => typeof action === 'function')).toBe(true);
+    });
+  });
+
   it('re-fetches attachments when TASK_ATTACHMENTS_UPDATED socket event is received for selected task', async () => {
     vi.mocked(taskAttachmentsApiService.getTaskAttachments).mockResolvedValue({
       done: true,

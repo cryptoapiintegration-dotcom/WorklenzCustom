@@ -3,6 +3,7 @@ import passport from "passport";
 
 import AuthController from "../../controllers/auth-controller";
 import googleOneTapRouter from "./google-one-tap";
+import { createOidcCallbackHandler, createOidcStartHandler } from "./oidc-routes";
 
 import signUpValidator from "../../middlewares/validators/sign-up-validator";
 import resetEmailValidator from "../../middlewares/validators/reset-email-validator";
@@ -119,6 +120,10 @@ authRouter.get("/google/verify", (req, res, next) => {
     });
   })(req, res, next);
 });
+
+// OIDC single sign-on (Authorization Code + PKCE). Answers 404 unless OIDC_* is configured.
+authRouter.get("/oidc", createOidcStartHandler());
+authRouter.get("/oidc/callback", createOidcCallbackHandler({ onLoginSuccess: logOAuthLoginSuccess }));
 
 // Mobile Google Sign-In using Passport strategy
 authRouter.post("/google/mobile", AuthController.googleMobileAuthPassport);

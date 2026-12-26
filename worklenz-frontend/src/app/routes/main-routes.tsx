@@ -6,6 +6,7 @@ import MainLayout from '@/layouts/MainLayout';
 import SimpleRailLayout from '@/layouts/SimpleRailLayout';
 import settingsRoutes from './settings-routes';
 import adminCenterRoutes from './admin-center-routes';
+import { SelfHostedRouteGuard } from '@/components/self-hosted/SelfHostedRouteGuard';
 import { addonRoutes } from 'virtual:addons-registry';
 import { useAuthService } from '@/hooks/useAuth';
 import { canUseFeature } from '@/utils/subscription-utils';
@@ -580,9 +581,11 @@ const mainRoutes: RouteObject[] = [
       {
         path: 'license-expired',
         element: (
-          <Suspense fallback={<SuspenseFallback />}>
-            <LicenseExpiredPage />
-          </Suspense>
+          <SelfHostedRouteGuard redirectTo="/worklenz/home">
+            <Suspense fallback={<SuspenseFallback />}>
+              <LicenseExpiredPage />
+            </Suspense>
+          </SelfHostedRouteGuard>
         ),
       },
       {

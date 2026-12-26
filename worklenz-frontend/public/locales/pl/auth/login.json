@@ -35,5 +35,15 @@
     "loginErrorTitle": "Logowanie nie powiodło się",
     "loginErrorMessage": "Sprawdź swój adres e-mail i hasło, a następnie spróbuj ponownie"
   },
-  "rememberMe": "Pamiętaj mnie"
+  "rememberMe": "Pamiętaj mnie",
+  "signInWithOidcButton": "Kontynuuj z {{provider}}",
+  "signInWithOidcAriaLabel": "Kontynuuj z {{provider}} przez jednokrotne logowanie",
+  "oidcDefaultProviderLabel": "jednokrotne logowanie",
+  "oidcErrors": {
+    "oidc_unverified_email": "Twój dostawca tożsamości nie potwierdził Twojego adresu e-mail. Zweryfikuj go u dostawcy i spróbuj ponownie.",
+    "oidc_signup_disabled": "Dla tego adresu e-mail nie istnieje konto, a samodzielna rejestracja jest wyłączona. Skontaktuj się z administratorem.",
+    "oidc_state_mismatch": "Sesja logowania wygasła lub jest niezgodna. Spróbuj ponownie.",
+    "oidc_unavailable": "Jednokrotne logowanie jest obecnie niedostępne. Spróbuj ponownie później lub użyj innej metody logowania.",
+    "oidc_failed": "Jednokrotne logowanie nie powiodło się. Spróbuj ponownie."
+  }
 }

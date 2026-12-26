@@ -6,6 +6,7 @@ import { useAuthService } from '@/hooks/useAuth';
 import { useAuditLogPermissions } from '@/hooks/useAuditLogPermissions';
 import { SuspenseFallback } from '@/components/suspense-fallback/suspense-fallback';
 import AdminCenterLayout from '@/layouts/AdminCenterLayout';
+import { SelfHostedRouteGuard } from '@/components/self-hosted/SelfHostedRouteGuard';
 
 const AdminCenterGuard = ({ children }: { children: React.ReactNode }) => {
   const isOwnerOrAdmin = useAuthService().isOwnerOrAdmin();
@@ -40,7 +41,15 @@ const adminCenterRoutes: RouteObject[] = [
       </AdminCenterGuard>
     ),
     children: adminCenterItems.map(item => {
-      const page = <Suspense fallback={<SuspenseFallback />}>{item.element}</Suspense>;
+      const suspendedPage = <Suspense fallback={<SuspenseFallback />}>{item.element}</Suspense>;
+      // SaaS-only pages (Billing) are not reachable by URL on self-hosted installs either.
+      const page = item.selfHostedExcluded ? (
+        <SelfHostedRouteGuard redirectTo="/worklenz/admin-center/overview">
+          {suspendedPage}
+        </SelfHostedRouteGuard>
+      ) : (
+        suspendedPage
+      );
       return {
         path: item.endpoint,
         element: item.ownerOrAdminOnly ? <OwnerOrAdminRouteGuard>{page}</OwnerOrAdminRouteGuard> : page,

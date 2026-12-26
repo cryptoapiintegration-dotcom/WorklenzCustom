@@ -137,6 +137,36 @@ describe('AuthenticatingPage', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/auth/login');
   });
 
+  it.each([
+    'oidc_unverified_email',
+    'oidc_signup_disabled',
+    'oidc_state_mismatch',
+    'oidc_unavailable',
+    'oidc_failed',
+  ])('forwards ?error=%s to the login page when not authenticated', async code => {
+    window.location.search = `?error=${code}`;
+    mockDispatch.mockReturnValue({
+      unwrap: vi.fn().mockResolvedValue({ authenticated: false }),
+    });
+
+    renderWithProviders(<AuthenticatingPage />);
+    await vi.runAllTimersAsync();
+
+    expect(mockNavigate).toHaveBeenCalledWith(`/auth/login?error=${code}`);
+  });
+
+  it('does not forward unknown error codes to the login page', async () => {
+    window.location.search = '?error=something_else';
+    mockDispatch.mockReturnValue({
+      unwrap: vi.fn().mockResolvedValue({ authenticated: false }),
+    });
+
+    renderWithProviders(<AuthenticatingPage />);
+    await vi.runAllTimersAsync();
+
+    expect(mockNavigate).toHaveBeenCalledWith('/auth/login');
+  });
+
   it('redirects to setup when user setup is not completed', async () => {
     const mockUser = {
       id: '1',

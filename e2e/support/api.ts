@@ -84,6 +84,12 @@ export class ApiClient {
     return Object.fromEntries(statuses.map((status) => [status.name, status.id]));
   }
 
+  /** Task priority name -> id (Low / Medium / High / Critical). */
+  async priorityIds(): Promise<Record<string, string>> {
+    const priorities = await this.must<Array<{ id: string; name: string }>>('GET', '/api/v1/task-priorities');
+    return Object.fromEntries(priorities.map((priority) => [priority.name, priority.id]));
+  }
+
   async createProject(name: string): Promise<string> {
     const statuses = await this.must<Array<{ id: string; is_default: boolean }>>('GET', '/api/v1/project-statuses');
     const healths = await this.must<Array<{ id: string }>>('GET', '/api/v1/project-healths');
@@ -106,12 +112,15 @@ export class ApiClient {
   async createTask(
     projectId: string,
     name: string,
-    options: { status?: string; parentTaskId?: string } = {},
+    options: { status?: string; parentTaskId?: string; priority?: string } = {},
   ): Promise<string> {
     const statusId = options.status ? (await this.statusIds(projectId))[options.status] : undefined;
     if (options.status && !statusId) throw new Error(`Unknown status "${options.status}"`);
+    const priorityId = options.priority ? (await this.priorityIds())[options.priority] : undefined;
+    if (options.priority && !priorityId) throw new Error(`Unknown priority "${options.priority}"`);
     const result = await this.must<{ task_id: { id: string } }>('POST', '/api/v1/tasks/quick-task', {
       name,
+      priority_id: priorityId,
       project_id: projectId,
       status_id: statusId,
       parent_task_id: options.parentTaskId,

@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   socketEmit: vi.fn(),
 }));
 
+const taskState = vi.hoisted(() => ({ isSubTask: false }));
+
 const { action } = vi.hoisted(() => ({
   action: (type: string) => (payload?: unknown) => ({ type, payload }),
 }));
@@ -22,11 +24,12 @@ vi.mock('@/hooks/useAppSelector', () => ({
         selectedTaskId: 'task-1',
         navigationContext: null,
         taskFormViewModel: {
-          task: { id: 'task-1', name: 'Report task', project_id: 'project-1', is_sub_task: false },
+          task: { id: 'task-1', name: 'Report task', project_id: 'project-1', is_sub_task: taskState.isSubTask, parent_task_id: taskState.isSubTask ? 'parent-1' : null },
           statuses: [],
         },
       },
       taskStatusReducer: { status: [] },
+      projectReducer: { projectId: 'project-1', project: null, statusCategoryOrder: null },
     }),
 }));
 
@@ -192,5 +195,32 @@ describe('TaskDrawerHeader task deletion', () => {
     });
 
     await waitFor(() => expect(mocks.clearTaskFromUrl).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('TaskDrawerHeader Back button (TAS-118)', () => {
+  beforeEach(() => {
+    taskState.isSubTask = false;
+    mocks.dispatch.mockClear();
+  });
+
+  it('is shown on a subtask and calls onBack once per click', () => {
+    taskState.isSubTask = true;
+    const onBack = vi.fn();
+    render(<TaskDrawerHeader t={t} canCreateTask onBack={onBack} />);
+    fireEvent.click(screen.getByTestId('task-drawer-back'));
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(mocks.dispatch).not.toHaveBeenCalledWith({ type: 'taskDrawer/setShowTaskDrawer', payload: false });
+  });
+
+  it('is hidden on a top-level task even when onBack is provided', () => {
+    render(<TaskDrawerHeader t={t} canCreateTask onBack={vi.fn()} />);
+    expect(screen.queryByTestId('task-drawer-back')).toBeNull();
+  });
+
+  it('is hidden when no onBack handler is provided', () => {
+    taskState.isSubTask = true;
+    render(<TaskDrawerHeader t={t} canCreateTask />);
+    expect(screen.queryByTestId('task-drawer-back')).toBeNull();
   });
 });
