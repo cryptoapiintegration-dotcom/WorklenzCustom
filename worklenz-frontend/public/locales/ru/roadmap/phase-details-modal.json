@@ -1,0 +1,42 @@
+{
+  "title": "Сведения об этапе",
+  "overview": {
+    "title": "Обзор",
+    "totalTasks": "Всего задач",
+    "completion": "Завершённость",
+    "progress": "Прогресс"
+  },
+  "timeline": {
+    "title": "Сроки",
+    "startDate": "Дата начала",
+    "endDate": "Дата окончания",
+    "status": "Статус",
+    "notSet": "Не задано",
+    "statusLabels": {
+      "upcoming": "Предстоящий",
+      "active": "В работе",
+      "overdue": "Просрочен",
+      "notScheduled": "Не запланирован"
+    }
+  },
+  "taskBreakdown": {
+    "title": "Распределение задач",
+    "completed": "Выполнено",
+    "pending": "Ожидает",
+    "overdue": "Просрочено"
+  },
+  "phaseColor": {
+    "title": "Цвет этапа",
+    "description": "Цвет-идентификатор этапа"
+  },
+  "tasksInPhase": {
+    "title": "Задачи этого этапа",
+    "noTasks": "В этом этапе нет задач",
+    "priority": "Приоритет",
+    "assignees": "Исполнители",
+    "dueDate": "Срок",
+    "startDate": "Дата начала",
+    "noAssignees": "Не назначено",
+    "noDueDate": "Без срока"
+  }
+}

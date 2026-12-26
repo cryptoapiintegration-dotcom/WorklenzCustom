@@ -1,4 +1,6 @@
-export const simpleDateFormat = (date: Date | string | null): string => {
+import { getIntlLocale } from '@/utils/dateUtils';
+
+export const simpleDateFormat = (date: Date | string | null, language?: string): string => {
   if (!date) return '';
 
   let dateObj: Date;
@@ -35,5 +37,5 @@ export const simpleDateFormat = (date: Date | string | null): string => {
     options.year = 'numeric';
   }
 
-  return new Intl.DateTimeFormat('en-US', options).format(dateObj);
+  return new Intl.DateTimeFormat(getIntlLocale(language), options).format(dateObj);
 };

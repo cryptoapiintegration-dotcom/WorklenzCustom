@@ -1,0 +1,39 @@
+{
+  "exportButton": "Экспорт",
+  "projectsButton": "Проекты",
+  "membersButton": "Участники",
+  "searchByNameInputPlaceholder": "Поиск по имени",
+
+  "overviewTab": "Обзор",
+  "projectsTab": "Проекты",
+  "membersTab": "Участники",
+
+  "projectsByStatusText": "Проекты по статусам",
+  "projectsByCategoryText": "Проекты по категориям",
+  "projectsByHealthText": "Проекты по состоянию",
+
+  "projectsText": "Проекты",
+  "allText": "Все",
+
+  "cancelledText": "Отменён",
+  "blockedText": "Заблокирован",
+  "onHoldText": "Приостановлен",
+  "proposedText": "Предложен",
+  "inPlanningText": "В планировании",
+  "inProgressText": "В работе",
+  "completedText": "Завершён",
+  "continuousText": "Непрерывный",
+
+  "notSetText": "Не задано",
+  "needsAttentionText": "Требует внимания",
+  "atRiskText": "Под угрозой",
+  "goodText": "Хорошо",
+
+  "nameColumn": "Название",
+  "emailColumn": "Эл. почта",
+  "projectsColumn": "Проекты",
+  "tasksColumn": "Задачи",
+  "overdueTasksColumn": "Просроченные задачи",
+  "completedTasksColumn": "Завершённые задачи",
+  "ongoingTasksColumn": "Задачи в работе"
+}

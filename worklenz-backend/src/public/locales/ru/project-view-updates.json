@@ -1,0 +1,11 @@
+{
+  "inputPlaceholder": "Добавьте комментарий..",
+  "addButton": "Добавить",
+  "cancelButton": "Отмена",
+  "deleteButton": "Удалить",
+  "deleteSuccess": "Комментарий удалён",
+  "editSuccess": "Комментарий обновлён",
+  "deleteError": "Не удалось удалить комментарий",
+  "editError": "Не удалось изменить комментарий",
+  "commentError": "Не удалось отправить комментарий"
+}

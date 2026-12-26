@@ -1,0 +1,148 @@
+{
+  "title": "Интеграция со Slack",
+  "connectWorkspace": "Подключить рабочее пространство Slack",
+  "addChannelConfig": "Добавить настройку канала",
+  "manageConfigurations": "Управление",
+  "manageTitle": "Управление настройками Slack",
+  "defaultWorkspaceName": "Рабочее пространство Slack",
+  "connectedDescription": "Рабочее пространство Slack вашей команды подключено. Выберите, в какие каналы приходят уведомления по каждому проекту.",
+  "status": {
+    "connected": "Подключено"
+  },
+  "stats": {
+    "total": "Всего",
+    "active": "Активные",
+    "available": "Доступные"
+  },
+  "setup": {
+    "title": "Инструкция по настройке",
+    "step1": {
+      "title": "1. Подключите рабочее пространство",
+      "description": "Нажмите кнопку «Подключить рабочее пространство Slack» ниже, чтобы разрешить Worklenz доступ к вашему рабочему пространству Slack."
+    },
+    "step2": {
+      "title": "2. Пригласите бота в каналы",
+      "description": "В каждом канале Slack, куда должны приходить уведомления, введите:",
+      "command": "/invite @Worklenz",
+      "note": "Это нужно сделать только один раз для каждого канала."
+    },
+    "step3": {
+      "title": "3. Настройте уведомления",
+      "description": "После подключения нажмите «Управление», чтобы выбрать, из каких проектов в какие каналы отправлять уведомления."
+    }
+  },
+  "instructions": {
+    "inviteBot": {
+      "title": "Не забудьте пригласить бота!",
+      "description": "Чтобы получать уведомления в канале Slack, нужно пригласить в него бота Worklenz.",
+      "step": "В канале Slack введите: <code>/invite @Worklenz</code>",
+      "note": "Это нужно сделать только один раз для каждого канала."
+    },
+    "getStarted": "Начните с добавления настройки канала, чтобы получать уведомления из ваших проектов."
+  },
+  "disconnect": {
+    "title": "Отключить Slack?",
+    "content": "Все настройки Slack будут удалены, а уведомления для вашей команды прекратятся.",
+    "okText": "Отключить"
+  },
+  "deleteConfig": {
+    "title": "Удалить настройку?",
+    "content": "Вы уверены, что хотите удалить эту настройку канала?",
+    "okText": "Удалить"
+  },
+  "notConnected": {
+    "title": "Подключите рабочее пространство Slack",
+    "description": "Интегрируйте Slack с командой Worklenz, чтобы получать уведомления в реальном времени, создавать задачи из Slack и синхронизировать работу команды на обеих платформах."
+  },
+  "upgradeRequired": "Перейдите на тариф Business",
+  "features": {
+    "notifications": {
+      "title": "Уведомления в реальном времени",
+      "description": "Узнавайте об обновлениях задач, комментариях и сроках"
+    },
+    "createTasks": {
+      "title": "Создание задач из Slack",
+      "description": "Быстро создавайте задачи слэш-командами, не выходя из Slack"
+    },
+    "collaboration": {
+      "title": "Командная работа",
+      "description": "Держите всю команду в курсе событий в Worklenz и Slack"
+    }
+  },
+  "table": {
+    "project": "Проект",
+    "slackChannel": "Канал Slack",
+    "notifications": "Уведомления",
+    "status": "Статус",
+    "statusActive": "Активна",
+    "statusInactive": "Неактивна",
+    "active": "Активна",
+    "actions": "Действия",
+    "channelConfigs": "Настройки каналов Slack",
+    "toggleStatus": "Переключить статус для {{channel}}",
+    "editConfig": "Изменить настройку для {{channel}}",
+    "deleteConfig": "Удалить настройку для {{channel}}",
+    "reactivate": "Включить снова",
+    "reactivateConfig": "Включить {{channel}} снова"
+  },
+  "modal": {
+    "configureChannel": "Настройка канала Slack",
+    "editChannel": "Изменение канала Slack",
+    "project": "Проект",
+    "selectProject": "Выберите проект",
+    "slackChannel": "Канал Slack",
+    "selectSlackChannel": "Выберите канал Slack",
+    "notificationTypes": "Типы уведомлений",
+    "selectNotificationTypes": "Выберите типы уведомлений",
+    "refreshChannels": "Обновить",
+    "scrollForMore": "Прокрутите, чтобы увидеть ещё...",
+    "notificationOptions": {
+      "taskCreated": "Задача создана",
+      "taskUpdated": "Задача обновлена",
+      "taskCompleted": "Задача завершена",
+      "taskAssigned": "Задача назначена",
+      "commentAdded": "Комментарий добавлен",
+      "statusChanged": "Статус изменён",
+      "dueDateChanged": "Срок изменён",
+      "dueDateReminder": "Напоминание о сроке",
+      "assigneeChanged": "Исполнитель изменён",
+      "priorityChanged": "Приоритет изменён"
+    },
+    "addConfiguration": "Добавить настройку",
+    "updateConfiguration": "Обновить настройку"
+  },
+  "validation": {
+    "selectProject": "Выберите проект",
+    "selectChannel": "Выберите канал Slack",
+    "selectNotifications": "Выберите хотя бы один тип уведомлений"
+  },
+  "messages": {
+    "connectedSuccess": "Рабочее пространство Slack успешно подключено!",
+    "installationCancelled": "Установка Slack отменена",
+    "disconnectedSuccess": "Рабочее пространство Slack успешно отключено",
+    "configAdded": "Настройка канала успешно добавлена",
+    "configUpdated": "Настройка канала успешно обновлена",
+    "statusUpdated": "Статус канала успешно обновлён",
+    "configRemoved": "Настройка канала успешно удалена",
+    "channelsRefreshed": "Каналы успешно обновлены"
+  },
+  "errors": {
+    "connectionCheckFailed": "Не удалось проверить подключение к Slack",
+    "loadConfigsFailed": "Не удалось загрузить настройки каналов",
+    "loadChannelsFailed": "Не удалось загрузить доступные каналы",
+    "loadProjectsFailed": "Не удалось загрузить проекты",
+    "initiateConnectionFailed": "Не удалось начать подключение к Slack",
+    "connectionFailed": "Не удалось подключить рабочее пространство Slack",
+    "disconnectFailed": "Не удалось отключить рабочее пространство Slack",
+    "addConfigFailed": "Не удалось добавить настройку канала",
+    "updateConfigFailed": "Не удалось обновить настройку канала",
+    "updateStatusFailed": "Не удалось обновить статус канала",
+    "removeConfigFailed": "Не удалось удалить настройку канала",
+    "refreshChannelsFailed": "Не удалось обновить каналы"
+  },
+  "connection": {
+    "success": "Рабочее пространство Slack успешно подключено!",
+    "error": "Не удалось подключить рабочее пространство Slack",
+    "cancelled": "Установка Slack отменена"
+  }
+}

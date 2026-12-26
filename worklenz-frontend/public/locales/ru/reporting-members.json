@@ -1,0 +1,43 @@
+{
+  "todayText": "Сегодня",
+  "yesterdayText": "Вчера",
+  "lastSevenDaysText": "Последние 7 дней",
+  "lastWeekText": "Прошлая неделя",
+  "lastThirtyDaysText": "Последние 30 дней",
+  "lastMonthText": "Прошлый месяц",
+  "thisMonthText": "Этот месяц",
+  "lastThreeMonthsText": "Последние 3 месяца",
+  "allTimeText": "Всё время",
+  "customRangeText": "Свой период",
+  "startDateInputPlaceholder": "Дата начала",
+  "EndDateInputPlaceholder": "Дата окончания",
+  "quickRanges": "Быстрый выбор",
+  "readyToApplyCustomRange": "Можно применить выбранный период",
+  "selectStartEndDates": "Выберите даты начала и окончания",
+  "filterButton": "Фильтр",
+
+  "membersTitle": "Участники",
+  "membersHeaderTitle": "Участники ({{count}})",
+  "includeArchivedButton": "Включая архивные проекты",
+  "exportButton": "Экспорт",
+  "excelButton": "Excel",
+  "searchByNameInputPlaceholder": "Поиск по имени",
+
+  "memberColumn": "Участник",
+  "tasksProgressColumn": "Прогресс задач",
+  "tasksAssignedColumn": "Назначено задач",
+  "completedTasksColumn": "Завершено задач",
+  "overdueTasksColumn": "Просрочено задач",
+  "ongoingTasksColumn": "Задач в работе",
+
+  "tasksAssignedColumnTooltip": "Задачи, назначенные в выбранном периоде",
+  "overdueTasksColumnTooltip": "Задачи, просроченные к концу выбранного периода",
+  "completedTasksColumnTooltip": "Задачи, завершённые в выбранном периоде",
+  "ongoingTasksColumnTooltip": "Начатые, но ещё не завершённые задачи",
+
+  "todoText": "К выполнению",
+  "doingText": "В работе",
+  "doneText": "Готово",
+  "customDateRangeInvalidError": "Дата окончания не может быть раньше даты начала. Выберите корректный период.",
+  "rowsPerPage": "Строк на странице:"
+}

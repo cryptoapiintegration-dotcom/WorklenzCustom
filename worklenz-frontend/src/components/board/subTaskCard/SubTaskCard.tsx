@@ -11,6 +11,7 @@ import {
 } from '@/shared/antd-imports';
 import StatusDropdown from '../../taskListCommon/statusDropdown/StatusDropdown';
 import dayjs, { Dayjs } from 'dayjs';
+import { formatDate as formatLocalizedDate } from '@/utils/dateUtils';
 import { useTranslation } from 'react-i18next';
 import { IProjectTask } from '@/types/project/projectTasksViewModel.types';
 import Avatars from '@/components/avatars/avatars';
@@ -42,7 +43,7 @@ const SubTaskCard: React.FC<SubTaskProps> = ({ subtask }) => {
     } else if (date.isSame(tomorrow, 'day')) {
       return 'Tomorrow';
     } else {
-      return date.isSame(today, 'year') ? date.format('MMM DD') : date.format('MMM DD, YYYY');
+      return formatLocalizedDate(date, date.isSame(today, 'year') ? 'MMM DD' : 'MMM DD, YYYY');
     }
   };
 

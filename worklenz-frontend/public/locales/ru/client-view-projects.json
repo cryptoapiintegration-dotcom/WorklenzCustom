@@ -1,0 +1,21 @@
+{
+  "projectNotFound": "Проект не найден",
+  "backToProjects": "Назад к проектам",
+  "projectOverview": "Обзор проекта",
+  "status": "Статус",
+  "progress": "Прогресс",
+  "totalTasks": "Всего задач",
+  "completedTasks": "Завершено",
+  "lastUpdated": "Последнее обновление",
+  "projectDescription": "Описание проекта",
+  "noDescription": "Нет описания",
+  "recentActivity": "Недавняя активность",
+  "noRecentActivity": "Нет недавней активности",
+  "projectTeam": "Команда проекта",
+  "projectTimeline": "График проекта",
+  "startDate": "Дата начала",
+  "notSet": "Не задана",
+  "endDate": "Дата окончания",
+  "projectFiles": "Файлы проекта",
+  "noFiles": "Нет файлов"
+}

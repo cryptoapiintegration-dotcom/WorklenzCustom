@@ -1,0 +1,34 @@
+{
+  "noTasksInGroup": "В этой группе нет задач",
+  "noTasksInGroupDescription": "Добавьте задачу, чтобы начать",
+  "addFirstTask": "Добавьте первую задачу",
+  "openTask": "Открыть",
+  "subtask": "подзадача",
+  "subtasks": "подзадач",
+  "comment": "комментарий",
+  "comments": "комментариев",
+  "attachment": "вложение",
+  "attachments": "вложений",
+  "enterSubtaskName": "Введите название подзадачи...",
+  "add": "Добавить",
+  "cancel": "Отмена",
+  "renameGroup": "Переименовать группу",
+  "renameStatus": "Переименовать статус",
+  "renamePhase": "Переименовать этап",
+  "changeCategory": "Изменить категорию",
+  "clickToEditGroupName": "Нажмите, чтобы изменить название группы",
+  "enterGroupName": "Введите название группы",
+  "indicators": {
+    "tooltips": {
+      "subtasks": "{{count}} подзадача",
+      "subtasks_plural": "Подзадач: {{count}}",
+      "comments": "{{count}} комментарий",
+      "comments_plural": "Комментариев: {{count}}",
+      "attachments": "{{count}} вложение",
+      "attachments_plural": "Вложений: {{count}}",
+      "subscribers": "У задачи есть подписчики",
+      "dependencies": "У задачи есть зависимости",
+      "recurring": "Повторяющаяся задача"
+    }
+  }
+}

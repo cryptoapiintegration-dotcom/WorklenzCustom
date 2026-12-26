@@ -1,0 +1,22 @@
+{
+  "taskAssigned": "<b>{{reporter}}</b> назначил(а) вас исполнителем задачи <b>{{task}}</b>",
+  "taskRemoved": "<b>{{reporter}}</b> снял(а) вас с задачи <b>{{task}}</b>",
+  "taskAdded": "<b>{{user}}</b> добавил(а) задачу «<b>{{task}}</b>» в проект «<b>{{project}}</b>»",
+  "taskRemovedFromProject": "<b>{{user}}</b> удалил(а) задачу «<b>{{task}}</b>» из проекта «<b>{{project}}</b>»",
+  "addedToProject": "<b>{{user}}</b> добавил(а) вас в проект <b>{{project}}</b>",
+  "removedFromProject": "<b>{{user}}</b> удалил(а) вас из проекта <b>{{project}}</b>",
+  "addedToTeam": "Вас добавили в команду <b>{{team}}</b>",
+  "removedFromTeam": "<b>{{user}}</b> удалил(а) вас из команды <b>{{team}}</b>",
+  "commentAdded": "<b>{{user}}</b> добавил(а) комментарий к задаче <b>{{task}}</b>",
+  "mentionedInComment": "<b>{{user}}</b> упомянул(а) вас в комментарии к задаче <b>{{task}}</b>",
+  "mentionedInProjectComment": "<b>{{user}}</b> упомянул(а) вас в комментарии в проекте <b>{{project}}</b>",
+  "mentionedInProjectDocument": "<b>{{user}}</b> упомянул(а) вас в документе проекта <b>{{project}}</b>",
+  "phaseTaskAssigned": "Вам назначена задача на этапе <b>{{phase}}</b>: <b>{{task}}</b>",
+  "taskMarkedDone": "Задача <b>{{task}}</b> отмечена как выполненная",
+  "security": {
+    "invitationLimit": "Для этой команды достигнут защитный лимит приглашений. Повторите попытку позже.",
+    "invitationsPaused": "Приглашения временно приостановлены. Обратитесь к администратору.",
+    "blockedTaskHost": "Эта задача содержит заблокированную ссылку. Удалите её и повторите попытку.",
+    "blockedSignupDomain": "Этот почтовый сервис не поддерживается. Используйте другой адрес электронной почты."
+  }
+}

@@ -8,6 +8,7 @@ import { sq } from 'date-fns/locale/sq';
 import { pl } from 'date-fns/locale/pl';
 import { fr } from 'date-fns/locale/fr';
 import { it } from 'date-fns/locale/it';
+import { ru } from 'date-fns/locale/ru';
 import i18n from '@/i18n';
 import { getLanguageFromLocalStorage } from './language-utils';
 
@@ -24,6 +25,7 @@ const DATE_FNS_LOCALE: Record<string, typeof enUS> = {
   pl: pl,
   fr: fr,
   it: it,
+  ru: ru,
 };
 
 export const formatDateTimeWithLocale = (dateString: string, language?: string): string => {

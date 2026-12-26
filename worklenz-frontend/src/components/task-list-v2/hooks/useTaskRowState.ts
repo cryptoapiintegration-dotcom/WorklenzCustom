@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Task } from '@/types/task-management.types';
 import { InlineMember } from '@/types/teamMembers/inlineMember.types';
 import { dayjs } from '@/shared/antd-imports';
@@ -6,6 +7,8 @@ import { getTaskDisplayName, formatDate } from '../components/TaskRowColumns';
 import { decodeHtmlEntities } from '@/utils/html-entities';
 
 export const useTaskRowState = (task: Task) => {
+  // Recompute localized dates when the language changes
+  const { i18n } = useTranslation();
   // State for tracking which date picker is open
   const [activeDatePicker, setActiveDatePicker] = useState<string | null>(null);
 
@@ -112,6 +115,7 @@ export const useTaskRowState = (task: Task) => {
       task.createdAt,
       task.created_at,
       task.updatedAt,
+      i18n.language,
     ]
   );
 

@@ -9,6 +9,7 @@ import 'dayjs/locale/zh-cn';
 import 'dayjs/locale/pl';
 import 'dayjs/locale/fr';
 import 'dayjs/locale/it';
+import 'dayjs/locale/ru';
 import i18n from '@/i18n';
 import { getLanguageFromLocalStorage } from './language-utils';
 
@@ -33,6 +34,7 @@ const getLocaleFromLanguage = (language?: string): string => {
     pl: 'pl',
     fr: 'fr',
     it: 'it',
+    ru: 'ru',
   };
   return (
     localeMap[normalized] ||
@@ -40,6 +42,13 @@ const getLocaleFromLanguage = (language?: string): string => {
     localeMap[normalized.split(/[-_]/)[0]] ||
     'en'
   );
+};
+
+// Resolves the dayjs locale from an explicit language, the active i18n language or local storage.
+const resolveDayjsLocale = (language?: string): string => {
+  const currentLanguage =
+    language || (typeof i18n !== 'undefined' && i18n?.language) || getLanguageFromLocalStorage();
+  return getLocaleFromLanguage(currentLanguage);
 };
 
 /**
@@ -63,10 +72,22 @@ export const getEnglishWeekdayName = (date: dayjs.Dayjs): string =>
  */
 export const fromNow = (date: string | Date | dayjs.Dayjs, language?: string): string => {
   if (!date) return '';
-  const currentLanguage =
-    language || (typeof i18n !== 'undefined' && i18n?.language) || getLanguageFromLocalStorage();
-  const locale = getLocaleFromLanguage(currentLanguage);
+  const locale = resolveDayjsLocale(language);
   return dayjs(date).locale(locale).fromNow();
+};
+
+// Short month-first formats ("MMM D", "MMM DD", "MMM D, YYYY") used across the app.
+const SHORT_MONTH_FIRST_FORMAT = /^MMM (D{1,2})(?:, (YYYY|yyyy))?$/;
+
+/**
+ * Russian puts the day before the month and has no comma ("22 дек. 2026"). Rewrites the
+ * month-first short formats for `ru`; every other locale and every other format is unchanged.
+ */
+const localizeShortDateFormat = (format: string, locale: string): string => {
+  if (locale !== 'ru') return format;
+  const match = SHORT_MONTH_FIRST_FORMAT.exec(format);
+  if (!match) return format;
+  return match[2] ? `${match[1]} MMM ${match[2]}` : `${match[1]} MMM`;
 };
 
 /**
@@ -83,8 +104,22 @@ export const formatDate = (
   language?: string
 ): string => {
   if (!date) return '';
-  const currentLanguage =
-    language || (typeof i18n !== 'undefined' && i18n?.language) || getLanguageFromLocalStorage();
-  const locale = getLocaleFromLanguage(currentLanguage);
-  return dayjs(date).locale(locale).format(format);
+  const locale = resolveDayjsLocale(language);
+  return dayjs(date).locale(locale).format(localizeShortDateFormat(format, locale));
+};
+
+/**
+ * Returns the dayjs format for a long date with weekday (e.g. the home greeting).
+ * Russian puts the day before the month and uses the genitive month name
+ * ("четверг, 24 декабря 2026"); all other languages keep "dddd, MMMM D, YYYY".
+ */
+export const getLongDateFormat = (language?: string): string =>
+  resolveDayjsLocale(language) === 'ru' ? 'dddd, D MMMM YYYY' : 'dddd, MMMM D, YYYY';
+
+/**
+ * Returns the BCP 47 tag used by Intl.DateTimeFormat for the active (or given) language.
+ */
+export const getIntlLocale = (language?: string): string => {
+  const locale = resolveDayjsLocale(language);
+  return locale === 'en' ? 'en-US' : locale;
 };

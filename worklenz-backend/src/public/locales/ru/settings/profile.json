@@ -1,0 +1,15 @@
+{
+  "uploadError": "Можно загружать только файлы JPG или PNG!",
+  "uploadSizeError": "Размер изображения должен быть меньше 2 МБ!",
+  "upload": "Загрузить",
+  "nameLabel": "Имя",
+  "nameRequiredError": "Введите имя",
+  "emailLabel": "Электронная почта",
+  "emailRequiredError": "Введите адрес электронной почты",
+  "saveChanges": "Сохранить изменения",
+  "profileJoinedText": "Дата регистрации: {{date}}",
+  "profileLastUpdatedText": "Последнее обновление: {{date}}",
+  "avatarTooltip": "Нажмите, чтобы загрузить аватар",
+  "uploadProfilePicture": "Загрузить фото профиля",
+  "title": "Настройки профиля"
+}
