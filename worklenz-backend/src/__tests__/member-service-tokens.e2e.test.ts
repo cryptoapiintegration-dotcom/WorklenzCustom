@@ -352,14 +352,27 @@ integration("service tokens issued for Member accounts", () => {
         (await db.query("SELECT label_id FROM task_labels WHERE task_id = $1", [taskA])).rows.map((row) => row.label_id);
 
       expect((await info(a.projectId)).status).toBe(200);
-      // Inside the workspace, only a project the Member may open: this one's own scheme hides it from Members.
-      const closedProject = (await db.query(
+      // Inside the workspace, another project needs what the project routes need.
+      const otherProject = (await db.query(
         `INSERT INTO projects (name, key, owner_id, team_id, color_code, status_id, health_id)
-         SELECT 'Closed to the bot', 'CLS', owner_id, team_id, color_code, status_id, health_id
+         SELECT 'Other project', 'OTH', owner_id, team_id, color_code, status_id, health_id
            FROM projects WHERE id = $1 RETURNING id`,
         [a.projectId],
       )).rows[0].id as string;
-      expect((await info(closedProject)).status).toBe(200);
+      expect((await info(otherProject)).status).toBe(400);
+      const admin = await mint(a, a.adminId);
+      expect((await use(admin.secret, `/api/v1/tasks/info?task_id=${taskA}&project_id=${otherProject}`)).status).toBe(200);
+      await db.query("SELECT create_project_member($1::JSON)", [
+        JSON.stringify({
+          team_member_id: (await db.query(
+            "SELECT id FROM team_members WHERE team_id = $1 AND user_id = $2", [a.teamId, a.memberId],
+          )).rows[0].id,
+          team_id: a.teamId,
+          project_id: otherProject,
+        }),
+      ]);
+      expect((await info(otherProject)).status).toBe(200);
+      // The project's own permission scheme can still hide it from Members.
       const schemeId = (await db.query(
         "INSERT INTO permission_schemes (team_id, name) VALUES ($1, 'Closed') RETURNING id",
         [a.teamId],
@@ -368,8 +381,8 @@ integration("service tokens issued for Member accounts", () => {
         "INSERT INTO permission_scheme_grants (scheme_id, permission, role_name, granted) VALUES ($1, $2, 'Member', FALSE)",
         [schemeId, PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT],
       );
-      await db.query("INSERT INTO project_scheme_assignments (project_id, scheme_id) VALUES ($1, $2)", [closedProject, schemeId]);
-      expect((await info(closedProject)).status).toBe(400);
+      await db.query("INSERT INTO project_scheme_assignments (project_id, scheme_id) VALUES ($1, $2)", [otherProject, schemeId]);
+      expect((await info(otherProject)).status).toBe(400);
       const foreignInfo = await info(b.projectId);
       expect([foreignInfo.status, foreignInfo.body.body]).toEqual([400, null]);
       expect((await setLabels([labelA])).status).toBe(200);

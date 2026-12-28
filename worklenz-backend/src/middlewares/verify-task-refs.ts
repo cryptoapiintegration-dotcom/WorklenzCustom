@@ -7,6 +7,8 @@ import {ServerResponse} from "../models/server-response";
 import {isValidUuid} from "../shared/validation-helpers";
 import {PROJECT_ROLE_PERMISSIONS} from "../shared/organization-permissions";
 import {checkProjectRolePermission} from "../shared/project-role-permissions";
+import {TEAM_ROLE_NAMES} from "../shared/team-permissions";
+import {userHasProjectAccessInTeam} from "./verify-project-access";
 import {log_error} from "../shared/utils";
 
 /**
@@ -31,18 +33,23 @@ export async function verifyTaskInfoProject(req: IWorkLenzRequest, res: IWorkLen
     if (typeof projectId !== "string" || !isValidUuid(projectId)) return reject(res, "Invalid project");
 
     const found = await db.query(
-      `SELECT t.project_id
+      `SELECT t.project_id AS task_project_id, p.team_id
          FROM tasks t
          JOIN projects tp ON tp.id = t.project_id
          JOIN projects p ON p.team_id = tp.team_id
         WHERE t.id = $1 AND p.id = $2;`,
       [req.query.task_id, projectId]
     );
-    const taskProjectId: string | undefined = found.rows[0]?.project_id;
-    // Another project of the workspace is accepted only if the user may open it.
-    const allowed = !!taskProjectId && (taskProjectId === projectId.toLowerCase() ||
-      (await checkProjectRolePermission(req.user?.id, projectId, PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT)).allowed);
-    if (!allowed) return reject(res, "Project is not available for this task");
+    const project: {task_project_id: string; team_id: string} | undefined = found.rows[0];
+    const unavailable = () => reject(res, "Project is not available for this task");
+    if (!project) return unavailable();
+    // Another project of the workspace opens under the same rule as on the project routes (`verifyProjectAccess`).
+    if (project.task_project_id !== projectId.toLowerCase()) {
+      const userId = req.user?.id as string;
+      const {allowed, roleName} = await checkProjectRolePermission(userId, projectId, PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT);
+      if (!allowed || !(await userHasProjectAccessInTeam(projectId, userId, project.team_id,
+        roleName === TEAM_ROLE_NAMES.OWNER, roleName === TEAM_ROLE_NAMES.ADMIN))) return unavailable();
+    }
     return next();
   } catch (error) {
     return fail(res, error);
