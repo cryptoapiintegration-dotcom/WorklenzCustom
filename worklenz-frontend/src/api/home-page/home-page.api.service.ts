@@ -229,7 +229,7 @@ const api = createApi({
       query: ({ group_by }) => `${rootUrl}/tasks/filter-options${toQueryString({ group_by })}`,
       providesTags: ['myTasks'],
     }),
-    // Тег 'myTasks', чтобы список обновлялся вместе с остальными задачами Home (смена статуса, исполнителей).
+    // The 'myTasks' tag refreshes this list together with the other Home tasks (status or assignee changes).
     getCompletedAssignedByMe: builder.query<
       IServerResponse<ICompletedAssignedByMeModel>,
       ICompletedAssignedByMeParams

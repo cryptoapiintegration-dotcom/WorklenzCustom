@@ -5,7 +5,7 @@ export interface ICompletedTaskMember {
   color_code?: string;
 }
 
-/** Кто перевёл задачу в done-статус; `team_member_id` равен null, если его уже нет в команде. */
+/** Who moved the task to a done status; `team_member_id` is null if they have left the team. */
 export interface ICompletedByMember {
   team_member_id: string | null;
   name: string;

@@ -12,7 +12,7 @@ export interface AssigneeMember {
 interface TaskAssigneesProps {
   members: AssigneeMember[];
   isDarkMode: boolean;
-  /** AvatarGroup гасит всплытие клика, поэтому кликабельная строка передаёт своё действие сюда. */
+  /** AvatarGroup stops click propagation, so a clickable row passes its action here. */
   onClick?: () => void;
 }
 

@@ -7,7 +7,7 @@ export type AssignedByMeTab = 'active' | 'completed';
 interface AssignedByMeTabsProps {
   value: AssignedByMeTab;
   onChange: (value: AssignedByMeTab) => void;
-  /** ID панели, содержимое которой переключают вкладки. */
+  /** ID of the panel whose content the tabs switch. */
   panelId: string;
 }
 

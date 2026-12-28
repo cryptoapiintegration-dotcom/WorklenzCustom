@@ -63,8 +63,8 @@ export const MyTasksCompletedByMe: React.FC = () => {
     return () => clearTimeout(handle);
   }, [search]);
 
-  // Новый фильтр начинается с первой страницы. Сброс во время рендера, а не в эффекте,
-  // чтобы не уходил лишний запрос со старым номером страницы.
+  // A new filter starts from the first page. The reset happens during render, not in an effect,
+  // so that no extra request goes out with the old page number.
   const filtersSignature = JSON.stringify([debouncedSearch, projectIds, assigneeIds]);
   const [previousSignature, setPreviousSignature] = useState(filtersSignature);
   if (previousSignature !== filtersSignature) {
@@ -90,7 +90,7 @@ export const MyTasksCompletedByMe: React.FC = () => {
   const total = data?.body?.total ?? 0;
   const hasError = isError && !currentData;
 
-  // Задачу переоткрыли, и последней страницы больше нет.
+  // A task was reopened and the last page no longer exists.
   const totalPages = Math.max(1, Math.ceil((currentData?.body?.total ?? 0) / pageSize));
   if (currentData && page > totalPages) setPage(totalPages);
 

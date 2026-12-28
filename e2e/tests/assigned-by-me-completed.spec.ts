@@ -9,6 +9,8 @@ async function assignAndComplete(page: Page, owner: Actor, assignee: Actor, task
   const drawer = drawerOf(page);
   await page.goto(projectUrl(projectId, taskId));
   await expect(drawer.getByRole('heading', { name })).toBeVisible();
+  // The project view behind the drawer must be loaded: the assignee popup ignores clicks until it is.
+  await expect(page.locator('[data-task-id]').first()).toBeVisible();
 
   await assignInDrawer(page, assignee.name);
   await expect

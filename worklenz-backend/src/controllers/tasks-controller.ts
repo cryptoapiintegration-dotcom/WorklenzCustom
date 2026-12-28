@@ -473,8 +473,11 @@ export default class TasksController extends TasksControllerBase {
       rows = guarded.rows;
       oldStatusId = guarded.oldStatusId;
     } else {
-      const current = await db.query("SELECT status_id FROM tasks WHERE id = $1;", [req.params.id]);
-      oldStatusId = current.rows[0]?.status_id ?? null;
+      // prevTask already holds the status; read it again only if that lookup failed.
+      oldStatusId =
+        prevTask?.status_id ??
+        (await db.query("SELECT status_id FROM tasks WHERE id = $1;", [req.params.id])).rows[0]?.status_id ??
+        null;
       await this.notifyStatusChange(userId, body.id, body.status_id);
       rows = (await db.query(q, [JSON.stringify(body)])).rows;
     }
