@@ -252,6 +252,50 @@ export const buildAssigneeScopedProgressExpression = (
 };
 
 /**
+ * SQL boolean: assignee-scope does not limit this user on project `p` (the setting
+ * is off, or the user is Owner / Admin / Team Lead / Guest / Project Manager).
+ */
+const buildUnrestrictedProjectAccessSql = (userIdExpression: string): string => `(
+  COALESCE(p.restrict_tasks_to_assignee, FALSE) = FALSE
+  OR ${buildPrivilegedWorkspaceRoleExemptSql(userIdExpression)}
+  OR ${buildGuestExemptSql(userIdExpression)}
+  OR EXISTS (
+    SELECT 1
+    FROM project_members pm
+    JOIN project_access_levels pal ON pal.id = pm.project_access_level_id
+    JOIN team_members tm ON tm.id = pm.team_member_id
+    WHERE pm.project_id = p.id
+      AND tm.user_id = ${userIdExpression}
+      AND pal.key = 'PROJECT_MANAGER'
+  )
+)`;
+
+/**
+ * Boolean form of canUserEditTasks (TVR-13) for list queries: TRUE when the user may
+ * mutate the task. Assumes `p` is the projects alias.
+ */
+export const buildMultiProjectAssigneeEditExpression = (
+  taskIdExpression: string,
+  userIdParamIndex: number,
+  isSessionPrivileged: boolean
+): string => {
+  if (isSessionPrivileged) return "TRUE";
+
+  const u = `$${userIdParamIndex}::UUID`;
+  return `(
+    ${buildUnrestrictedProjectAccessSql(u)}
+    OR EXISTS (
+      SELECT 1
+      FROM tasks_assignees ta
+      JOIN team_members tm ON tm.id = ta.team_member_id
+      WHERE ta.task_id = ${taskIdExpression}
+        AND tm.user_id = ${u}
+        AND tm.team_id = p.team_id
+    )
+  )`;
+};
+
+/**
  * Multi-project filter (home calendar, team quick-search).
  * Assumes `p` is the projects alias and `$userIdParam` is the requester's user id.
  * Session Owner/Admin/Team Lead/Guest callers should skip this (pass isSessionPrivileged=true).
@@ -266,18 +310,7 @@ export const buildMultiProjectAssigneeScopeClause = (
 
   const u = `$${userIdParamIndex}::UUID`;
   return `AND (
-    COALESCE(p.restrict_tasks_to_assignee, FALSE) = FALSE
-    OR ${buildPrivilegedWorkspaceRoleExemptSql(u)}
-    OR ${buildGuestExemptSql(u)}
-    OR EXISTS (
-      SELECT 1
-      FROM project_members pm
-      JOIN project_access_levels pal ON pal.id = pm.project_access_level_id
-      JOIN team_members tm ON tm.id = pm.team_member_id
-      WHERE pm.project_id = p.id
-        AND tm.user_id = ${u}
-        AND pal.key = 'PROJECT_MANAGER'
-    )
+    ${buildUnrestrictedProjectAccessSql(u)}
     OR (
       ${taskIdExpression} IN (
         SELECT ta.task_id
@@ -710,6 +743,30 @@ export const TASK_ASSIGNEE_RESTRICTED_CODE = "TASK_ASSIGNEE_RESTRICTED";
 export const TASK_ASSIGNEE_READONLY_CODE = "TASK_ASSIGNEE_READONLY";
 
 /**
+ * SQL boolean: the user has an in-app notification for the task, or was @mentioned
+ * on a comment on that task (TVR-12 single-task view exception).
+ */
+export const buildNotificationOrMentionProofSql = (
+  userIdExpression: string,
+  taskIdExpression: string
+): string => `(
+  EXISTS (
+    SELECT 1
+    FROM user_notifications un_proof
+    WHERE un_proof.user_id = ${userIdExpression}
+      AND un_proof.task_id = ${taskIdExpression}
+  )
+  OR EXISTS (
+    SELECT 1
+    FROM task_comment_mentions tcm_proof
+    JOIN task_comments tc_proof ON tc_proof.id = tcm_proof.comment_id
+    JOIN team_members tm_proof ON tm_proof.id = tcm_proof.informed_by
+    WHERE tc_proof.task_id = ${taskIdExpression}
+      AND tm_proof.user_id = ${userIdExpression}
+  )
+)`;
+
+/**
  * True when the user has an in-app notification for the task, or was @mentioned
  * on a comment on that task. Used for TVR-12 single-task view exception.
  */
@@ -721,24 +778,7 @@ export const hasNotificationOrMentionTaskAccess = async (
 
   try {
     const result = await db.query(
-      `
-      SELECT (
-        EXISTS (
-          SELECT 1
-          FROM user_notifications
-          WHERE user_id = $1
-            AND task_id = $2
-        )
-        OR EXISTS (
-          SELECT 1
-          FROM task_comment_mentions tcm
-          JOIN task_comments tc ON tc.id = tcm.comment_id
-          JOIN team_members tm ON tm.id = tcm.informed_by
-          WHERE tc.task_id = $2
-            AND tm.user_id = $1
-        )
-      ) AS has_access;
-      `,
+      `SELECT ${buildNotificationOrMentionProofSql("$1", "$2")} AS has_access;`,
       [userId, taskId]
     );
 

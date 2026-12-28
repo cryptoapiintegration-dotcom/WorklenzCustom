@@ -124,9 +124,9 @@ export const HOME_WIDGETS: readonly HomeWidgetDefinition[] = [
   {
     id: 'mentions',
     titleKey: 'customize.widgets.mentions',
-    titleDefault: 'Comments mentioning me',
+    titleDefault: 'Comments for me',
     descriptionKey: 'widgets.descriptions.mentions',
-    descriptionDefault: 'Recent task comments where a teammate @mentioned you.',
+    descriptionDefault: '@mentions of you and open comments assigned to you',
     defaultColumn: 'side',
     allowedColumns: ['main', 'side'],
     canHide: true,

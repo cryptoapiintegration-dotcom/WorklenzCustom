@@ -15,9 +15,8 @@ interface MentionReplyFormProps {
 }
 
 /**
- * A reply to a comment that mentioned the user. It is not a separate kind of message: it is added as
- * an ordinary comment on the task that comment is on, and starts with an @mention of its author so
- * they are told about it, exactly as if it had been written in the task drawer.
+ * A threaded reply to a comment in the Home feed, the same as one written in the task drawer. It
+ * starts with an @mention of the comment's author so they are told about it.
  */
 export const MentionReplyForm: React.FC<MentionReplyFormProps> = ({ mention, onClose }) => {
   const { t } = useTranslation('home');
@@ -40,6 +39,8 @@ export const MentionReplyForm: React.FC<MentionReplyFormProps> = ({ mention, onC
     try {
       const response = await taskCommentsApiService.create({
         task_id: mention.task_id,
+        // Threads are one level deep, so a reply to a reply joins the same thread.
+        parent_comment_id: mention.parent_comment_id ?? mention.id,
         content: value.trim(),
         // The author is only notified if the @mention is still in the text.
         mentions:

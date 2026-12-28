@@ -441,7 +441,7 @@
       "greeting": "Banderola e përshëndetjes",
       "teamMembers": "Anëtarët e ekipit",
       "assignedByMe": "Detyrat e caktuara nga unë",
-      "mentions": "Komente që më përmendin",
+      "mentions": "Komentet për mua",
       "todo": "Lista ime e detyrave"
     },
     "tabs": {
@@ -493,7 +493,7 @@
       "continue": "Kthehuni te projektet, detyrat, aktiviteti dhe koha e regjistruar së fundmi.",
       "teamMembers": "Shihni kush është në ekipin tuaj dhe hapni faqen e plotë të ekipit.",
       "assignedByMe": "Detyra që u keni caktuar kolegëve, që t'i ndiqni më lehtë.",
-      "mentions": "Komentet e fundit në detyra ku një koleg ju ka përmendur me @.",
+      "mentions": "Përmendjet tuaja @ dhe komentet e hapura që ju janë caktuar",
       "todo": "Shënoni detyra personale dhe shënojini si të kryera."
     },
     "drag": {
@@ -528,7 +528,18 @@
     "replyHint": "Postohet si koment te “{{task}}”.",
     "replySent": "Përgjigjja u shtua te “{{task}}”.",
     "replyFailed": "Përgjigjja juaj nuk u postua. Ju lutemi provoni përsëri.",
-    "replyLabel": "Përgjigju {{name}}"
+    "replyLabel": "Përgjigju {{name}}",
+    "emptyAll": "Nuk ka komente që ju presin.",
+    "emptyAssigned": "Nuk ka komente të hapura të caktuara për ju.",
+    "filterLabel": "Filtro komentet",
+    "filterAll": "Të gjitha",
+    "filterAssigned": "Caktuar mua ({{total}})",
+    "filterMentions": "Përmendjet",
+    "badgeAssigned": "Caktuar",
+    "badgeMention": "Përmendje",
+    "resolve": "Zgjidh",
+    "resolveLabel": "Zgjidh komentin nga {{name}}",
+    "resolveFailed": "Komenti nuk u zgjidh. Ju lutemi provoni përsëri."
   },
   "todoWidget": {
     "addPlaceholder": "Shtoni një detyrë dhe shtypni Enter",

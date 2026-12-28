@@ -20,8 +20,13 @@ import {
 import { buildPinLimitReachedBody, isPinLimitReached } from "../shared/home-pins";
 import { toMentionExcerpt, IMentionedName } from "../shared/home-mentions";
 import { isValidUuid } from "../shared/validation-helpers";
+import { getProjectIdsByPermission } from "../shared/project-role-permissions";
+import { PROJECT_ROLE_PERMISSIONS } from "../shared/organization-permissions";
+import { NON_GUEST_ACCESS_JOIN, NON_GUEST_ACCESS_PREDICATE } from "../shared/guest-access-sql";
 import {
+  buildMultiProjectAssigneeEditExpression,
   buildMultiProjectAssigneeScopeClause,
+  buildNotificationOrMentionProofSql,
   isAssigneeScopeSessionExempt,
 } from "../shared/assignee-task-scope";
 
@@ -43,6 +48,12 @@ export default class HomePageController extends WorklenzControllerBase {
   private static readonly FILTER_OPTIONS_LIMIT = 500;
   private static readonly MENTIONS_DEFAULT_LIMIT = 10;
   private static readonly MENTIONS_MAX_LIMIT = 50;
+  /** SQL predicate on the feed row for each value of the `filter` query parameter. */
+  private static readonly MENTIONS_FILTERS: Record<string, string> = {
+    all: "TRUE",
+    assigned: "f.is_assigned",
+    mentions: "f.is_mention",
+  };
 
   // Positional param convention shared by getTasks/getUnassignedTasks and
   // everything they call: $1 team, $2 user, $3 time_zone, filters/pagination
@@ -1196,67 +1207,134 @@ export default class HomePageController extends WorklenzControllerBase {
   }
 
   /**
-   * Recent task comments that @mention the requester, newest first. Backs the "Comments mentioning
-   * me" widget on the Home overview. Only projects the requester can open and has not archived are
-   * included, so a mention never leaks a comment from a project they can't see.
+   * Comments addressed to the user, newest first: those that @mention them, plus unresolved
+   * comments assigned to them. Only comments whose task the user can open are returned.
+   * `can_reply` / `can_resolve` mirror the guards of POST /task-comments
+   * and PATCH /task-comments/:id/resolve, which remain the enforcement point.
    */
   @HandleExceptions()
   public static async getMentions(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
     const teamId = req.user?.team_id;
     const userId = req.user?.id;
     const limit = Math.max(1, Math.min(this.MENTIONS_MAX_LIMIT, +(req.query.limit as string) || this.MENTIONS_DEFAULT_LIMIT));
+    const requested = String(req.query.filter);
+    const filter = Object.prototype.hasOwnProperty.call(this.MENTIONS_FILTERS, requested) ? requested : "all";
 
-    const q = `SELECT tc.id,
-                      tc.task_id,
-                      t.name AS task_name,
-                      t.project_id,
-                      p.name AS project_name,
-                      p.color_code AS project_color,
-                      tc.team_member_id AS author_team_member_id,
-                      author.name AS author_name,
-                      author.avatar_url AS author_avatar_url,
-                      (SELECT text_content
-                       FROM task_comment_contents
-                       WHERE comment_id = tc.id
-                       ORDER BY index
-                       LIMIT 1) AS content,
-                      (SELECT COALESCE(JSON_AGG(JSON_BUILD_OBJECT('index', m.mentioned_index, 'name', tmiv.name)
-                                                ORDER BY m.mentioned_index), '[]'::JSON)
-                       FROM task_comment_mentions m
-                                JOIN team_member_info_view tmiv ON tmiv.team_member_id = m.informed_by
-                       WHERE m.comment_id = tc.id) AS mentions,
-                      tc.created_at
-               FROM task_comments tc
-                        JOIN tasks t ON t.id = tc.task_id
-                        JOIN projects p ON p.id = t.project_id
-                        JOIN users author ON author.id = tc.user_id
-               WHERE tc.is_deleted IS NOT TRUE
-                 AND t.archived IS FALSE
-                 AND p.team_id = $1
-                 AND EXISTS(SELECT 1
-                            FROM task_comment_mentions m
-                            WHERE m.comment_id = tc.id
-                              AND m.informed_by = (SELECT id FROM team_members WHERE user_id = $2 AND team_id = $1))
-                 AND NOT EXISTS(SELECT 1
-                                FROM archived_projects
-                                WHERE project_id = p.id
-                                  AND user_id = $2)
-                 AND ($4 OR is_member_of_project(p.id, $2, $1))
-               ORDER BY tc.created_at DESC
-               LIMIT $3`;
+    const projectIds = await getProjectIdsByPermission(userId, teamId, [
+      PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT,
+      PROJECT_ROLE_PERMISSIONS.COMMENT,
+    ]);
+    const isScopeExempt = isAssigneeScopeSessionExempt(req.user);
+    const mayEdit = buildMultiProjectAssigneeEditExpression("f.task_id", 2, isScopeExempt);
+    const mayComment = `(f.project_id = ANY($6::UUID[]) AND ${mayEdit})`;
+
+    // The two lookups are separate branches so that each one uses its own index. A mention
+    // opens its task by itself (TVR-12); an assignment alone does not, hence the scope check.
+    const q = `WITH lookup AS (
+                 SELECT comment_id, TRUE AS is_mention, FALSE AS is_assigned
+                 FROM task_comment_mentions
+                 WHERE informed_by = (SELECT id FROM team_members WHERE user_id = $2 AND team_id = $1)
+                 UNION ALL
+                 SELECT id, FALSE, TRUE
+                 FROM task_comments
+                 WHERE assignee_id = $2 AND resolved_at IS NULL AND parent_comment_id IS NULL
+               ),
+               matched AS (
+                 SELECT comment_id, BOOL_OR(is_mention) AS is_mention, BOOL_OR(is_assigned) AS is_assigned
+                 FROM lookup
+                 GROUP BY comment_id
+               ),
+               feed AS (
+                 SELECT tc.id, tc.task_id, tc.parent_comment_id, tc.team_member_id, tc.user_id, tc.created_at,
+                        t.name AS task_name, t.project_id, m.is_mention, m.is_assigned
+                 FROM matched m
+                          JOIN task_comments tc ON tc.id = m.comment_id
+                          JOIN tasks t ON t.id = tc.task_id
+                          JOIN projects p ON p.id = t.project_id
+                          JOIN users author ON author.id = tc.user_id
+                 WHERE tc.is_deleted IS NOT TRUE
+                   AND t.archived IS FALSE
+                   AND p.team_id = $1
+                   AND NOT EXISTS(SELECT 1
+                                  FROM archived_projects
+                                  WHERE project_id = p.id
+                                    AND user_id = $2)
+                   AND ($4 OR is_member_of_project(p.id, $2, $1))
+                   AND p.id = ANY($5::UUID[])
+                   AND (m.is_mention
+                     OR (TRUE ${buildMultiProjectAssigneeScopeClause("t.id", 2, isScopeExempt)})
+                     OR ${buildNotificationOrMentionProofSql("$2", "t.id")})
+               )
+               SELECT totals.assigned_count, page.*
+               FROM (SELECT COUNT(*) FILTER (WHERE is_assigned)::INT AS assigned_count FROM feed) totals
+                        LEFT JOIN (
+                   SELECT f.id,
+                          f.task_id,
+                          f.task_name,
+                          f.project_id,
+                          p.name AS project_name,
+                          p.color_code AS project_color,
+                          f.team_member_id AS author_team_member_id,
+                          author.name AS author_name,
+                          author.avatar_url AS author_avatar_url,
+                          (SELECT text_content
+                           FROM task_comment_contents
+                           WHERE comment_id = f.id
+                           ORDER BY index
+                           LIMIT 1) AS content,
+                          (SELECT COALESCE(JSON_AGG(JSON_BUILD_OBJECT('index', tcm.mentioned_index, 'name', tmiv.name)
+                                                    ORDER BY tcm.mentioned_index), '[]'::JSON)
+                           FROM task_comment_mentions tcm
+                                    JOIN team_member_info_view tmiv ON tmiv.team_member_id = tcm.informed_by
+                           WHERE tcm.comment_id = f.id) AS mentions,
+                          f.created_at,
+                          f.parent_comment_id,
+                          f.is_mention,
+                          f.is_assigned,
+                          (${mayComment}
+                            AND (f.parent_comment_id IS NULL
+                              OR EXISTS(SELECT 1
+                                        FROM task_comments root
+                                        WHERE root.id = f.parent_comment_id
+                                          AND root.is_deleted IS NOT TRUE))) AS can_reply,
+                          (f.parent_comment_id IS NULL
+                            AND ${mayComment}
+                            AND EXISTS(SELECT 1
+                                       FROM projects p
+                                                ${NON_GUEST_ACCESS_JOIN("$2")}
+                                       WHERE p.id = f.project_id
+                                         AND ${NON_GUEST_ACCESS_PREDICATE})) AS can_resolve
+                   FROM feed f
+                            JOIN projects p ON p.id = f.project_id
+                            JOIN users author ON author.id = f.user_id
+                   WHERE ${this.MENTIONS_FILTERS[filter]}
+                   ORDER BY f.created_at DESC
+                   LIMIT $3
+               ) page ON TRUE
+               ORDER BY page.created_at DESC`;
 
     // Owners and admins can open every project of the team (as everywhere else in the app), and a
-    // teammate can @mention anyone on the team in any project, so only a regular member's mentions
-    // are limited to the projects they belong to.
+    // teammate can @mention anyone on the team in any project, so only a regular member's feed
+    // is limited to the projects they belong to.
     const canSeeAllProjects = Boolean(req.user?.owner || req.user?.is_admin);
-    const result = await db.query(q, [teamId, userId, limit, canSeeAllProjects]);
+    const result = await db.query(q, [
+      teamId,
+      userId,
+      limit,
+      canSeeAllProjects,
+      projectIds.get(PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT),
+      projectIds.get(PROJECT_ROLE_PERMISSIONS.COMMENT),
+    ]);
 
-    const mentions = result.rows.map(({ content, mentions: mentionedNames, ...row }) => ({
-      ...row,
-      excerpt: toMentionExcerpt(content, mentionedNames as IMentionedName[]),
-    }));
+    // The count is its own side of the join, so an empty page still returns one row with no item.
+    const items = result.rows
+      .filter(row => row.id)
+      .map(({ content, mentions: mentionedNames, assigned_count, ...item }) => ({
+        ...item,
+        excerpt: toMentionExcerpt(content, mentionedNames as IMentionedName[]),
+      }));
 
-    return res.status(200).send(new ServerResponse(true, mentions));
+    return res.status(200).send(new ServerResponse(true, { items, assigned_count: result.rows[0]?.assigned_count ?? 0 }));
   }
 
   @HandleExceptions()

@@ -441,7 +441,7 @@
       "greeting": "Greeting banner",
       "teamMembers": "Team members",
       "assignedByMe": "Tasks assigned by me",
-      "mentions": "Comments mentioning me",
+      "mentions": "Comments for me",
       "todo": "My todo list"
     },
     "tabs": {
@@ -493,7 +493,7 @@
       "continue": "Jump back into recent projects, tasks, activity and logged time.",
       "teamMembers": "See who is on your team and open the full team page.",
       "assignedByMe": "Tasks you've handed to teammates, so you can follow up on them.",
-      "mentions": "Recent task comments where a teammate @mentioned you.",
+      "mentions": "@mentions of you and open comments assigned to you",
       "todo": "Jot down personal to-dos and tick them off as you go."
     },
     "drag": {
@@ -528,7 +528,18 @@
     "replyHint": "Posted as a comment on “{{task}}”.",
     "replySent": "Reply added to “{{task}}”.",
     "replyFailed": "Couldn't post your reply. Please try again.",
-    "replyLabel": "Reply to {{name}}"
+    "replyLabel": "Reply to {{name}}",
+    "emptyAll": "No comments are waiting for you.",
+    "emptyAssigned": "No open comments are assigned to you.",
+    "filterLabel": "Filter comments",
+    "filterAll": "All",
+    "filterAssigned": "Assigned to me ({{total}})",
+    "filterMentions": "Mentions",
+    "badgeAssigned": "Assigned",
+    "badgeMention": "Mention",
+    "resolve": "Resolve",
+    "resolveLabel": "Resolve comment from {{name}}",
+    "resolveFailed": "Couldn't resolve the comment. Please try again."
   },
   "todoWidget": {
     "addPlaceholder": "Add a to-do and press Enter",

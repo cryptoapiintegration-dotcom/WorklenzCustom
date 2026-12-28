@@ -21,7 +21,9 @@ export interface IHomePinResult {
   pinned_at?: string;
 }
 
-/** One row of GET /home/mentions: a task comment that @mentions the current user. */
+export type HomeMentionsFilter = 'all' | 'assigned' | 'mentions';
+
+/** One item of GET /home/mentions: a task comment that @mentions the user or is assigned to them. */
 export interface IHomeMention {
   /** The comment's id. */
   id: string;
@@ -37,6 +39,19 @@ export interface IHomeMention {
   /** The comment as one line of plain text, with each @mention filled in. */
   excerpt: string;
   created_at: string;
+  /** The thread root, when the comment is itself a reply. */
+  parent_comment_id: string | null;
+  is_mention: boolean;
+  /** Assigned to the user and not resolved yet. */
+  is_assigned: boolean;
+  can_reply: boolean;
+  can_resolve: boolean;
+}
+
+export interface IHomeMentionsFeed {
+  items: IHomeMention[];
+  /** Every open comment assigned to the user that they can see, not only the returned page. */
+  assigned_count: number;
 }
 
 /** GET/PUT /home/preferences. `updated_at` is null when the user has never saved. */
@@ -231,8 +246,12 @@ const api = createApi({
       query: () => `${rootUrl}/team-projects`,
       providesTags: ['teamProjects'],
     }),
-    getHomeMentions: builder.query<IServerResponse<IHomeMention[]>, { limit?: number } | void>({
-      query: params => `${rootUrl}/mentions${toQueryString({ limit: params?.limit })}`,
+    getHomeMentions: builder.query<
+      IServerResponse<IHomeMentionsFeed>,
+      { filter?: HomeMentionsFilter; limit?: number } | void
+    >({
+      query: params =>
+        `${rootUrl}/mentions${toQueryString({ filter: params?.filter, limit: params?.limit })}`,
       providesTags: ['homeMentions'],
       keepUnusedDataFor: 60,
     }),

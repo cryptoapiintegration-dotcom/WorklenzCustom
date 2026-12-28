@@ -320,7 +320,7 @@ describe('AddWidgetButton', () => {
     expect(screen.getByRole('button', { name: 'Add widget' })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.queryAllByRole('menuitem')).toHaveLength(0);
     expect(rows()).toHaveLength(4);
-    for (const name of ["Team members", 'Tasks assigned by me', 'Comments mentioning me', 'Continue where you left off']) {
+    for (const name of ["Team members", 'Tasks assigned by me', 'Comments for me', 'Continue where you left off']) {
       expect(addButton(name)).toHaveTextContent('Add');
     }
   });
@@ -461,8 +461,8 @@ describe('AddWidgetButton', () => {
     expect(items).toHaveLength(4);
     expect(items[0]).toContain('Team members');
     expect(items[1]).toContain('Tasks assigned by me');
-    expect(items[2]).toContain('Comments mentioning me');
-    expect(items[2]).toContain('@mentioned you');
+    expect(items[2]).toContain('Comments for me');
+    expect(items[2]).toContain('open comments assigned to you');
     expect(items[3]).toContain('Continue where you left off');
   });
 

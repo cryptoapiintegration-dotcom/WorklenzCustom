@@ -441,7 +441,7 @@
       "greeting": "Bannière d'accueil",
       "teamMembers": "Membres de l'équipe",
       "assignedByMe": "Tâches attribuées par moi",
-      "mentions": "Commentaires me mentionnant",
+      "mentions": "Commentaires pour moi",
       "todo": "Ma liste de tâches"
     },
     "tabs": {
@@ -493,7 +493,7 @@
       "continue": "Retrouvez vos projets, tâches, activités et temps enregistré récents.",
       "teamMembers": "Voyez qui fait partie de votre équipe et ouvrez la page complète de l'équipe.",
       "assignedByMe": "Les tâches que vous avez confiées à vos collègues, pour en assurer le suivi.",
-      "mentions": "Commentaires récents sur des tâches où un collègue vous a @mentionné.",
+      "mentions": "Vos mentions @ et les commentaires ouverts qui vous sont assignés",
       "todo": "Notez vos tâches personnelles et cochez-les au fur et à mesure."
     },
     "drag": {
@@ -528,7 +528,18 @@
     "replyHint": "Publié comme commentaire sur « {{task}} ».",
     "replySent": "Réponse ajoutée à « {{task}} ».",
     "replyFailed": "Impossible de publier votre réponse. Veuillez réessayer.",
-    "replyLabel": "Répondre à {{name}}"
+    "replyLabel": "Répondre à {{name}}",
+    "emptyAll": "Aucun commentaire ne vous attend.",
+    "emptyAssigned": "Aucun commentaire ouvert ne vous est assigné.",
+    "filterLabel": "Filtrer les commentaires",
+    "filterAll": "Tous",
+    "filterAssigned": "Assignés à moi ({{total}})",
+    "filterMentions": "Mentions",
+    "badgeAssigned": "Assigné",
+    "badgeMention": "Mention",
+    "resolve": "Résoudre",
+    "resolveLabel": "Résoudre le commentaire de {{name}}",
+    "resolveFailed": "Impossible de résoudre le commentaire. Veuillez réessayer."
   },
   "todoWidget": {
     "addPlaceholder": "Ajoutez une tâche et appuyez sur Entrée",

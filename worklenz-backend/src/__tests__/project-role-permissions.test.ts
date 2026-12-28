@@ -56,15 +56,15 @@ describe('assigned project scheme roles', () => {
       context({ project_id: 'hidden', assigned_scheme_id: 'scheme', assigned_roles: ['Guest'] }),
       context({ project_id: 'owner', owner: true, assigned_scheme_id: 'scheme', assigned_roles: ['Guest'] }),
     ] }).mockResolvedValueOnce({ rows: [
-      { scheme_id: 'scheme', is_default: false, role_name: 'Team Lead', granted: true },
-      { scheme_id: 'scheme', is_default: false, role_name: 'Guest', granted: false },
+      { scheme_id: 'scheme', is_default: false, permission: PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT, role_name: 'Team Lead', granted: true },
+      { scheme_id: 'scheme', is_default: false, permission: PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT, role_name: 'Guest', granted: false },
     ] });
     expect(await getVisibleProjectIds('user', 'team')).toEqual(['visible', 'owner']);
     expect(query).toHaveBeenCalledTimes(2);
   });
   it('applies default view grants when a project scheme does not override them', async () => {
     query.mockResolvedValueOnce({ rows: [context({ project_id: 'project', assigned_scheme_id: 'scheme' })] })
-      .mockResolvedValueOnce({ rows: [{ scheme_id: 'default', is_default: true, role_name: 'Member', granted: false }] });
+      .mockResolvedValueOnce({ rows: [{ scheme_id: 'default', is_default: true, permission: PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT, role_name: 'Member', granted: false }] });
     expect(await getVisibleProjectIds('user', 'team')).toEqual([]);
   });
 });

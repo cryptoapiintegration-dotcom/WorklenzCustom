@@ -441,7 +441,7 @@
       "greeting": "Baner powitalny",
       "teamMembers": "Członkowie zespołu",
       "assignedByMe": "Zadania przypisane przeze mnie",
-      "mentions": "Komentarze wspominające o mnie",
+      "mentions": "Komentarze do mnie",
       "todo": "Moja lista rzeczy do zrobienia"
     },
     "tabs": {
@@ -493,7 +493,7 @@
       "continue": "Wróć do ostatnich projektów, zadań, aktywności i zarejestrowanego czasu.",
       "teamMembers": "Zobacz, kto jest w Twoim zespole, i otwórz pełną stronę zespołu.",
       "assignedByMe": "Zadania przekazane współpracownikom, żeby łatwo śledzić ich postępy.",
-      "mentions": "Ostatnie komentarze do zadań, w których ktoś oznaczył Cię przez @.",
+      "mentions": "Wzmianki @ i otwarte komentarze przypisane do Ciebie",
       "todo": "Zapisuj osobiste zadania i odhaczaj je po wykonaniu."
     },
     "drag": {
@@ -528,7 +528,18 @@
     "replyHint": "Zostanie dodana jako komentarz do zadania „{{task}}”.",
     "replySent": "Odpowiedź dodana do zadania „{{task}}”.",
     "replyFailed": "Nie udało się opublikować odpowiedzi. Spróbuj ponownie.",
-    "replyLabel": "Odpowiedz użytkownikowi {{name}}"
+    "replyLabel": "Odpowiedz użytkownikowi {{name}}",
+    "emptyAll": "Żadne komentarze na Ciebie nie czekają.",
+    "emptyAssigned": "Nie masz przypisanych otwartych komentarzy.",
+    "filterLabel": "Filtruj komentarze",
+    "filterAll": "Wszystkie",
+    "filterAssigned": "Przypisane do mnie ({{total}})",
+    "filterMentions": "Wzmianki",
+    "badgeAssigned": "Przypisany",
+    "badgeMention": "Wzmianka",
+    "resolve": "Rozwiąż",
+    "resolveLabel": "Rozwiąż komentarz użytkownika {{name}}",
+    "resolveFailed": "Nie udało się rozwiązać komentarza. Spróbuj ponownie."
   },
   "todoWidget": {
     "addPlaceholder": "Dodaj zadanie i naciśnij Enter",

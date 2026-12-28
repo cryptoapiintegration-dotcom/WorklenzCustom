@@ -92,43 +92,68 @@ const toRoleContext = (row: IRoleContextRow): IProjectRoleContext => {
   };
 };
 
-/** Resolve visible project IDs in two queries for aggregate endpoints. */
-export async function getVisibleProjectIds(userId: string | undefined, teamId: string | undefined): Promise<string[]> {
-  if (!userId || !teamId) return [];
+/**
+ * Project IDs of the team on which the user holds each of the permissions, resolved in
+ * two queries however many projects there are. Same role, grant and membership rules
+ * as the single-project check.
+ */
+export async function getProjectIdsByPermission(
+  userId: string | undefined,
+  teamId: string | undefined,
+  permissions: ProjectRolePermission[]
+): Promise<Map<ProjectRolePermission, string[]>> {
+  const none = new Map(permissions.map(permission => [permission, [] as string[]]));
+  if (!userId || !teamId) return none;
 
   const contexts = await db.query(`${ROLE_CONTEXT_SELECT} WHERE p.team_id = $2`, [userId, teamId]);
   const rows = contexts.rows as IRoleContextRow[];
-  if (!rows.length) return [];
+  if (!rows.length) return none;
 
   const schemeIds = [...new Set(rows.map(row => row.assigned_scheme_id).filter((id): id is string => !!id))];
   const result = await db.query(
-    `SELECT psg.scheme_id, ps.is_default, psg.role_name, psg.granted
+    `SELECT psg.scheme_id, ps.is_default, psg.permission, psg.role_name, psg.granted
      FROM permission_scheme_grants psg
      JOIN permission_schemes ps ON ps.id = psg.scheme_id
-     WHERE ps.team_id = $1 AND psg.permission = $2
+     WHERE ps.team_id = $1 AND psg.permission = ANY($2::TEXT[])
        AND (ps.is_default = TRUE OR ps.id = ANY($3::UUID[]))`,
-    [teamId, PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT, schemeIds]
+    [teamId, [...new Set([PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT, ...permissions])], schemeIds]
   );
   const defaultGrants = new Map<string, boolean>();
   const projectGrants = new Map<string, boolean>();
-  for (const grant of result.rows as Array<{ scheme_id: string; is_default: boolean; role_name: string; granted: boolean }>) {
+  for (const grant of result.rows as Array<{ scheme_id: string; is_default: boolean; permission: string; role_name: string; granted: boolean }>) {
+    const key = `${grant.permission}:${grant.role_name}`;
     (grant.is_default ? defaultGrants : projectGrants).set(
-      grant.is_default ? grant.role_name : `${grant.scheme_id}:${grant.role_name}`,
+      grant.is_default ? key : `${grant.scheme_id}:${key}`,
       grant.granted
     );
   }
 
-  return rows.filter(row => {
+  const holds = (row: IRoleContextRow, permission: ProjectRolePermission): boolean => {
     const context = toRoleContext(row);
     if (context.roleName === TEAM_ROLE_NAMES.OWNER || context.roleName === TEAM_ROLE_NAMES.ADMIN) return true;
     const roles = context.assignedRoles.length ? context.assignedRoles : [context.roleName];
-    return roles.some(role =>
-      (row.assigned_scheme_id ? projectGrants.get(`${row.assigned_scheme_id}:${role}`) : undefined)
-        ?? defaultGrants.get(role)
-        ?? DEFAULT_GRANTS[PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT]?.[role]
+    const isGranted = (requested: ProjectRolePermission) => roles.some(role =>
+      (row.assigned_scheme_id ? projectGrants.get(`${row.assigned_scheme_id}:${requested}:${role}`) : undefined)
+        ?? defaultGrants.get(`${requested}:${role}`)
+        ?? DEFAULT_GRANTS[requested]?.[role]
         ?? false
     );
-  }).map(row => row.project_id);
+    if (!isGranted(PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT)) return false;
+    if (permission === PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT) return true;
+    const isMemberOrGuest =
+      context.roleName === TEAM_ROLE_NAMES.MEMBER || context.roleName === GUEST_ROLE_NAME;
+    return isGranted(permission) && (!isMemberOrGuest || context.isProjectMember);
+  };
+
+  return new Map(permissions.map(permission =>
+    [permission, rows.filter(row => holds(row, permission)).map(row => row.project_id)]
+  ));
+}
+
+/** Resolve visible project IDs in two queries for aggregate endpoints. */
+export async function getVisibleProjectIds(userId: string | undefined, teamId: string | undefined): Promise<string[]> {
+  const ids = await getProjectIdsByPermission(userId, teamId, [PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT]);
+  return ids.get(PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT) ?? [];
 }
 
 /** Role and membership for a user on one project. */
