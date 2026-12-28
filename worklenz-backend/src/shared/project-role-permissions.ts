@@ -6,6 +6,7 @@ import {
   DEFAULT_GRANTS,
   getProjectSchemeRoleGrants,
   GUEST_ROLE_NAME,
+  INHERITED_PERMISSION_SOURCES,
   PROJECT_ROLE_PERMISSIONS,
   ProjectRolePermission,
 } from "./organization-permissions";
@@ -94,8 +95,8 @@ const toRoleContext = (row: IRoleContextRow): IProjectRoleContext => {
 
 /**
  * Project IDs of the team on which the user holds each of the permissions, resolved in
- * two queries however many projects there are. Same role, grant and membership rules
- * as the single-project check.
+ * two queries however many projects there are. Same role, grant, inheritance and
+ * membership rules as the single-project check.
  */
 export async function getProjectIdsByPermission(
   userId: string | undefined,
@@ -110,13 +111,16 @@ export async function getProjectIdsByPermission(
   if (!rows.length) return none;
 
   const schemeIds = [...new Set(rows.map(row => row.assigned_scheme_id).filter((id): id is string => !!id))];
+  const sourcePermissions = permissions
+    .map(permission => INHERITED_PERMISSION_SOURCES[permission])
+    .filter(Boolean);
   const result = await db.query(
     `SELECT psg.scheme_id, ps.is_default, psg.permission, psg.role_name, psg.granted
      FROM permission_scheme_grants psg
      JOIN permission_schemes ps ON ps.id = psg.scheme_id
      WHERE ps.team_id = $1 AND psg.permission = ANY($2::TEXT[])
        AND (ps.is_default = TRUE OR ps.id = ANY($3::UUID[]))`,
-    [teamId, [...new Set([PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT, ...permissions])], schemeIds]
+    [teamId, [...new Set([PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT, ...permissions, ...sourcePermissions])], schemeIds]
   );
   const defaultGrants = new Map<string, boolean>();
   const projectGrants = new Map<string, boolean>();
@@ -132,12 +136,15 @@ export async function getProjectIdsByPermission(
     const context = toRoleContext(row);
     if (context.roleName === TEAM_ROLE_NAMES.OWNER || context.roleName === TEAM_ROLE_NAMES.ADMIN) return true;
     const roles = context.assignedRoles.length ? context.assignedRoles : [context.roleName];
-    const isGranted = (requested: ProjectRolePermission) => roles.some(role =>
-      (row.assigned_scheme_id ? projectGrants.get(`${row.assigned_scheme_id}:${requested}:${role}`) : undefined)
-        ?? defaultGrants.get(`${requested}:${role}`)
-        ?? DEFAULT_GRANTS[requested]?.[role]
-        ?? false
-    );
+    const isGrantedToRole = (requested: string, role: string): boolean => {
+      const saved =
+        (row.assigned_scheme_id ? projectGrants.get(`${row.assigned_scheme_id}:${requested}:${role}`) : undefined)
+        ?? defaultGrants.get(`${requested}:${role}`);
+      if (saved !== undefined) return saved;
+      const source = INHERITED_PERMISSION_SOURCES[requested];
+      return source ? isGrantedToRole(source, role) : DEFAULT_GRANTS[requested]?.[role] ?? false;
+    };
+    const isGranted = (requested: ProjectRolePermission) => roles.some(role => isGrantedToRole(requested, role));
     if (!isGranted(PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT)) return false;
     if (permission === PROJECT_ROLE_PERMISSIONS.VIEW_PROJECT) return true;
     const isMemberOrGuest =

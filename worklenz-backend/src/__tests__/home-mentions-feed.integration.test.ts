@@ -44,6 +44,9 @@ integration("Home comment feed (database)", () => {
     notMine: randomUUID(),
     archivedByMe: randomUUID(),
     otherTeam: randomUUID(),
+    // A permission scheme assigned to each denies Member one permission.
+    noComment: randomUUID(),
+    noView: randomUUID(),
   };
   const tasks = {
     open: randomUUID(),
@@ -54,6 +57,8 @@ integration("Home comment feed (database)", () => {
     notMine: randomUUID(),
     archivedByMe: randomUUID(),
     otherTeam: randomUUID(),
+    noComment: randomUUID(),
+    noView: randomUUID(),
   };
   const members: Record<string, string> = {};
   const projectMembers: Record<string, string> = {};
@@ -235,6 +240,16 @@ integration("Home comment feed (database)", () => {
       }
     }
     await query("INSERT INTO archived_projects (user_id, project_id) VALUES ($1, $2)", [users.me, projects.archivedByMe]);
+    for (const [project, permission] of [["noComment", "Comment"], ["noView", "View project"]] as const) {
+      const scheme = (await query("INSERT INTO permission_schemes (team_id, name) VALUES ($1, $2) RETURNING id", [
+        teams.own, `hf ${project} ${suffix}`,
+      ])).rows[0].id;
+      await query(
+        "INSERT INTO permission_scheme_grants (scheme_id, role_name, permission, granted) VALUES ($1, 'Member', $2, FALSE)",
+        [scheme, permission]
+      );
+      await query("INSERT INTO project_scheme_assignments (project_id, scheme_id) VALUES ($1, $2)", [projects[project], scheme]);
+    }
 
     const client = await mockPool.connect();
     try {
@@ -248,6 +263,8 @@ integration("Home comment feed (database)", () => {
         notMine: "notMine",
         archivedByMe: "archivedByMe",
         otherTeam: "otherTeam",
+        noComment: "noComment",
+        noView: "noView",
       };
       for (const [index, [name, id]] of Object.entries(tasks).entries()) {
         const project = taskProjects[name as keyof typeof tasks];
@@ -267,6 +284,7 @@ integration("Home comment feed (database)", () => {
     }
 
     // In the feed of `me`, oldest first.
+    await addComment("noComment", "noComment", { assignee: "me", mentions: ["me"] });
     await addComment("assigned", "open", { assignee: "me" });
     await addComment("mention", "open", { mentions: ["me"] });
     await addComment("both", "open", { assignee: "me", mentions: ["me"] });
@@ -285,6 +303,7 @@ integration("Home comment feed (database)", () => {
     await addComment("notMyProject", "notMine", { assignee: "me", mentions: ["me"] });
     await addComment("archivedProject", "archivedByMe", { assignee: "me", mentions: ["me"] });
     await addComment("otherTeam", "otherTeam", { assignee: "me", mentions: ["me"] });
+    await addComment("noView", "noView", { assignee: "me", mentions: ["me"] });
     // For the guest.
     await addComment("guestAssigned", "open", { assignee: "guest" });
   });
@@ -312,18 +331,22 @@ integration("Home comment feed (database)", () => {
 
   const everything = [
     "restrictedMine", "restrictedBoth", "orphanReply", "reply", "resolvedBoth", "both", "mention", "assigned",
+    "noComment",
   ];
 
   it.each([
     { filter: "all", expected: everything },
-    { filter: "assigned", expected: ["restrictedMine", "restrictedBoth", "both", "assigned"] },
-    { filter: "mentions", expected: ["restrictedBoth", "orphanReply", "reply", "resolvedBoth", "both", "mention"] },
+    { filter: "assigned", expected: ["restrictedMine", "restrictedBoth", "both", "assigned", "noComment"] },
+    {
+      filter: "mentions",
+      expected: ["restrictedBoth", "orphanReply", "reply", "resolvedBoth", "both", "mention", "noComment"],
+    },
     { filter: "toString", expected: everything },
   ])("returns the comments of filter=$filter, newest first, each once", async ({ filter, expected }) => {
     const feed = await getFeed("me", { filter });
 
     expect(namesOf(feed.items)).toEqual(expected);
-    expect(feed.assigned_count).toBe(4);
+    expect(feed.assigned_count).toBe(5);
   });
 
   it("flags a comment as a mention, assigned, or both, and a resolved one as a mention only", async () => {
@@ -343,7 +366,7 @@ integration("Home comment feed (database)", () => {
     const feed = await getFeed("me", { limit: "1" });
 
     expect(namesOf(feed.items)).toEqual(["restrictedMine"]);
-    expect(feed.assigned_count).toBe(4);
+    expect(feed.assigned_count).toBe(5);
   });
 
   it("shows an owner the comments of projects they have not joined", async () => {
@@ -387,5 +410,13 @@ integration("Home comment feed (database)", () => {
     expect(item("orphanReply").can_reply).toBe(false);
     expect(item("restrictedBoth")).toMatchObject({ can_reply: false, can_resolve: false });
     expect(item("restrictedMine")).toMatchObject({ can_reply: true, can_resolve: true });
+  });
+
+  // The parity test above checks that the route guards refuse the same actions.
+  it('offers no action without the "Comment" permission, and no item without "View project"', async () => {
+    const { items } = await getFeed("me");
+
+    expect(items.find(item => item.id === comments.noComment)).toMatchObject({ can_reply: false, can_resolve: false });
+    expect(namesOf(items)).not.toContain("noView");
   });
 });
