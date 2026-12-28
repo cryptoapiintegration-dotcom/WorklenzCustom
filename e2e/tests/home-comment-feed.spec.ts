@@ -102,4 +102,14 @@ test('comment feed badges, reply, resolve and jump to the comment', async ({ wor
   await row('own this one').locator('.home-widget-row').click();
   await expect(drawer.getByTestId('resolved-summary').filter({ hasText: owner.name }).first()).toBeVisible();
   await expect(drawer.locator('.comment-wrapper').filter({ hasText: 'own this one' })).toBeVisible();
+
+  // Phone width with the longest labels (Polish): every filter option stays inside the card.
+  await closeDrawer();
+  await page.evaluate(() => localStorage.setItem('i18nextLng', 'pl'));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(widget.getByRole('radio', { name: 'Przypisane do mnie (1)' })).toBeVisible();
+  await expect
+    .poll(() => widget.getByRole('radiogroup').evaluate(group => group.scrollWidth - group.clientWidth))
+    .toBe(0);
 });
