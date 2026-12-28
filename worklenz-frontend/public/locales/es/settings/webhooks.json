@@ -126,5 +126,12 @@
   "deliveriesLoadErrorTitle": "Error al cargar el historial de entregas",
   "deliveriesLoadErrorDesc": "No se pudieron obtener las entregas del webhook. Inténtalo de nuevo.",
   "tokensLoadErrorTitle": "Error al cargar los tokens de servicio",
-  "tokensLoadErrorDesc": "No se pudieron obtener los tokens de API de servicio. Inténtalo de nuevo."
+  "tokensLoadErrorDesc": "No se pudieron obtener los tokens de API de servicio. Inténtalo de nuevo.",
+  "colTokenAccount": "Cuenta",
+  "colTokenIssuedBy": "Emitido por",
+  "fieldTokenAccount": "Cuenta",
+  "fieldTokenAccountHelp": "Un token emitido para un miembro actúa con sus permisos y solo funciona mientras tenga el rol de Miembro.",
+  "tokenAccountSelf": "Usted",
+  "tokenAccountsLoadError": "No se pudieron cargar los miembros. Aún puede emitir un token para usted.",
+  "rotateTokenForbidden": "Solo se puede rotar su propio token o el token de un miembro activo"
 }

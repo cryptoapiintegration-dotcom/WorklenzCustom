@@ -126,5 +126,12 @@
   "deliveriesLoadErrorTitle": "Nie udało się załadować historii dostarczeń",
   "deliveriesLoadErrorDesc": "Nie można pobrać dostarczeń webhooka. Spróbuj ponownie.",
   "tokensLoadErrorTitle": "Nie udało się załadować tokenów usługowych",
-  "tokensLoadErrorDesc": "Nie można pobrać tokenów API usługi. Spróbuj ponownie."
+  "tokensLoadErrorDesc": "Nie można pobrać tokenów API usługi. Spróbuj ponownie.",
+  "colTokenAccount": "Konto",
+  "colTokenIssuedBy": "Wydany przez",
+  "fieldTokenAccount": "Konto",
+  "fieldTokenAccountHelp": "Token wydany dla członka działa z jego uprawnieniami i tylko wtedy, gdy ma on rolę Członek.",
+  "tokenAccountSelf": "Ty",
+  "tokenAccountsLoadError": "Nie udało się wczytać członków. Nadal możesz wydać token dla siebie.",
+  "rotateTokenForbidden": "Rotować można tylko własny token lub token aktywnego członka"
 }

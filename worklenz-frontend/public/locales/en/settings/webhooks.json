@@ -126,5 +126,12 @@
   "deliveriesLoadErrorTitle": "Failed to load delivery history",
   "deliveriesLoadErrorDesc": "Could not fetch webhook deliveries. Please try again.",
   "tokensLoadErrorTitle": "Failed to load service tokens",
-  "tokensLoadErrorDesc": "Could not fetch service API tokens. Please try again."
+  "tokensLoadErrorDesc": "Could not fetch service API tokens. Please try again.",
+  "colTokenAccount": "Account",
+  "colTokenIssuedBy": "Issued by",
+  "fieldTokenAccount": "Account",
+  "fieldTokenAccountHelp": "A token issued for a Member acts with their permissions and works only while they have the Member role.",
+  "tokenAccountSelf": "Yourself",
+  "tokenAccountsLoadError": "Could not load members. You can still issue a token for yourself.",
+  "rotateTokenForbidden": "Only your own token or the token of an active Member can be rotated"
 }

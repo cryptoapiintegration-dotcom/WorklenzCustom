@@ -126,5 +126,12 @@
   "deliveriesLoadErrorTitle": "加载投递历史失败",
   "deliveriesLoadErrorDesc": "无法获取 Webhook 投递记录。请重试。",
   "tokensLoadErrorTitle": "加载服务令牌失败",
-  "tokensLoadErrorDesc": "无法获取服务 API 令牌。请重试。"
+  "tokensLoadErrorDesc": "无法获取服务 API 令牌。请重试。",
+  "colTokenAccount": "账户",
+  "colTokenIssuedBy": "签发人",
+  "fieldTokenAccount": "账户",
+  "fieldTokenAccountHelp": "为成员签发的令牌按该成员的权限执行操作，且仅在其为“成员”角色时有效。",
+  "tokenAccountSelf": "您自己",
+  "tokenAccountsLoadError": "无法加载成员。您仍可以为自己签发令牌。",
+  "rotateTokenForbidden": "只能轮换您自己的令牌或在职成员的令牌"
 }

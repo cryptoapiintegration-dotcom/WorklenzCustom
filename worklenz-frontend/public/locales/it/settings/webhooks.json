@@ -126,5 +126,12 @@
   "deliveriesLoadErrorTitle": "Impossibile caricare la cronologia delle consegne",
   "deliveriesLoadErrorDesc": "Impossibile recuperare le consegne del webhook. Riprova.",
   "tokensLoadErrorTitle": "Impossibile caricare i token di servizio",
-  "tokensLoadErrorDesc": "Impossibile recuperare i token API di servizio. Riprova."
+  "tokensLoadErrorDesc": "Impossibile recuperare i token API di servizio. Riprova.",
+  "colTokenAccount": "Account",
+  "colTokenIssuedBy": "Emesso da",
+  "fieldTokenAccount": "Account",
+  "fieldTokenAccountHelp": "Un token emesso per un membro agisce con le sue autorizzazioni e funziona solo finché ha il ruolo Membro.",
+  "tokenAccountSelf": "Te stesso",
+  "tokenAccountsLoadError": "Impossibile caricare i membri. Puoi comunque emettere un token per te stesso.",
+  "rotateTokenForbidden": "È possibile ruotare solo il proprio token o quello di un membro attivo"
 }

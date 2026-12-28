@@ -126,5 +126,12 @@
   "deliveriesLoadErrorTitle": "Zustellungsverlauf konnte nicht geladen werden",
   "deliveriesLoadErrorDesc": "Webhook-Zustellungen konnten nicht abgerufen werden. Bitte versuchen Sie es erneut.",
   "tokensLoadErrorTitle": "Service-Tokens konnten nicht geladen werden",
-  "tokensLoadErrorDesc": "Service-API-Tokens konnten nicht abgerufen werden. Bitte versuchen Sie es erneut."
+  "tokensLoadErrorDesc": "Service-API-Tokens konnten nicht abgerufen werden. Bitte versuchen Sie es erneut.",
+  "colTokenAccount": "Konto",
+  "colTokenIssuedBy": "Ausgestellt von",
+  "fieldTokenAccount": "Konto",
+  "fieldTokenAccountHelp": "Ein für ein Mitglied ausgestelltes Token handelt mit dessen Berechtigungen und funktioniert nur, solange es die Rolle „Mitglied“ hat.",
+  "tokenAccountSelf": "Sie selbst",
+  "tokenAccountsLoadError": "Mitglieder konnten nicht geladen werden. Sie können weiterhin ein Token für sich selbst ausstellen.",
+  "rotateTokenForbidden": "Nur das eigene Token oder das Token eines aktiven Mitglieds kann rotiert werden"
 }

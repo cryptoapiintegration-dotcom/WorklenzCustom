@@ -126,5 +126,12 @@
   "deliveriesLoadErrorTitle": "Échec du chargement de l'historique des livraisons",
   "deliveriesLoadErrorDesc": "Impossible de récupérer les livraisons du webhook. Veuillez réessayer.",
   "tokensLoadErrorTitle": "Échec du chargement des jetons de service",
-  "tokensLoadErrorDesc": "Impossible de récupérer les jetons d'API de service. Veuillez réessayer."
+  "tokensLoadErrorDesc": "Impossible de récupérer les jetons d'API de service. Veuillez réessayer.",
+  "colTokenAccount": "Compte",
+  "colTokenIssuedBy": "Émis par",
+  "fieldTokenAccount": "Compte",
+  "fieldTokenAccountHelp": "Un jeton émis pour un membre agit avec ses autorisations et ne fonctionne que tant qu'il a le rôle Membre.",
+  "tokenAccountSelf": "Vous-même",
+  "tokenAccountsLoadError": "Impossible de charger les membres. Vous pouvez toujours émettre un jeton pour vous-même.",
+  "rotateTokenForbidden": "Seul votre propre jeton ou celui d'un membre actif peut être renouvelé"
 }

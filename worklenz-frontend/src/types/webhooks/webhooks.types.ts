@@ -81,6 +81,18 @@ export interface IServiceToken {
   revoked_at: string | null;
   created_at: string;
   updated_at: string;
+  user_name?: string;
+  issued_by?: string | null;
+  issued_by_name?: string | null;
+  on_behalf?: boolean;
+  can_rotate?: boolean;
+}
+
+/** A Member of the workspace a service token can be issued for. */
+export interface IServiceTokenAccount {
+  id: string;
+  name: string;
+  email: string;
 }
 
 export interface IServiceTokenCreated extends IServiceToken {
@@ -91,4 +103,6 @@ export interface ICreateServiceTokenPayload {
   name: string;
   scopes?: ServiceTokenScope[];
   expires_at?: string | null;
+  /** Account the token acts as; omitted for the caller's own token. */
+  user_id?: string;
 }

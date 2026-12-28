@@ -3,6 +3,7 @@ import {
   ICreateServiceTokenPayload,
   ICreateWebhookPayload,
   IServiceToken,
+  IServiceTokenAccount,
   IServiceTokenCreated,
   IUpdateWebhookPayload,
   IWebhook,
@@ -97,6 +98,14 @@ export const webhooksApiService = {
     const response = await apiClient.get<IServerResponse<IServiceToken[]>>(
       `${API_BASE_URL}/tokens`,
       silent ? SILENT_REQUEST_CONFIG : undefined
+    );
+    return response.data;
+  },
+
+  async listTokenAccounts(): Promise<IServerResponse<IServiceTokenAccount[]>> {
+    const response = await apiClient.get<IServerResponse<IServiceTokenAccount[]>>(
+      `${API_BASE_URL}/tokens/accounts`,
+      SILENT_REQUEST_CONFIG
     );
     return response.data;
   },
