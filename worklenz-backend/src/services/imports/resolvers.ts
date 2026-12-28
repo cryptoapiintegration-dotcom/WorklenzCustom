@@ -2,10 +2,10 @@ import { AssigneeResolutionContext } from "./types";
 import { parseImportDate } from "./value-utils";
 
 // Worklenz only has Low / Medium / High / Critical — there is no "Urgent"
-// priority, so aliases must resolve to one of those four names or the value
-// silently falls back to the default (Low) priority. Kept in sync with
-// `resolvePriorityId` below; exported so both can be unit tested directly
-// instead of only through a full `commit()` run.
+// priority, so aliases must resolve to one of those four names or the task is
+// imported without a priority. Kept in sync with `resolvePriorityId` below;
+// exported so both can be unit tested directly instead of only through a full
+// `commit()` run.
 export const PRIORITY_ALIASES: Record<string, string> = {
   highest: "critical",
   urgent: "critical",
@@ -20,15 +20,10 @@ export const PRIORITY_ALIASES: Record<string, string> = {
 export const resolvePriorityId = (
   value: string | null | undefined,
   priorityMap: Map<string, string>,
-  defaultPriorityId: string | null,
 ): string | null => {
-  if (!value) return defaultPriorityId;
+  if (!value) return null;
   const key = value.toString().trim().toLowerCase();
-  return (
-    priorityMap.get(key) ||
-    priorityMap.get(PRIORITY_ALIASES[key] || key) ||
-    defaultPriorityId
-  );
+  return priorityMap.get(key) || priorityMap.get(PRIORITY_ALIASES[key] || key) || null;
 };
 
 export const lookupStatusId = (

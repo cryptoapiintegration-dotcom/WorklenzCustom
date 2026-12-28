@@ -17,8 +17,8 @@ interface ChangeRequest {
   from_index: number; // from sort_order
   to_index: number; // to sort_order
   project_id: string;
-  from_group: string;
-  to_group: string;
+  from_group: string | null;
+  to_group: string | null;
   group_by: string;
   to_last_index: boolean;
   task: {
@@ -33,7 +33,7 @@ interface ChangeRequest {
     task_id: string;
     sort_order: number;
     status_id?: string;
-    priority_id?: string;
+    priority_id?: string | null;
     phase_id?: string;
   }>;
 }
@@ -83,6 +83,16 @@ async function emitSortOrderChange(data: ChangeRequest, socket: Socket) {
   socket.emit(SocketEvents.TASK_SORT_ORDER_CHANGE.toString(), tasks.rows);
 }
 
+// The "No priority" group is addressed by the UNMAPPED key; the database stores NULL
+function normalizeNoPriorityGroup(data: ChangeRequest) {
+  if (data.group_by !== GroupBy.PRIORITY) return;
+  if (data.to_group === UNMAPPED) data.to_group = null;
+  if (data.from_group === UNMAPPED) data.from_group = null;
+  for (const update of data.task_updates || []) {
+    if (update.priority_id === UNMAPPED) update.priority_id = null;
+  }
+}
+
 function updateUnmappedStatus(config: Config) {
   if (config.to_group === UNMAPPED)
     config.to_group = null;
@@ -101,6 +111,8 @@ export async function on_task_sort_order_change(_io: Server, socket: Socket, dat
     if (data.task?.id && await isAssigneeScopeEditRestrictedForTask(userId, data.task.id)) {
       return;
     }
+
+    normalizeNoPriorityGroup(data);
 
     // New simplified approach - use bulk updates if provided
     if (data.task_updates && data.task_updates.length > 0) {

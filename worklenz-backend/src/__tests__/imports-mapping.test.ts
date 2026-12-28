@@ -82,47 +82,43 @@ describe("resolvePriorityId", () => {
     ["high", "high-id"],
     ["critical", "critical-id"],
   ]);
-  const defaultPriorityId = "low-id";
 
   it("matches a priority name directly, case-insensitively", () => {
-    expect(resolvePriorityId("High", priorityMap, defaultPriorityId)).toBe(
+    expect(resolvePriorityId("High", priorityMap)).toBe(
       "high-id",
     );
-    expect(resolvePriorityId("critical", priorityMap, defaultPriorityId)).toBe(
+    expect(resolvePriorityId("critical", priorityMap)).toBe(
       "critical-id",
     );
   });
 
   it("maps Jira/Asana-style highest-severity aliases to Critical, not a nonexistent Urgent priority", () => {
     // Regression test: these used to alias to "urgent", which doesn't exist
-    // in priorityMap, silently falling back to the default (Low) priority.
-    expect(resolvePriorityId("Highest", priorityMap, defaultPriorityId)).toBe(
+    // in priorityMap, silently falling back to a default priority.
+    expect(resolvePriorityId("Highest", priorityMap)).toBe(
       "critical-id",
     );
-    expect(resolvePriorityId("Urgent", priorityMap, defaultPriorityId)).toBe(
+    expect(resolvePriorityId("Urgent", priorityMap)).toBe(
       "critical-id",
     );
-    expect(resolvePriorityId("Blocker", priorityMap, defaultPriorityId)).toBe(
+    expect(resolvePriorityId("Blocker", priorityMap)).toBe(
       "critical-id",
     );
   });
 
   it("maps lowest-severity aliases to Low", () => {
-    expect(resolvePriorityId("Lowest", priorityMap, defaultPriorityId)).toBe(
+    expect(resolvePriorityId("Lowest", priorityMap)).toBe(
       "low-id",
     );
-    expect(resolvePriorityId("Trivial", priorityMap, defaultPriorityId)).toBe(
+    expect(resolvePriorityId("Trivial", priorityMap)).toBe(
       "low-id",
     );
   });
 
-  it("falls back to the default priority for unrecognized or missing values", () => {
-    expect(
-      resolvePriorityId("Not A Priority", priorityMap, defaultPriorityId),
-    ).toBe(defaultPriorityId);
-    expect(resolvePriorityId(null, priorityMap, defaultPriorityId)).toBe(
-      defaultPriorityId,
-    );
+  it("leaves unrecognized or missing values without a priority", () => {
+    expect(resolvePriorityId("Not A Priority", priorityMap)).toBeNull();
+    expect(resolvePriorityId(null, priorityMap)).toBeNull();
+    expect(resolvePriorityId("", priorityMap)).toBeNull();
   });
 });
 
