@@ -1,6 +1,7 @@
 import db from "../config/db";
 import { log_error } from "./utils";
 import { appSumoService } from "./private-extensions";
+import { isSelfHostedDeployment } from "./deployment-mode";
 
 const APPSUMO_BUSINESS_UNLOCK_CODE_COUNT = 5;
 
@@ -204,7 +205,13 @@ export async function checkTeamSubscriptionStatus(team_id: string) {
     } else {
       data.effective_user_limit = data.base_user_limit || 25;
     }
-    
+
+    // A self-hosted installation is licensed at deployment level, so a legacy TRIAL row must not
+    // cap team members. Set on the returned row only, never stored.
+    if (data && isSelfHostedDeployment()) {
+      data.team_member_limit_override = true;
+    }
+
     return data;
   } catch (error) {
     log_error(error);
