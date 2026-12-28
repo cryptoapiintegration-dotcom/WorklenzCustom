@@ -105,7 +105,8 @@ export const HomeMentionsWidget: React.FC = () => {
             value={filter}
             options={filterOptions}
             ariaLabel={t('mentions.filterLabel', { defaultValue: 'Filter comments' })}
-            style={{ maxWidth: '100%', overflowX: 'auto', marginBottom: 8 }}
+            wrapLabels
+            style={{ maxWidth: '100%', marginBottom: 8 }}
             onChange={next => {
               setFilter(next);
               if (scrollerRef.current) scrollerRef.current.scrollTop = 0;

@@ -16,6 +16,9 @@ interface PillToggleProps<T extends string> {
   /** Give every segment the same width instead of sizing to its label — keeps
    * short/long labels (e.g. "Today" vs "This Week") from making the pill look lopsided. */
   equalWidth?: boolean;
+  /** Let labels wrap inside their segment when the control is wider than its container,
+   * instead of pushing the last segments out of view. */
+  wrapLabels?: boolean;
   /** Accessible name for the radiogroup (e.g. "View mode"). Optional — omit
    * when a visible label already precedes the control. */
   ariaLabel?: string;
@@ -37,6 +40,7 @@ function PillToggle<T extends string>({
   onChange,
   style,
   equalWidth,
+  wrapLabels,
   ariaLabel,
   selectionRole = 'radio',
   tabPanelId,
@@ -110,7 +114,7 @@ function PillToggle<T extends string>({
               background: selected ? token.colorPrimary : 'transparent',
               color: selected ? token.colorTextLightSolid : token.colorText,
               transition: 'all .15s',
-              whiteSpace: 'nowrap',
+              whiteSpace: wrapLabels ? 'normal' : 'nowrap',
             }}
           >
             {opt.label}
