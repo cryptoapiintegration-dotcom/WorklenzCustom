@@ -123,7 +123,6 @@ const HomeAddTaskModal = ({ open, defaultDate, defaultProjectId, onClose, onTask
     form.setFieldsValue({
       due_date: defaultDate || dayjs(),
       project_id: defaultProjectId || projectOptions[0]?.value,
-      priority_id: priorityOptions.find(p => p.label?.toLowerCase() === 'medium')?.value,
     });
     setSelectedAssignees([]);
     setAssigneeSearch('');
@@ -492,7 +491,11 @@ const HomeAddTaskModal = ({ open, defaultDate, defaultProjectId, onClose, onTask
 
         {createMode === 'new' && priorityOptions.length > 0 && (
           <Form.Item name="priority_id" label={t('tasks.priority', { defaultValue: 'Priority' })}>
-            <Select options={priorityOptions} allowClear />
+            <Select
+              options={priorityOptions}
+              placeholder={t('noPriority', { ns: 'common', defaultValue: 'No priority' })}
+              allowClear
+            />
           </Form.Item>
         )}
 

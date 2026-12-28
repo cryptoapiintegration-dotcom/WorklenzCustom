@@ -4,6 +4,8 @@ import { IServerResponse } from '@/types/common.types';
 import { getCsrfToken, refreshCsrfToken } from '@/api/api-client';
 import config from '@/config/env';
 import { GanttTask, GanttPhase, GanttGroupingMode, PhaseSortMode } from '../types/gantt-types';
+import i18n from '@/i18n';
+import { getNoPriorityColor } from '@/utils/priority';
 
 const rootUrl = '/roadmap';
 
@@ -495,19 +497,21 @@ export const transformToGanttTasksByPriority = (
   priorities?: Array<any>,
   themeMode: 'light' | 'dark' = 'light'
 ): GanttTask[] => {
-  // Fixed priority order: Critical, High, Medium, Low
+  // Fixed priority order: Critical, High, Medium, Low, then tasks without a priority
+  const noPriorityValue = -1;
   const priorityOrder = [
     { value: 3, name: 'Critical' },
     { value: 2, name: 'High' },
     { value: 1, name: 'Medium' },
     { value: 0, name: 'Low' },
+    { value: noPriorityValue, name: i18n.t('common:noPriority', { defaultValue: 'No priority' }) },
   ];
 
   // Group tasks by priority value
   const tasksByPriority = new Map<number, RoadmapTasksResponse[]>();
 
   apiTasks.forEach(task => {
-    const priorityValue = task.priority_value ?? 0;
+    const priorityValue = task.priority_value ?? noPriorityValue;
     if (!tasksByPriority.has(priorityValue)) {
       tasksByPriority.set(priorityValue, []);
     }
@@ -544,14 +548,16 @@ export const transformToGanttTasksByPriority = (
     const matchedPriority = (priorities || []).find(
       (p: any) => p?.name?.toLowerCase() === priority.name.toLowerCase()
     );
-    const priorityColor =
-      (themeMode === 'dark' ? matchedPriority?.color_code_dark : undefined) ||
+    const isNoPriority = priority.value === noPriorityValue;
+    const priorityColor = isNoPriority
+      ? getNoPriorityColor(themeMode === 'dark')
+      : (themeMode === 'dark' ? matchedPriority?.color_code_dark : undefined) ||
       matchedPriority?.color_code ||
       undefined;
 
     // Create priority group
     const priorityGroup: GanttTask = {
-      id: `priority-${priority.value}`,
+      id: `priority-${isNoPriority ? 'none' : priority.value}`,
       name: priority.name,
       start_date: startDate,
       end_date: endDate,

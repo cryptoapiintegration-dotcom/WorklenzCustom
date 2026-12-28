@@ -23,6 +23,7 @@ import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
 import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import type { CalendarProps } from 'antd';
+import { NO_PRIORITY_COLOR } from '@/utils/priority';
 
 dayjs.extend(isSameOrBefore);
 dayjs.extend(isSameOrAfter);
@@ -178,8 +179,8 @@ const transformToWorkloadData = (
           actualHours: task.entry_type === 'time_log' ? hours : 0,
           startDate: startDateStr,
           endDate: endDateStr,
-          priority: task.priority_name || t('calendar.defaultPriority'),
-          priorityColor: task.priority_color || '#1890ff',
+          priority: task.priority_name || t('noPriority', { ns: 'common', defaultValue: 'No priority' }),
+          priorityColor: task.priority_color || NO_PRIORITY_COLOR,
           status: task.status_name || t('calendar.defaultStatus'),
           statusColor: task.status_color || '#52c41a',
           completionPercentage: 0,

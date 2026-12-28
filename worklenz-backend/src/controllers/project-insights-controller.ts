@@ -8,6 +8,7 @@ import WorklenzControllerBase from "./worklenz-controller-base";
 import HandleExceptions from "../decorators/handle-exceptions";
 import {formatDuration, getColor} from "../shared/utils";
 import moment from "moment";
+import {NO_PRIORITY_COLOR_DARK} from "../shared/priority-filter";
 
 /**
  * Project Insights / Overview dashboard APIs.
@@ -144,6 +145,19 @@ export default class ProjectInsightsController extends WorklenzControllerBase {
       const [data] = count.rows;
       statusCounts.push({name: element.name, color: element.color_code, data: [parseInt(data.count)]});
     }
+
+    const noPriorityQuery = `SELECT COUNT(*)
+                             FROM tasks
+                             WHERE priority_id IS NULL
+                               AND CASE
+                                     WHEN ($2 IS TRUE) THEN project_id IS NOT NULL
+                                     ELSE archived IS FALSE END
+                               AND project_id = $1;`;
+    const noPriority = await db.query(noPriorityQuery, [req.params.id, archived === "true"]);
+    const noPriorityCount = parseInt(noPriority.rows[0]?.count ?? "0", 10);
+    // The chart labels an entry without a name as "No priority".
+    if (noPriorityCount > 0)
+      statusCounts.push({name: null, color: NO_PRIORITY_COLOR_DARK, data: [noPriorityCount]});
 
     return res.status(200).send(new ServerResponse(true, statusCounts || []));
   }
