@@ -548,5 +548,18 @@
     "unpinView": "Odepnij ten widok",
     "expand": "Rozwiń",
     "collapse": "Zwiń"
+  },
+  "completedByMe": {
+    "tabsLabel": "Zadania przypisane przeze mnie",
+    "tabActive": "Aktywne",
+    "tabCompleted": "Ostatnio ukończone",
+    "columnCompletedBy": "Ukończone przez",
+    "columnCompleted": "Ukończono",
+    "completedByName": "Ukończone przez: {{name}}",
+    "emptyTitle": "Nic ostatnio nie ukończono",
+    "empty": "W ciągu ostatnich 14 dni nie ukończono żadnego zadania przypisanego przez Ciebie innym osobom.",
+    "viewAll": "Zobacz wszystkie ukończone zadania ({{total}})",
+    "loadError": "Nie udało się wczytać ukończonych zadań.",
+    "loadErrorHint": "Sprawdź połączenie i spróbuj ponownie."
   }
 }

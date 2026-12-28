@@ -548,5 +548,18 @@
     "unpinView": "Diese Ansicht lösen",
     "expand": "Erweitern",
     "collapse": "Einklappen"
+  },
+  "completedByMe": {
+    "tabsLabel": "Von mir zugewiesene Aufgaben",
+    "tabActive": "Aktiv",
+    "tabCompleted": "Kürzlich erledigt",
+    "columnCompletedBy": "Erledigt von",
+    "columnCompleted": "Erledigt",
+    "completedByName": "Erledigt von {{name}}",
+    "emptyTitle": "In letzter Zeit nichts erledigt",
+    "empty": "In den letzten 14 Tagen wurde keine Aufgabe erledigt, die Sie anderen zugewiesen haben.",
+    "viewAll": "Alle erledigten Aufgaben anzeigen ({{total}})",
+    "loadError": "Erledigte Aufgaben konnten nicht geladen werden.",
+    "loadErrorHint": "Prüfen Sie Ihre Verbindung und versuchen Sie es erneut."
   }
 }

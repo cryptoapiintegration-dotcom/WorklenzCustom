@@ -548,5 +548,18 @@
     "unpinView": "Sblocca questa vista",
     "expand": "Espandi",
     "collapse": "Comprimi"
+  },
+  "completedByMe": {
+    "tabsLabel": "Attività assegnate da me",
+    "tabActive": "Attive",
+    "tabCompleted": "Completate di recente",
+    "columnCompletedBy": "Completata da",
+    "columnCompleted": "Completata",
+    "completedByName": "Completata da {{name}}",
+    "emptyTitle": "Nulla di completato di recente",
+    "empty": "Nessuna attività che hai assegnato ad altri è stata completata negli ultimi 14 giorni.",
+    "viewAll": "Vedi tutte le attività completate ({{total}})",
+    "loadError": "Impossibile caricare le attività completate.",
+    "loadErrorHint": "Controlla la connessione e riprova."
   }
 }

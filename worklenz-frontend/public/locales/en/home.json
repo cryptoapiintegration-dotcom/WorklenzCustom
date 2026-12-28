@@ -548,5 +548,18 @@
     "unpinView": "Unpin this view",
     "expand": "Expand",
     "collapse": "Collapse"
+  },
+  "completedByMe": {
+    "tabsLabel": "Tasks assigned by me",
+    "tabActive": "Active",
+    "tabCompleted": "Recently completed",
+    "columnCompletedBy": "Completed by",
+    "columnCompleted": "Completed",
+    "completedByName": "Completed by {{name}}",
+    "emptyTitle": "Nothing completed recently",
+    "empty": "No tasks you assigned to others were completed in the last 14 days.",
+    "viewAll": "View all completed tasks ({{total}})",
+    "loadError": "Couldn't load completed tasks.",
+    "loadErrorHint": "Check your connection and try again."
   }
 }
