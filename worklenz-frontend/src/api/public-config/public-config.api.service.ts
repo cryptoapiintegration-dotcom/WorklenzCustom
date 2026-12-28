@@ -9,6 +9,8 @@ export interface IPublicConfig {
   oidc_enabled: boolean;
   /** Display name of the OIDC provider; empty when unset (UI falls back to a default label). */
   oidc_provider_label: string;
+  /** Mirrors the instance-level WORKLENZ_SIMPLIFIED_UI flag (strict "true" on the server). */
+  simplified_ui: boolean;
 }
 
 const rootUrl = `${API_BASE_URL}/public`;

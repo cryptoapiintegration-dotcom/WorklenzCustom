@@ -23,11 +23,16 @@ describe('usePublicConfig', () => {
       disable_team_creation: false,
       oidc_enabled: false,
       oidc_provider_label: '',
+      simplified_ui: false,
     });
   });
 
   it('exposes the flags returned by the server', async () => {
-    getConfig.mockResolvedValue({ disable_public_signup: true, disable_team_creation: true });
+    getConfig.mockResolvedValue({
+      disable_public_signup: true,
+      disable_team_creation: true,
+      simplified_ui: true,
+    });
     const { result } = renderHook(() => usePublicConfig());
     await waitFor(() => expect(result.current.isLoaded).toBe(true));
     expect(result.current.config).toEqual({
@@ -35,6 +40,7 @@ describe('usePublicConfig', () => {
       disable_team_creation: true,
       oidc_enabled: false,
       oidc_provider_label: '',
+      simplified_ui: true,
     });
   });
 
@@ -47,11 +53,16 @@ describe('usePublicConfig', () => {
       disable_team_creation: false,
       oidc_enabled: false,
       oidc_provider_label: '',
+      simplified_ui: false,
     });
   });
 
   it('fetches only once across hook instances', async () => {
-    getConfig.mockResolvedValue({ disable_public_signup: false, disable_team_creation: true });
+    getConfig.mockResolvedValue({
+      disable_public_signup: false,
+      disable_team_creation: true,
+      simplified_ui: false,
+    });
     const first = renderHook(() => usePublicConfig());
     await waitFor(() => expect(first.result.current.isLoaded).toBe(true));
     const second = renderHook(() => usePublicConfig());

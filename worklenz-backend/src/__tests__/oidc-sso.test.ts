@@ -601,7 +601,7 @@ describe("OIDC not configured", () => {
     const config = await client.request("/public/config");
     expect(config.status).toBe(200);
     expect(JSON.parse(config.body)).toEqual({
-      disable_public_signup: false, disable_team_creation: false, oidc_enabled: false, oidc_provider_label: "SSO",
+      disable_public_signup: false, disable_team_creation: false, oidc_enabled: false, oidc_provider_label: "SSO", simplified_ui: false,
     });
   });
 });
@@ -613,7 +613,7 @@ describe("public config", () => {
     expect(res.status).toBe(200);
     expect(res.headers["cache-control"]).toBe("no-store");
     expect(JSON.parse(res.body)).toEqual({
-      disable_public_signup: false, disable_team_creation: false, oidc_enabled: true, oidc_provider_label: "Zitadel",
+      disable_public_signup: false, disable_team_creation: false, oidc_enabled: true, oidc_provider_label: "Zitadel", simplified_ui: false,
     });
     expect(res.body).not.toContain(MockOidcIdp.clientSecret);
   });
@@ -628,7 +628,7 @@ describe("public config", () => {
     expect(res.status).toBe(200);
     expect(JSON.parse(res.body)).toMatchObject({
       done: true,
-      body: { disable_public_signup: true, disable_team_creation: false, oidc_enabled: true, oidc_provider_label: "Zitadel" },
+      body: { disable_public_signup: true, disable_team_creation: false, oidc_enabled: true, oidc_provider_label: "Zitadel", simplified_ui: false },
     });
   });
 

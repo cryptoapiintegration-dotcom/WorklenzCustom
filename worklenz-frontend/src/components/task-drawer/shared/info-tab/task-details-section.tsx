@@ -4,6 +4,7 @@ import { PlusOutlined, RightOutlined } from '@ant-design/icons';
 import { Typography } from '@/shared/antd-imports';
 import { useAuthService } from '@/hooks/useAuth';
 import { useAppSelector } from '@/hooks/useAppSelector';
+import { useIsSimplifiedUi } from '@/hooks/useSimplifiedUi';
 import { isFreeUser, shouldRestrictBillableFeature } from '@/utils/subscription-utils';
 import { isSoftwareProjectType } from '@/lib/project/software-project';
 import type { ITaskFormViewModel, ITaskViewModel } from '@/types/tasks/task.types';
@@ -48,6 +49,7 @@ const TaskDetailsSection = ({
   const isSoftwareProject = isSoftwareProjectType(project?.project_type);
   const isFreePlan = isFreeUser(currentSession);
   const isBillableRestricted = shouldRestrictBillableFeature(currentSession);
+  const isSimplifiedUi = useIsSimplifiedUi();
 
   const globalPriorities = useAppSelector(state => state.priorityReducer?.priorities);
 
@@ -82,8 +84,9 @@ const TaskDetailsSection = ({
         isSoftwareProject,
         isFreePlan,
         isBillableRestricted,
+        isSimplifiedUi,
       }),
-    [task, priorities, isSoftwareProject, isFreePlan, isBillableRestricted]
+    [task, priorities, isSoftwareProject, isFreePlan, isBillableRestricted, isSimplifiedUi]
   );
   const hasChips = hasDetailsSummary(summaryState);
 

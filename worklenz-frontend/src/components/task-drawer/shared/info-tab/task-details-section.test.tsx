@@ -6,6 +6,12 @@ const formProps = vi.hoisted(() => ({ current: null as null | Record<string, any
 const isFreeUserMock = vi.hoisted(() => vi.fn(() => false));
 const restrictBillableMock = vi.hoisted(() => vi.fn(() => false));
 const globalPriorities = vi.hoisted(() => ({ current: [] as Array<Record<string, string>> }));
+const simplifiedUi = vi.hoisted(() => ({ current: false }));
+
+vi.mock('@/hooks/useSimplifiedUi', () => ({
+  useIsSimplifiedUi: () => simplifiedUi.current,
+  useSimplifiedUi: () => ({ simplifiedUi: simplifiedUi.current, loaded: true }),
+}));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -63,6 +69,7 @@ describe('TaskDetailsSection', () => {
   beforeEach(() => {
     formProps.current = null;
     globalPriorities.current = [];
+    simplifiedUi.current = false;
     isFreeUserMock.mockReturnValue(false);
     restrictBillableMock.mockReturnValue(false);
   });
@@ -237,6 +244,56 @@ describe('TaskDetailsSection', () => {
     it('keeps the chip hidden for the default Medium priority', () => {
       render(<TaskDetailsSection taskFormViewModel={viewModel({ priority_id: 'medium' })} canCreateTask />);
       expect(formProps.current?.summaryState.priority).toBe(false);
+    });
+  });
+
+  describe('WORKLENZ_SIMPLIFIED_UI', () => {
+    const task = { total_hours: 2, total_minutes: 0, billable: true, schedule_id: 'schedule-1' };
+
+    it('flag off: estimation, billable and recurring chips are flagged and the bar has chips', () => {
+      render(<TaskDetailsSection taskFormViewModel={viewModel(task)} canCreateTask />);
+
+      expect(formProps.current?.summaryState).toMatchObject({
+        estimation: true,
+        billable: true,
+        recurring: true,
+      });
+      expect(document.querySelector('.wl-details-body')).toHaveAttribute('data-has-chips', 'true');
+      expect(screen.queryByRole('button', { name: 'Add details' })).not.toBeInTheDocument();
+    });
+
+    it('flag on: the three chips are dropped from the summary state', () => {
+      simplifiedUi.current = true;
+      render(
+        <TaskDetailsSection
+          taskFormViewModel={viewModel({ ...task, priority_id: 'high' })}
+          canCreateTask
+        />
+      );
+
+      expect(formProps.current?.summaryState).toMatchObject({
+        estimation: false,
+        billable: false,
+        recurring: false,
+        priority: true,
+      });
+      expect(document.querySelector('.wl-details-body')).toHaveAttribute('data-has-chips', 'true');
+    });
+
+    it('flag on: when only the hidden controls are set there is no chip container, only the empty state', () => {
+      simplifiedUi.current = true;
+      render(<TaskDetailsSection taskFormViewModel={viewModel(task)} canCreateTask />);
+
+      expect(document.querySelector('.wl-details-body')).toHaveAttribute('data-has-chips', 'false');
+      expect(screen.queryByRole('button', { name: /more details/ })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Add details' })).toBeInTheDocument();
+    });
+
+    it('flag on: a read-only drawer shows "No details set" instead of an empty bar', () => {
+      simplifiedUi.current = true;
+      render(<TaskDetailsSection taskFormViewModel={viewModel(task)} canCreateTask={false} />);
+
+      expect(screen.getByText('No details set')).toBeInTheDocument();
     });
   });
 });

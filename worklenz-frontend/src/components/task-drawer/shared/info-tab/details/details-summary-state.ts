@@ -54,6 +54,8 @@ export interface DetailsSummaryOptions {
   isFreePlan?: boolean;
   /** Restricted billable plan: the billable chip renders nothing, so it must not count as a chip. */
   isBillableRestricted?: boolean;
+  /** WORKLENZ_SIMPLIFIED_UI: Estimation, Billable and Recurring never get a chip. */
+  isSimplifiedUi?: boolean;
 }
 
 /**
@@ -122,6 +124,7 @@ export const getDetailsSummaryState = (
     isSoftwareProject = false,
     isFreePlan = false,
     isBillableRestricted = false,
+    isSimplifiedUi = false,
   } = options;
   const priorityValue = resolvePriorityValue(task as PriorityAwareTask, priorities);
 
@@ -137,9 +140,9 @@ export const getDetailsSummaryState = (
     blocked: isSoftwareProject && !!task.is_blocked,
     dueDate: isValidDate(task.end_date),
     dueTime: !!task.due_time,
-    estimation: (task.total_hours ?? 0) > 0 || (task.total_minutes ?? 0) > 0,
-    billable: !isBillableRestricted && task.billable === true,
-    recurring: !isFreePlan && (!!task.schedule_id || task.recurring === true),
+    estimation: !isSimplifiedUi && ((task.total_hours ?? 0) > 0 || (task.total_minutes ?? 0) > 0),
+    billable: !isSimplifiedUi && !isBillableRestricted && task.billable === true,
+    recurring: !isSimplifiedUi && !isFreePlan && (!!task.schedule_id || task.recurring === true),
   };
 };
 

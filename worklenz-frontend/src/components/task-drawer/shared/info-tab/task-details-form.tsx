@@ -21,6 +21,7 @@ import TaskDrawerPrioritySelector from './details/task-drawer-priority-selector/
 import TaskDrawerBillable from './details/task-drawer-billable/task-drawer-billable';
 import TaskDrawerProgress from './details/task-drawer-progress/task-drawer-progress';
 import { useAppSelector } from '@/hooks/useAppSelector';
+import { useIsSimplifiedUi } from '@/hooks/useSimplifiedUi';
 import { isSoftwareProjectType } from '@/lib/project/software-project';
 import logger from '@/utils/errorLogger';
 import TaskDrawerRecurringConfig from './details/task-drawer-recurring-config/task-drawer-recurring-config';
@@ -105,8 +106,17 @@ const SOFTWARE_SUMMARY_ORDER = [
   'blocked',
 ];
 
-const orderFields = (order: string[], fields: Record<string, React.ReactNode>) =>
-  order.map(name => <React.Fragment key={name}>{fields[name]}</React.Fragment>);
+/** Fields hidden in both the collapsed chip bar and the expanded form under WORKLENZ_SIMPLIFIED_UI. */
+export const SIMPLIFIED_UI_HIDDEN_FIELDS: readonly string[] = ['estimation', 'billable', 'recurring'];
+
+const orderFields = (
+  order: string[],
+  fields: Record<string, React.ReactNode>,
+  hidden: readonly string[] = []
+) =>
+  order
+    .filter(name => !hidden.includes(name))
+    .map(name => <React.Fragment key={name}>{fields[name]}</React.Fragment>);
 
 interface TaskDetailsFormProps {
   taskFormViewModel?: ITaskFormViewModel | null;
@@ -171,6 +181,7 @@ const TaskDetailsForm = ({
   const [form] = Form.useForm();
   const { project } = useAppSelector(state => state.projectReducer);
   const isSoftwareProject = isSoftwareProjectType(project?.project_type);
+  const isSimplifiedUi = useIsSimplifiedUi();
   const statuses = useTaskDrawerStatuses();
   const currentSession = useAuthService().getCurrentSession();
   const themeMode = useAppSelector(state => state.themeReducer.mode);
@@ -184,6 +195,7 @@ const TaskDetailsForm = ({
     () => ({ mode, summary: summaryState, requestExpand: onRequestExpand }),
     [mode, summaryState, onRequestExpand]
   );
+  const hiddenFields = isSimplifiedUi ? SIMPLIFIED_UI_HIDDEN_FIELDS : [];
   const formClassName = `wl-task-details${isSummary ? ' wl-task-details--summary' : ''}`;
   const summaryFormProps = isSummary
     ? {
@@ -493,7 +505,11 @@ const TaskDetailsForm = ({
           onFinish={handleSubmit}
           disabled={isReadOnly}
         >
-          {orderFields(isSummary ? STANDARD_SUMMARY_ORDER : STANDARD_EXPANDED_ORDER, standardFields)}
+          {orderFields(
+            isSummary ? STANDARD_SUMMARY_ORDER : STANDARD_EXPANDED_ORDER,
+            standardFields,
+            hiddenFields
+          )}
         </Form>
       </TaskDetailsModeContext.Provider>
     </ConfigProvider>

@@ -2,6 +2,7 @@ import express from "express";
 import http from "http";
 import { AddressInfo } from "net";
 
+import { isSimplifiedUiEnabled } from "../shared/simplified-ui";
 import {
   getPublicConfig,
   hasInvitationSignupFields,
@@ -16,6 +17,7 @@ import publicConfigRouter from "../routes/public-config-router";
 
 const originalSignup = process.env.WORKLENZ_DISABLE_PUBLIC_SIGNUP;
 const originalTeams = process.env.WORKLENZ_DISABLE_TEAM_CREATION;
+const originalSimplifiedUi = process.env.WORKLENZ_SIMPLIFIED_UI;
 
 function restore(name: string, value: string | undefined) {
   if (value === undefined) delete process.env[name];
@@ -26,11 +28,13 @@ beforeEach(() => {
   for (const key of Object.keys(process.env)) if (key.startsWith("OIDC_")) delete process.env[key];
   delete process.env.WORKLENZ_DISABLE_PUBLIC_SIGNUP;
   delete process.env.WORKLENZ_DISABLE_TEAM_CREATION;
+  delete process.env.WORKLENZ_SIMPLIFIED_UI;
 });
 
 afterAll(() => {
   restore("WORKLENZ_DISABLE_PUBLIC_SIGNUP", originalSignup);
   restore("WORKLENZ_DISABLE_TEAM_CREATION", originalTeams);
+  restore("WORKLENZ_SIMPLIFIED_UI", originalSimplifiedUi);
 });
 
 async function request(
@@ -59,7 +63,7 @@ const OIDC_OFF = { oidc_enabled: false, oidc_provider_label: "SSO" };
 
 describe("public-config flags", () => {
   it("defaults both flags to false when unset", () => {
-    expect(getPublicConfig()).toEqual({ disable_public_signup: false, disable_team_creation: false, ...OIDC_OFF });
+    expect(getPublicConfig()).toEqual({ disable_public_signup: false, disable_team_creation: false, simplified_ui: false, ...OIDC_OFF });
   });
 
   it.each([
@@ -80,10 +84,22 @@ describe("public-config flags", () => {
 
   it("toggles each flag independently", () => {
     process.env.WORKLENZ_DISABLE_PUBLIC_SIGNUP = "true";
-    expect(getPublicConfig()).toEqual({ disable_public_signup: true, disable_team_creation: false, ...OIDC_OFF });
+    expect(getPublicConfig()).toEqual({ disable_public_signup: true, disable_team_creation: false, simplified_ui: false, ...OIDC_OFF });
     delete process.env.WORKLENZ_DISABLE_PUBLIC_SIGNUP;
     process.env.WORKLENZ_DISABLE_TEAM_CREATION = "1";
-    expect(getPublicConfig()).toEqual({ disable_public_signup: false, disable_team_creation: true, ...OIDC_OFF });
+    expect(getPublicConfig()).toEqual({ disable_public_signup: false, disable_team_creation: true, simplified_ui: false, ...OIDC_OFF });
+  });
+});
+
+describe("isSimplifiedUiEnabled", () => {
+  it.each([undefined, "", "false", "TRUE", "True", "1", "yes", " true "])("treats %p as disabled", value => {
+    if (value !== undefined) process.env.WORKLENZ_SIMPLIFIED_UI = value;
+    expect(isSimplifiedUiEnabled()).toBe(false);
+  });
+
+  it("is enabled only for the exact string 'true'", () => {
+    process.env.WORKLENZ_SIMPLIFIED_UI = "true";
+    expect(isSimplifiedUiEnabled()).toBe(true);
   });
 });
 
@@ -100,7 +116,7 @@ describe("GET /api/v1/public/config", () => {
     const res = await request(buildApp(), "GET", "/api/v1/public/config");
     expect(res.status).toBe(200);
     expect(res.json.done).toBe(true);
-    expect(res.json.body).toEqual({ disable_public_signup: false, disable_team_creation: false, ...OIDC_OFF });
+    expect(res.json.body).toEqual({ disable_public_signup: false, disable_team_creation: false, simplified_ui: false, ...OIDC_OFF });
   });
 
   it("reflects env values and exposes nothing else", async () => {
@@ -108,7 +124,32 @@ describe("GET /api/v1/public/config", () => {
     process.env.WORKLENZ_DISABLE_TEAM_CREATION = "1";
     const res = await request(buildApp(), "GET", "/api/v1/public/config");
     expect(res.status).toBe(200);
-    expect(res.json.body).toEqual({ disable_public_signup: true, disable_team_creation: true, ...OIDC_OFF });
+    expect(res.json.body).toEqual({ disable_public_signup: true, disable_team_creation: true, simplified_ui: false, ...OIDC_OFF });
+  });
+
+  it.each([undefined, "", "false", "TRUE", "True", "1", "yes", " true "])(
+    "reports simplified_ui=false for WORKLENZ_SIMPLIFIED_UI=%p and leaves the other fields unchanged",
+    async value => {
+      if (value !== undefined) process.env.WORKLENZ_SIMPLIFIED_UI = value;
+      const res = await request(buildApp(), "GET", "/api/v1/public/config");
+      expect(res.status).toBe(200);
+      expect(res.json.body).toEqual({ disable_public_signup: false, disable_team_creation: false, simplified_ui: false, ...OIDC_OFF });
+    },
+  );
+
+  it("reports simplified_ui=true only for the exact string 'true', without authentication", async () => {
+    process.env.WORKLENZ_SIMPLIFIED_UI = "true";
+    const res = await request(buildApp(), "GET", "/api/v1/public/config");
+    expect(res.status).toBe(200);
+    expect(res.json.done).toBe(true);
+    expect(res.json.body).toEqual({ disable_public_signup: false, disable_team_creation: false, simplified_ui: true, ...OIDC_OFF });
+  });
+
+  it("keeps the lockdown flags independent of simplified_ui", async () => {
+    process.env.WORKLENZ_SIMPLIFIED_UI = "true";
+    process.env.WORKLENZ_DISABLE_PUBLIC_SIGNUP = "true";
+    const res = await request(buildApp(), "GET", "/api/v1/public/config");
+    expect(res.json.body).toEqual({ disable_public_signup: true, disable_team_creation: false, simplified_ui: true, ...OIDC_OFF });
   });
 
   it("is GET-only", async () => {

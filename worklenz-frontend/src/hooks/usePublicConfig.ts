@@ -16,6 +16,7 @@ const DEFAULT_CONFIG: IPublicConfig = {
   disable_team_creation: false,
   oidc_enabled: false,
   oidc_provider_label: '',
+  simplified_ui: false,
 };
 
 let state: IPublicConfigState = { config: DEFAULT_CONFIG, isLoaded: false };
@@ -53,6 +54,7 @@ export const prefetchPublicConfig = (): Promise<void> => {
               body?.oidc_enabled === true && typeof body?.oidc_provider_label === 'string'
                 ? body.oidc_provider_label.trim()
                 : '',
+            simplified_ui: body?.simplified_ui === true,
           },
           isLoaded: true,
         });
@@ -66,6 +68,9 @@ export const prefetchPublicConfig = (): Promise<void> => {
   }
   return inflight;
 };
+
+/** Current config snapshot (non-reactive); defaults until the request settles. */
+export const getPublicConfigSnapshot = (): IPublicConfigState => state;
 
 /** Test helper: forget the cached config. */
 export const resetPublicConfigForTests = () => {

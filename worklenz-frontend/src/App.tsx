@@ -14,6 +14,8 @@ import router from './app/routes';
 
 // Hooks & Utils
 import { useAppSelector } from './hooks/useAppSelector';
+import { useAppDispatch } from './hooks/useAppDispatch';
+import { fetchPublicConfig } from './features/public-config/public-config.slice';
 import { useSentryIntegration } from './hooks/useSentryIntegration';
 import { initMixpanel } from './utils/mixpanelInit';
 import { initializeCsrfToken } from './api/api-client';
@@ -52,6 +54,12 @@ import { registerSW } from './utils/serviceWorkerRegistration';
 const App: React.FC = memo(() => {
   const themeMode = useAppSelector(state => state.themeReducer.mode);
   const language = useAppSelector(state => state.localesReducer.lng);
+  const dispatch = useAppDispatch();
+
+  // Fetch the unauthenticated instance config once (simplified UI flag). Failures fall back to false.
+  useEffect(() => {
+    void dispatch(fetchPublicConfig());
+  }, [dispatch]);
 
   // Initialize Sentry integration for user context tracking
   useSentryIntegration();

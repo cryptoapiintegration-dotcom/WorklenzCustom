@@ -17,6 +17,7 @@ import { useSocket } from '@/socket/socketContext';
 import { SocketEvents } from '@/shared/socket-events';
 import { isSoftwareProjectType } from '@/lib/project/software-project';
 import { useTaskListMode } from '@/features/task-management/task-list-mode-context';
+import { useIsSimplifiedUi } from '@/hooks/useSimplifiedUi';
 import { ThemeClasses } from './types';
 
 const LOCAL_STORAGE_KEY = 'worklenz.taskManagement.fields';
@@ -133,11 +134,15 @@ export const FieldsDropdown: React.FC<FieldsDropdownProps> = ({
     dispatch(setFields([...fields, ...missing]));
   }, [dispatch, fields, isSoftwareProject]);
 
+  const isSimplifiedUi = useIsSimplifiedUi();
   const sortedFields = useMemo(() => {
-    const list = [...fields].sort((a, b) => a.order - b.order);
+    // Simplified UI has no timers, so the Time Tracking column is not offered.
+    const list = [...fields]
+      .filter(field => !(isSimplifiedUi && field.key === 'TIME_TRACKING'))
+      .sort((a, b) => a.order - b.order);
     if (!isSoftwareBacklog) return list;
     return list.filter(field => SOFTWARE_BACKLOG_FIELD_KEYS.has(field.key));
-  }, [fields, isSoftwareBacklog]);
+  }, [fields, isSoftwareBacklog, isSimplifiedUi]);
   const customFields = useMemo(() => {
     const customColumns = columns.filter(
       column => !!column.custom_column && !!column.key && column.key !== 'TASK'

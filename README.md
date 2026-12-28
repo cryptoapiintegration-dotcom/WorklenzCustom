@@ -494,6 +494,11 @@ Which file you edit depends on how you run Worklenz (see the table under [Manual
 
 - `WORKLENZ_DEPLOYMENT_MODE`: always `self_hosted` in this public distribution;
   this enables Planner, Finance, and Client Portal for all organizations.
+- `WORKLENZ_SIMPLIFIED_UI`: `false` by default. Set to exactly `true` to simplify
+  the UI: only the List, Board and Members project tabs, no time-tracking timers,
+  and no Time Log tab or Billable / Recurring / Time Estimation controls in the
+  Task Drawer. UI-only; backend APIs stay functional. The frontend reads it from
+  the unauthenticated `GET /api/v1/public/config` endpoint.
 - `EMAIL_PROVIDER`: `smtp`; configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
   `SMTP_PASSWORD`, and `EMAIL_FROM` before sending invitations.
 - `CLIENT_PORTAL_HOSTNAME`: public client-portal hostname used in invitation and
