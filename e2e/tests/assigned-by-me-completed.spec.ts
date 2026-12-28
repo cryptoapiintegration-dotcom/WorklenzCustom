@@ -1,21 +1,31 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import type { Actor } from '../support/fixtures';
-import { assignInDrawer, drawerOf, projectUrl, setDrawerStatus } from '../support/ui';
+import { drawerOf, projectUrl, setDrawerStatus } from '../support/ui';
 
-/** Hands the task over to `assignee` and moves it to Done, both through the task drawer. */
-async function assignAndComplete(page: Page, owner: Actor, assignee: Actor, taskId: string, name: string) {
+/**
+ * Hands the task over to `assignee`. This is setup, so it goes through the API: `assigned_by` is taken
+ * from the session, the same as in the UI.
+ */
+async function assign(owner: Actor, assignee: Actor, taskId: string): Promise<void> {
   const projectId = owner.seedProjectId;
-  const drawer = drawerOf(page);
-  await page.goto(projectUrl(projectId, taskId));
-  await expect(drawer.getByRole('heading', { name })).toBeVisible();
-  // The project view behind the drawer must be loaded: the assignee popup ignores clicks until it is.
-  await expect(page.locator('[data-task-id]').first()).toBeVisible();
+  // The assignee has switched to the owner's team, and the team member id differs between teams.
+  const { user } = await assignee.api.session();
+  const task = await owner.api.getTask(taskId, projectId);
+  await owner.api.must('PUT', `/api/v1/tasks/${taskId}`, {
+    name: task.name,
+    priority_id: task.priority_id,
+    status_id: task.status_id,
+    project_id: projectId,
+    assignees: [user.team_member_id],
+  });
+}
 
-  await assignInDrawer(page, assignee.name);
-  await expect
-    .poll(async () => (await owner.api.getTask(taskId, projectId)).assignee_names.map((a) => a.name))
-    .toEqual([assignee.name]);
+/** Moves the task to Done through the task drawer, which is what records who completed it. */
+async function completeInDrawer(page: Page, owner: Actor, taskId: string, name: string): Promise<void> {
+  const projectId = owner.seedProjectId;
+  await page.goto(projectUrl(projectId, taskId));
+  await expect(drawerOf(page).getByRole('heading', { name })).toBeVisible();
   await setDrawerStatus(page, 'Done');
   await expect.poll(async () => (await owner.api.getTask(taskId, projectId)).statusName).toBe('Done');
 }
@@ -37,9 +47,11 @@ test('a task I assigned and moved to Done is first in "Recently completed" on Ho
   const earlierId = await owner.api.createTask(owner.seedProjectId, earlier, { status: 'To Do' });
   const latestId = await owner.api.createTask(owner.seedProjectId, latest, { status: 'To Do' });
 
+  await assign(owner, member, earlierId);
+  await assign(owner, member, latestId);
   const page = await openAs(owner);
-  await assignAndComplete(page, owner, member, earlierId, earlier);
-  await assignAndComplete(page, owner, member, latestId, latest);
+  await completeInDrawer(page, owner, earlierId, earlier);
+  await completeInDrawer(page, owner, latestId, latest);
   await addAssignedByMeWidget(owner);
 
   await test.step('the Home widget', async () => {
