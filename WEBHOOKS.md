@@ -266,6 +266,8 @@ Requests carrying a Service API token are authenticated by `mcpBearerAuth` and a
 
 Custom fields (for example a task summary text field) use these routes. A token cannot create, edit or delete the field definitions; those stay session-only.
 
+Writing a value follows the task's edit rules: in a project that restricts tasks to assignees, a Member who is not assigned to the task gets `403`. Both setting and clearing a value through this endpoint send `task.updated` with `data` of `{ task_id, project_id, column_key, value }`; `value` is `null` after clearing.
+
 | Method | Path | Scope | Description |
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/custom-columns?project_id=<uuid>` | `read` | List a project's custom fields |

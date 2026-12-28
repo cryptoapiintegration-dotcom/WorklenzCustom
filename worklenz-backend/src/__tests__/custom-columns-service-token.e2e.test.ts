@@ -24,6 +24,7 @@ import { PROVISIONING_API_KEY_ENV, createProvisioningRateLimiter } from "../midd
 import verifyCustomColumnAccess from "../middlewares/verify-custom-column-access";
 import apiRouter from "../routes/apis";
 import { createProvisioningRouter } from "../routes/provisioning-router";
+import { DomainEventEmitter } from "../services/webhooks/domain-event-emitter";
 import { createMockRequest, createMockResponse } from "../tests/utils/express-mock";
 import { closeServer, listen, requestJson } from "../tests/utils/http-request";
 
@@ -181,7 +182,7 @@ integration("custom columns with service tokens (end to end)", () => {
     (await db.query("SELECT text_value FROM cc_column_values WHERE task_id = $1 AND column_id = $2", [taskId, columnId]))
       .rows[0]?.text_value;
 
-  const writeValue = (token: string, taskId: string, columnKey: string, value: string) =>
+  const writeValue = (token: string, taskId: string, columnKey: string, value: string | null) =>
     call(token, "PUT", `/tasks/${taskId}/custom-column`, { column_key: columnKey, value });
 
   const readPaths = (projectId: string, columnId: string) => [
@@ -247,6 +248,80 @@ integration("custom columns with service tokens (end to end)", () => {
     });
   });
 
+  it.each(["", null])("sends task.updated when a value is cleared with %j", async (empty) => {
+    await writeValue(a.member.token, a.taskId, a.column.key, "to be cleared");
+    const emit = jest.spyOn(DomainEventEmitter, "emit");
+    try {
+      const res = await writeValue(a.member.token, a.taskId, a.column.key, empty);
+
+      expect(res.status).toBe(200);
+      expect(await storedValue(a.taskId, a.column.id)).toBeUndefined();
+      expect(emit.mock.calls.map(([event]) => event)).toEqual([expect.objectContaining({
+        teamId: a.teamId,
+        projectId: a.projectId,
+        eventType: "task.updated",
+        data: { task_id: a.taskId, project_id: a.projectId, column_key: a.column.key, value: null },
+      })]);
+    } finally {
+      emit.mockRestore();
+    }
+  });
+
+  describe("a project restricted to assignees", () => {
+    const restrict = (on: boolean) =>
+      db.query("UPDATE projects SET restrict_tasks_to_assignee = $1 WHERE id = $2", [on, a.projectId]);
+
+    const assign = (taskId: string, userId: string) =>
+      db.query(
+        `INSERT INTO tasks_assignees (task_id, project_member_id, team_member_id, assigned_by)
+         SELECT $1, pm.id, tm.id, tm.user_id
+         FROM project_members pm JOIN team_members tm ON tm.id = pm.team_member_id
+         WHERE pm.project_id = $2 AND tm.user_id = $3`,
+        [taskId, a.projectId, userId],
+      );
+
+    beforeAll(async () => {
+      await writeValue(a.admin.token, a.taskId, a.column.key, "before restriction");
+      await restrict(true);
+    });
+
+    afterAll(async () => {
+      await db.query("DELETE FROM tasks_assignees WHERE task_id IN (SELECT id FROM tasks WHERE project_id = $1)", [a.projectId]);
+      await restrict(false);
+    });
+
+    it.each(["overwrite", null])("refuses an unassigned Member to write %j", async (value) => {
+      const res = await writeValue(a.member.token, a.taskId, a.column.key, value);
+
+      expect(res.status).toBe(403);
+      expect(res.body.body.code).toBe("TASK_ASSIGNEE_RESTRICTED");
+      expect(await storedValue(a.taskId, a.column.id)).toBe("before restriction");
+    });
+
+    it("keeps a task read-only for a Member assigned only to its subtask", async () => {
+      const subtask = await call(a.admin.token, "POST", "/tasks/quick-task",
+        { name: "Part of it", project_id: a.projectId, parent_task_id: a.taskId });
+      const created = subtask.body.body.task_id;
+      const subtaskId = typeof created === "string" ? created : created.id;
+      expect((await assign(subtaskId, a.member.userId)).rowCount).toBe(1);
+
+      const res = await writeValue(a.member.token, a.taskId, a.column.key, "parent context");
+
+      expect(res.status).toBe(403);
+      expect(res.body.body.code).toBe("TASK_ASSIGNEE_READONLY");
+      expect(await storedValue(a.taskId, a.column.id)).toBe("before restriction");
+    });
+
+    it("lets an unassigned Admin and then the assigned Member write", async () => {
+      const byAdmin = await writeValue(a.admin.token, a.taskId, a.column.key, "by the admin");
+      expect((await assign(a.taskId, a.member.userId)).rowCount).toBe(1);
+      const byAssignee = await writeValue(a.member.token, a.taskId, a.column.key, "by the assignee");
+
+      expect([byAdmin.status, byAssignee.status]).toEqual([200, 200]);
+      expect(await storedValue(a.taskId, a.column.id)).toBe("by the assignee");
+    });
+  });
+
   describe("insufficient scope", () => {
     it("refuses a write with a read-only token", async () => {
       const token = await tokenWithScopes(a.member, ["read"]);
@@ -282,7 +357,7 @@ integration("custom columns with service tokens (end to end)", () => {
       const res = await writeValue(a[role].token, b.taskId, b.column.key, "cross-tenant");
 
       expect(res.status).toBe(403);
-      expect(res.body.message).toMatch(/permission to modify this task/);
+      expect(res.body.message).toMatch(/permission to access this task/);
       expect(await storedValue(b.taskId, b.column.id)).toBeUndefined();
     });
 
@@ -315,7 +390,7 @@ integration("custom columns with service tokens (end to end)", () => {
       }
       const write = await writeValue(a.admin.token, randomUUID(), a.column.key, "unknown task");
       expect(write.status).toBe(403);
-      expect(write.body.message).toMatch(/permission to modify this task/);
+      expect(write.body.message).toMatch(/permission to access this task/);
     });
 
     it("does not switch the user's active workspace and still serves the token's one", async () => {

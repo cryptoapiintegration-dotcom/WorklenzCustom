@@ -2182,6 +2182,19 @@ export default class TasksControllerV2 extends TasksControllerBase {
       (Array.isArray(value) && value.length === 0) ||
       (fieldType === "people" && normalizedPeopleValue !== null && normalizedPeopleValue.length === 0);
 
+    const emitValueChange = async (newValue: unknown): Promise<void> => {
+      const teamId = (req.user?.team_id as string | undefined) || await DomainEventEmitter.resolveTeamIdByProject(project_id);
+      if (!teamId) return;
+
+      await DomainEventEmitter.emit({
+        teamId,
+        projectId: project_id,
+        eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+        actor: DomainEventEmitter.buildActorFromRequest(req),
+        data: { task_id: taskId, project_id, column_key, value: newValue },
+      });
+    };
+
     const client = await db.pool.connect();
     try {
       await client.query("BEGIN");
@@ -2217,6 +2230,8 @@ export default class TasksControllerV2 extends TasksControllerBase {
             : [];
 
         await client.query("COMMIT");
+
+        await emitValueChange(null);
 
         return res.status(200).send(
           new ServerResponse(true, {
@@ -2312,16 +2327,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
 
       await client.query("COMMIT");
 
-      const teamId = (req.user?.team_id as string | undefined) || await DomainEventEmitter.resolveTeamIdByProject(project_id);
-      if (teamId) {
-        await DomainEventEmitter.emit({
-          teamId,
-          projectId: project_id,
-          eventType: WEBHOOK_EVENTS.TASK_UPDATED,
-          actor: DomainEventEmitter.buildActorFromRequest(req),
-          data: { task_id: taskId, project_id, column_key, value },
-        });
-      }
+      await emitValueChange(value);
 
       return res.status(200).send(
         new ServerResponse(true, {
