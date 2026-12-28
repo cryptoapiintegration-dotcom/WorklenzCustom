@@ -445,7 +445,7 @@ export default class TasksController extends TasksControllerBase {
     }
     let rows: any[];
     // The status this write replaces, recorded in the activity log below.
-    let oldStatusId: string | null = prevTask?.status_id ?? null;
+    let oldStatusId: string | null = null;
 
     if (typeof expectedUpdatedAt === "string") {
       // The caller sends every field back, so refuse the write if the task changed since it was read.
@@ -473,6 +473,8 @@ export default class TasksController extends TasksControllerBase {
       rows = guarded.rows;
       oldStatusId = guarded.oldStatusId;
     } else {
+      const current = await db.query("SELECT status_id FROM tasks WHERE id = $1;", [req.params.id]);
+      oldStatusId = current.rows[0]?.status_id ?? null;
       await this.notifyStatusChange(userId, body.id, body.status_id);
       rows = (await db.query(q, [JSON.stringify(body)])).rows;
     }

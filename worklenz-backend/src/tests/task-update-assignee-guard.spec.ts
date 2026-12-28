@@ -85,7 +85,7 @@ integration("guarded task update against concurrent assignments", () => {
     await other.connect();
     await other.query(`
       CREATE SCHEMA ${schema};
-      CREATE TABLE tasks (id UUID PRIMARY KEY, updated_at TIMESTAMPTZ NOT NULL);
+      CREATE TABLE tasks (id UUID PRIMARY KEY, status_id UUID, updated_at TIMESTAMPTZ NOT NULL);
       CREATE TABLE tasks_assignees (task_id UUID NOT NULL REFERENCES tasks ON DELETE CASCADE, team_member_id UUID NOT NULL);
       CREATE TABLE writes (body JSON);
       CREATE FUNCTION handle_on_task_status_change(TEXT, TEXT, TEXT) RETURNS JSON LANGUAGE SQL AS 'SELECT NULL::JSON';
