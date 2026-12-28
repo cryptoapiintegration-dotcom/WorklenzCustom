@@ -49,6 +49,10 @@ test('comment feed badges, reply, resolve and jump to the comment', async ({ wor
   const row = (text: string) => rows.filter({ hasText: text });
   const badges = (text: string) => row(text).locator('.ant-tag');
   const drawer = drawerOf(page);
+  const closeDrawer = async () => {
+    await drawer.getByRole('button', { name: 'Close' }).first().click();
+    await expect(drawer).toHaveCount(0);
+  };
   const highlighted = async (commentId: string) => {
     const target = drawer.locator(`#comment-${commentId}`);
     await expect(target).toBeInViewport();
@@ -64,7 +68,7 @@ test('comment feed badges, reply, resolve and jump to the comment', async ({ wor
   // A reply inside a resolved thread: the drawer expands the thread and highlights it.
   await row('answered back then').locator('.home-widget-row').click();
   await highlighted(oldReplyId);
-  await page.goto('/worklenz/home');
+  await closeDrawer();
 
   // Reply from the feed goes into the thread of that comment.
   await row('have a look').getByRole('button', { name: `Reply to ${owner.name}` }).click();
@@ -84,7 +88,7 @@ test('comment feed badges, reply, resolve and jump to the comment', async ({ wor
   await row('have a look').locator('.home-widget-row').click();
   await highlighted(mentionId);
   await expect(drawer.getByTestId('comment-replies').filter({ hasText: 'Looking now' })).toBeVisible();
-  await page.goto('/worklenz/home');
+  await closeDrawer();
 
   // Resolve in one click: the comment leaves "Assigned to me" and stays a mention.
   await widget.getByRole('radio', { name: 'Assigned to me (2)' }).click();
