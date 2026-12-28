@@ -57,7 +57,3 @@ export const buildCommentThreads = (comments: ITaskCommentViewModel[]): IComment
     new Date((t.root ?? t.replies[0])?.created_at ?? 0).getTime();
   return threads.sort((a, b) => sortKey(a) - sortKey(b));
 };
-
-/** Number of comments in a thread (root, when present, plus replies). */
-export const countThreadComments = (thread: ICommentThread): number =>
-  (thread.root ? 1 : 0) + thread.replies.length;

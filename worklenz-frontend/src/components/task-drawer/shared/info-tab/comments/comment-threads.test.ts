@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCommentThreads, countThreadComments } from './comment-threads';
+import { buildCommentThreads } from './comment-threads';
 import { ITaskCommentViewModel } from '@/types/tasks/task-comments.types';
 
 const c = (id: string, created_at: string, extra: Partial<ITaskCommentViewModel> = {}) =>
@@ -16,7 +16,6 @@ describe('buildCommentThreads', () => {
     expect(threads.map(t => t.threadId)).toEqual(['a', 'b']);
     expect(threads[0].replies.map(r => r.id)).toEqual(['r1', 'r2']);
     expect(threads[0].isOrphan).toBe(false);
-    expect(countThreadComments(threads[0])).toBe(3);
   });
 
   it('keeps replies whose root is missing as an orphan thread without crashing', () => {
@@ -31,7 +30,6 @@ describe('buildCommentThreads', () => {
     expect(orphan.replies.map(r => r.id)).toEqual(['o2', 'o1']);
     // Orphan thread sorted by its first reply (before root b)
     expect(threads.map(t => t.threadId)).toEqual(['missing', 'b']);
-    expect(countThreadComments(orphan)).toBe(2);
   });
 
   it('flags resolved roots and handles an empty list', () => {
