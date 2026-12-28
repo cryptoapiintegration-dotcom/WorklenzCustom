@@ -444,12 +444,14 @@ export default class TasksController extends TasksControllerBase {
       prevTask = null;
     }
     let rows: any[];
+    // The status this write replaces, recorded in the activity log below.
+    let oldStatusId: string | null = prevTask?.status_id ?? null;
 
     if (typeof expectedUpdatedAt === "string") {
       // The caller sends every field back, so refuse the write if the task changed since it was read.
       const guarded = await this.inTransaction(async (client) => {
         const unchanged = await client.query(
-          "SELECT 1 FROM tasks WHERE id = $1 AND updated_at = $2::TIMESTAMPTZ FOR UPDATE;",
+          "SELECT status_id FROM tasks WHERE id = $1 AND updated_at = $2::TIMESTAMPTZ FOR UPDATE;",
           [req.params.id, expectedUpdatedAt],
         );
         if (!unchanged.rows.length) return null;
@@ -462,13 +464,14 @@ export default class TasksController extends TasksControllerBase {
         }
         const change = await this.applyStatusChange(client, userId, req.params.id, body.status_id);
         const updated = await client.query(q, [JSON.stringify(body)]);
-        return { change, rows: updated.rows };
+        return { change, rows: updated.rows, oldStatusId: unchanged.rows[0].status_id as string | null };
       });
       if (!guarded) {
         return res.status(200).send(new ServerResponse(false, null, "The task changed while it was being updated. Fetch it again and retry."));
       }
       this.publishStatusChange(userId, req.params.id, guarded.change);
       rows = guarded.rows;
+      oldStatusId = guarded.oldStatusId;
     } else {
       await this.notifyStatusChange(userId, body.id, body.status_id);
       rows = (await db.query(q, [JSON.stringify(body)])).rows;
@@ -478,6 +481,17 @@ export default class TasksController extends TasksControllerBase {
     const task = data.task || null;
 
     if (task) {
+      if (body.status_id && oldStatusId && oldStatusId !== body.status_id) {
+        await insertToActivityLogs({
+          task_id: req.params.id,
+          user_id: userId,
+          attribute_type: IActivityLogAttributeTypes.STATUS,
+          log_type: IActivityLogChangeType.UPDATE,
+          old_value: oldStatusId,
+          new_value: body.status_id,
+        });
+      }
+
       this.sendAssignmentNotifications(task, userId);
 
       const teamId = (req.user?.team_id as string | undefined) || prevTask?.team_id || null;

@@ -11,6 +11,8 @@ export const tasksHpp = hpp({ whitelist: ["status", "priority_ids", "project_ids
 homePageApiRouter.post("/personal-task", safeControllerFunction(HomePageController.createPersonalTask));
 homePageApiRouter.get("/tasks", tasksHpp, safeControllerFunction(HomePageController.getTasks));
 homePageApiRouter.get("/tasks/filter-options", safeControllerFunction(HomePageController.getTaskFilterOptions));
+homePageApiRouter.get("/assigned-by-me/completed", safeControllerFunction(HomePageController.getCompletedAssignedByMe));
+homePageApiRouter.get("/assigned-by-me/completed/filter-options", safeControllerFunction(HomePageController.getCompletedAssignedByMeFilterOptions));
 homePageApiRouter.get("/unassigned-tasks", tasksHpp, safeControllerFunction(HomePageController.getUnassignedTasks));
 homePageApiRouter.get("/task-stats", safeControllerFunction(HomePageController.getTaskStats));
 homePageApiRouter.get("/my-progress", safeControllerFunction(HomePageController.getMyProgress));

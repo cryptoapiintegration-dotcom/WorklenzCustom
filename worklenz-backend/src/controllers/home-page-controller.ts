@@ -24,6 +24,13 @@ import {
   buildMultiProjectAssigneeScopeClause,
   isAssigneeScopeSessionExempt,
 } from "../shared/assignee-task-scope";
+import {
+  buildCompletedFilterOptionsQueries,
+  buildCompletedTasksCountQuery,
+  buildCompletedTasksQuery,
+  CompletedTasksViewer,
+  COMPLETED_MAX_PAGE_SIZE,
+} from "../shared/home-completed-tasks";
 
 export default class HomePageController extends WorklenzControllerBase {
 
@@ -424,6 +431,57 @@ export default class HomePageController extends WorklenzControllerBase {
     return res.status(200).send(new ServerResponse(true, {
       projects: projectsResult.rows,
       statuses: statusesResult.rows,
+      assignees: assigneesResult.rows,
+    }));
+  }
+
+  private static getCompletedTasksViewer(user: IWorkLenzRequest["user"]): CompletedTasksViewer {
+    return {
+      teamId: user?.team_id as string,
+      userId: user?.id as string,
+      canSeeAllProjects: Boolean(user?.owner || user?.is_admin),
+      isAssigneeScopeExempt: isAssigneeScopeSessionExempt(user),
+    };
+  }
+
+  // Tasks the caller handed to other people that were finished recently.
+  @HandleExceptions()
+  public static async getCompletedAssignedByMe(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const viewer = this.getCompletedTasksViewer(req.user);
+    const size = Math.min(COMPLETED_MAX_PAGE_SIZE, Math.max(1, Math.floor(+(req.query.size as string)) || DEFAULT_PAGE_SIZE));
+    const index = Math.max(1, Math.floor(+(req.query.index as string)) || 1);
+
+    const list = buildCompletedTasksQuery(viewer, req.query, size, (index - 1) * size);
+    const count = buildCompletedTasksCountQuery(viewer, req.query);
+    const [listResult, countResult] = await Promise.all([
+      db.query(list.text, list.params),
+      db.query(count.text, count.params),
+    ]);
+
+    this.stampAssigneeColors(listResult.rows);
+    for (const task of listResult.rows) {
+      if (task.completed_by) task.completed_by.color_code = getColor(task.completed_by.name);
+    }
+
+    res.set("Cache-Control", "no-store");
+    return res.status(200).send(new ServerResponse(true, {
+      tasks: listResult.rows,
+      total: countResult.rows[0]?.total ?? 0,
+    }));
+  }
+
+  @HandleExceptions()
+  public static async getCompletedAssignedByMeFilterOptions(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const viewer = this.getCompletedTasksViewer(req.user);
+    const queries = buildCompletedFilterOptionsQueries(viewer, this.FILTER_OPTIONS_LIMIT);
+    const [projectsResult, assigneesResult] = await Promise.all([
+      db.query(queries.projects, queries.params),
+      db.query(queries.assignees, queries.params),
+    ]);
+
+    res.set("Cache-Control", "no-store");
+    return res.status(200).send(new ServerResponse(true, {
+      projects: projectsResult.rows,
       assignees: assigneesResult.rows,
     }));
   }
