@@ -1,5 +1,8 @@
 {
   "upgradeNow": "Повысить тариф",
+  "resizeHandle": {
+    "label": "Изменить ширину панели задачи"
+  },
   "description": {
     "loadingEditor": "Загрузка редактора...",
     "mentionSuggestions": "Подсказки участников команды",
