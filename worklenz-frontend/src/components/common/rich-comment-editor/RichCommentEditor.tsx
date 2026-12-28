@@ -624,7 +624,7 @@ export const RichCommentEditor = ({
   }, [editor, value]);
 
   useEffect(() => {
-    editor?.setEditable(!disabled);
+    editor?.setEditable(!disabled, false);
   }, [editor, disabled]);
 
   const wasCollapsedRef = useRef(collapsed);
