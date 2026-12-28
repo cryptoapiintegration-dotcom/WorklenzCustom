@@ -715,5 +715,16 @@ describe('RichCommentEditor', () => {
       expect(moreButton()).toHaveAttribute('aria-expanded', 'false');
       expect(moreButton()).toHaveFocus();
     });
+
+    it('does not swallow Escape after a keyboard switch to Markdown', async () => {
+      const { onClose } = await renderInDrawer();
+      await openMore();
+      await screen.findByRole('group', { name: 'More formatting' });
+      screen.getByRole('button', { name: 'Markdown' }).focus();
+      await userEvent.keyboard('{Enter}');
+
+      pressEscape();
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
   });
 });

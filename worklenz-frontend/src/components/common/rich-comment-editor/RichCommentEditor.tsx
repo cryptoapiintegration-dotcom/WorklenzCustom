@@ -1182,7 +1182,11 @@ const Toolbar = ({
           disabled={disabled}
           aria-pressed={editorMode === 'markdown'}
           className={`rich-comment-mode-tab ${editorMode === 'markdown' ? 'is-active' : ''}`}
-          onClick={() => onModeChange('markdown')}
+          onClick={() => {
+            // "..." is not rendered in Markdown mode: a menu left open would still take Escape.
+            closeMore();
+            onModeChange('markdown');
+          }}
         >
           {t('markdownMode', { defaultValue: 'Markdown' })}
         </button>
