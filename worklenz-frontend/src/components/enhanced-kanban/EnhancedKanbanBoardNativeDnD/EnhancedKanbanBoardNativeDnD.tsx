@@ -43,6 +43,7 @@ import KanbanGroup from './KanbanGroup';
 import EnhancedKanbanCreateSection from '../EnhancedKanbanCreateSection';
 import { isSoftwareProjectType } from '@/lib/project/software-project';
 import { selectEffectiveStatusCategoryOrder } from '@/features/project/project.slice';
+import { toPriorityId } from '@/utils/priority';
 
 interface DragStateRef {
   draggedGroupId: string | null;
@@ -226,7 +227,7 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
       task_id: string | undefined;
       sort_order: number;
       status_id?: string;
-      priority_id?: string;
+      priority_id?: string | null;
       phase_id?: string;
     }> = [];
     let currentSortOrder = 0;
@@ -236,11 +237,11 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
           task_id: string | undefined;
           sort_order: number;
           status_id?: string;
-          priority_id?: string;
+          priority_id?: string | null;
           phase_id?: string;
         } = { task_id: task.id, sort_order: currentSortOrder };
         if (currentGroupBy === 'status') update.status_id = group.id;
-        else if (currentGroupBy === 'priority') update.priority_id = group.id;
+        else if (currentGroupBy === 'priority') update.priority_id = toPriorityId(group.id);
         else if (currentGroupBy === 'phase' && group.name !== 'Unmapped')
           update.phase_id = group.id;
         taskUpdates.push(update);
@@ -561,7 +562,7 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
             SocketEvents.TASK_PRIORITY_CHANGE.toString(),
             JSON.stringify({
               task_id: movedTask.id,
-              priority_id: targetGroupId,
+              priority_id: toPriorityId(targetGroupId),
               team_id: teamId,
             })
           );

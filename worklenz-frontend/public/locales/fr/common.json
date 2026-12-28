@@ -192,5 +192,6 @@
   "heading3": "Titre 3",
   "horizontalRule": "Séparateur",
   "clearFormatting": "Effacer la mise en forme",
-  "remove": "Supprimer"
+  "remove": "Supprimer",
+  "noPriority": "Sans priorité"
 }

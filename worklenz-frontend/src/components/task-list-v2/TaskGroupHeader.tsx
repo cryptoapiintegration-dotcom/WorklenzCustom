@@ -46,6 +46,7 @@ import { useMixpanelTracking } from '@/hooks/useMixpanelTracking';
 import { evt_project_board_column_setting_click } from '@/shared/worklenz-analytics-events';
 import AvatarGroup from '@/components/AvatarGroup';
 import PhaseAssigneeSelector from './PhaseAssigneeSelector';
+import { NO_PRIORITY_GROUP_ID } from '@/utils/priority';
 
 // ✅ FIX: Max character limit for phase names
 const PHASE_NAME_MAX_LENGTH = 50;
@@ -305,6 +306,7 @@ const TaskGroupHeader: React.FC<TaskGroupHeaderProps> = ({
     statusList,
   ]);
 
+  const isNoPriorityGroup = currentGrouping === 'priority' && group.id === NO_PRIORITY_GROUP_ID;
   const isUnmappedPhaseForClick =
     currentGrouping === 'phase' && (group.id === 'Unmapped' || group.name === 'Unmapped');
   // Assignee groups are people, not editable attributes.
@@ -314,7 +316,7 @@ const TaskGroupHeader: React.FC<TaskGroupHeaderProps> = ({
     (e: React.MouseEvent) => {
       e.stopPropagation();
       if (!canManageGroups) return;
-      if (isUnmappedPhaseForClick || isAssigneeGrouping) return;
+      if (isUnmappedPhaseForClick || isAssigneeGrouping || isNoPriorityGroup) return;
       setIsEditingName(true);
       // ✅ FIX: Trim to 50 chars when starting to edit
       setEditingName(
@@ -323,7 +325,14 @@ const TaskGroupHeader: React.FC<TaskGroupHeaderProps> = ({
           : group.name
       );
     },
-    [group.name, canManageGroups, isUnmappedPhaseForClick, isAssigneeGrouping, currentGrouping]
+    [
+      group.name,
+      canManageGroups,
+      isUnmappedPhaseForClick,
+      isAssigneeGrouping,
+      isNoPriorityGroup,
+      currentGrouping,
+    ]
   );
 
   const handleNameKeyDown = useCallback(
@@ -414,12 +423,15 @@ const TaskGroupHeader: React.FC<TaskGroupHeaderProps> = ({
     if (isAssigneeGrouping && group.id === UNASSIGNED_GROUP_ID) {
       return t('unassignedGroupName', { defaultValue: 'Unassigned' });
     }
+    if (isNoPriorityGroup) {
+      return t('noPriority', { ns: 'common', defaultValue: 'No priority' });
+    }
     return group.name;
   })();
 
   const menuItems = useMemo(() => {
     if (!canManageGroups) return [];
-    if (isUnmappedPhase) return [];
+    if (isUnmappedPhase || isNoPriorityGroup) return [];
 
     const items = [
       {

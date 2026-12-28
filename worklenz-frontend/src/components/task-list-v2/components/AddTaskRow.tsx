@@ -15,6 +15,7 @@ import {
   UNMAPPED_PHASE_ID,
   useTaskListMode,
 } from '@/features/task-management/task-list-mode-context';
+import { toPriorityId } from '@/utils/priority';
 
 interface AddTaskRowProps {
   groupId: string;
@@ -152,7 +153,7 @@ const AddTaskRow: React.FC<AddTaskRowProps> = memo(
               body.status_id = groupValue;
               break;
             case 'priority':
-              body.priority_id = groupValue;
+              body.priority_id = toPriorityId(groupValue);
               break;
             case 'phase':
               body.phase_id = groupValue;

@@ -192,5 +192,6 @@
   "heading3": "Heading 3",
   "horizontalRule": "Divider",
   "clearFormatting": "Clear formatting",
-  "remove": "Remove"
+  "remove": "Remove",
+  "noPriority": "No priority"
 }
