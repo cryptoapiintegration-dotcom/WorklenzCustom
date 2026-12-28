@@ -41,7 +41,13 @@ import {
 
 import { DomainEventEmitter } from "../services/webhooks/domain-event-emitter";
 import { WEBHOOK_EVENTS } from "../services/webhooks/webhook-events";
-import { buildPriorityCondition, splitPriorityFilter } from "../shared/priority-filter";
+import {
+  buildPriorityCondition,
+  NO_PRIORITY_COLOR,
+  NO_PRIORITY_COLOR_DARK,
+  NO_PRIORITY_GROUP_NAME,
+  splitPriorityFilter,
+} from "../shared/priority-filter";
 
 /** Internal map key for the synthetic Backlog group; avoids colliding with a phase named "Unmapped". */
 const SYNTHETIC_UNMAPPED_GROUP_KEY = "__worklenz_unmapped__";
@@ -411,7 +417,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
     const sortFields = updatedAfterValue
       ? "t.updated_at ASC, t.id ASC"
       : mappedSortField && sortOrder
-        ? `${mappedSortField} ${sortOrder.toUpperCase()}`
+        ? `${mappedSortField} ${sortOrder.toUpperCase()}${sortField === "priority" ? " NULLS LAST" : ""}`
         : defaultSortColumn;
 
     const statusesResult = TasksControllerV2.getFilterByStatusWhereClosure(
@@ -1372,7 +1378,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
 
       if (groupBy === GroupBy.STATUS) {
         map[task.status]?.tasks.push(task);
-      } else if (groupBy === GroupBy.PRIORITY) {
+      } else if (groupBy === GroupBy.PRIORITY && task.priority) {
         map[task.priority]?.tasks.push(task);
       } else if (groupBy === GroupBy.PHASE && task.phase_id) {
         map[task.phase_id]?.tasks.push(task);
@@ -1383,11 +1389,12 @@ export default class TasksControllerV2 extends TasksControllerBase {
 
     // Always keep Backlog (Unmapped) when grouping by phase, even if empty.
     if (groupBy === GroupBy.PHASE || unmapped.length) {
+      const isPriorityGroup = groupBy === GroupBy.PRIORITY;
       map[UNMAPPED] = {
-        name: UNMAPPED,
+        name: isPriorityGroup ? NO_PRIORITY_GROUP_NAME : UNMAPPED,
         category_id: null,
-        color_code: "#fbc84c69",
-        color_code_dark: "#fbc84c69",
+        color_code: isPriorityGroup ? NO_PRIORITY_COLOR : "#fbc84c69",
+        color_code_dark: isPriorityGroup ? NO_PRIORITY_COLOR_DARK : "#fbc84c69",
         tasks: unmapped,
       };
     }
@@ -2676,7 +2683,8 @@ export default class TasksControllerV2 extends TasksControllerBase {
         // Use dynamic status mapping from database
         status: statusCategoryMap[task.status] || task.status,
         // Pre-processed priority using mapping
-        priority: priorityMap[task.priority_value?.toString()] || "medium",
+        priority: priorityMap[task.priority_value?.toString()] ?? null,
+        priority_id: task.priority || null,
         // Use actual phase name from database
         phase: task.phase_name || "Development",
         epic_id: task.epic_id || null,
@@ -2841,9 +2849,9 @@ export default class TasksControllerV2 extends TasksControllerBase {
               : firstSubtask.status),
           // Synthetic rows should reflect the real parent task's priority when available.
           priority:
-            priorityMap[firstSubtask.parent_task_priority_value?.toString()] ||
-            firstSubtask.priority ||
-            "medium",
+            priorityMap[firstSubtask.parent_task_priority_value?.toString()] ??
+            null,
+          priority_id: firstSubtask.parent_task_priority_id || null,
           originalPriorityId: firstSubtask.parent_task_priority_id || null,
           priorityColor: firstSubtask.parent_task_priority_color || null,
           priority_color: firstSubtask.parent_task_priority_color || null,
@@ -2983,6 +2991,10 @@ export default class TasksControllerV2 extends TasksControllerBase {
           groupedResponse[groupKey].taskIds.push(task.id);
           taskAssigned = true;
         }
+        // Tasks without a priority go to the "No priority" group
+        if (!taskAssigned) {
+          unmappedTasks.push(task);
+        }
       } else if (groupBy === GroupBy.PHASE) {
         // For phase grouping, check if task has a valid phase
         if (task.phase && task.phase.trim() !== "") {
@@ -3044,16 +3056,18 @@ export default class TasksControllerV2 extends TasksControllerBase {
     // Always include the Backlog (Unmapped) section when grouping by phase,
     // even when it has no issues — Create sprint must not remove it.
     // Stored under a reserved key so a real phase named "Unmapped" is not overwritten.
-    if (groupBy === GroupBy.PHASE) {
+    if (groupBy === GroupBy.PHASE || groupBy === GroupBy.PRIORITY) {
+      const isPriorityGroup = groupBy === GroupBy.PRIORITY;
       const unmappedGroup = {
         id: UNMAPPED,
-        title: UNMAPPED,
+        title: isPriorityGroup ? NO_PRIORITY_GROUP_NAME : UNMAPPED,
         groupType: groupBy,
         groupValue: UNMAPPED.toLowerCase(),
         collapsed: false,
         tasks: unmappedTasks,
         taskIds: unmappedTasks.map((task) => task.id),
-        color: "#fbc84c69", // Orange color with transparency
+        color: isPriorityGroup ? NO_PRIORITY_COLOR : "#fbc84c69", // Phase backlog is orange with transparency
+        color_code_dark: isPriorityGroup ? NO_PRIORITY_COLOR_DARK : undefined,
         category_id: null,
         start_date: null,
         end_date: null,
@@ -3136,8 +3150,14 @@ export default class TasksControllerV2 extends TasksControllerBase {
 
     // Add synthetic Backlog group when not filtered out (or when Unmapped is explicitly selected)
     if (groupedResponse[SYNTHETIC_UNMAPPED_GROUP_KEY] && includeUnmappedGroup) {
-      if (groupBy === GroupBy.PHASE) {
-        responseGroups.push(groupedResponse[SYNTHETIC_UNMAPPED_GROUP_KEY]);
+      const unmappedGroup = groupedResponse[SYNTHETIC_UNMAPPED_GROUP_KEY];
+      // The phase backlog is always listed; "No priority" follows the other priority groups' rule
+      if (
+        groupBy === GroupBy.PHASE ||
+        unmappedGroup.tasks.length > 0 ||
+        req.query.include_empty === "true"
+      ) {
+        responseGroups.push(unmappedGroup);
       }
     }
 

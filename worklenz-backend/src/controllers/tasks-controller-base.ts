@@ -93,7 +93,7 @@ export default class TasksControllerBase extends WorklenzControllerBase {
     task.total_time_string = `${~~(task.total_minutes / 60)}h ${(task.total_minutes % 60)}m`;
 
     task.name_color = getColor(task.name);
-    task.priority_color = PriorityColorCodes[task.priority_value] || PriorityColorCodes["0"];
+    task.priority_color = PriorityColorCodes[task.priority_value] || null;
     task.show_sub_tasks = false;
 
     if (task.phase_id) {
@@ -113,7 +113,7 @@ export default class TasksControllerBase extends WorklenzControllerBase {
     task.labels = TasksControllerBase.createTagList(task.labels, 2);
 
     task.status_color = task.status_color + TASK_STATUS_COLOR_ALPHA;
-    task.priority_color = task.priority_color + TASK_PRIORITY_COLOR_ALPHA;
+    task.priority_color = task.priority_color ? task.priority_color + TASK_PRIORITY_COLOR_ALPHA : null;
 
     if (task.timer_start_time)
       task.timer_start_time = moment(task.timer_start_time).valueOf();

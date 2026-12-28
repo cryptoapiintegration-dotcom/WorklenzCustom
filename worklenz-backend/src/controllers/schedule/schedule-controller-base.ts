@@ -35,7 +35,7 @@ export default class ScheduleTasksControllerBase extends WorklenzControllerBase 
     task.is_sub_task = !!task.parent_task_id;
 
     task.name_color = getColor(task.name);
-    task.priority_color = PriorityColorCodes[task.priority_value] || PriorityColorCodes["0"];
+    task.priority_color = PriorityColorCodes[task.priority_value] || null;
     task.show_sub_tasks = false;
 
     if (task.phase_id) {
@@ -51,7 +51,7 @@ export default class ScheduleTasksControllerBase extends WorklenzControllerBase 
     }
 
     task.status_color = task.status_color + TASK_STATUS_COLOR_ALPHA;
-    task.priority_color = task.priority_color + TASK_PRIORITY_COLOR_ALPHA;
+    task.priority_color = task.priority_color ? task.priority_color + TASK_PRIORITY_COLOR_ALPHA : null;
 
     const totalCompleted = +task.completed_sub_tasks + +task.parent_task_completed;
     const totalTasks = +task.sub_tasks_count + 1; // +1 for parent

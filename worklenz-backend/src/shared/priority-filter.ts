@@ -20,3 +20,8 @@ export function buildPriorityCondition(column: string, idCondition: string | nul
   if (!idCondition) return `${column} IS NULL`;
   return `(${column} IS NULL OR ${idCondition})`;
 }
+
+/** Label and neutral colours of the group holding tasks without a priority. */
+export const NO_PRIORITY_GROUP_NAME = "No priority";
+export const NO_PRIORITY_COLOR = "#d9d9d9";
+export const NO_PRIORITY_COLOR_DARK = "#8c8c8c";
