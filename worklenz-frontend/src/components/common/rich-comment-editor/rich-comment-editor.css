@@ -43,7 +43,7 @@
   flex-direction: row;
   align-items: center;
   min-height: 40px;
-  padding-right: 5px;
+  padding-right: 4px;
 }
 
 .rich-comment-editor-wrapper.is-collapsed .rich-comment-content {
@@ -52,7 +52,7 @@
 }
 
 .rich-comment-editor-wrapper.is-collapsed .rich-comment-content .ProseMirror {
-  padding: 9px 0 9px 12px;
+  padding: 8px 0 8px 12px;
 }
 
 /* Bottom bar */
@@ -62,7 +62,7 @@
   align-items: center;
   gap: 2px;
   min-height: 37px;
-  padding: 0 6px;
+  padding: 0 8px;
   border-top: 1px solid var(--rce-border-secondary);
   cursor: text;
 }
@@ -136,7 +136,7 @@
 }
 
 .rich-comment-editor-wrapper.is-narrow .rich-comment-mode-tab {
-  padding: 0 6px;
+  padding: 0 4px;
 }
 
 @media (pointer: coarse) {
@@ -150,6 +150,11 @@
 
   .rich-comment-toolbar .rich-comment-mode-tab {
     min-height: calc(var(--wl-touch-min-height) - 4px);
+    margin: 0;
+  }
+
+  .rich-comment-toolbar .rich-comment-mode-tab::before {
+    inset: 0;
   }
 
   .rich-comment-toolbar {
@@ -178,7 +183,7 @@
 
 .rich-comment-content .ProseMirror {
   flex: 1 0 auto;
-  padding: 10px 12px;
+  padding: 8px 12px;
   outline: none;
   cursor: text;
 }
@@ -550,18 +555,30 @@ li[data-checked="true"] > div {
 }
 
 .rich-comment-mode-tab {
+  position: relative;
+  z-index: 0;
   border: none;
   background: transparent;
   color: var(--wl-text-secondary);
   font-size: var(--wl-font-size-chip);
   font-weight: var(--wl-font-weight-control);
   line-height: 1;
-  min-height: 24px;
+  /* 32px hit area around a 24px segment: the negative margin keeps the 28px track */
+  min-height: 32px;
+  margin: -4px 0;
   display: inline-flex;
   align-items: center;
   padding: 0 8px;
   border-radius: 4px;
   cursor: pointer;
+}
+
+.rich-comment-mode-tab::before {
+  content: '';
+  position: absolute;
+  inset: 4px 0;
+  z-index: -1;
+  border-radius: 4px;
   transition: background-color var(--wl-motion-fast) ease;
 }
 
@@ -570,8 +587,11 @@ li[data-checked="true"] > div {
 }
 
 .rich-comment-mode-tab.is-active {
-  background-color: var(--wl-switch-thumb);
   color: var(--wl-text);
+}
+
+.rich-comment-mode-tab.is-active::before {
+  background-color: var(--wl-switch-thumb);
   box-shadow: var(--wl-switch-thumb-shadow);
 }
 
@@ -590,7 +610,7 @@ li[data-checked="true"] > div {
 }
 
 .rich-comment-markdown-preview {
-  padding: 10px 12px;
+  padding: 8px 12px;
   cursor: auto;
 }
 
@@ -599,7 +619,7 @@ li[data-checked="true"] > div {
   width: 100%;
   min-height: var(--rce-min-height, 60px);
   max-height: var(--rce-max-height, 220px);
-  padding: 10px 12px;
+  padding: 8px 12px;
   border: none;
   outline: none;
   resize: none;
