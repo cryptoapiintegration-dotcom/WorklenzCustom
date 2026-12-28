@@ -327,3 +327,119 @@
   margin: 0;
   padding: 0;
 }
+
+/* ─── Task comment composer ──────────────────────────────────────────────── */
+
+.task-comment-composer {
+  padding-top: 12px;
+}
+
+.composer-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0 12px 8px;
+  list-style: none;
+}
+
+.composer-file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--wl-chip-height);
+  max-width: 100%;
+  padding: 0 4px 0 8px;
+  border-radius: var(--wl-chip-radius);
+  background: var(--wl-chip-bg);
+  color: var(--wl-chip-text);
+  font-size: var(--wl-font-size-chip);
+  cursor: default;
+}
+
+.composer-file-name {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composer-file-size {
+  flex: none;
+  color: var(--wl-text-secondary);
+  font-size: var(--wl-font-size-group);
+}
+
+.composer-file-remove {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--wl-icon);
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.composer-file-remove:hover:not(:disabled) {
+  background: var(--wl-fill-active);
+  color: var(--wl-text);
+}
+
+.composer-file-remove:focus-visible {
+  outline: var(--wl-focus-ring-width) solid var(--wl-focus-ring);
+  outline-offset: var(--wl-focus-ring-offset);
+}
+
+.composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* The hint wraps out of the clipped slot (and so disappears) when it does not fit. */
+.composer-hint-slot {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  min-width: 0;
+  height: 18px;
+  overflow: hidden;
+}
+
+.composer-hint-slot::before {
+  content: '';
+  width: 0;
+  height: 18px;
+}
+
+.composer-hint {
+  color: var(--wl-text-meta);
+  font-size: var(--wl-font-size-group);
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+@media (max-width: 575px) {
+  .composer-hint {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .composer-file-remove {
+    position: relative;
+  }
+
+  .composer-file-remove::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
+}

@@ -1,4 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -14,6 +24,8 @@ import {
   TableOutlined,
   EyeOutlined,
   EditOutlined,
+  EllipsisOutlined,
+  PaperClipOutlined,
 } from '@ant-design/icons';
 import { InputRule } from '@tiptap/core';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
@@ -59,6 +71,16 @@ export interface RichCommentEditorProps {
   mentionOptions?: MentionMemberOption[];
   className?: string;
   style?: CSSProperties;
+  /** Shows the paperclip as the first item of the bar. */
+  onAttach?: () => void;
+  attachDisabled?: boolean;
+  attachLabel?: string;
+  /** Tooltip text when it differs from the label, e.g. the file limit message. */
+  attachTooltip?: string;
+  /** File chips rendered inside the card, between the writing area and the bar. */
+  attachments?: ReactNode;
+  /** Resting state: a single row with the placeholder and the paperclip, without the bar. */
+  collapsed?: boolean;
 }
 
 interface SuggestionState {
@@ -69,6 +91,24 @@ interface SuggestionState {
 }
 
 const MAX_SUGGESTIONS = 8;
+/** The character counter appears from this share of maxLength. */
+const COUNTER_THRESHOLD = 0.8;
+/** Card widths below which formatting actions move from the bar into the More menu. */
+const NARROW_BAR_WIDTH = 440;
+const PHONE_BAR_WIDTH = 360;
+/** Parts of the card that keep their own mouse behaviour; everything else focuses the writing area. */
+const INTERACTIVE_SURFACE_SELECTOR = [
+  'button',
+  'a',
+  'input',
+  'textarea',
+  'label',
+  '[role="button"]',
+  '[data-rce-chip]',
+  '.ProseMirror',
+  '.rich-comment-mode-switch',
+  '.rich-comment-markdown-preview',
+].join(',');
 export const SAFE_URL_REGEX = /^(?:(?:https?|mailto):|\/(?![/\\]))/i;
 
 const parseTableCellAlign = (element: HTMLElement): 'left' | 'center' | 'right' | null => {
@@ -241,8 +281,9 @@ const extractMentions = (editor: Editor, options: MentionMemberOption[]): Mentio
  * HTML (empty when the editor is empty), trimmed text with spaces between blocks,
  * and matching mentionOptions. Ctrl/Cmd+Enter invokes onSubmit without validating
  * content. minHeight and maxHeight are in pixels. maxLength only displays a
- * counter and over-limit styling; edits count HTML UTF-16 code units and are not
- * truncated.
+ * counter (from 80% of the limit) and over-limit styling; edits count HTML UTF-16
+ * code units and are not truncated. A press on any non-interactive part of the
+ * card focuses the writing area.
  *
  * @param props - Configuration and event handler properties for the editor
  * @returns The rendered rich comment editor element
@@ -324,11 +365,17 @@ export const RichCommentEditor = ({
   mentionOptions = [],
   className = '',
   style,
+  onAttach,
+  attachDisabled = false,
+  attachLabel,
+  attachTooltip,
+  attachments,
+  collapsed = false,
 }: RichCommentEditorProps) => {
   const { t } = useTranslation('common');
   const { token } = theme.useToken();
   const [suggestion, setSuggestion] = useState<SuggestionState | null>(null);
-  const [charCount, setCharCount] = useState<number>(0);
+  const [charCount, setCharCount] = useState<number>(value.length);
   const [editorMode, setEditorMode] = useState<'visual' | 'markdown'>('visual');
   const [markdownText, setMarkdownText] = useState<string>('');
   const [isMarkdownPreview, setIsMarkdownPreview] = useState<boolean>(false);
@@ -340,6 +387,9 @@ export const RichCommentEditor = ({
   const onSubmitRef = useRef(onSubmit);
   const suggestionRef = useRef<SuggestionState | null>(null);
   const editorRef = useRef<Editor | null>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const width = useElementWidth(wrapperRef);
 
   optionsRef.current = mentionOptions;
   onChangeRef.current = onChange;
@@ -489,7 +539,7 @@ export const RichCommentEditor = ({
     extensions,
     content: controlled ? toEditorHtml(value) : value,
     editable: !disabled,
-    autofocus: autoFocus,
+    autofocus: autoFocus ? 'end' : false,
     editorProps: {
       attributes: {
         role: 'textbox',
@@ -577,6 +627,16 @@ export const RichCommentEditor = ({
     editor?.setEditable(!disabled);
   }, [editor, disabled]);
 
+  const wasCollapsedRef = useRef(collapsed);
+  useEffect(() => {
+    if (collapsed && !wasCollapsedRef.current) {
+      // Collapsing (sent or cancelled) returns the card to its resting state.
+      setEditorMode('visual');
+      editor?.commands.blur();
+    }
+    wasCollapsedRef.current = collapsed;
+  }, [editor, collapsed]);
+
   useEffect(() => {
     const extensions = editor?.extensionManager?.extensions;
     if (!editor || editor.isDestroyed || !extensions || !placeholder) return;
@@ -657,24 +717,62 @@ export const RichCommentEditor = ({
     '--rce-max-height': `${maxHeight}px`,
   } as CSSProperties;
 
+  /** A press on any non-interactive part of the card puts the cursor into the writing area. */
+  const handleSurfaceMouseDown = (event: MouseEvent<HTMLDivElement>) => {
+    if (disabled || !editor || event.button !== 0) return;
+    const target = event.target as HTMLElement;
+    // Popovers and the mention menu are portals: their events bubble here through React only.
+    if (!event.currentTarget.contains(target)) return;
+    if (target.closest(INTERACTIVE_SURFACE_SELECTOR)) return;
+    // Leave the writing area's own scrollbar draggable.
+    if (
+      target.classList.contains('rich-comment-content') &&
+      target.clientWidth > 0 &&
+      event.nativeEvent.offsetX >= target.clientWidth
+    ) {
+      return;
+    }
+    event.preventDefault();
+    if (editorMode === 'markdown') {
+      textareaRef.current?.focus();
+    } else {
+      editor.commands.focus('end');
+    }
+  };
+
+  const isOverLimit = maxLength !== undefined && charCount > maxLength;
+  const showCounter = maxLength !== undefined && charCount >= maxLength * COUNTER_THRESHOLD;
+
+  const attachButton = onAttach ? (
+    <Tooltip title={attachTooltip ?? attachLabel} placement="top">
+      <Button
+        type="text"
+        size="small"
+        className="rich-comment-bar-btn"
+        data-rce-attach
+        aria-label={attachLabel}
+        disabled={disabled || attachDisabled}
+        onMouseDown={e => e.preventDefault()}
+        onClick={onAttach}
+        icon={<PaperClipOutlined />}
+      />
+    </Tooltip>
+  ) : null;
+
   return (
     <div
-      className={`rich-comment-editor-wrapper ${disabled ? 'is-disabled' : ''} ${className}`}
+      ref={wrapperRef}
+      className={`rich-comment-editor-wrapper ${disabled ? 'is-disabled' : ''} ${
+        collapsed ? 'is-collapsed' : ''
+      } ${isOverLimit ? 'has-error' : ''} ${
+        width > 0 && width < NARROW_BAR_WIDTH ? 'is-narrow' : ''
+      } ${className}`}
       style={{ ...cssVars, ...style }}
+      onMouseDown={handleSurfaceMouseDown}
     >
-      {editor && (
-        <Toolbar
-          editor={editor}
-          disabled={disabled}
-          editorMode={editorMode}
-          isMarkdownPreview={isMarkdownPreview}
-          onModeChange={handleModeSwitch}
-          onTogglePreview={() => setIsMarkdownPreview(prev => !prev)}
-        />
-      )}
       {editorMode === 'visual' ? (
         <div className="rich-comment-content">
-          <EditorContent editor={editor} />
+          <EditorContent editor={editor} className="rich-comment-editor-host" />
         </div>
       ) : isMarkdownPreview ? (
         <div className="rich-comment-content rich-comment-markdown-preview">
@@ -689,6 +787,7 @@ export const RichCommentEditor = ({
       ) : (
         <div className="rich-comment-content rich-comment-markdown-body">
           <textarea
+            ref={textareaRef}
             className="rich-comment-markdown-textarea"
             value={markdownText}
             disabled={disabled}
@@ -710,14 +809,29 @@ export const RichCommentEditor = ({
         </div>
       )}
 
-      {maxLength !== undefined && (
-        <div
-          className="rich-comment-counter"
-          style={{ color: charCount > maxLength ? token.colorError : token.colorTextTertiary }}
-        >
-          {charCount}/{maxLength}
-        </div>
-      )}
+      {attachments}
+
+      {collapsed
+        ? attachButton
+        : editor && (
+            <Toolbar
+              editor={editor}
+              disabled={disabled}
+              width={width}
+              editorMode={editorMode}
+              isMarkdownPreview={isMarkdownPreview}
+              onModeChange={handleModeSwitch}
+              onTogglePreview={() => setIsMarkdownPreview(prev => !prev)}
+              attachButton={attachButton}
+              counter={
+                showCounter ? (
+                  <span className={`rich-comment-counter${isOverLimit ? ' is-over' : ''}`}>
+                    {charCount}/{maxLength}
+                  </span>
+                ) : null
+              }
+            />
+          )}
 
       {editorMode === 'visual' &&
         suggestion &&
@@ -771,26 +885,55 @@ const QuoteGlyph = () => (
 );
 
 /**
- * Renders the formatting toolbar with text styles, code blocks, quotes, lists,
- * links, and color controls reflecting the editor's current selection.
+ * Tracks the rendered width of an element; 0 until it has been measured.
+ */
+const useElementWidth = (ref: RefObject<HTMLElement | null>) => {
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setWidth(element.offsetWidth));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref]);
+  return width;
+};
+
+interface FormatAction {
+  key: string;
+  label: string;
+  isActive: boolean;
+  icon: ReactNode;
+  run: () => void;
+}
+
+/**
+ * Renders the bottom bar: attach, formatting actions (the less frequent ones under More),
+ * the character counter and the Visual/Markdown switch. The bar never wraps.
  *
- * @param props - Editor instance and disabled state
+ * @param props - Editor instance, card width and mode state
  * @returns The toolbar element
  */
 const Toolbar = ({
   editor,
   disabled,
+  width,
   editorMode,
   isMarkdownPreview,
   onModeChange,
   onTogglePreview,
+  attachButton,
+  counter,
 }: {
   editor: Editor;
   disabled: boolean;
+  width: number;
   editorMode: 'visual' | 'markdown';
   isMarkdownPreview: boolean;
   onModeChange: (mode: 'visual' | 'markdown') => void;
   onTogglePreview: () => void;
+  attachButton: ReactNode;
+  counter: ReactNode;
 }) => {
   const { t } = useTranslation('common');
 
@@ -811,107 +954,193 @@ const Toolbar = ({
     }),
   });
 
+  const isNarrow = width > 0 && width < NARROW_BAR_WIDTH;
+  const isPhone = width > 0 && width < PHONE_BAR_WIDTH;
+
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
+  const openedByKeyboardRef = useRef(false);
+
+  const bold: FormatAction = {
+    key: 'bold',
+    label: t('bold', { defaultValue: 'Bold' }),
+    isActive: active.bold,
+    icon: <BoldOutlined />,
+    run: () => editor.chain().focus().toggleBold().run(),
+  };
+  const italic: FormatAction = {
+    key: 'italic',
+    label: t('italic', { defaultValue: 'Italic' }),
+    isActive: active.italic,
+    icon: <ItalicOutlined />,
+    run: () => editor.chain().focus().toggleItalic().run(),
+  };
+  const strike: FormatAction = {
+    key: 'strike',
+    label: t('strikethrough', { defaultValue: 'Strikethrough' }),
+    isActive: active.strike,
+    icon: <StrikethroughOutlined />,
+    run: () => editor.chain().focus().toggleStrike().run(),
+  };
+  const bulletList: FormatAction = {
+    key: 'bulletList',
+    label: t('unorderedList', { defaultValue: 'Bullet list' }),
+    isActive: active.bulletList,
+    icon: <UnorderedListOutlined />,
+    run: () => editor.chain().focus().toggleBulletList().run(),
+  };
+  const orderedList: FormatAction = {
+    key: 'orderedList',
+    label: t('numberedList', { defaultValue: 'Numbered list' }),
+    isActive: active.orderedList,
+    icon: <OrderedListOutlined />,
+    run: () => editor.chain().focus().toggleOrderedList().run(),
+  };
+  const taskList: FormatAction = {
+    key: 'taskList',
+    label: t('checklist', { defaultValue: 'Checklist' }),
+    isActive: active.taskList,
+    icon: <CheckSquareOutlined />,
+    run: () => editor.chain().focus().toggleTaskList().run(),
+  };
+  const codeBlock: FormatAction = {
+    key: 'codeBlock',
+    label: t('codeBlock', { defaultValue: 'Code block' }),
+    isActive: active.codeBlock,
+    icon: <CodeOutlined />,
+    run: () => editor.chain().focus().toggleCodeBlock().run(),
+  };
+  const quote: FormatAction = {
+    key: 'blockquote',
+    label: t('quoteBlock', { defaultValue: 'Quote block' }),
+    isActive: active.blockquote,
+    icon: <QuoteGlyph />,
+    run: () => editor.chain().focus().toggleBlockquote().run(),
+  };
+  const table: FormatAction = {
+    key: 'table',
+    label: t('table', { defaultValue: 'Table' }),
+    isActive: active.table,
+    icon: <TableOutlined />,
+    run: () => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+  };
+
+  const overflowActions = [
+    ...(isPhone ? [strike] : []),
+    ...(isNarrow ? [orderedList, taskList] : []),
+    codeBlock,
+    quote,
+  ];
+  const isMoreActive =
+    overflowActions.some(action => action.isActive) ||
+    Boolean(active.textColor) ||
+    active.table ||
+    (isPhone && active.link);
+
   /** Renders a labeled action that preserves the editor selection on mouse down. */
-  const btn = (label: string, isActive: boolean, action: () => void, icon: ReactNode) => (
-    <Tooltip title={label} placement="top">
+  const btn = (action: FormatAction, afterRun?: () => void) => (
+    <Tooltip key={action.key} title={action.label} placement="top">
       <Button
         type="text"
         size="small"
         disabled={disabled}
-        aria-label={label}
-        className={isActive ? 'is-active' : ''}
+        aria-label={action.label}
+        className={`rich-comment-bar-btn${action.isActive ? ' is-active' : ''}`}
         onMouseDown={e => e.preventDefault()}
-        onClick={action}
-        icon={icon}
+        onClick={() => {
+          action.run();
+          afterRun?.();
+        }}
+        icon={action.icon}
       />
     </Tooltip>
   );
 
+  const closeMore = () => setIsMoreOpen(false);
+  const handleMoreKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || !isMoreOpen) return;
+    // Keep the task drawer and the reply composer open: Escape only closes this menu.
+    event.preventDefault();
+    event.stopPropagation();
+    closeMore();
+    moreButtonRef.current?.focus();
+  };
+
+  const moreLabel = t('moreFormatting', { defaultValue: 'More formatting' });
+  const moreButton = (
+    <Popover
+      open={isMoreOpen && !disabled}
+      trigger="click"
+      placement="top"
+      destroyOnHidden
+      onOpenChange={setIsMoreOpen}
+      afterOpenChange={open => {
+        if (open && openedByKeyboardRef.current) {
+          moreMenuRef.current?.querySelector('button')?.focus();
+        }
+      }}
+      styles={{ body: { padding: 4, boxShadow: 'var(--wl-elevation)' } }}
+      content={
+        <div
+          ref={moreMenuRef}
+          className="rich-comment-more-menu"
+          role="group"
+          aria-label={moreLabel}
+          onKeyDown={handleMoreKeyDown}
+        >
+          {isPhone && btn(strike, closeMore)}
+          {isPhone && (
+            <LinkControl editor={editor} isActive={active.link} disabled={disabled} onDone={closeMore} />
+          )}
+          {isNarrow && btn(orderedList, closeMore)}
+          {isNarrow && btn(taskList, closeMore)}
+          {btn(codeBlock, closeMore)}
+          {btn(quote, closeMore)}
+          <ColorControl
+            editor={editor}
+            currentColor={active.textColor}
+            disabled={disabled}
+            onDone={closeMore}
+          />
+          {btn(table, closeMore)}
+        </div>
+      }
+    >
+      <Button
+        ref={moreButtonRef}
+        type="text"
+        size="small"
+        disabled={disabled}
+        className={`rich-comment-bar-btn${isMoreActive ? ' is-active' : ''}`}
+        aria-label={moreLabel}
+        aria-expanded={isMoreOpen}
+        title={moreLabel}
+        onMouseDown={e => e.preventDefault()}
+        onClick={e => {
+          openedByKeyboardRef.current = e.detail === 0;
+        }}
+        onKeyDown={handleMoreKeyDown}
+        icon={<EllipsisOutlined />}
+      />
+    </Popover>
+  );
+
   return (
     <div className="rich-comment-toolbar" role="toolbar" aria-label={t('formatting', { defaultValue: 'Formatting' })}>
+      {attachButton}
+      {attachButton && <div className="rich-comment-toolbar-divider" />}
       {editorMode === 'visual' ? (
         <>
-          {/* 1. Bold */}
-          {btn(
-            t('bold', { defaultValue: 'Bold' }),
-            active.bold,
-            () => editor.chain().focus().toggleBold().run(),
-            <BoldOutlined />
-          )}
-
-          {/* 2. Italic */}
-          {btn(
-            t('italic', { defaultValue: 'Italic' }),
-            active.italic,
-            () => editor.chain().focus().toggleItalic().run(),
-            <ItalicOutlined />
-          )}
-
-          {/* 3. Strikethrough */}
-          {btn(
-            t('strikethrough', { defaultValue: 'Strikethrough' }),
-            active.strike,
-            () => editor.chain().focus().toggleStrike().run(),
-            <StrikethroughOutlined />
-          )}
-
+          {btn(bold)}
+          {btn(italic)}
+          {!isPhone && btn(strike)}
+          {!isPhone && <LinkControl editor={editor} isActive={active.link} disabled={disabled} />}
           <div className="rich-comment-toolbar-divider" />
-
-          {/* 4. Code Block */}
-          {btn(
-            t('codeBlock', { defaultValue: 'Code block' }),
-            active.codeBlock,
-            () => editor.chain().focus().toggleCodeBlock().run(),
-            <CodeOutlined />
-          )}
-
-          {/* 5. Quote Block */}
-          {btn(
-            t('quoteBlock', { defaultValue: 'Quote block' }),
-            active.blockquote,
-            () => editor.chain().focus().toggleBlockquote().run(),
-            <QuoteGlyph />
-          )}
-
-          {/* 6. Link */}
-          <LinkControl editor={editor} isActive={active.link} disabled={disabled} />
-
-          {/* 7. Type Color */}
-          <ColorControl editor={editor} currentColor={active.textColor} disabled={disabled} />
-
-          <div className="rich-comment-toolbar-divider" />
-
-          {/* 8. Checklist */}
-          {btn(
-            t('checklist', { defaultValue: 'Checklist' }),
-            active.taskList,
-            () => editor.chain().focus().toggleTaskList().run(),
-            <CheckSquareOutlined />
-          )}
-
-          {/* 9. Numbered List */}
-          {btn(
-            t('numberedList', { defaultValue: 'Numbered list' }),
-            active.orderedList,
-            () => editor.chain().focus().toggleOrderedList().run(),
-            <OrderedListOutlined />
-          )}
-
-          {/* 10. Unordered List */}
-          {btn(
-            t('unorderedList', { defaultValue: 'Bullet list' }),
-            active.bulletList,
-            () => editor.chain().focus().toggleBulletList().run(),
-            <UnorderedListOutlined />
-          )}
-
-          {/* 11. Table */}
-          {btn(
-            t('table', { defaultValue: 'Table' }),
-            active.table,
-            () => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
-            <TableOutlined />
-          )}
+          {btn(bulletList)}
+          {!isNarrow && btn(orderedList)}
+          {!isNarrow && btn(taskList)}
+          {moreButton}
         </>
       ) : (
         <Button
@@ -928,6 +1157,9 @@ const Toolbar = ({
             : t('preview', { defaultValue: 'Preview' })}
         </Button>
       )}
+
+      <span className="rich-comment-toolbar-spacer" />
+      {counter}
 
       <div className="rich-comment-mode-switch" role="group" aria-label={t('editorMode', { defaultValue: 'Editor mode' })}>
         <button
@@ -964,10 +1196,12 @@ const LinkControl = ({
   editor,
   isActive,
   disabled,
+  onDone,
 }: {
   editor: Editor;
   isActive: boolean;
   disabled: boolean;
+  onDone?: () => void;
 }) => {
   const { t } = useTranslation('common');
   const [open, setOpen] = useState(false);
@@ -983,6 +1217,7 @@ const LinkControl = ({
     if (!trimmed) {
       editor.chain().focus().extendMarkRange('link').unsetLink().run();
       setOpen(false);
+      onDone?.();
       return;
     }
     const isRelativePath = /^\/(?![/\\])/.test(trimmed);
@@ -993,6 +1228,7 @@ const LinkControl = ({
     }
     editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
     setOpen(false);
+    onDone?.();
   };
 
   return (
@@ -1033,7 +1269,7 @@ const LinkControl = ({
           type="text"
           size="small"
           disabled={disabled}
-          className={isActive ? 'is-active' : ''}
+          className={`rich-comment-bar-btn${isActive ? ' is-active' : ''}`}
           aria-label={t('link', { defaultValue: 'Link' })}
           onMouseDown={e => e.preventDefault()}
           icon={<LinkOutlined />}
@@ -1053,10 +1289,12 @@ const ColorControl = ({
   editor,
   currentColor,
   disabled,
+  onDone,
 }: {
   editor: Editor;
   currentColor: string;
   disabled: boolean;
+  onDone?: () => void;
 }) => {
   const { t } = useTranslation('common');
   const { token } = theme.useToken();
@@ -1087,6 +1325,7 @@ const ColorControl = ({
                   editor.chain().focus().unsetColor().run();
                 }
                 setOpen(false);
+                onDone?.();
               }}
             >
               {!item.value && <span style={{ fontSize: 10, color: token.colorTextSecondary }}>✕</span>}
@@ -1100,7 +1339,7 @@ const ColorControl = ({
           type="text"
           size="small"
           disabled={disabled}
-          className={currentColor ? 'is-active' : ''}
+          className={`rich-comment-bar-btn${currentColor ? ' is-active' : ''}`}
           aria-label={t('textColor', { defaultValue: 'Text color' })}
           onMouseDown={e => e.preventDefault()}
           icon={

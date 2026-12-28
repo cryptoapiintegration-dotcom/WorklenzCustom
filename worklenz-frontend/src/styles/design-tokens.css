@@ -92,6 +92,11 @@
   --wl-rail-bg: #ffffff;
   --wl-rail-divider: #e8e8e8;
   --wl-danger: #ff4d4f;
+  --wl-danger-text: #cf1322;
+  --wl-text-meta: rgba(0, 0, 0, 0.55); /* 4.76:1 on white */
+  --wl-success-glyph: #389e0d;
+  --wl-switch-thumb: #ffffff;
+  --wl-switch-thumb-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
   --wl-warning: #faad14;
   --wl-warning-text: #ad6800;
   --wl-activity-time: rgba(0, 0, 0, 0.55); /* 4.76:1 on white */
@@ -124,6 +129,11 @@ html[data-theme='dark'] {
   --wl-rail-bg: #141414;
   --wl-rail-divider: #303030;
   --wl-danger: #ff7875;
+  --wl-danger-text: #ff7875;
+  --wl-text-meta: rgba(255, 255, 255, 0.55); /* 5.87:1 on #1f1f1f */
+  --wl-success-glyph: #73d13d;
+  --wl-switch-thumb: rgba(255, 255, 255, 0.14);
+  --wl-switch-thumb-shadow: none;
   --wl-warning: #d89614;
   --wl-warning-text: #d89614;
   --wl-activity-time: rgba(255, 255, 255, 0.55); /* 5.87:1 on #1f1f1f */

@@ -1,7 +1,7 @@
-import { Button, Flex, Form, Typography, message, Tooltip, Space } from '@/shared/antd-imports';
+import { Button, Flex, Typography, message, Tooltip } from '@/shared/antd-imports';
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PaperClipOutlined, DeleteOutlined, PlusOutlined } from '@/shared/antd-imports';
+import { CloseOutlined, PaperClipOutlined } from '@/shared/antd-imports';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { getAllProjectMembers } from '@/features/projects/singleProject/members/projectMembersSlice';
@@ -91,11 +91,14 @@ const InfoTabFooter = () => {
   const [commentValue, setCommentValue] = useState<string>('');
   const [assigneeId, setAssigneeId] = useState<string | null>(null);
   const [uploading, setUploading] = useState<boolean>(false);
+  const [sending, setSending] = useState<boolean>(false);
   // Synchronous guard: state updates are async, so rapid Enter presses could otherwise submit twice.
   const isSubmittingComment = useRef(false);
 
-  const [form] = Form.useForm();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const composerRef = useRef<HTMLDivElement>(null);
+  // Index of the removed chip: focus moves to its successor, or to the paperclip.
+  const removedChipRef = useRef<number | null>(null);
 
   const themeMode = useAppSelector(state => state.themeReducer.mode);
   const projectMembersList = useAppSelector(state => state.projectMemberReducer?.currentMembersList);
@@ -143,7 +146,6 @@ const InfoTabFooter = () => {
   }, [taskFormViewModel?.task?.updated_at, i18n.language]);
 
   const handleCancel = () => {
-    form.resetFields(['comment']);
     setCharacterLength(0);
     setIsCommentBoxExpand(false);
     setSelectedFiles([]);
@@ -288,6 +290,7 @@ const InfoTabFooter = () => {
       }
 
       setUploading(true);
+      setSending(true);
       const body: ITaskCommentsCreateRequest = {
         task_id: selectedTaskId,
         content: commentValue || '',
@@ -300,7 +303,6 @@ const InfoTabFooter = () => {
 
       const res = await taskCommentsApiService.create(body);
       if (res.done) {
-        form.resetFields(['comment']);
         setCharacterLength(0);
         setSelectedFiles([]);
         setAttachmentComment(false);
@@ -332,6 +334,7 @@ const InfoTabFooter = () => {
     } finally {
       isSubmittingComment.current = false;
       setUploading(false);
+      setSending(false);
     }
   }, [
     commentValue,
@@ -341,7 +344,6 @@ const InfoTabFooter = () => {
     selectedFiles,
     selectedTaskId,
     projectId,
-    form,
     isCommentValid,
     dispatch,
     t,
@@ -402,6 +404,7 @@ const InfoTabFooter = () => {
   };
 
   const removeFile = (index: number) => {
+    removedChipRef.current = index;
     setSelectedFiles(prev => {
       const newFiles = [...prev];
       newFiles.splice(index, 1);
@@ -409,6 +412,52 @@ const InfoTabFooter = () => {
       return newFiles;
     });
   };
+
+  useEffect(() => {
+    const removed = removedChipRef.current;
+    if (removed === null) return;
+    removedChipRef.current = null;
+    const buttons = composerRef.current?.querySelectorAll<HTMLElement>('.composer-file-remove');
+    const next = buttons?.length
+      ? buttons[Math.min(removed, buttons.length - 1)]
+      : composerRef.current?.querySelector<HTMLElement>('[data-rce-attach]');
+    next?.focus();
+  }, [selectedFiles]);
+
+  const openFilePicker = () => {
+    setIsCommentBoxExpand(true);
+    fileInputRef.current?.click();
+  };
+
+  const isAtFileLimit = selectedFiles.length >= MAXIMUM_FILE_COUNT;
+  const attachLabel = t('taskInfoTab.comments.attachFiles', { defaultValue: 'Attach files' });
+
+  const fileChips =
+    selectedFiles.length > 0 ? (
+      <ul className="composer-files" aria-label={attachLabel}>
+        {selectedFiles.map((file, index) => (
+          <li key={`${file.file_name}-${index}`} className="composer-file-chip" data-rce-chip>
+            <PaperClipOutlined />
+            <span className="composer-file-name" title={file.file_name}>
+              {file.file_name}
+            </span>
+            <span className="composer-file-size">{formatFileSize(file.size)}</span>
+            <button
+              type="button"
+              className="composer-file-remove"
+              aria-label={t('taskInfoTab.comments.removeFile', {
+                name: file.file_name,
+                defaultValue: 'Remove {{name}}',
+              })}
+              disabled={sending}
+              onClick={() => removeFile(index)}
+            >
+              <CloseOutlined />
+            </button>
+          </li>
+        ))}
+      </ul>
+    ) : null;
 
   useEffect(() => {
     void getMembers();
@@ -426,7 +475,6 @@ const InfoTabFooter = () => {
       style={{
         width: '100%',
         position: 'relative',
-        overflow: 'hidden',
         minHeight: 80,
       }}
     >
@@ -441,209 +489,94 @@ const InfoTabFooter = () => {
         }}
       />
 
-      {!isCommentBoxExpand ? (
-        <Flex
-          vertical
-          style={{
-            width: '100%',
-            padding: '12px 0',
-            transition: 'all 0.3s ease-in-out',
-          }}
-        >
-          <div onClick={() => setIsCommentBoxExpand(true)} style={{ cursor: 'text' }}>
-            <RichCommentEditor
-              placeholder={t('taskInfoTab.comments.addCommentPlaceholder', {
-                defaultValue: 'Add a comment...',
-              })}
-              mentionOptions={mentionMemberOptions}
-              value={commentValue}
-              controlled
-              onChange={handleCommentChange}
-              onFocus={() => setIsCommentBoxExpand(true)}
-              themeMode={themeMode}
-              minHeight={40}
-              maxHeight={80}
-            />
-          </div>
-        </Flex>
-      ) : (
-        <Form
-          form={form}
-          style={{
-            width: '100%',
-            transition: 'all 0.3s ease-in-out',
-            animation: 'expandAnimation 0.3s ease-in-out',
-          }}
-        >
-          {selectedFiles.length > 0 && (
-            <Flex vertical gap={8} style={{ marginTop: 12 }}>
-              <Typography.Title level={5} style={{ margin: 0 }}>
-                {t('taskInfoTab.comments.selectedFiles', {
-                  count: MAXIMUM_FILE_COUNT,
-                  defaultValue: 'Selected Files (Maximum of {{count}})',
-                })}
-              </Typography.Title>
-              <Flex
-                vertical
-                style={{
-                  border: `1px solid ${themeWiseColor('#d9d9d9', '#434343', themeMode)}`,
-                  borderRadius: 4,
-                  padding: '8px 16px',
-                  backgroundColor: themeWiseColor('#fff', '#141414', themeMode),
-                }}
-              >
-                {selectedFiles.map((file, index) => (
-                  <Flex
-                    key={index}
-                    justify="space-between"
-                    align="center"
-                    style={{
-                      padding: '8px 0',
-                      borderBottom:
-                        index < selectedFiles.length - 1
-                          ? `1px solid ${themeWiseColor('#f0f0f0', '#303030', themeMode)}`
-                          : 'none',
-                    }}
-                  >
-                    <Typography.Text
-                      style={{
-                        color: themeWiseColor('#000000d9', '#ffffffd9', themeMode),
-                      }}
-                    >
-                      {file.file_name} ({formatFileSize(file.size)})
-                    </Typography.Text>
-                    <Button
-                      type="text"
-                      icon={<DeleteOutlined />}
-                      onClick={() => removeFile(index)}
-                      style={{ color: '#f5222d' }}
-                    />
-                  </Flex>
-                ))}
-                <Flex
-                  justify="center"
-                  align="center"
-                  style={{
-                    marginTop: 8,
-                    cursor: selectedFiles.length >= MAXIMUM_FILE_COUNT ? 'not-allowed' : 'pointer',
-                    opacity: selectedFiles.length >= MAXIMUM_FILE_COUNT ? 0.5 : 1,
-                  }}
-                  onClick={() => {
-                    if (selectedFiles.length < MAXIMUM_FILE_COUNT && !uploading) {
-                      fileInputRef.current?.click();
-                    }
-                  }}
-                >
-                  <Button
-                    type="link"
-                    icon={<PlusOutlined />}
-                    disabled={selectedFiles.length >= MAXIMUM_FILE_COUNT || uploading}
-                  >
-                    {t('taskInfoTab.comments.addMoreFiles', {
-                      defaultValue: 'Add More Files',
-                    })}
-                  </Button>
-                </Flex>
-              </Flex>
-            </Flex>
-          )}
+      <input
+        type="file"
+        ref={fileInputRef}
+        style={{ display: 'none' }}
+        onChange={handleFileChange}
+        disabled={uploading || isAtFileLimit}
+        data-testid="composer-file-input"
+        multiple
+      />
 
-          <Form.Item name={'comment'} style={{ marginBlock: 12 }}>
-            <RichCommentEditor
-              placeholder={t('taskInfoTab.comments.addCommentPlaceholder', {
-                defaultValue: 'Add a comment...',
-              })}
-              mentionOptions={mentionMemberOptions}
-              autoFocus
-              value={commentValue}
-              controlled
-              onChange={handleCommentChange}
-              onSubmit={handleSubmit}
-              themeMode={themeMode}
-              maxLength={MAX_COMMENT_LENGTH}
-              minHeight={100}
-              maxHeight={220}
-            />
-            <Typography.Text
-              type="secondary"
-              style={{ fontSize: 11, marginTop: 4, display: 'block' }}
-            >
+      {/* One editor instance for both states, so the cursor stays where the user clicked. */}
+      <div
+        ref={composerRef}
+        className="task-comment-composer"
+        onClick={() => setIsCommentBoxExpand(true)}
+      >
+        <RichCommentEditor
+          placeholder={t('taskInfoTab.comments.addCommentPlaceholder', {
+            defaultValue: 'Add a comment...',
+          })}
+          mentionOptions={mentionMemberOptions}
+          value={commentValue}
+          controlled
+          onChange={handleCommentChange}
+          onSubmit={handleSubmit}
+          onFocus={() => setIsCommentBoxExpand(true)}
+          themeMode={themeMode}
+          collapsed={!isCommentBoxExpand}
+          disabled={sending}
+          maxLength={MAX_COMMENT_LENGTH}
+          minHeight={isCommentBoxExpand ? 88 : 0}
+          maxHeight={220}
+          onAttach={openFilePicker}
+          attachDisabled={uploading || isAtFileLimit}
+          attachLabel={attachLabel}
+          attachTooltip={
+            isAtFileLimit
+              ? t('taskInfoTab.comments.maxFilesError', {
+                  count: MAXIMUM_FILE_COUNT,
+                  defaultValue: 'You can only upload a maximum of {{count}} files',
+                })
+              : undefined
+          }
+          attachments={fileChips}
+        />
+      </div>
+
+      {isCommentBoxExpand && (
+        <div className="composer-actions">
+          <div className="composer-hint-slot">
+            <span className="composer-hint">
               {t('taskInfoTab.comments.pressCmdEnterToSubmit', {
                 defaultValue: 'Press Ctrl+Enter (or Cmd+Enter) to submit',
               })}
-            </Typography.Text>
-          </Form.Item>
-
-          <Form.Item style={{ marginBottom: 0 }}>
-            <Flex gap={8} justify="space-between">
-              <input
-                type="file"
-                ref={fileInputRef}
-                style={{ display: 'none' }}
-                onChange={handleFileChange}
-                disabled={uploading || selectedFiles.length >= MAXIMUM_FILE_COUNT}
-                multiple
-              />
-              <Tooltip
-                title={
-                  selectedFiles.length >= MAXIMUM_FILE_COUNT
-                    ? t('taskInfoTab.comments.maxFilesError', {
-                        count: MAXIMUM_FILE_COUNT,
-                        defaultValue: 'You can only upload a maximum of {{count}} files',
-                      })
-                    : t('taskInfoTab.comments.attachFiles', {
-                        defaultValue: 'Attach Files',
-                      })
-                }
-              >
-                <Button
-                  icon={<PaperClipOutlined />}
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={uploading || selectedFiles.length >= MAXIMUM_FILE_COUNT}
+            </span>
+          </div>
+          {canAssignComments && (
+            <AssigneePicker
+              options={assigneeOptions}
+              selectedId={assigneeId}
+              currentUserId={currentSession?.id}
+              t={t}
+              placement="topRight"
+              disabled={uploading}
+              onSelect={setAssigneeId}
+            >
+              {selectedAssignee ? (
+                <AssigneeChip
+                  assignee={selectedAssignee}
+                  t={t}
+                  isMe={selectedAssignee.id === currentSession?.id}
+                  onOpen={() => undefined}
+                  onClear={() => setAssigneeId(null)}
                 />
-              </Tooltip>
-
-              <Space>
-                {canAssignComments && (
-                  <AssigneePicker
-                    options={assigneeOptions}
-                    selectedId={assigneeId}
-                    currentUserId={currentSession?.id}
-                    t={t}
-                    placement="topRight"
-                    disabled={uploading}
-                    onSelect={setAssigneeId}
-                  >
-                    {selectedAssignee ? (
-                      <AssigneeChip
-                        assignee={selectedAssignee}
-                        t={t}
-                        isMe={selectedAssignee.id === currentSession?.id}
-                        onOpen={() => undefined}
-                        onClear={() => setAssigneeId(null)}
-                      />
-                    ) : undefined}
-                  </AssigneePicker>
-                )}
-                <Button onClick={handleCancel}>
-                  {t('taskInfoTab.comments.cancel', {
-                    defaultValue: 'Cancel',
-                  })}
-                </Button>
-                <Button
-                  type="primary"
-                  disabled={!isCommentValid()}
-                  onClick={handleSubmit}
-                  loading={uploading}
-                >
-                  {t('taskInfoTab.comments.commentButton', {
-                    defaultValue: 'Comment',
-                  })}
-                </Button>
-              </Space>
-            </Flex>
-          </Form.Item>
-        </Form>
+              ) : undefined}
+            </AssigneePicker>
+          )}
+          <Button type="text" onClick={handleCancel}>
+            {t('taskInfoTab.comments.cancel', {
+              defaultValue: 'Cancel',
+            })}
+          </Button>
+          <Button type="primary" disabled={!isCommentValid()} onClick={handleSubmit} loading={uploading}>
+            {t('taskInfoTab.comments.commentButton', {
+              defaultValue: 'Comment',
+            })}
+          </Button>
+        </div>
       )}
 
       <Flex align="center" justify="space-between" style={{ width: '100%', marginTop: 8 }}>
