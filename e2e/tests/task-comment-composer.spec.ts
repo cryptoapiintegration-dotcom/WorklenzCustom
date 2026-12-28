@@ -30,9 +30,9 @@ test('composer takes focus from any click and offers attach and mode controls', 
   const composer = drawer.locator('.task-comment-composer');
   const surface = composer.locator('.rich-comment-editor-wrapper');
   const editable = composer.locator('.ProseMirror[contenteditable="true"]');
-  const blur = async () => {
+  const blur = async (field: Locator = editable) => {
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    await expect(editable).not.toBeFocused();
+    await expect(field).not.toBeFocused();
   };
 
   // Collapsed composer: a click on its padding, not on the text line, focuses the editor and expands it.
@@ -67,7 +67,7 @@ test('composer takes focus from any click and offers attach and mode controls', 
 
   // Attach is the first button of the bar; a picked file appears as a removable chip.
   await expect(toolbar.getByRole('button').first()).toHaveAccessibleName('Attach files');
-  await composer.getByTestId('composer-file-input').setInputFiles({
+  await drawer.getByTestId('composer-file-input').setInputFiles({
     name: 'notes.txt',
     mimeType: 'text/plain',
     buffer: Buffer.from('e2e attachment'),
@@ -80,7 +80,7 @@ test('composer takes focus from any click and offers attach and mode controls', 
   await composer.getByRole('button', { name: 'Markdown', exact: true }).click();
   const markdown = composer.locator('textarea.rich-comment-markdown-textarea');
   await expect(markdown).toHaveValue('one two');
-  await blur();
+  await blur(markdown);
   await clickAt(page, surface, () => [6, 4]);
   await expect(markdown).toBeFocused();
   await composer.getByRole('button', { name: 'Visual', exact: true }).click();
@@ -102,11 +102,13 @@ test('assigned comment is resolved and reopened from its top-left control and st
     task_id: taskId,
     content: '<p>Please check the figures</p>',
     assignee_id: member.userId,
+    attachments: [],
   });
   await owner.api.must('POST', '/api/v1/task-comments', {
     task_id: taskId,
     content: '<p>The figures are in the report</p>',
     parent_comment_id: root.id,
+    attachments: [],
   });
 
   const page = await openAs(owner);

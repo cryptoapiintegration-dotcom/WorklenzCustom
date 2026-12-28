@@ -571,7 +571,12 @@ const InfoTabFooter = () => {
               defaultValue: 'Cancel',
             })}
           </Button>
-          <Button type="primary" disabled={!isCommentValid()} onClick={handleSubmit} loading={uploading}>
+          <Button
+            type="primary"
+            disabled={uploading || !isCommentValid()}
+            onClick={handleSubmit}
+            loading={sending}
+          >
             {t('taskInfoTab.comments.commentButton', {
               defaultValue: 'Comment',
             })}
