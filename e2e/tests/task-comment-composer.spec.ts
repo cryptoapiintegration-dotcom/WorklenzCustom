@@ -1,0 +1,154 @@
+import type { Locator, Page } from '@playwright/test';
+import { test, expect } from '../support/fixtures';
+import { drawerOf, projectUrl } from '../support/ui';
+
+/**
+ * Task drawer comments: the composer takes the cursor from a click anywhere on its surface, its bottom
+ * bar holds Attach and the Visual / Markdown switch, and an assigned comment is resolved and reopened
+ * from the control in the top-left corner of its card. Resolved comments stay in the list.
+ */
+
+/** Clicks a point of the page given relative to the top-left corner of `target`. */
+async function clickAt(page: Page, target: Locator, at: (box: { width: number; height: number }) => [number, number]) {
+  const box = await target.boundingBox();
+  if (!box) throw new Error('Element is not visible');
+  const [dx, dy] = at(box);
+  await page.mouse.click(box.x + dx, box.y + dy);
+}
+
+test('composer takes focus from any click and offers attach and mode controls', async ({ workspace, openAs }) => {
+  const { owner } = workspace;
+  const projectId = owner.seedProjectId;
+  const taskName = 'Composer focus task';
+  const taskId = await owner.api.createTask(projectId, taskName, { status: 'To Do' });
+
+  const page = await openAs(owner);
+  await page.goto(projectUrl(projectId, taskId));
+  const drawer = drawerOf(page);
+  await expect(drawer.getByRole('heading', { name: taskName })).toBeVisible();
+
+  const composer = drawer.locator('.task-comment-composer');
+  const surface = composer.locator('.rich-comment-editor-wrapper');
+  const editable = composer.locator('.ProseMirror[contenteditable="true"]');
+  const blur = async () => {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await expect(editable).not.toBeFocused();
+  };
+
+  // Collapsed composer: a click on its padding, not on the text line, focuses the editor and expands it.
+  await surface.scrollIntoViewIfNeeded();
+  await clickAt(page, surface, () => [6, 4]);
+  await expect(editable).toBeFocused();
+  await expect(composer.getByRole('toolbar')).toBeVisible();
+  await page.keyboard.type('one');
+
+  // Expanded composer: top edge, middle and bottom of the writing area, then the empty part of the bar.
+  const content = composer.locator('.rich-comment-content');
+  const points: Array<(box: { width: number; height: number }) => [number, number]> = [
+    box => [box.width / 2, 2],
+    box => [box.width - 24, box.height / 2],
+    box => [box.width / 2, box.height - 3],
+  ];
+  for (const point of points) {
+    await blur();
+    await clickAt(page, content, point);
+    await expect(editable).toBeFocused();
+  }
+
+  await blur();
+  const toolbar = composer.getByRole('toolbar');
+  const spacer = await composer.locator('.rich-comment-toolbar-spacer').boundingBox();
+  const bar = await toolbar.boundingBox();
+  if (!spacer || !bar) throw new Error('Toolbar is not visible');
+  await page.mouse.click(spacer.x + spacer.width / 2, bar.y + bar.height / 2);
+  await expect(editable).toBeFocused();
+  await page.keyboard.type(' two');
+  await expect(editable).toHaveText('one two');
+
+  // Attach is the first button of the bar; a picked file appears as a removable chip.
+  await expect(toolbar.getByRole('button').first()).toHaveAccessibleName('Attach files');
+  await composer.getByTestId('composer-file-input').setInputFiles({
+    name: 'notes.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('e2e attachment'),
+  });
+  await expect(composer.locator('.composer-file-chip')).toContainText('notes.txt');
+  await composer.getByRole('button', { name: 'Remove notes.txt' }).click();
+  await expect(composer.locator('.composer-file-chip')).toHaveCount(0);
+
+  // Visual / Markdown switch keeps the text and the click-to-focus behaviour.
+  await composer.getByRole('button', { name: 'Markdown', exact: true }).click();
+  const markdown = composer.locator('textarea.rich-comment-markdown-textarea');
+  await expect(markdown).toHaveValue('one two');
+  await blur();
+  await clickAt(page, surface, () => [6, 4]);
+  await expect(markdown).toBeFocused();
+  await composer.getByRole('button', { name: 'Visual', exact: true }).click();
+  await expect(editable).toHaveText('one two');
+
+  await drawer.getByRole('button', { name: 'Comment', exact: true }).click();
+  await expect(drawer.locator('.comment-wrapper').filter({ hasText: 'one two' })).toBeVisible();
+});
+
+test('assigned comment is resolved and reopened from its top-left control and stays visible', async ({
+  workspace,
+  openAs,
+}) => {
+  const { owner, member } = workspace;
+  const projectId = owner.seedProjectId;
+  const taskName = 'Assigned comment task';
+  const taskId = await owner.api.createTask(projectId, taskName, { status: 'To Do' });
+  const root = await owner.api.must<{ id: string }>('POST', '/api/v1/task-comments', {
+    task_id: taskId,
+    content: '<p>Please check the figures</p>',
+    assignee_id: member.userId,
+  });
+  await owner.api.must('POST', '/api/v1/task-comments', {
+    task_id: taskId,
+    content: '<p>The figures are in the report</p>',
+    parent_comment_id: root.id,
+  });
+
+  const page = await openAs(owner);
+  await page.goto(projectUrl(projectId, taskId));
+  const drawer = drawerOf(page);
+  await expect(drawer.getByRole('heading', { name: taskName })).toBeVisible();
+
+  const thread = drawer.locator(`[data-thread-id="${root.id}"]`);
+  const card = thread.getByTestId('comment-card');
+  const check = card.locator('.comment-resolve-check');
+  await expect(card).toContainText('Please check the figures');
+  await expect(check).toHaveAccessibleName('Resolve');
+
+  // The control sits in the top-left corner of the card, before the author name.
+  await card.scrollIntoViewIfNeeded();
+  const cardBox = await card.boundingBox();
+  const checkBox = await check.boundingBox();
+  const authorBox = await card.locator('.comment-card-author').first().boundingBox();
+  if (!cardBox || !checkBox || !authorBox) throw new Error('Card is not visible');
+  expect(checkBox.x - cardBox.x).toBeLessThan(24);
+  expect(checkBox.y - cardBox.y).toBeLessThan(32);
+  expect(checkBox.x + checkBox.width).toBeLessThanOrEqual(authorBox.x);
+
+  const expectResolved = async () => {
+    await expect(check).toHaveAccessibleName('Reopen');
+    await expect(card).toHaveClass(/is-resolved/);
+    await expect(card).toContainText(`Resolved by ${owner.name}`);
+    await expect(card.getByText('Please check the figures')).toBeVisible();
+    await expect(card.getByText('The figures are in the report')).toBeVisible();
+  };
+
+  await check.click();
+  await expectResolved();
+  await page.reload();
+  await expect(drawer.getByRole('heading', { name: taskName })).toBeVisible();
+  await expectResolved();
+
+  await check.click();
+  await expect(check).toHaveAccessibleName('Resolve');
+  await expect(card).not.toHaveClass(/is-resolved/);
+  await page.reload();
+  await expect(drawer.getByRole('heading', { name: taskName })).toBeVisible();
+  await expect(check).toHaveAccessibleName('Resolve');
+  await expect(card.getByText('The figures are in the report')).toBeVisible();
+});
