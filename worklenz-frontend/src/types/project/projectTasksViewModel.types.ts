@@ -35,7 +35,7 @@ export interface IProjectTask {
   status_color?: string;
   status_color_dark?: string;
   priority?: string | null;
-  priority_id?: string;
+  priority_id?: string | null;
   start_date?: string;
   end_date?: string;
   total_hours?: number;

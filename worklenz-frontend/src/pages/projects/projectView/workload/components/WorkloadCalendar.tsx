@@ -12,6 +12,7 @@ import {
   theme,
 } from '@/shared/antd-imports';
 import { useTranslation } from 'react-i18next';
+import i18n from '@/i18n';
 import {
   IWorkloadData,
   ITaskAllocation,
@@ -179,7 +180,7 @@ const transformToWorkloadData = (
           actualHours: task.entry_type === 'time_log' ? hours : 0,
           startDate: startDateStr,
           endDate: endDateStr,
-          priority: task.priority_name || t('noPriority', { ns: 'common', defaultValue: 'No priority' }),
+          priority: task.priority_name || i18n.t('common:noPriority', { defaultValue: 'No priority' }),
           priorityColor: task.priority_color || NO_PRIORITY_COLOR,
           status: task.status_name || t('calendar.defaultStatus'),
           statusColor: task.status_color || '#52c41a',
