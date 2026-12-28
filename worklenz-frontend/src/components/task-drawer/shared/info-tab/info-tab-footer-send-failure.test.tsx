@@ -63,6 +63,12 @@ vi.mock('@/api/tasks/task-comments.api.service', () => ({ default: { create: moc
 
 import InfoTabFooter from './info-tab-footer';
 
+// jsdom has no layout; ProseMirror reads these when it scrolls or handles a click.
+const emptyRects = Object.assign([], { item: () => null }) as unknown as DOMRectList;
+Range.prototype.getClientRects = () => emptyRects;
+Range.prototype.getBoundingClientRect = () => new DOMRect();
+document.elementFromPoint = () => null;
+
 const commentButton = () => screen.getByRole('button', { name: /Comment$/ });
 
 /** Expands the composer (real editor) and returns it in Visual mode. */
