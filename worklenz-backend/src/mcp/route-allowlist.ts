@@ -165,6 +165,13 @@ export const MCP_ROUTES: IMcpRoute[] = [
   // add_comment
   { method: "POST", pattern: /^\/api\/v1\/task-comments$/,             scope: "write" },
 
+  // custom fields: token holders read column definitions and write a task's value.
+  // Creating, editing and deleting column definitions stays session-only.
+  { method: "GET",  pattern: /^\/api\/v1\/custom-columns$/,                            scope: "read" },
+  { method: "GET",  pattern: uuidPath("/api/v1/custom-columns/"),                      scope: "read" },
+  { method: "GET",  pattern: uuidPath("/api/v1/custom-columns/project/", "/columns"),  scope: "read" },
+  { method: "PUT",  pattern: uuidPath("/api/v1/tasks/", "/custom-column"),             scope: "write" },
+
   // task checklists
   { method: "GET",    pattern: uuidPath("/api/v1/task-checklists/"),                         scope: "read" },
   { method: "POST",   pattern: /^\/api\/v1\/task-checklists$/,                               scope: "write" },

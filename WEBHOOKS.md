@@ -263,3 +263,14 @@ Authorization: Bearer wlz_st_<token>
 ```
 
 Requests carrying a Service API token are authenticated by `mcpBearerAuth` and authorized against `route-allowlist.ts` according to the token's `scopes` (`read`, `write`).
+
+Custom fields (for example a task summary text field) use these routes. A token cannot create, edit or delete the field definitions; those stay session-only.
+
+Writing a value follows the task's edit rules: in a project that restricts tasks to assignees, a Member who is not assigned to the task gets `403`. Both setting and clearing a value through this endpoint send `task.updated` with `data` of `{ task_id, project_id, column_key, value }`; `value` is `null` after clearing.
+
+| Method | Path | Scope | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/v1/custom-columns?project_id=<uuid>` | `read` | List a project's custom fields |
+| `GET` | `/api/v1/custom-columns/project/:project_id/columns` | `read` | The same fields in the task list column format |
+| `GET` | `/api/v1/custom-columns/:id` | `read` | Get one custom field |
+| `PUT` | `/api/v1/tasks/:taskId/custom-column` | `write` | Set a task's value: `{ "column_key": "...", "value": "..." }`; an empty string or `null` clears it |

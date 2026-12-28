@@ -106,6 +106,11 @@ tasksApiRouter.post("/move-project", moveTaskProjectValidator, verifyMoveProject
   safeControllerFunction(TasksControllerV2.moveTasksToProject));
 
 // Add custom column value update route
-tasksApiRouter.put("/:taskId/custom-column", verifyNonGuestTaskAccess('params', 'taskId'), TasksControllerV2.updateCustomColumnValue);
+tasksApiRouter.put(
+  "/:taskId/custom-column",
+  verifyTaskAccess('params', 'taskId'),
+  verifyNonGuestTaskAccess('params', 'taskId'),
+  TasksControllerV2.updateCustomColumnValue
+);
 
 export default tasksApiRouter;
