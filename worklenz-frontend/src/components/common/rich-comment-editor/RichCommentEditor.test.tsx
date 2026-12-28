@@ -15,11 +15,12 @@ vi.mock('react-i18next', () => ({
 import { AlignedTableCell, AlignedTableHeader, getRichCommentCssVars, MarkdownLink, RichCommentEditor, SAFE_URL_REGEX } from './RichCommentEditor';
 import type { RichCommentEditorProps } from './RichCommentEditor';
 import { Table, TableRow } from '@tiptap/extension-table';
-import { theme } from 'antd';
+import { Drawer, theme } from 'antd';
 
 const emptyRects = Object.assign([], { item: () => null }) as unknown as DOMRectList;
 Range.prototype.getClientRects = () => emptyRects;
 Range.prototype.getBoundingClientRect = () => new DOMRect();
+document.elementFromPoint = () => null;
 
 const sampleMembers = [
   { id: 'u-1', name: 'Alice Smith' },
@@ -656,5 +657,63 @@ describe('RichCommentEditor', () => {
     const darkVars = getRichCommentCssVars(token, 'dark') as Record<string, string>;
     expect(darkVars['--rce-focus-outline']).toBe('#89abcd');
     expect(darkVars['--rce-pre-bg']).toBe('#dcba98');
+  });
+
+  describe('Escape with the More menu open', () => {
+    const renderInDrawer = async () => {
+      const onClose = vi.fn();
+      render(
+        <Drawer open onClose={onClose}>
+          <RichCommentEditor />
+        </Drawer>
+      );
+      const textbox = await screen.findByRole('textbox', { name: 'Comment input' });
+      await userEvent.click(textbox);
+      return { onClose, textbox };
+    };
+    /** The drawer reads `keyCode`, which `userEvent` does not set. */
+    const pressEscape = () =>
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape', keyCode: 27 });
+    const moreButton = () => screen.getByRole('button', { name: 'More formatting' });
+
+    it('closes only the menu when it was opened by mouse, then lets the drawer close', async () => {
+      const { onClose, textbox } = await renderInDrawer();
+      await openMore();
+      await screen.findByRole('group', { name: 'More formatting' });
+      // A mouse press leaves the focus in the writing area, outside the menu.
+      expect(textbox).toHaveFocus();
+
+      pressEscape();
+      expect(onClose).not.toHaveBeenCalled();
+      expect(moreButton()).toHaveAttribute('aria-expanded', 'false');
+      expect(moreButton()).toHaveFocus();
+
+      pressEscape();
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes only the menu when it was opened from the keyboard', async () => {
+      const { onClose } = await renderInDrawer();
+      moreButton().focus();
+      await userEvent.keyboard('{Enter}');
+      const menu = await screen.findByRole('group', { name: 'More formatting' });
+      within(menu).getByRole('button', { name: 'Code block' }).focus();
+
+      pressEscape();
+      expect(onClose).not.toHaveBeenCalled();
+      expect(moreButton()).toHaveAttribute('aria-expanded', 'false');
+      expect(moreButton()).toHaveFocus();
+    });
+
+    it('closes the menu when nothing is focused', async () => {
+      await renderInDrawer();
+      await openMore();
+      await screen.findByRole('group', { name: 'More formatting' });
+      (document.activeElement as HTMLElement).blur();
+
+      pressEscape();
+      expect(moreButton()).toHaveAttribute('aria-expanded', 'false');
+      expect(moreButton()).toHaveFocus();
+    });
   });
 });

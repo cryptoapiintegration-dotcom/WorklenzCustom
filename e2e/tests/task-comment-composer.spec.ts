@@ -154,3 +154,45 @@ test('assigned comment is resolved and reopened from its top-left control and st
   await expect(check).toHaveAccessibleName('Resolve');
   await expect(card.getByText('The figures are in the report')).toBeVisible();
 });
+
+test('Escape closes only the More menu and leaves the task drawer open', async ({ workspace, openAs }) => {
+  const { owner } = workspace;
+  const projectId = owner.seedProjectId;
+  const taskName = 'More menu Escape task';
+  const taskId = await owner.api.createTask(projectId, taskName, { status: 'To Do' });
+  const root = await owner.api.must<{ id: string }>('POST', '/api/v1/task-comments', {
+    task_id: taskId,
+    content: '<p>Please check the figures</p>',
+    attachments: [],
+  });
+
+  const page = await openAs(owner);
+  await page.goto(projectUrl(projectId, taskId));
+  const drawer = drawerOf(page);
+  const heading = drawer.getByRole('heading', { name: taskName });
+  await expect(heading).toBeVisible();
+
+  // Opened by mouse, the menu leaves the focus in the writing area; Escape must still reach it first.
+  const expectEscapeClosesOnlyTheMenu = async (scope: Locator) => {
+    const editable = scope.locator('.ProseMirror[contenteditable="true"]');
+    await editable.click();
+    await page.keyboard.type('draft');
+    const more = scope.getByRole('button', { name: 'More formatting' });
+    await more.click();
+    const menu = page.getByRole('group', { name: 'More formatting' });
+    await expect(menu).toBeVisible();
+    await expect(editable).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(more).toBeFocused();
+    await expect(heading).toBeVisible();
+    await expect(editable).toHaveText('draft');
+  };
+
+  await expectEscapeClosesOnlyTheMenu(drawer.locator('.task-comment-composer'));
+
+  const thread = drawer.locator(`[data-thread-id="${root.id}"]`);
+  await thread.getByRole('button', { name: /Reply$/ }).click();
+  await expectEscapeClosesOnlyTheMenu(thread.locator('.comment-reply-composer'));
+});

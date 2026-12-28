@@ -4,7 +4,6 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
   type RefObject,
@@ -1058,19 +1057,28 @@ const Toolbar = ({
   );
 
   const closeMore = () => setIsMoreOpen(false);
-  const handleMoreKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || !isMoreOpen) return;
-    // Keep the task drawer and the reply composer open: Escape only closes this menu.
-    event.preventDefault();
-    event.stopPropagation();
-    closeMore();
-    moreButtonRef.current?.focus();
-  };
+  const isMoreShown = isMoreOpen && !disabled;
+
+  // Escape closes only the More menu. A mouse press on "..." leaves the focus in the writing
+  // area, so the listener is on the document; in the capture phase it runs before the task
+  // drawer and the reply composer can react to the same key.
+  useEffect(() => {
+    if (!isMoreShown) return undefined;
+    const handleEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      setIsMoreOpen(false);
+      moreButtonRef.current?.focus();
+    };
+    document.addEventListener('keydown', handleEscape, true);
+    return () => document.removeEventListener('keydown', handleEscape, true);
+  }, [isMoreShown]);
 
   const moreLabel = t('moreFormatting', { defaultValue: 'More formatting' });
   const moreButton = (
     <Popover
-      open={isMoreOpen && !disabled}
+      open={isMoreShown}
       trigger="click"
       placement="top"
       destroyOnHidden
@@ -1087,7 +1095,6 @@ const Toolbar = ({
           className="rich-comment-more-menu"
           role="group"
           aria-label={moreLabel}
-          onKeyDown={handleMoreKeyDown}
         >
           {isPhone && btn(strike, closeMore)}
           {isPhone && (
@@ -1120,7 +1127,6 @@ const Toolbar = ({
         onClick={e => {
           openedByKeyboardRef.current = e.detail === 0;
         }}
-        onKeyDown={handleMoreKeyDown}
         icon={<EllipsisOutlined />}
       />
     </Popover>
