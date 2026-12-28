@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import taskManagementReducer, { addTaskToGroup, moveTaskBetweenGroups } from './task-management.slice';
-import { setCurrentGrouping } from './grouping.slice';
 import taskReducer, { setGroup, updateTaskPriority } from '@/features/tasks/tasks.slice';
 import boardReducer, {
   setBoardGroupBy,
@@ -37,13 +36,13 @@ describe('No priority (null)', () => {
 
   describe('task list (task-management slice)', () => {
     const stateGroupedByPriority = () => {
-      let state = taskManagementReducer(
+      const state = taskManagementReducer(
         undefined,
         addTaskToGroup({ task: { id: 't1', priority: HIGH } as Task, groupId: HIGH })
       );
-      state = taskManagementReducer(state, setCurrentGrouping('priority'));
       return {
         ...state,
+        grouping: 'priority',
         groups: [{ id: HIGH, title: 'High', taskIds: ['t1'], type: 'priority' as const, color: '' }],
       };
     };
