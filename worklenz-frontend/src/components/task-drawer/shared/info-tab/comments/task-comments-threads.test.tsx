@@ -100,6 +100,15 @@ const comment = (id: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
+const ASSIGNEE = {
+  assignee_id: 'user-2',
+  assignee: { id: 'user-2', team_member_id: 'tm-2', name: 'Bob', email: null, avatar_url: null },
+};
+const assigned = (id: string, extra: Record<string, unknown> = {}) =>
+  comment(id, { ...ASSIGNEE, ...extra });
+const resolved = (id: string, extra: Record<string, unknown> = {}) =>
+  comment(id, { resolved_at: iso(20), resolved_by: { id: 'user-1', name: 'Alice' }, ...extra });
+
 const setComments = (list: any[]) => api.getByTaskId.mockResolvedValue({ done: true, body: list });
 const renderComments = async (props: { isGuest?: boolean } = {}) => {
   const view = render(<TaskComments taskId="task-1" t={t} {...props} />);
@@ -205,10 +214,12 @@ describe('task-comments threads', () => {
     await waitFor(() => expect(api.assign).toHaveBeenLastCalledWith('root', null));
   });
 
-  it('resolves a root comment and hides the thread behind the toggle', async () => {
+  it('resolves an unassigned root comment from its action row', async () => {
     setComments([comment('root')]);
     await renderComments();
-    await userEvent.click(await screen.findByRole('button', { name: /Resolve/ }));
+    expect(await screen.findByText('root text')).toBeInTheDocument();
+    expect(screen.queryByTestId('comment-card')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Resolve/ }));
     await waitFor(() => expect(api.resolve).toHaveBeenCalledWith('root'));
   });
 
@@ -222,43 +233,153 @@ describe('task-comments threads', () => {
     await waitFor(() => expect(api.resolve).toHaveBeenCalledTimes(2));
   });
 
-  it('hides resolved threads by default and reopens from the summary when shown', async () => {
+  it('shows resolved threads inline with their replies, without a toggle', async () => {
     setComments([
       comment('open-root', { created_at: iso(0) }),
-      comment('done-root', {
-        created_at: iso(5),
-        resolved_at: iso(20),
-        resolved_by: { id: 'user-1', name: 'Alice' },
-      }),
-    ]);
-    const { container } = await renderComments();
-    expect(await screen.findByText('open-root text')).toBeInTheDocument();
-    const bodies = () => container.querySelectorAll('.rich-comment-rendered').length;
-    expect(bodies()).toBe(1);
-    expect(screen.queryByTestId('resolved-summary')).not.toBeInTheDocument();
-
-    const toggle = screen.getByRole('switch');
-    expect(toggle).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByText('Show resolved (1)')).toBeInTheDocument();
-    await userEvent.click(toggle);
-
-    const summary = await screen.findByTestId('resolved-summary');
-    expect(summary).toHaveTextContent('Resolved by Alice');
-    // collapsed by default: only the summary is rendered for the resolved thread
-    expect(bodies()).toBe(1);
-    await userEvent.click(within(summary).getByRole('button', { name: 'Expand thread' }));
-    await waitFor(() => expect(bodies()).toBe(2));
-
-    await userEvent.click(within(summary).getByRole('button', { name: /Reopen/ }));
-    await waitFor(() => expect(api.reopen).toHaveBeenCalledWith('done-root'));
-  });
-
-  it('shows the all-resolved empty state when every thread is resolved', async () => {
-    setComments([
-      comment('done-root', { resolved_at: iso(20), resolved_by: { id: 'user-1', name: 'Alice' } }),
+      resolved('done-root', { created_at: iso(5) }),
+      comment('done-reply', { parent_comment_id: 'done-root', created_at: iso(6) }),
     ]);
     await renderComments();
-    expect(await screen.findByText('All threads are resolved.')).toBeInTheDocument();
+
+    expect(await screen.findByText('done-root text')).toBeInTheDocument();
+    expect(screen.getByText('done-reply text')).toBeInTheDocument();
+    expect(screen.getByText('open-root text')).toBeInTheDocument();
+    expect(screen.getByText(/^Resolved by Alice · /)).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Show resolved/)).not.toBeInTheDocument();
+    expect(screen.queryByText('All threads are resolved.')).not.toBeInTheDocument();
+  });
+
+  it('puts the resolve check first in the header of an assigned thread card', async () => {
+    setComments([assigned('root')]);
+    await renderComments();
+
+    const card = await screen.findByTestId('comment-card');
+    const header = card.querySelector('.comment-card-header') as HTMLElement;
+    const check = within(header).getByRole('button', { name: 'Resolve' });
+    expect(header.firstElementChild).toBe(check);
+    // one Resolve control only, and Reply moves to the card footer
+    expect(screen.getAllByRole('button', { name: /Resolve/ })).toHaveLength(1);
+    expect(within(card).getByRole('button', { name: /Reply$/ })).toBeInTheDocument();
+    expect(within(header).getByRole('button', { name: 'Remove assignee' })).toBeInTheDocument();
+  });
+
+  it('resolves from the check, keeps the thread visible and keeps focus on the check', async () => {
+    const reply = comment('reply', { parent_comment_id: 'root', created_at: iso(1) });
+    setComments([assigned('root'), reply]);
+    await renderComments();
+    const check = await screen.findByRole('button', { name: 'Resolve' });
+
+    setComments([resolved('root', ASSIGNEE), reply]);
+    await userEvent.click(check);
+
+    await waitFor(() => expect(api.resolve).toHaveBeenCalledWith('root'));
+    expect(await screen.findByText(/^Resolved by Alice · /)).toBeInTheDocument();
+    expect(screen.getByText('root text')).toBeInTheDocument();
+    expect(screen.getByText('reply text')).toBeInTheDocument();
+    expect(screen.getByTestId('comment-card')).toHaveClass('is-resolved');
+    // header check and footer button
+    const reopenButtons = screen.getAllByRole('button', { name: /Reopen$/ });
+    expect(reopenButtons).toHaveLength(2);
+    await waitFor(() => expect(reopenButtons[0]).toHaveFocus());
+    // the assignee stays, read-only
+    expect(screen.getByTestId('comment-assignee-chip')).toHaveClass('is-readonly');
+    expect(screen.queryByRole('button', { name: /Reply$/ })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['header check', 0],
+    ['footer button', 1],
+  ])('reopens from the %s and leaves focus on the header check', async (_label, index) => {
+    setComments([resolved('root', ASSIGNEE)]);
+    await renderComments();
+    const buttons = await screen.findAllByRole('button', { name: /Reopen$/ });
+
+    setComments([assigned('root')]);
+    await userEvent.click(buttons[index]);
+
+    await waitFor(() => expect(api.reopen).toHaveBeenCalledWith('root'));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Resolve' })).toHaveFocus()
+    );
+  });
+
+  it('moves focus between layouts when an unassigned thread is resolved and reopened', async () => {
+    setComments([comment('root')]);
+    await renderComments();
+    const rowResolve = await screen.findByRole('button', { name: /Resolve/ });
+
+    setComments([resolved('root')]);
+    await userEvent.click(rowResolve);
+    const card = await screen.findByTestId('comment-card');
+    const check = card.querySelector('.comment-resolve-check') as HTMLElement;
+    await waitFor(() => expect(check).toHaveFocus());
+
+    setComments([comment('root')]);
+    await userEvent.click(check);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Resolve/ })).toHaveFocus()
+    );
+    expect(screen.queryByTestId('comment-card')).not.toBeInTheDocument();
+  });
+
+  it('keeps focus on the assignee control when unassigning switches the layout', async () => {
+    setComments([assigned('root')]);
+    await renderComments();
+    const clear = await screen.findByRole('button', { name: 'Remove assignee' });
+
+    setComments([comment('root')]);
+    await userEvent.click(clear);
+
+    await waitFor(() => expect(api.assign).toHaveBeenCalledWith('root', null));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Assign/ })).toHaveFocus());
+  });
+
+  it('keeps the check focused and ignores repeated presses while saving', async () => {
+    let finish!: (value: unknown) => void;
+    api.resolve.mockImplementation(() => new Promise(resolve => (finish = resolve)));
+    setComments([assigned('root')]);
+    await renderComments();
+    const check = await screen.findByRole('button', { name: 'Resolve' });
+
+    await userEvent.click(check);
+    expect(check).toHaveAccessibleName('Resolving…');
+    expect(check).toHaveAttribute('aria-busy', 'true');
+    expect(check).toHaveAttribute('aria-disabled', 'true');
+    expect(check).toHaveFocus();
+    await userEvent.click(check);
+    expect(api.resolve).toHaveBeenCalledTimes(1);
+
+    await act(async () => finish({ done: false }));
+    expect(await screen.findByText(/Couldn't resolve thread\./)).toBeInTheDocument();
+    expect(check).toHaveAccessibleName('Resolve');
+    expect(check).toHaveFocus();
+  });
+
+  it('keeps the check on a resolved thread whose root was deleted', async () => {
+    setComments([resolved('root', { is_deleted: true })]);
+    await renderComments();
+
+    const card = await screen.findByTestId('comment-card');
+    expect(within(card).getByText('This message was deleted')).toBeInTheDocument();
+    expect(card.querySelector('.comment-resolve-check')).toHaveAccessibleName('Reopen');
+  });
+
+  it('shows guests the resolved state without any resolve control', async () => {
+    setComments([
+      assigned('open-root', { created_at: iso(0) }),
+      resolved('done-root', { ...ASSIGNEE, created_at: iso(5) }),
+    ]);
+    await renderComments({ isGuest: true });
+
+    expect(await screen.findByText('done-root text')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Resolved' })).toBeInTheDocument();
+    for (const name of [/Resolve$/, /Reopen/, /Reply$/, /Assign/]) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+    const chips = screen.getAllByTestId('comment-assignee-chip');
+    expect(chips).toHaveLength(2);
+    chips.forEach(chip => expect(chip).toHaveClass('is-readonly'));
   });
 
   it('refetches comments on TASK_COMMENTS_UPDATED for the open task only', async () => {
