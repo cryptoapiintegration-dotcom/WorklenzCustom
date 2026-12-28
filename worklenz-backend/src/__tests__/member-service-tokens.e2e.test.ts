@@ -236,6 +236,23 @@ integration("service tokens issued for Member accounts", () => {
       expect((await issue(w, w.adminId, { user_id: w.ownerId })).status).toBe(403);
     });
 
+    it("treats Team Lead as privileged by its name, as in a workspace created in the app", async () => {
+      const w = await provision();
+      // create_new_team gives this role no admin_role, unlike a provisioned workspace.
+      await db.query("UPDATE roles SET admin_role = FALSE WHERE team_id = $1 AND name = 'Team Lead'", [w.teamId]);
+      const lead = await provisionUser(w.teamId, w.projectId, "lead", "member");
+      const token = await mint(w, w.adminId, { user_id: lead });
+      await setRole(w.teamId, lead, "Team Lead");
+
+      expect((await issue(w, w.adminId, { user_id: lead })).status).toBe(403);
+      const accounts = await requestJson(server, "GET", `${TOKENS}/accounts`, { headers: session(w, w.adminId) });
+      expect(accounts.body.body.map((account: any) => account.id)).toEqual([w.memberId]);
+      expect((await listTokens(w, w.adminId, `?user_id=${lead}`)).body.body[0].can_rotate).toBe(false);
+      expect((await rotate(w, w.adminId, token.id)).status).toBe(403);
+      const promoted = await use(token.secret, taskList(w.projectId));
+      expect([promoted.status, promoted.body.body]).toEqual([403, { code: "role_not_allowed" }]);
+    });
+
     it("rejects unknown, foreign, deactivated, guest and deleted accounts with one message", async () => {
       const w = await provision();
       const other = await provision();
@@ -316,6 +333,32 @@ integration("service tokens issued for Member accounts", () => {
       for (const res of attempts) expect(res.raw).not.toContain(secretName);
       expect(attempts.map((res) => res.status)).toEqual([403, 403, 403, 200, 403, 403]);
       expect((await db.query("SELECT COUNT(*)::INT AS n FROM tasks WHERE project_id = $1", [b.projectId])).rows[0].n).toBe(1);
+
+      // A task of A must not pull in rows of B by their ids.
+      const taskA = (await quickTask(token.secret, a.projectId, "Own task")).body.body.task_id.id as string;
+      const label = async (w: IWorkspace, name: string) =>
+        (await db.query(
+          "INSERT INTO team_labels (name, team_id, color_code) VALUES ($1, $2, '#000000') RETURNING id",
+          [name, w.teamId],
+        )).rows[0].id as string;
+      const labelA = await label(a, "Own label");
+      const secretLabel = `B only ${randomUUID().slice(0, 8)}`;
+      const labelB = await label(b, secretLabel);
+      const info = (projectId: string) => use(token.secret, `/api/v1/tasks/info?task_id=${taskA}&project_id=${projectId}`);
+      const setLabels = (labels: string[]) =>
+        requestJson(server, "PUT", `/api/v1/tasks/labels/${taskA}`, { headers: bearer(token.secret), body: { labels } });
+      const labelsOfTaskA = async () =>
+        (await db.query("SELECT label_id FROM task_labels WHERE task_id = $1", [taskA])).rows.map((row) => row.label_id);
+
+      expect((await info(a.projectId)).status).toBe(200);
+      const foreignInfo = await info(b.projectId);
+      expect([foreignInfo.status, foreignInfo.body.body]).toEqual([400, null]);
+      expect((await setLabels([labelA])).status).toBe(200);
+      const foreignLabel = await setLabels([labelA, labelB]);
+      expect([foreignLabel.status, foreignLabel.raw.includes(secretLabel)]).toEqual([400, false]);
+      expect(await labelsOfTaskA()).toEqual([labelA]);
+      expect((await setLabels([])).status).toBe(200);
+      expect(await labelsOfTaskA()).toEqual([]);
 
       // The Member may delete this attachment from B, but not with the token of A.
       const attachmentId = (await db.query(

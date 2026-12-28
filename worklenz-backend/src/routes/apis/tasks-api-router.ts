@@ -17,6 +17,7 @@ import bulkTasksValidator from "../../middlewares/validators/bulk-tasks-validato
 import bulkTasksDueDateValidator, {bulkTasksStartDateValidator} from "../../middlewares/validators/bulk-tasks-due-date-validator";
 import mapTasksToBulkUpdate from "../../middlewares/map-tasks-to-bulk-update";
 import {verifyBulkLabelsBody, verifyBulkMembersBody, verifyBulkPhaseBody, verifyBulkStatusBody} from "../../middlewares/verify-bulk-body-refs";
+import {verifyTaskInfoProject, verifyTaskLabelsBody} from "../../middlewares/verify-task-refs";
 import homeTaskBodyValidator from "../../middlewares/validators/home-task-body-validator";
 import TaskListColumnsController from "../../controllers/task-list-columns-controller";
 import safeControllerFunction from "../../shared/safe-controller-function";
@@ -50,6 +51,7 @@ tasksApiRouter.get("/quick-search", safeControllerFunction(TasksController.quick
 tasksApiRouter.get(
   "/info",
   verifyTaskAccess("query", "task_id", { requireNotificationLink: true }),
+  verifyTaskInfoProject,
   safeControllerFunction(TasksController.getById)
 );
 tasksApiRouter.post("/convert", verifyTaskAccess('body', 'id'), verifyTaskRolePermission('body', 'id', PROJECT_ROLE_PERMISSIONS.EDIT_TASKS), safeControllerFunction(TasksControllerV2.convertToTask));
@@ -95,7 +97,7 @@ tasksApiRouter.get("/subscribers/:id", verifyTaskAccess('params', 'id'), safeCon
 tasksApiRouter.get("/search", verifyProjectAccess('query', 'projectId'), safeControllerFunction(TasksControllerV2.searchTasks));
 tasksApiRouter.get("/dependency-status", verifyTaskAccess('query', 'taskId'), safeControllerFunction(TasksControllerV2.getTaskDependencyStatus));
 
-tasksApiRouter.put("/labels/:id", idParamValidator, verifyNonGuestTaskAccess('params', 'id'), safeControllerFunction(TasksControllerV2.assignLabelsToTask));
+tasksApiRouter.put("/labels/:id", idParamValidator, verifyNonGuestTaskAccess('params', 'id'), verifyTaskLabelsBody, safeControllerFunction(TasksControllerV2.assignLabelsToTask));
 
 tasksApiRouter.post("/move-project", moveTaskProjectValidator, verifyMoveProjectWorkspace,
   verifyProjectAccess("body", "source_project_id"),

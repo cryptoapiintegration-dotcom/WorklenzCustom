@@ -73,8 +73,10 @@ export type ICreateMemberTokenInput = Omit<ICreateServiceTokenInput, "issuedBy" 
 /**
  * SQL condition: the membership holds more than the Member role (Owner, Admin, Team Lead or the
  * workspace owner of record). Expects the aliases `r` (roles), `t` (teams) and `tm` (team_members).
+ * Team Lead is matched by name: workspaces created in the app give that role no `admin_role`.
  */
-export const PRIVILEGED_MEMBERSHIP_SQL = "(r.owner IS TRUE OR r.admin_role IS TRUE OR t.user_id = tm.user_id)";
+export const PRIVILEGED_MEMBERSHIP_SQL =
+  "(r.owner IS TRUE OR r.admin_role IS TRUE OR t.user_id = tm.user_id OR LOWER(TRIM(r.name)) IN ('team lead', 'teamlead'))";
 
 /** FROM and WHERE of the memberships that can hold a token issued by someone else, apart from the role. */
 const ACTIVE_ACCOUNT_SQL = `FROM team_members tm
