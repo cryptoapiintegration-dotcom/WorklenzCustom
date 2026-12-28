@@ -5,6 +5,7 @@ import {ServerResponse} from "../models/server-response";
 import db from "../config/db";
 import {log_error} from "../shared/utils";
 import {NON_GUEST_ACCESS_JOIN, NON_GUEST_ACCESS_PREDICATE} from "../shared/guest-access-sql";
+import verifyProjectAccess from "./verify-project-access";
 
 /**
  * Helper function to resolve column ID.
@@ -36,8 +37,9 @@ async function resolveColumnId(id: string): Promise<string> {
 }
 
 /**
- * Middleware to verify the user has access to a custom column's project via team
- * membership. Resolves the column's project from cc_custom_columns.id.
+ * Middleware to verify the user has access to a custom column's project via an
+ * active team membership. Resolves the column's project from cc_custom_columns.id.
+ * Bearer token requests additionally get the column list routes' project access rules.
  *
  * @param location - Where to find the column ID ('params', 'body', or 'query')
  * @param fieldName - The name of the field containing the column ID
@@ -67,22 +69,29 @@ export default function verifyCustomColumnAccess(
       columnId = await resolveColumnId(columnId);
 
       const q = `
-        SELECT 1
+        SELECT cc.project_id
         FROM cc_custom_columns cc
         INNER JOIN projects p ON cc.project_id = p.id
         INNER JOIN team_members tm ON p.team_id = tm.team_id
-        WHERE cc.id = $1 AND tm.user_id = $2
+        WHERE cc.id = $1 AND tm.user_id = $2 AND tm.active = TRUE
         LIMIT 1;
       `;
       const result = await db.query(q, [columnId, userId]);
 
-      if (result.rowCount && result.rowCount > 0) {
-        return next();
+      if (!result.rowCount) {
+        return res.status(403).send(
+          new ServerResponse(false, null, "You do not have permission to access this custom column")
+        );
       }
 
-      return res.status(403).send(
-        new ServerResponse(false, null, "You do not have permission to access this custom column")
-      );
+      // A token is bound to one workspace, while the membership above may be in any workspace of
+      // its owner. Check the column's project exactly as the column list routes do.
+      if (req.mcpAuth) {
+        req.params.project_id = result.rows[0].project_id;
+        return verifyProjectAccess("params", "project_id")(req, res, next);
+      }
+
+      return next();
     } catch (error) {
       log_error(error);
       return res.status(500).send(

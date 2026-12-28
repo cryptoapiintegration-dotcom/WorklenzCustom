@@ -177,6 +177,12 @@ const SAMPLES: Sample[] = [
   ["PUT", `/api/v1/task-checklists/items/${U}`, "write"],
   ["PATCH", `/api/v1/task-checklists/items/${U}`, "write"],
   ["DELETE", `/api/v1/task-checklists/items/${U}`, "write"],
+
+  // custom fields
+  ["GET", `/api/v1/custom-columns?project_id=${U}`, "read"],
+  ["GET", `/api/v1/custom-columns/${U}`, "read"],
+  ["GET", `/api/v1/custom-columns/project/${U}/columns`, "read"],
+  ["PUT", `/api/v1/tasks/${U}/custom-column`, "write"],
 ];
 
 /**
@@ -237,6 +243,12 @@ const DENIED: Array<[method: string, path: string]> = [
   ["DELETE", `/api/v1/projects/${U}`],
   ["GET", `/api/v1/statuses/${U}`],
   ["POST", "/api/v1/tasks/move-project"],
+  // custom column definitions stay session-only
+  ["POST", "/api/v1/custom-columns"],
+  ["PUT", `/api/v1/custom-columns/${U}`],
+  ["DELETE", `/api/v1/custom-columns/${U}`],
+  ["GET", "/api/v1/custom-columns/a-column-key"],
+  ["GET", `/api/v1/tasks/${U}/custom-column`],
   // lookalikes and wildcard probes
   ["GET", "/api/v1/anything"],
   ["GET", "/api/v1/projects/anything"],
