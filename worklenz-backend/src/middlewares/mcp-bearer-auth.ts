@@ -11,6 +11,8 @@ import { checkRateLimit } from "../mcp/rate-limit";
 import { recordToolCall } from "../mcp/audit";
 import { IMcpAuth, McpScope } from "../mcp/types";
 import { canUseFeature } from "../shared/entitlements/gates";
+import { PRIVILEGED_MEMBERSHIP_SQL } from "../services/webhooks/service-token.service";
+import { hasProvisionedTokenAccess } from "../services/provisioning/provisioned-token-access";
 import { log_error } from "../shared/utils";
 
 interface IConnectionRow {
@@ -20,6 +22,10 @@ interface IConnectionRow {
   organization_id: string;
   scopes: McpScope[];
   client_name: string;
+  /** Service tokens only: issued or rotated by someone other than the token's user. */
+  on_behalf?: boolean;
+  /** Service tokens only: the user currently holds more than the Member role in the workspace. */
+  is_privileged?: boolean;
 }
 
 const deny = (res: Response, status: number, message: string, code: string, authError?: string) => {
@@ -49,8 +55,18 @@ export const mcpBearerAuth = async (req: Request, res: Response, next: NextFunct
   try {
     const result = isServiceToken
       ? await db.query(
-        `SELECT st.id, st.user_id, st.team_id, st.organization_id, st.scopes, st.name AS client_name
+        `SELECT st.id, st.user_id, st.team_id, st.organization_id, st.scopes, st.name AS client_name,
+                st.on_behalf,
+                EXISTS (
+                  SELECT 1
+                    FROM team_members tm
+                    JOIN roles r ON r.id = tm.role_id
+                    JOIN teams t ON t.id = tm.team_id
+                   WHERE tm.team_id = st.team_id AND tm.user_id = st.user_id AND tm.active IS TRUE
+                     AND ${PRIVILEGED_MEMBERSHIP_SQL}
+                ) AS is_privileged
            FROM mcp_service_tokens st
+           JOIN users u ON u.id = st.user_id AND u.is_deleted IS NOT TRUE
            JOIN team_members tm ON tm.user_id = st.user_id AND tm.team_id = st.team_id AND tm.active IS TRUE
           WHERE st.token_hash = $1
             AND st.revoked_at IS NULL
@@ -61,6 +77,7 @@ export const mcpBearerAuth = async (req: Request, res: Response, next: NextFunct
         `SELECT c.id, c.user_id, c.team_id, c.organization_id, c.scopes, cl.client_name
            FROM mcp_connections c
            JOIN mcp_oauth_clients cl ON cl.id = c.client_id
+           JOIN users u ON u.id = c.user_id AND u.is_deleted IS NOT TRUE
            JOIN team_members tm ON tm.user_id = c.user_id AND tm.team_id = c.team_id AND tm.active IS TRUE
           WHERE c.access_token_hash = $1
             AND c.revoked_at IS NULL
@@ -74,6 +91,16 @@ export const mcpBearerAuth = async (req: Request, res: Response, next: NextFunct
     if (!route) return deny(res, 403, "This endpoint is not available to MCP connections.", "route_not_allowed");
     if (!connection.scopes.includes(route.scope)) {
       return deny(res, 403, `This connection does not have the "${route.scope}" scope.`, "insufficient_scope", "insufficient_scope");
+    }
+    // Whoever issued the token holds its secret, so it must never act with more than Member rights
+    // or read what the user keeps outside this workspace.
+    if (connection.on_behalf) {
+      if (connection.is_privileged) {
+        return deny(res, 403, "This token works only while its user has the Member role.", "role_not_allowed");
+      }
+      if (route.personal) {
+        return deny(res, 403, "This endpoint is not available to this token.", "route_not_allowed");
+      }
     }
 
     let user = await loadSessionUser(connection.user_id);
@@ -94,7 +121,10 @@ export const mcpBearerAuth = async (req: Request, res: Response, next: NextFunct
 
     if (user.is_guest) return deny(res, 403, "Guests cannot use MCP connections.", "guest_not_allowed");
 
-    if (!canUseFeature(user, "mcp_hosted")) {
+    if (
+      !canUseFeature(user, "mcp_hosted") &&
+      !(isServiceToken && (await hasProvisionedTokenAccess(connection.team_id)))
+    ) {
       return deny(res, 403, "Hosted MCP requires a Business plan.", "plan_required");
     }
 

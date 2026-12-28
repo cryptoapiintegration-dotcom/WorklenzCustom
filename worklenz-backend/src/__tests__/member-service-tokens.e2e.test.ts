@@ -1,0 +1,566 @@
+jest.mock("../config/db", () => {
+  // Real connection pool: the SQL guards, the session function and the constraints are the subject here.
+  const { Pool } = require("pg");
+  const pool = new Pool({ connectionString: process.env.TEST_PROVISIONING_DATABASE_URL, max: 12 });
+  return {
+    __esModule: true,
+    default: {
+      pool,
+      query: (text: string, params?: unknown[]) => pool.query(text, params),
+      connect: () => pool.connect(),
+    },
+  };
+});
+// The MCP audit/rate-limit side tables are not under test.
+jest.mock("../mcp/audit", () => ({ recordToolCall: jest.fn().mockResolvedValue(true) }));
+
+import { randomUUID } from "crypto";
+import express, { NextFunction, Request, Response } from "express";
+import http from "http";
+import db from "../config/db";
+import { mcpBearerAuth } from "../middlewares/mcp-bearer-auth";
+import { PROVISIONING_API_KEY_ENV, createProvisioningRateLimiter } from "../middlewares/provisioning-master-key";
+import { ACCESS_TOKEN_PREFIX, generateToken, hashToken } from "../mcp/tokens";
+import { deserializeInTeam } from "../passport/deserialize";
+import apiRouter from "../routes/apis";
+import { createProvisioningRouter } from "../routes/provisioning-router";
+import { PROVISIONING_SERVICE_TOKEN_ACCESS_ENV } from "../services/provisioning/provisioned-token-access";
+import { closeServer, listen, requestJson } from "../tests/utils/http-request";
+
+const KEY = "member-token-e2e-test-key-4b1c9d7e2a5f";
+const BASE = "/api/v1/admin/provisioning";
+const TOKENS = "/api/v1/webhooks/tokens";
+const master = { authorization: `Bearer ${KEY}` };
+const COMMON_REJECTION = "user_id must be an active, non-guest member of this workspace";
+
+const integration = process.env.TEST_PROVISIONING_DATABASE_URL ? describe : describe.skip;
+
+/**
+ * Mirrors the order in app.ts: mcpBearerAuth, the provisioning router, then the session-protected API. The browser
+ * session is stood in for by a test header naming the signed-in user and workspace; the session object itself is
+ * built by the real deserialize function.
+ */
+const createApp = () => {
+  const app = express();
+  app.use(express.json());
+  app.use(mcpBearerAuth);
+  app.use(BASE, createProvisioningRouter(createProvisioningRateLimiter(10_000)));
+  app.use((req: Request, _res: Response, next: NextFunction) => {
+    const session = req.headers["x-test-session"];
+    if ((req as any).user || typeof session !== "string") return next();
+    const [userId, teamId] = session.split(":");
+    void deserializeInTeam({ id: userId }, teamId, (error: unknown, user: unknown) => {
+      (req as any).user = user;
+      next(error);
+    });
+  });
+  app.use("/api/v1", (req: Request, res: Response, next: NextFunction) => {
+    if (!(req as any).user) return res.status(401).json({ done: false, message: "Unauthorized" });
+    return next();
+  }, apiRouter);
+  return app;
+};
+
+interface IWorkspace {
+  teamId: string;
+  organizationId: string;
+  projectId: string;
+  ownerId: string;
+  adminId: string;
+  memberId: string;
+}
+
+integration("service tokens issued for Member accounts", () => {
+  let server: http.Server;
+  const names = [
+    PROVISIONING_API_KEY_ENV, PROVISIONING_SERVICE_TOKEN_ACCESS_ENV, "WORKLENZ_DEPLOYMENT_MODE", "ENCRYPTION_KEY",
+  ];
+  const original = names.map((name) => [name, process.env[name]] as const);
+
+  beforeAll(async () => {
+    process.env[PROVISIONING_API_KEY_ENV] = KEY;
+    process.env.ENCRYPTION_KEY ??= "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    delete process.env[PROVISIONING_SERVICE_TOKEN_ACCESS_ENV];
+    server = await listen(createApp());
+  });
+
+  afterAll(async () => {
+    await closeServer(server);
+    await db.pool.end();
+    for (const [name, value] of original) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
+
+  const provisionUser = async (teamId: string, projectId: string, label: string, role: "admin" | "member") => {
+    const suffix = randomUUID();
+    const res = await requestJson(server, "POST", `${BASE}/users`, {
+      headers: master,
+      body: {
+        workspace: { team_id: teamId },
+        idempotency_key: `user-${suffix}`,
+        email: `${label}.${suffix}@example.com`,
+        name: `${label} user`,
+        role,
+        project_ids: [projectId],
+      },
+    });
+    expect(res.status).toBeLessThan(300);
+    return res.body.body.user.id as string;
+  };
+
+  const provision = async (): Promise<IWorkspace> => {
+    const suffix = randomUUID();
+    const res = await requestJson(server, "POST", `${BASE}/workspaces`, {
+      headers: master,
+      body: {
+        idempotency_key: `ws-${suffix}`,
+        name: `Tokens ${suffix.slice(0, 8)}`,
+        owner: { email: `owner.${suffix}@example.com`, name: "Olga Owner" },
+        project: { name: "Onboarding" },
+      },
+    });
+    expect(res.status).toBe(201);
+    const teamId = res.body.body.workspace.team_id as string;
+    const projectId = res.body.body.project.id as string;
+    const team = (await db.query("SELECT user_id, organization_id FROM teams WHERE id = $1", [teamId])).rows[0];
+    return {
+      teamId,
+      projectId,
+      organizationId: team.organization_id,
+      ownerId: team.user_id,
+      adminId: await provisionUser(teamId, projectId, "admin", "admin"),
+      memberId: await provisionUser(teamId, projectId, "bot", "member"),
+    };
+  };
+
+  const session = (w: IWorkspace, userId: string) => ({ "x-test-session": `${userId}:${w.teamId}` });
+  const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
+  const taskList = (projectId: string) => `/api/v1/tasks/list/v3/${projectId}`;
+
+  const issue = (w: IWorkspace, actorId: string, body: Record<string, unknown> = {}) =>
+    requestJson(server, "POST", TOKENS, { headers: session(w, actorId), body: { name: "Agent", ...body } });
+
+  /** Issues a token and returns its id and secret. */
+  const mint = async (w: IWorkspace, actorId: string, body: Record<string, unknown> = {}) => {
+    const res = await issue(w, actorId, body);
+    expect(res.status).toBe(201);
+    return { id: res.body.body.id as string, secret: res.body.body.token as string };
+  };
+
+  const listTokens = (w: IWorkspace, actorId: string, query = "") =>
+    requestJson(server, "GET", `${TOKENS}${query}`, { headers: session(w, actorId) });
+  const rotate = (w: IWorkspace, actorId: string, tokenId: string) =>
+    requestJson(server, "POST", `${TOKENS}/${tokenId}/rotate`, { headers: session(w, actorId) });
+  const revoke = (w: IWorkspace, actorId: string, tokenId: string) =>
+    requestJson(server, "DELETE", `${TOKENS}/${tokenId}`, { headers: session(w, actorId) });
+  const use = (token: string, path: string) => requestJson(server, "GET", path, { headers: bearer(token) });
+  const quickTask = (token: string, projectId: string, name: string) =>
+    requestJson(server, "POST", "/api/v1/tasks/quick-task", { headers: bearer(token), body: { name, project_id: projectId } });
+
+  const setRole = (teamId: string, userId: string, role: string) =>
+    db.query(
+      `UPDATE team_members SET role_id = (SELECT id FROM roles WHERE team_id = $1 AND name = $3)
+        WHERE team_id = $1 AND user_id = $2`,
+      [teamId, userId, role],
+    );
+
+  const tokenRow = async (tokenId: string) =>
+    (await db.query("SELECT * FROM mcp_service_tokens WHERE id = $1", [tokenId])).rows[0];
+
+  describe("issuing, listing and revoking", () => {
+    it.each(["ownerId", "adminId"] as const)("lets the %s do all three for a Member", async (who) => {
+      const w = await provision();
+      const actorId = w[who];
+      const created = await issue(w, actorId, { user_id: w.memberId });
+      expect(created.status).toBe(201);
+      const secret = created.body.body.token as string;
+      expect(secret).toMatch(/^wlz_st_/);
+
+      const row = await tokenRow(created.body.body.id);
+      expect(row).toMatchObject({ user_id: w.memberId, team_id: w.teamId, issued_by: actorId, on_behalf: true });
+      expect(row.token_hash).toBe(hashToken(secret));
+      expect(JSON.stringify(row)).not.toContain(secret);
+
+      const own = await mint(w, actorId);
+      expect(await tokenRow(own.id)).toMatchObject({ user_id: actorId, issued_by: actorId, on_behalf: false });
+
+      const filtered = await listTokens(w, actorId, `?user_id=${w.memberId}`);
+      expect(filtered.status).toBe(200);
+      const actorName = (await db.query("SELECT name FROM users WHERE id = $1", [actorId])).rows[0].name;
+      expect(filtered.body.body).toHaveLength(1);
+      expect(filtered.body.body[0]).toMatchObject({
+        id: created.body.body.id, user_name: "bot user", issued_by: actorId, issued_by_name: actorName, can_rotate: true,
+      });
+      expect(filtered.raw).not.toContain(secret);
+      expect(filtered.raw).not.toContain("token_hash");
+      expect((await listTokens(w, actorId)).body.body).toHaveLength(2);
+
+      // The token acts as the Member: it works on the Member's project and has no administrator rights.
+      expect((await quickTask(secret, w.projectId, "By the agent")).status).toBe(200);
+      const task = (await db.query("SELECT reporter_id FROM tasks WHERE project_id = $1", [w.projectId])).rows[0];
+      expect(task.reporter_id).toBe(w.memberId);
+      expect((await use(secret, "/api/v1/webhooks")).status).toBe(401);
+
+      expect((await revoke(w, actorId, created.body.body.id)).status).toBe(200);
+      expect((await use(secret, taskList(w.projectId))).status).toBe(401);
+    });
+
+    it("offers only eligible Members as accounts", async () => {
+      const w = await provision();
+      const res = await requestJson(server, "GET", `${TOKENS}/accounts`, { headers: session(w, w.adminId) });
+      expect(res.status).toBe(200);
+      expect(res.body.body.map((account: any) => account.id)).toEqual([w.memberId]);
+    });
+
+    it("keeps issuing for yourself unchanged when user_id is absent or your own", async () => {
+      const w = await provision();
+      for (const body of [{}, { user_id: null }, { user_id: w.adminId }, { user_id: w.adminId.toUpperCase() }]) {
+        const own = await mint(w, w.adminId, body);
+        expect(await tokenRow(own.id)).toMatchObject({ user_id: w.adminId, on_behalf: false });
+      }
+    });
+
+    it("rejects privileged targets with 403", async () => {
+      const w = await provision();
+      const lead = await provisionUser(w.teamId, w.projectId, "lead", "member");
+      await setRole(w.teamId, lead, "Team Lead");
+      const otherAdmin = await provisionUser(w.teamId, w.projectId, "admin2", "admin");
+
+      for (const userId of [w.ownerId, otherAdmin, lead]) {
+        expect((await issue(w, w.adminId, { user_id: userId })).status).toBe(403);
+      }
+      // The workspace owner of record stays protected even if their role row says Member.
+      await setRole(w.teamId, w.ownerId, "Member");
+      expect((await issue(w, w.adminId, { user_id: w.ownerId })).status).toBe(403);
+    });
+
+    it("rejects unknown, foreign, deactivated, guest and deleted accounts with one message", async () => {
+      const w = await provision();
+      const other = await provision();
+      const deactivated = await provisionUser(w.teamId, w.projectId, "off", "member");
+      const guest = await provisionUser(w.teamId, w.projectId, "guest", "member");
+      const deleted = await provisionUser(w.teamId, w.projectId, "gone", "member");
+      await db.query("UPDATE team_members SET active = FALSE WHERE team_id = $1 AND user_id = $2", [w.teamId, deactivated]);
+      await db.query("UPDATE team_members SET is_guest = TRUE WHERE team_id = $1 AND user_id = $2", [w.teamId, guest]);
+      await db.query("UPDATE users SET is_deleted = TRUE WHERE id = $1", [deleted]);
+
+      for (const userId of [randomUUID(), other.memberId, deactivated, guest, deleted, "not-a-uuid", "", 42]) {
+        const res = await issue(w, w.adminId, { user_id: userId });
+        expect([userId, res.status, res.body.message]).toEqual([userId, 400, COMMON_REJECTION]);
+      }
+      const count = await db.query("SELECT COUNT(*)::INT AS n FROM mcp_service_tokens WHERE team_id = $1", [w.teamId]);
+      expect(count.rows[0].n).toBe(0);
+    });
+
+    it("refuses a Member or Team Lead caller, and every bearer token on token management", async () => {
+      const w = await provision();
+      const lead = await provisionUser(w.teamId, w.projectId, "lead", "member");
+      await setRole(w.teamId, lead, "Team Lead");
+      const target = await provisionUser(w.teamId, w.projectId, "target", "member");
+      const token = await mint(w, w.adminId, { user_id: target });
+      const adminToken = await mint(w, w.adminId);
+
+      for (const actorId of [w.memberId, lead]) {
+        expect((await issue(w, actorId, { user_id: target })).status).toBe(401);
+        expect((await listTokens(w, actorId)).status).toBe(401);
+        expect((await rotate(w, actorId, token.id)).status).toBe(401);
+        expect((await revoke(w, actorId, token.id)).status).toBe(401);
+      }
+
+      const routes = [
+        ["GET", TOKENS], ["GET", `${TOKENS}/accounts`], ["POST", TOKENS],
+        ["POST", `${TOKENS}/${token.id}/rotate`], ["DELETE", `${TOKENS}/${token.id}`],
+      ] as const;
+      for (const [method, path] of routes) {
+        const res = await requestJson(server, method, path, { headers: bearer(adminToken.secret), body: { name: "x" } });
+        expect([method, path, res.status, res.body.body]).toEqual([method, path, 403, { code: "route_not_allowed" }]);
+      }
+      expect((await tokenRow(token.id)).revoked_at).toBeNull();
+    });
+
+    it("does not let a read token write", async () => {
+      const w = await provision();
+      const token = await mint(w, w.adminId, { user_id: w.memberId, scopes: ["read"] });
+      expect((await use(token.secret, taskList(w.projectId))).status).toBe(200);
+      const res = await quickTask(token.secret, w.projectId, "No");
+      expect([res.status, res.body.body]).toEqual([403, { code: "insufficient_scope" }]);
+    });
+
+    it("keeps a token of workspace A out of workspace B even when its user belongs to both", async () => {
+      const a = await provision();
+      const b = await provision();
+      // Provisioning never attaches a user across organizations; an accepted invitation does.
+      const membership = await db.query(
+        `INSERT INTO team_members (user_id, team_id, role_id)
+         SELECT $1, $2, id FROM roles WHERE team_id = $2 AND name = 'Member' RETURNING id`,
+        [a.memberId, b.teamId],
+      );
+      await db.query("SELECT create_project_member($1::JSON)", [
+        JSON.stringify({ team_member_id: membership.rows[0].id, team_id: b.teamId, project_id: b.projectId }),
+      ]);
+      const secretName = `Workspace B only ${randomUUID()}`;
+      const inB = await mint(b, b.adminId, { user_id: a.memberId });
+      const taskB = (await quickTask(inB.secret, b.projectId, secretName)).body.body.task_id.id as string;
+
+      const token = await mint(a, a.adminId, { user_id: a.memberId });
+      const attempts = [
+        await use(token.secret, taskList(b.projectId)),
+        await use(token.secret, `/api/v1/projects/${b.projectId}`),
+        await use(token.secret, `/api/v1/tasks/info?task_id=${taskB}&project_id=${b.projectId}`),
+        await use(token.secret, "/api/v1/home/tasks?group_by=0&current_tab=All&is_calendar_view=false&time_zone=UTC"),
+        await use(token.secret, `/api/v1/tasks/search?projectId=${b.projectId}&searchQuery=Workspace`),
+        await quickTask(token.secret, b.projectId, "Intruder"),
+      ];
+      for (const res of attempts) expect(res.raw).not.toContain(secretName);
+      expect(attempts.map((res) => res.status)).toEqual([403, 403, 403, 200, 403, 403]);
+      expect((await db.query("SELECT COUNT(*)::INT AS n FROM tasks WHERE project_id = $1", [b.projectId])).rows[0].n).toBe(1);
+
+      // The Member may delete this attachment from B, but not with the token of A.
+      const attachmentId = (await db.query(
+        `INSERT INTO task_attachments (name, size, type, task_id, team_id, project_id, uploaded_by)
+         VALUES ('b.txt', 3, 'txt', $1, $2, $3, $4) RETURNING id`,
+        [taskB, b.teamId, b.projectId, a.memberId],
+      )).rows[0].id as string;
+      const remove = (secret: string) =>
+        requestJson(server, "DELETE", `/api/v1/attachments/tasks/${attachmentId}`, { headers: bearer(secret) });
+      expect((await remove(token.secret)).status).toBe(403);
+      expect((await db.query("SELECT 1 FROM task_attachments WHERE id = $1", [attachmentId])).rowCount).toBe(1);
+      expect((await remove(inB.secret)).status).toBe(200);
+    });
+  });
+
+  describe("rotation", () => {
+    it("refuses to hand an Admin the secret of an Owner's or another Admin's token", async () => {
+      const w = await provision();
+      const otherAdmin = await provisionUser(w.teamId, w.projectId, "admin2", "admin");
+      const ownersToken = await mint(w, w.ownerId);
+      const otherToken = await mint(w, otherAdmin);
+
+      for (const [actorId, token] of [[w.adminId, ownersToken], [w.adminId, otherToken], [w.ownerId, otherToken]] as const) {
+        const before = await tokenRow(token.id);
+        expect((await rotate(w, actorId, token.id)).status).toBe(403);
+        expect((await tokenRow(token.id)).token_hash).toBe(before.token_hash);
+      }
+      const listed = (await listTokens(w, w.adminId)).body.body as any[];
+      expect(listed.map((t) => t.can_rotate)).toEqual([false, false]);
+
+      expect((await rotate(w, w.ownerId, ownersToken.id)).status).toBe(200);
+      expect(await tokenRow(ownersToken.id)).toMatchObject({ on_behalf: false, issued_by: w.ownerId });
+      // List and revoke keep their rules.
+      expect((await revoke(w, w.adminId, ownersToken.id)).status).toBe(200);
+    });
+
+    it("turns a Member's own token into an on-behalf token when someone else rotates it", async () => {
+      const w = await provision();
+      const provisioned = await requestJson(server, "POST", `${BASE}/tokens`, {
+        headers: master,
+        body: { team_id: w.teamId, user_id: w.memberId, name: "Own PAT", idempotency_key: `token-${randomUUID()}` },
+      });
+      const id = provisioned.body.body.token.id as string;
+      expect(await tokenRow(id)).toMatchObject({ on_behalf: false, issued_by: null });
+      expect((await use(provisioned.body.body.plaintext_token, "/api/v1/todo-list")).status).toBe(200);
+
+      const rotated = await rotate(w, w.adminId, id);
+      expect(rotated.status).toBe(200);
+      expect(await tokenRow(id)).toMatchObject({ on_behalf: true, issued_by: w.adminId });
+      expect((await use(provisioned.body.body.plaintext_token, taskList(w.projectId))).status).toBe(401);
+      expect((await use(rotated.body.body.token, taskList(w.projectId))).status).toBe(200);
+      expect((await use(rotated.body.body.token, "/api/v1/todo-list")).status).toBe(403);
+    });
+
+    it("is refused for an on-behalf token while its user is not an eligible Member", async () => {
+      const w = await provision();
+      const token = await mint(w, w.adminId, { user_id: w.memberId });
+      await setRole(w.teamId, w.memberId, "Admin");
+      expect((await rotate(w, w.adminId, token.id)).status).toBe(403);
+      await setRole(w.teamId, w.memberId, "Member");
+      expect((await rotate(w, w.adminId, token.id)).status).toBe(200);
+    });
+  });
+
+  describe("guards of on-behalf tokens", () => {
+    it.each(["Admin", "Team Lead", "Owner"])("is refused after promotion to %s and works again after demotion", async (role) => {
+      const w = await provision();
+      const token = await mint(w, w.adminId, { user_id: w.memberId });
+      await setRole(w.teamId, w.memberId, role);
+      const refused = await use(token.secret, taskList(w.projectId));
+      expect([refused.status, refused.body.body]).toEqual([403, { code: "role_not_allowed" }]);
+      await setRole(w.teamId, w.memberId, "Member");
+      expect((await use(token.secret, taskList(w.projectId))).status).toBe(200);
+    });
+
+    it("is refused once its user becomes the workspace owner of record", async () => {
+      const w = await provision();
+      const token = await mint(w, w.adminId, { user_id: w.memberId });
+      await db.query("UPDATE teams SET user_id = $2 WHERE id = $1", [w.teamId, w.memberId]);
+      expect((await use(token.secret, taskList(w.projectId))).status).toBe(403);
+    });
+
+    it("keeps its restrictions after the issuer's account is deleted", async () => {
+      const w = await provision();
+      const issuer = await provisionUser(w.teamId, w.projectId, "issuer", "admin");
+      const token = await mint(w, issuer, { user_id: w.memberId });
+      // What ON DELETE SET NULL leaves behind.
+      const rule = await db.query(
+        `SELECT rc.delete_rule FROM information_schema.referential_constraints rc
+           JOIN information_schema.key_column_usage k ON k.constraint_name = rc.constraint_name
+          WHERE k.table_name = 'mcp_service_tokens' AND k.column_name = 'issued_by'`,
+      );
+      expect(rule.rows).toEqual([{ delete_rule: "SET NULL" }]);
+      await db.query("UPDATE mcp_service_tokens SET issued_by = NULL WHERE id = $1", [token.id]);
+      await db.query("UPDATE users SET is_deleted = TRUE WHERE id = $1", [issuer]);
+
+      expect((await use(token.secret, taskList(w.projectId))).status).toBe(200);
+      expect((await use(token.secret, "/api/v1/todo-list")).status).toBe(403);
+      await setRole(w.teamId, w.memberId, "Admin");
+      expect((await use(token.secret, taskList(w.projectId))).status).toBe(403);
+    });
+
+    it("cannot reach the personal to-do list, unlike the user's own token", async () => {
+      const w = await provision();
+      const onBehalf = await mint(w, w.adminId, { user_id: w.memberId });
+      const own = await mint(w, w.adminId);
+      const calls = [
+        ["GET", "/api/v1/todo-list"],
+        ["GET", "/api/v1/todo-list/?filter=x"],
+        ["POST", "/api/v1/todo-list"],
+        ["PUT", `/api/v1/todo-list/status/${randomUUID()}`],
+      ] as const;
+      for (const [method, path] of calls) {
+        const res = await requestJson(server, method, path, { headers: bearer(onBehalf.secret), body: { name: "x" } });
+        expect([method, path, res.status, res.body.body]).toEqual([method, path, 403, { code: "route_not_allowed" }]);
+      }
+      expect((await use(own.secret, "/api/v1/todo-list")).status).toBe(200);
+    });
+
+    it("survives its issuer being demoted", async () => {
+      const w = await provision();
+      const token = await mint(w, w.adminId, { user_id: w.memberId });
+      await setRole(w.teamId, w.adminId, "Member");
+      expect((await use(token.secret, taskList(w.projectId))).status).toBe(200);
+    });
+  });
+
+  const oauthToken = async (w: IWorkspace, userId: string) => {
+    const accessToken = generateToken(ACCESS_TOKEN_PREFIX);
+    const client = await db.query(
+      `INSERT INTO mcp_oauth_clients (client_id, client_name, redirect_uris)
+       VALUES ($1, 'E2E client', ARRAY['https://client.example.com/cb']) RETURNING id`,
+      [`e2e-${randomUUID()}`],
+    );
+    await db.query(
+      `INSERT INTO mcp_connections (client_id, user_id, team_id, organization_id, scopes, access_token_hash,
+         access_token_expires_at, refresh_token_hash, refresh_token_expires_at)
+       VALUES ($1, $2, $3, $4, ARRAY['read','write'], $5, NOW() + INTERVAL '1 hour', $6, NOW() + INTERVAL '1 day')`,
+      [client.rows[0].id, userId, w.teamId, w.organizationId, hashToken(accessToken), hashToken(randomUUID())],
+    );
+    return accessToken;
+  };
+
+  it("does not authenticate a soft-deleted account with any bearer token", async () => {
+    const w = await provision();
+    const service = await mint(w, w.adminId, { user_id: w.memberId });
+    const oauth = await oauthToken(w, w.memberId);
+    for (const token of [service.secret, oauth]) {
+      expect((await use(token, taskList(w.projectId))).status).toBe(200);
+    }
+    await db.query("UPDATE users SET is_deleted = TRUE WHERE id = $1", [w.memberId]);
+    for (const token of [service.secret, oauth]) {
+      expect((await use(token, taskList(w.projectId))).status).toBe(401);
+    }
+  });
+
+  describe("cloud mode", () => {
+    /** A provisioned workspace on the Free plan, with a Member token, seen in cloud mode. */
+    const cloudWorkspace = async () => {
+      const w = await provision();
+      const token = await mint(w, w.adminId, { user_id: w.memberId });
+      await db.query(
+        `UPDATE organizations
+            SET license_type_id = (SELECT id FROM sys_license_types WHERE key = 'FREE'),
+                subscription_status = 'free', trial_in_progress = FALSE
+          WHERE id = $1`,
+        [w.organizationId],
+      );
+      return { w, token };
+    };
+
+    const inCloud = async <T>(setting: string | undefined, run: () => Promise<T>): Promise<T> => {
+      const mode = process.env.WORKLENZ_DEPLOYMENT_MODE;
+      process.env.WORKLENZ_DEPLOYMENT_MODE = "cloud";
+      if (setting !== undefined) process.env[PROVISIONING_SERVICE_TOKEN_ACCESS_ENV] = setting;
+      try {
+        return await run();
+      } finally {
+        if (mode === undefined) delete process.env.WORKLENZ_DEPLOYMENT_MODE;
+        else process.env.WORKLENZ_DEPLOYMENT_MODE = mode;
+        delete process.env[PROVISIONING_SERVICE_TOKEN_ACCESS_ENV];
+      }
+    };
+
+    it("lets the service token of a provisioned workspace in when the setting is true", async () => {
+      const { w, token } = await cloudWorkspace();
+      await inCloud("true", async () => {
+        expect((await use(token.secret, taskList(w.projectId))).status).toBe(200);
+        expect((await quickTask(token.secret, w.projectId, "From the cloud")).status).toBe(200);
+      });
+    });
+
+    it.each([undefined, "false", "1", "TRUE"])("answers plan_required when the setting is %s", async (setting) => {
+      const { w, token } = await cloudWorkspace();
+      const res = await inCloud(setting, () => use(token.secret, taskList(w.projectId)));
+      expect([res.status, res.body.body]).toEqual([403, { code: "plan_required" }]);
+    });
+
+    it("still refuses a workspace that was not provisioned", async () => {
+      const { w, token } = await cloudWorkspace();
+      await db.query("DELETE FROM provisioning_workspaces WHERE team_id = $1", [w.teamId]);
+      const res = await inCloud("true", () => use(token.secret, taskList(w.projectId)));
+      expect([res.status, res.body.body]).toEqual([403, { code: "plan_required" }]);
+    });
+
+    it("still refuses an OAuth token", async () => {
+      const { w } = await cloudWorkspace();
+      const oauth = await oauthToken(w, w.memberId);
+      const res = await inCloud("true", () => use(oauth, taskList(w.projectId)));
+      expect([res.status, res.body.body]).toEqual([403, { code: "plan_required" }]);
+    });
+  });
+
+  describe("audit log", () => {
+    const events = async (w: IWorkspace, expected: number) => {
+      // The write is fire-and-forget.
+      for (let attempt = 0; ; attempt++) {
+        const rows = (await db.query(
+          `SELECT event_type, actor_user_id, description FROM audit_events
+            WHERE team_id = $1 AND event_type LIKE 'api_token_%' ORDER BY created_at`,
+          [w.teamId],
+        )).rows;
+        if (rows.length >= expected || attempt >= 100) return rows;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    };
+
+    it("records issue, rotate and revoke of another user's token only, without the secret", async () => {
+      const w = await provision();
+      const own = await mint(w, w.adminId);
+      expect((await rotate(w, w.adminId, own.id)).status).toBe(200);
+      expect((await revoke(w, w.adminId, own.id)).status).toBe(200);
+
+      const token = await mint(w, w.adminId, { user_id: w.memberId, name: "Agent key" });
+      const rotated = await rotate(w, w.ownerId, token.id);
+      expect((await revoke(w, w.adminId, token.id)).status).toBe(200);
+
+      const rows = await events(w, 3);
+      expect(rows.map((row) => [row.event_type, row.actor_user_id, row.description])).toEqual([
+        ["api_token_issued", w.adminId, 'Service token "Agent key" of bot user issued'],
+        ["api_token_rotated", w.ownerId, 'Service token "Agent key" of bot user rotated'],
+        ["api_token_revoked", w.adminId, 'Service token "Agent key" of bot user revoked'],
+      ]);
+      expect(JSON.stringify(rows)).not.toContain(token.secret);
+      expect(JSON.stringify(rows)).not.toContain(rotated.body.body.token);
+    });
+  });
+});

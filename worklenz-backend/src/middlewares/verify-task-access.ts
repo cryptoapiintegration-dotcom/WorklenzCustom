@@ -877,6 +877,10 @@ export function verifyNonGuestTaskAccessViaAttachment(
     }
 
     try {
+      const params: unknown[] = [attachmentId, userId];
+      const mcpTeamFilter = req.mcpAuth ? "AND p.team_id = $3" : "";
+      if (req.mcpAuth) params.push(req.mcpAuth.teamId);
+
       const q = `
         SELECT t.id AS task_id
         FROM task_attachments ta
@@ -885,10 +889,11 @@ export function verifyNonGuestTaskAccessViaAttachment(
         ${NON_GUEST_ACCESS_JOIN('$2')}
         WHERE ta.id = $1
           AND ${NON_GUEST_ACCESS_PREDICATE}
+          ${mcpTeamFilter}
         LIMIT 1;
       `;
 
-      const result = await db.query(q, [attachmentId, userId]);
+      const result = await db.query(q, params);
 
       if (result.rowCount && result.rowCount > 0) {
         if (!(await checkTaskRolePermission(userId, result.rows[0].task_id, PROJECT_ROLE_PERMISSIONS.EDIT_TASKS)).allowed) {

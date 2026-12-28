@@ -3,9 +3,16 @@ import HandleExceptions from "../decorators/handle-exceptions";
 import { IWorkLenzRequest } from "../interfaces/worklenz-request";
 import { IWorkLenzResponse } from "../interfaces/worklenz-response";
 import { ServerResponse } from "../models/server-response";
+import { IPassportSession } from "../interfaces/passport-session";
+import { actorFromSessionUser, logAuditEvent } from "../services/audit-log.service";
+import { AUDIT_EVENT_TYPE, AuditEventTypeId } from "../shared/audit-log-constants";
 import { WEBHOOK_EVENT_LIST } from "../services/webhooks/webhook-events";
 import { WebhookService } from "../services/webhooks/webhook.service";
-import { ServiceTokenService } from "../services/webhooks/service-token.service";
+import {
+  IServiceTokenCreatedDto,
+  IServiceTokenSubject,
+  ServiceTokenService,
+} from "../services/webhooks/service-token.service";
 import { isValidUuid, validatePagination } from "../shared/validation-helpers";
 import WorklenzControllerBase from "./worklenz-controller-base";
 
@@ -14,6 +21,23 @@ function sendHttpErrorIfKnown(error: unknown, res: IWorkLenzResponse): IWorkLenz
     return res.status(error.statusCode).send(new ServerResponse(false, null, error.message));
   }
   return null;
+}
+
+/** Audits an action on another user's token; the actor's own tokens are not recorded. */
+function logTokenEvent(
+  user: IPassportSession,
+  eventType: AuditEventTypeId,
+  action: "issued" | "rotated" | "revoked",
+  token: IServiceTokenSubject,
+): void {
+  if (!user.organization_id || token.user_id === user.id) return;
+  logAuditEvent({
+    organizationId: user.organization_id,
+    teamId: user.team_id,
+    actor: actorFromSessionUser(user),
+    eventType,
+    description: `Service token "${token.name}" of ${token.user_name} ${action}`,
+  });
 }
 
 export default class WebhooksController extends WorklenzControllerBase {
@@ -195,13 +219,30 @@ export default class WebhooksController extends WorklenzControllerBase {
 
   @HandleExceptions()
   public static async listTokens(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
-    const teamId = req.user?.team_id;
-    if (!teamId) {
+    const { user } = req;
+    if (!user?.id || !user.team_id) {
       return res.status(401).send(new ServerResponse(false, null, "Authentication required"));
     }
 
-    const tokens = await ServiceTokenService.listTokens(teamId);
-    return res.status(200).send(new ServerResponse(true, tokens));
+    try {
+      const tokens = await ServiceTokenService.listTokens(user.team_id, user.id, req.query.user_id);
+      return res.status(200).send(new ServerResponse(true, tokens));
+    } catch (error) {
+      const handled = sendHttpErrorIfKnown(error, res);
+      if (handled) return handled;
+      throw error;
+    }
+  }
+
+  @HandleExceptions()
+  public static async listTokenAccounts(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const { user } = req;
+    if (!user?.id || !user.team_id) {
+      return res.status(401).send(new ServerResponse(false, null, "Authentication required"));
+    }
+
+    const accounts = await ServiceTokenService.listEligibleAccounts(user.team_id, user.id);
+    return res.status(200).send(new ServerResponse(true, accounts));
   }
 
   @HandleExceptions()
@@ -212,14 +253,28 @@ export default class WebhooksController extends WorklenzControllerBase {
     }
 
     try {
-      const created = await ServiceTokenService.createToken({
+      const input = {
         teamId: user.team_id,
         organizationId: user.organization_id,
-        userId: user.id,
         name: req.body?.name,
         scopes: req.body?.scopes,
         expiresAt: req.body?.expires_at ?? null,
-      });
+        issuedBy: user.id,
+      };
+      const userId = req.body?.user_id ?? user.id;
+      let created: IServiceTokenCreatedDto;
+      if (String(userId).toLowerCase() === user.id) {
+        created = await ServiceTokenService.createToken({ ...input, userId: user.id });
+      } else {
+        const issued = await ServiceTokenService.createMemberToken({ ...input, userId });
+        created = issued.created;
+        logTokenEvent(user, AUDIT_EVENT_TYPE.API_TOKEN_ISSUED.id, "issued", {
+          id: created.id,
+          user_id: created.user_id,
+          user_name: issued.accountName,
+          name: created.name,
+        });
+      }
       return res.status(201).send(new ServerResponse(true, created, "Service token created"));
     } catch (error) {
       const handled = sendHttpErrorIfKnown(error, res);
@@ -230,17 +285,23 @@ export default class WebhooksController extends WorklenzControllerBase {
 
   @HandleExceptions()
   public static async rotateToken(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
-    const teamId = req.user?.team_id;
-    if (!teamId) {
+    const { user } = req;
+    if (!user?.id || !user.team_id) {
       return res.status(401).send(new ServerResponse(false, null, "Authentication required"));
     }
 
-    const rotated = await ServiceTokenService.rotateToken(teamId, req.params.id);
-    if (!rotated) {
-      return res.status(404).send(new ServerResponse(false, null, "Service token not found"));
+    try {
+      const result = await ServiceTokenService.rotateToken(user.team_id, req.params.id, user.id);
+      if (!result) {
+        return res.status(404).send(new ServerResponse(false, null, "Service token not found"));
+      }
+      logTokenEvent(user, AUDIT_EVENT_TYPE.API_TOKEN_ROTATED.id, "rotated", result.subject);
+      return res.status(200).send(new ServerResponse(true, result.rotated, "Service token rotated"));
+    } catch (error) {
+      const handled = sendHttpErrorIfKnown(error, res);
+      if (handled) return handled;
+      throw error;
     }
-
-    return res.status(200).send(new ServerResponse(true, rotated, "Service token rotated"));
   }
 
   @HandleExceptions()
@@ -254,6 +315,7 @@ export default class WebhooksController extends WorklenzControllerBase {
     if (!revoked) {
       return res.status(404).send(new ServerResponse(false, null, "Service token not found"));
     }
+    logTokenEvent(user, AUDIT_EVENT_TYPE.API_TOKEN_REVOKED.id, "revoked", revoked);
 
     return res.status(200).send(new ServerResponse(true, { id: req.params.id }, "Service token revoked"));
   }

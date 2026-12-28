@@ -14,13 +14,11 @@
  * values identical in both copies when this file changes. `color` here maps directly to the
  * category chip/badge colors in the approved mockup (worklenz-audit-log-prototype.html).
  *
- * Scope note (spike #32, task 0.8): "SSO configuration changed" and "API token
- * created/revoked" are deliberately NOT included below, even though the design mockup shows
- * them as sample rows. A direct backend code audit found neither an enterprise SSO/SAML
- * integration nor a user-facing API token feature anywhere in Worklenz today — Google/Apple
- * sign-in are consumer OAuth, not customer-configurable SSO. Rendering a filter/chip for an
- * event type nothing can ever emit would be misleading; add these once (if) those features
- * ship.
+ * Scope note (spike #32, task 0.8): "SSO configuration changed" is deliberately NOT included below,
+ * even though the design mockup shows it as a sample row. A direct backend code audit found no
+ * enterprise SSO/SAML integration in Worklenz — Google/Apple sign-in are consumer OAuth, not
+ * customer-configurable SSO. Rendering a filter/chip for an event type nothing can ever emit would
+ * be misleading; add it once (if) that feature ships.
  *
  * Use `AUDIT_LOG_I18N_NAMESPACE` with `useTranslation()` the same way other Admin Center pages
  * do (see pages/admin-center/sidebar/sidebar.tsx: `useTranslation('admin-center/sidebar')` +
@@ -105,6 +103,24 @@ export const AUDIT_EVENT_TYPE = {
     category: AUDIT_EVENT_CATEGORY.ACCESS.id,
     i18nKey: 'eventPasswordResetCompleted',
     defaultLabel: 'Password reset completed',
+  }),
+  API_TOKEN_ISSUED: defineEventType({
+    id: 'api_token_issued',
+    category: AUDIT_EVENT_CATEGORY.ACCESS.id,
+    i18nKey: 'eventApiTokenIssued',
+    defaultLabel: 'API token issued',
+  }),
+  API_TOKEN_ROTATED: defineEventType({
+    id: 'api_token_rotated',
+    category: AUDIT_EVENT_CATEGORY.ACCESS.id,
+    i18nKey: 'eventApiTokenRotated',
+    defaultLabel: 'API token rotated',
+  }),
+  API_TOKEN_REVOKED: defineEventType({
+    id: 'api_token_revoked',
+    category: AUDIT_EVENT_CATEGORY.ACCESS.id,
+    i18nKey: 'eventApiTokenRevoked',
+    defaultLabel: 'API token revoked',
   }),
 
   // --- User & Role Management -------------------------------------------------------------
