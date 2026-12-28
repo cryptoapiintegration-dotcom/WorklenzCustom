@@ -41,14 +41,16 @@ export const updateTask = defineTool({
   annotations: { destructiveHint: false, idempotentHint: true },
   description:
     "Updates an existing task's name, description, status, priority, dates, estimated minutes, assignees, or phase/sprint. " +
-    "Pass task_id, project_id, and only the fields you want to change. Pass phase_id as null to remove a task from its phase/sprint.",
+    "Pass task_id, project_id, and only the fields you want to change. Pass phase_id as null to remove a task from its phase/sprint, or priority as null to clear it.",
   inputSchema: {
     task_id: z.string().uuid().describe("The task UUID to update."),
     project_id: z.string().uuid().describe("The project UUID the task belongs to."),
     name: z.string().min(1).max(100).optional().describe("New task name (max 100 chars)."),
     description: z.string().max(3500).optional().describe("New task description (supports Markdown, converted to rich text)."),
     status: z.string().min(1).max(100).optional().describe("New status name (case-insensitive)."),
-    priority: z.string().min(1).max(50).optional().describe("New priority name, e.g. 'Low', 'Medium', 'High', 'Urgent'."),
+    priority: z.string().min(1).max(50).nullable().optional().describe(
+      "New priority name, e.g. 'Low', 'Medium', 'High', 'Urgent', or null for no priority."
+    ),
     start_date: z.string().nullable().optional().describe("Start date (YYYY-MM-DD) or null to clear."),
     end_date: z.string().nullable().optional().describe("Due/end date (YYYY-MM-DD) or null to clear."),
     estimated_minutes: z.number().int().min(0).max(60000).optional().describe("Estimated effort in minutes."),
@@ -107,7 +109,9 @@ export const updateTask = defineTool({
       }
 
       let priorityId = existing.priority_id;
-      if (args.priority !== undefined) {
+      if (args.priority === null) {
+        priorityId = null;
+      } else if (args.priority !== undefined) {
         const priorities = await api.get<IPriority[]>("/api/v1/task-priorities");
         const list = Array.isArray(priorities) ? priorities : [];
         const target = list.find((p) => p.name.toLowerCase() === args.priority!.trim().toLowerCase());

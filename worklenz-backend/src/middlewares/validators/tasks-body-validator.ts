@@ -13,8 +13,9 @@ export default function (req: IWorkLenzRequest, res: IWorkLenzResponse, next: Ne
   const {name, priority_id, status_id, assignees, project_id, labels} = req.body;
   if (!name?.trim()?.length)
     return res.status(200).send(new ServerResponse(false, null, "Name is required"));
-  if (!priority_id)
-    return res.status(200).send(new ServerResponse(false, null, "Priority is required"));
+  // Absent keeps the current priority and null clears it; an empty string is neither.
+  if (priority_id === "")
+    return res.status(200).send(new ServerResponse(false, null, "Invalid priority"));
   if (!status_id)
     return res.status(200).send(new ServerResponse(false, null, "Status is required"));
   if (!project_id)

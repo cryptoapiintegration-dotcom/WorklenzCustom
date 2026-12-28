@@ -6,6 +6,8 @@
 // The config shape mirrors the client's serializer
 // (worklenz-frontend/src/features/projects/singleProject/saved-views/saved-view-config.ts).
 
+import { NO_PRIORITY_FILTER } from "./priority-filter";
+
 export const SAVED_VIEW_CONFIG_VERSION = 1;
 export const SAVED_VIEW_NAME_MAX_LENGTH = 100;
 export const SAVED_VIEWS_PER_PROJECT_LIMIT = 50;
@@ -88,7 +90,9 @@ export function validateSavedViewConfig(raw: unknown): ValidationResult<SavedVie
     const value = raw[key] ?? [];
     if (!Array.isArray(value)) return fail(`config.${key} must be an array`);
     if (value.length > MAX_IDS_PER_FILTER) return fail(`config.${key} has too many values`);
-    if (!value.every(item => typeof item === "string" && UUID_PATTERN.test(item))) {
+    const isAllowed = (item: unknown) =>
+      typeof item === "string" && (UUID_PATTERN.test(item) || (key === "priorities" && item === NO_PRIORITY_FILTER));
+    if (!value.every(isAllowed)) {
       return fail(`config.${key} must contain only ids`);
     }
     idLists[key] = Array.from(new Set(value as string[]));

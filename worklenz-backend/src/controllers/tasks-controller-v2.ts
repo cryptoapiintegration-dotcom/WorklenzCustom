@@ -41,6 +41,7 @@ import {
 
 import { DomainEventEmitter } from "../services/webhooks/domain-event-emitter";
 import { WEBHOOK_EVENTS } from "../services/webhooks/webhook-events";
+import { buildPriorityCondition, splitPriorityFilter } from "../shared/priority-filter";
 
 /** Internal map key for the synthetic Backlog group; avoids colliding with a phase named "Unmapped". */
 const SYNTHETIC_UNMAPPED_GROUP_KEY = "__worklenz_unmapped__";
@@ -138,12 +139,21 @@ export default class TasksControllerV2 extends TasksControllerBase {
   ): { clause: string; params: string[] } {
     if (!text) return { clause: "", params: [] };
 
-    const priorityIds = text.split(" ").filter(id => id.trim());
-    const { clause: inClause, params } = SqlHelper.buildInClause(priorityIds, paramOffset);
+    return TasksControllerV2.buildTaskPriorityFilter("priority_id", text, paramOffset);
+  }
 
-    const clause = `priority_id IN (${inClause})`;
-
-    return { clause, params };
+  /** Space-separated priority ids, optionally with "none", as a condition on `column`. */
+  private static buildTaskPriorityFilter(
+    column: string,
+    text: string,
+    paramOffset: number
+  ): { clause: string; params: string[] } {
+    const { ids, includesNone } = splitPriorityFilter(text.split(" ").filter(id => id.trim()));
+    const inClause = ids.length ? SqlHelper.buildInClause(ids, paramOffset) : null;
+    return {
+      clause: buildPriorityCondition(column, inClause && `${column} IN (${inClause.clause})`, includesNone),
+      params: inClause?.params ?? [],
+    };
   }
 
   /**
@@ -709,7 +719,6 @@ export default class TasksControllerV2 extends TasksControllerBase {
     // param counts) rather than derived from `paramOffset`, since by this point
     // `paramOffset` may have already been advanced past the search param.
     if (options.priorities && priorityResult.clause) {
-      const priorityIds = (options.priorities as string).split(" ").filter(id => id.trim());
       let priorityParamStart = 2;
       if (projectId) priorityParamStart++;
       if (isSubTasks && options.parent_task) priorityParamStart++;
@@ -718,8 +727,9 @@ export default class TasksControllerV2 extends TasksControllerBase {
       priorityParamStart += membersResult.params.length;
       priorityParamStart += assigneeScopeResult.params.length;
       priorityParamStart += projectsResult.params.length;
-      const { clause: inClause } = SqlHelper.buildInClause(priorityIds, priorityParamStart);
-      subtaskFilters.push(`subtask.priority_id IN (${inClause})`);
+      subtaskFilters.push(
+        TasksControllerV2.buildTaskPriorityFilter("subtask.priority_id", options.priorities as string, priorityParamStart).clause
+      );
     }
 
     // Apply phase filter to subtasks if present (reuse parameters)
@@ -814,7 +824,6 @@ export default class TasksControllerV2 extends TasksControllerBase {
 
       // Build filter conditions for descendants using the same parameter positions
       if (options.priorities) {
-        const priorityIds = (options.priorities as string).split(" ").filter(id => id.trim());
         // Find the parameter positions for priority IDs (they were added after statuses, labels, members, projects, phases)
         let priorityParamStart = 2; // Start after userId
         if (projectId) priorityParamStart++;
@@ -825,8 +834,9 @@ export default class TasksControllerV2 extends TasksControllerBase {
         priorityParamStart += assigneeScopeResult.params.length;
         priorityParamStart += projectsResult.params.length;
 
-        const { clause: inClause } = SqlHelper.buildInClause(priorityIds, priorityParamStart);
-        descendantFilterConditions.push(`td.priority_id IN (${inClause})`);
+        descendantFilterConditions.push(
+          TasksControllerV2.buildTaskPriorityFilter("td.priority_id", options.priorities as string, priorityParamStart).clause
+        );
       }
 
       if (options.labels) {
