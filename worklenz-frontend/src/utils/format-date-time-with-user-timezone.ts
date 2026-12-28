@@ -5,6 +5,7 @@ import { pt } from 'date-fns/locale/pt';
 import { de } from 'date-fns/locale/de';
 import { zhCN } from 'date-fns/locale/zh-CN';
 import { sq } from 'date-fns/locale/sq';
+import { ru } from 'date-fns/locale/ru';
 import i18n from '@/i18n';
 
 /**
@@ -46,6 +47,7 @@ export const formatDateTimeWithUserTimezone = (
         de: 'de-DE',
         fr: 'fr-FR',
         pl: 'pl-PL',
+        ru: 'ru-RU',
         zh: 'zh-CN',
         alb: 'sq-AL',
       };
@@ -69,7 +71,9 @@ export const formatDateTimeWithUserTimezone = (
                 ? zhCN
                 : lng === 'alb'
                   ? sq
-                  : enUS;
+                  : lng === 'ru'
+                    ? ru
+                    : enUS;
     return format(date, 'MMM d, yyyy, h:mm:ss a', { locale });
   } catch (error) {
     console.error('Error formatting date with user timezone:', error);
@@ -104,6 +108,7 @@ export const formatLogTimeline = (
       de: 'de-DE',
       fr: 'fr-FR',
       pl: 'pl-PL',
+      ru: 'ru-RU',
       zh: 'zh-CN',
       alb: 'sq-AL',
     };

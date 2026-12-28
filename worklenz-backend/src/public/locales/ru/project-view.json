@@ -1,0 +1,20 @@
+{
+  "taskList": "Список задач",
+  "board": "Доска",
+  "insights": "Аналитика",
+  "files": "Файлы",
+  "members": "Участники",
+  "updates": "Обновления",
+  "projectView": "Просмотр проекта",
+  "loading": "Загрузка проекта...",
+  "error": "Ошибка загрузки проекта",
+  "pinnedTab": "Закреплена как вкладка по умолчанию",
+  "pinTab": "Закрепить как вкладку по умолчанию",
+  "unpinTab": "Открепить вкладку по умолчанию",
+  "You do not have permission to access this project": "У вас нет прав доступа к этому проекту",
+  "Failed to load project": "Не удалось загрузить проект",
+  "issueTypeSaveError": "Не удалось изменить тип задачи. Повторите попытку.",
+  "changeIssueType": "Изменить тип задачи",
+  "unpinTabFromHeader": "Убрать из заголовка",
+  "pinTabToHeader": "Показать в заголовке"
+}

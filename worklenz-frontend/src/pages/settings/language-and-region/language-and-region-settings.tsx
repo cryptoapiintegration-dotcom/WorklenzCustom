@@ -80,6 +80,10 @@ const LanguageAndRegionSettings = () => {
       value: Language.IT,
       label: 'Italiano',
     },
+    {
+      value: Language.RU,
+      label: 'Русский',
+    },
   ];
 
   const handleLanguageChange = async (values: { language?: ILanguageType; timezone?: string }) => {

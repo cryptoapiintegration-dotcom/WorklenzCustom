@@ -13,23 +13,7 @@ import logger from '@/utils/errorLogger';
 import { decodeHtmlEntities } from '@/utils/html-entities';
 import { createPortal } from 'react-dom';
 
-// Format date as local date to avoid timezone issues
-// Parse date as local date to avoid timezone issues (e.g., "2024-02-10" should display as Feb 10, not Feb 9)
-const formatDate = (dateString: string): string => {
-  try {
-    // Handle both ISO date strings ("YYYY-MM-DD") and ISO timestamps ("YYYY-MM-DDTHH:mm:ss.sssZ")
-    // Extract just the date part if it's a timestamp
-    const datePart = dateString.includes('T') ? dateString.split('T')[0] : dateString;
-
-    // Parse date string as local date to avoid UTC conversion issues
-    const [year, month, day] = datePart.split('-').map(Number);
-    // Create date in local timezone (month is 0-indexed)
-    const date = new Date(year, month - 1, day);
-    return format(date, 'MMM d, yyyy');
-  } catch {
-    return '';
-  }
-};
+import { formatTaskCardDate } from './formatTaskCardDate';
 import { useSocket } from '@/socket/socketContext';
 import { SocketEvents } from '@/shared/socket-events';
 import { getUserSession } from '@/utils/session-helper';
@@ -172,7 +156,7 @@ const TaskCard: React.FC<TaskCardProps> = memo(
     const background = themeWiseColor('#fff', '#1e1e1e', themeMode);
     const color = themeWiseColor('#181818', '#fff', themeMode);
     const dispatch = useAppDispatch();
-    const { t } = useTranslation('kanban-board');
+    const { t, i18n } = useTranslation('kanban-board');
 
     const [showDatePicker, setShowDatePicker] = useState(false);
     const [selectedDate, setSelectedDate] = useState<Date | null>(() => {
@@ -765,7 +749,7 @@ const TaskCard: React.FC<TaskCardProps> = memo(
                     {isUpdating ? (
                       <div className="w-3 h-3 border border-gray-300 border-t-blue-600 rounded-full animate-spin"></div>
                     ) : task.end_date ? (
-                      formatDate(task.end_date)
+                      formatTaskCardDate(task.end_date, i18n.language)
                     ) : (
                       t('noDueDate')
                     )}
@@ -1016,7 +1000,7 @@ const TaskCard: React.FC<TaskCardProps> = memo(
                           {decodeHtmlEntities(sub.name)}
                         </span>
                         <span className="task-due-date ml-2 text-[10px] text-gray-500 dark:text-gray-400">
-                          {sub.end_date ? formatDate(sub.end_date) : ''}
+                          {sub.end_date ? formatTaskCardDate(sub.end_date, i18n.language) : ''}
                         </span>
                         <span className="flex items-center">
                           {sub.names && sub.names.length > 0 && (

@@ -1,0 +1,13 @@
+{
+  "importTaskTemplate": "Импорт шаблона задач",
+  "templateName": "Название шаблона",
+  "templateDescription": "Описание шаблона",
+  "selectedTasks": "Выбранные задачи",
+  "tasks": "Задачи",
+  "templates": "Шаблоны",
+  "remove": "Удалить",
+  "cancel": "Отмена",
+  "import": "Импортировать",
+  "subtasksLabel": "подзадач",
+  "subtaskCountTooltip": "Будет импортировано подзадач: {{count}}"
+}

@@ -1,0 +1,15 @@
+{
+  "modalTitle": "Помогите нам сделать сервис удобнее",
+  "skip": "Пропустить",
+  "previous": "Назад",
+  "next": "Далее",
+  "completeSurvey": "Завершить опрос",
+  "submitting": "Отправляем ваши ответы...",
+  "submitSuccessTitle": "Спасибо!",
+  "submitSuccessSubtitle": "Ваши ответы помогают нам улучшать Worklenz для всех.",
+  "submitSuccessMessage": "Спасибо, что прошли опрос!",
+  "submitErrorMessage": "Не удалось отправить опрос. Повторите попытку.",
+  "submitErrorLog": "Не удалось отправить опрос",
+  "fetchErrorLog": "Не удалось загрузить опрос",
+  "dontShowAgain": "Больше не показывать этот опрос"
+}

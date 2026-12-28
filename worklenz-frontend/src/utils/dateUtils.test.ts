@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import dayjs from 'dayjs';
-import { fromNow, formatDate } from './dateUtils';
+import { fromNow, formatDate, getLongDateFormat, getIntlLocale } from './dateUtils';
 
 describe('dateUtils', () => {
   const FIXED_DATE = '2026-09-30T10:00:00.000Z';
@@ -52,6 +52,11 @@ describe('dateUtils', () => {
       const recent = dayjs().subtract(10, 'second').toISOString();
       expect(fromNow(recent, 'it')).toBe('qualche secondo fa');
     });
+
+    it('formats relative time in Russian', () => {
+      const recent = dayjs().subtract(10, 'second').toISOString();
+      expect(fromNow(recent, 'ru')).toBe('несколько секунд назад');
+    });
   });
 
   describe('formatDate', () => {
@@ -79,6 +84,63 @@ describe('dateUtils', () => {
 
     it('formats dates using Italian month names', () => {
       expect(formatDate(FIXED_DATE, 'LL', 'it')).toContain('settembre');
+    });
+
+    it('formats dates using Russian month names', () => {
+      expect(formatDate(FIXED_DATE, 'LL', 'ru')).toContain('сентября');
+      expect(formatDate(FIXED_DATE, 'LL', 'ru-RU')).toContain('сентября');
+    });
+  });
+
+  describe('getLongDateFormat', () => {
+    const THURSDAY = '2026-12-24T12:00:00';
+
+    it('puts the day before the genitive month for Russian', () => {
+      expect(formatDate(THURSDAY, getLongDateFormat('ru'), 'ru')).toBe('четверг, 24 декабря 2026');
+    });
+
+    it('keeps the existing English format', () => {
+      expect(formatDate(THURSDAY, getLongDateFormat('en'), 'en')).toBe('Thursday, December 24, 2026');
+    });
+
+    it('keeps the existing format for other languages', () => {
+      expect(getLongDateFormat('de')).toBe('dddd, MMMM D, YYYY');
+      expect(getLongDateFormat('fr')).toBe('dddd, MMMM D, YYYY');
+    });
+  });
+
+  describe('short due date formats', () => {
+    it('renders Russian short month names for due dates', () => {
+      expect(formatDate('2026-12-21T12:00:00', 'MMM DD, YYYY', 'ru')).toBe('21 дек. 2026');
+      expect(formatDate('2026-12-21T12:00:00', 'MMM DD', 'ru')).toBe('21 дек.');
+    });
+
+    it('keeps English output unchanged', () => {
+      expect(formatDate('2026-12-21T12:00:00', 'MMM DD, YYYY', 'en')).toBe('Dec 21, 2026');
+    });
+
+    it('puts the day before the month for Russian without a comma', () => {
+      expect(formatDate('2026-12-22T12:00:00', 'MMM D, YYYY', 'ru')).toBe('22 дек. 2026');
+      expect(formatDate('2026-12-22T12:00:00', 'MMM DD, YYYY', 'ru-RU')).toBe('22 дек. 2026');
+      expect(formatDate('2026-12-22T12:00:00', 'MMM D', 'ru')).toBe('22 дек.');
+    });
+
+    it('renders Dec 22, 2026 in English for the same date', () => {
+      expect(formatDate('2026-12-22T12:00:00', 'MMM D, YYYY', 'en')).toBe('Dec 22, 2026');
+      expect(formatDate('2026-12-22T12:00:00', 'MMM D', 'en')).toBe('Dec 22');
+    });
+
+    it('leaves other formats and languages untouched', () => {
+      expect(formatDate('2026-12-22T12:00:00', 'YYYY-MM-DD', 'ru')).toBe('2026-12-22');
+      expect(formatDate('2026-12-22T12:00:00', 'MMM D, YYYY', 'de')).toMatch(/^Dez\.? 22, 2026$/);
+    });
+  });
+
+  describe('getIntlLocale', () => {
+    it('maps app languages to Intl locales', () => {
+      expect(getIntlLocale('en')).toBe('en-US');
+      expect(getIntlLocale('ru')).toBe('ru');
+      expect(getIntlLocale('ru-RU')).toBe('ru');
     });
   });
 });

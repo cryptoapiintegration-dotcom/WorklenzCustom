@@ -1,0 +1,21 @@
+{
+  "title": "Подтверждение сброса пароля",
+  "description": "Введите новый пароль",
+  "placeholder": "Введите новый пароль",
+  "confirmPasswordPlaceholder": "Подтвердите новый пароль",
+  "passwordHint": "Не менее 8 символов, включая заглавные и строчные буквы, цифру и специальный символ.",
+  "resetPasswordButton": "Сбросить пароль",
+  "orText": "Или",
+  "resendResetEmail": "Отправить письмо для сброса повторно",
+  "passwordRequired": "Введите новый пароль",
+  "returnToLoginButton": "Вернуться ко входу",
+  "confirmPasswordRequired": "Подтвердите новый пароль",
+  "passwordMismatch": "Пароли не совпадают",
+  "passwordChecklist": {
+    "lowercase": "Одна строчная буква",
+    "number": "Одна цифра",
+    "uppercase": "Одна заглавная буква",
+    "minLength": "Не менее 8 символов",
+    "special": "Один специальный символ"
+  }
+}

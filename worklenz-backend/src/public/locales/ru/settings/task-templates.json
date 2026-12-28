@@ -1,0 +1,9 @@
+{
+  "nameColumn": "Название",
+  "createdColumn": "Создан",
+  "editToolTip": "Изменить",
+  "deleteToolTip": "Удалить",
+  "confirmText": "Вы уверены?",
+  "okText": "Да",
+  "cancelText": "Отмена"
+}

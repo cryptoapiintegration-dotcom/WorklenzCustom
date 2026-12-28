@@ -1,0 +1,106 @@
+{
+  "backlogGroupName": "Бэклог",
+  "task": {
+    "open": "Открыть",
+    "clickViewPhaseDetails": "Нажмите, чтобы посмотреть сведения об этапе",
+    "clickNavigateTimeline": "Нажмите, чтобы перейти к задаче на временной шкале",
+    "clickTimelineSetDates": "Нажмите на шкалу, чтобы задать даты этой задачи",
+    "clickTimelineAddDates": "Нажмите на шкалу, чтобы добавить даты",
+    "setTaskDate": "Задать даты задачи",
+    "setTaskDateHint": "Нажмите на шкалу, чтобы задать для задачи период: {{duration}}",
+    "addTask": "Добавить задачу",
+    "resizeStartDate": "Изменить дату начала",
+    "resizeEndDate": "Изменить дату окончания",
+    "dragToMove": "Перетащите, чтобы переместить задачу",
+    "addTaskFor": "Добавить задачу на {{date}}",
+    "enterTaskName": "Введите название задачи...",
+    "pressEnterToCreate": "Enter — создать • Esc — отмена",
+    "phaseTitle": "Этап: {{name}} — с {{startDate}} по {{endDate}}",
+    "taskTitle": "{{name}} — с {{startDate}} по {{endDate}}",
+    "datesUpdatedSuccessfully": "Даты задачи обновлены",
+    "failedToUpdateDates": "Не удалось обновить даты задачи",
+    "addSubtask": "Добавить подзадачу",
+    "addTaskInputPlaceholder": "Введите название задачи и нажмите Enter, чтобы сохранить",
+    "writeTaskName": "Введите название задачи",
+    "writeSubtaskName": "Введите название подзадачи",
+    "expandSubtasks": "Развернуть подзадачи",
+    "collapseSubtasks": "Свернуть подзадачи",
+    "finishToStartDependency": "Зависимость «окончание — начало»",
+    "startToFinishDependency": "Зависимость «начало — окончание»",
+    "dependencyType": "Тип зависимости",
+    "removeDependency": "Удалить",
+    "removeDependencyTooltip": "Удалить зависимость",
+    "circularDependencyError": "Это создаст циклическую зависимость.",
+    "dependencyCreatedSuccessfully": "Зависимость создана.",
+    "dependencyRemovedSuccessfully": "Зависимость удалена.",
+    "failedToCreateDependency": "Не удалось создать зависимость.",
+    "failedToRemoveDependency": "Не удалось удалить зависимость.",
+    "taskAddedToRoadmap": "Задача добавлена в роадмап на ближайшие 5 дней.",
+    "failedToAddTaskToRoadmap": "Не удалось добавить задачу в роадмап.",
+    "unscheduledTaskNotFound": "Не удалось найти выбранную задачу.",
+    "undatedTaskReadOnly": "Задача без дат (для гостей только чтение)"
+  },
+  "common": {
+    "noStart": "Нет начала",
+    "noEnd": "Нет окончания"
+  },
+  "sections": {
+    "unmapped": "Не распределены"
+  },
+  "grouping": {
+    "phase": "Этап",
+    "status": "Статус",
+    "priority": "Приоритет"
+  },
+  "toolbar": {
+    "zoomIn": "Увеличить",
+    "zoomOut": "Уменьшить",
+    "expandAll": "Развернуть все",
+    "collapseAll": "Свернуть все",
+    "today": "Сегодня",
+    "fullscreen": "Во весь экран",
+    "noDate": "Без даты",
+    "viewBy": "Группировать по",
+    "sortBy": "Сортировка",
+    "sortManual": "Вручную",
+    "sortChronological": "По времени",
+    "export": "Экспорт",
+    "exportPdf": "PDF",
+    "exportExcel": "Excel",
+    "exportRoadmap": "Экспорт роадмапа",
+    "exportRoadmapHint": "Скачать этот роадмап в виде файла PDF или Excel",
+    "exportFailed": "Не удалось экспортировать роадмап. Попробуйте ещё раз.",
+    "exportEmpty": "Пока нечего экспортировать."
+  },
+  "viewMode": {
+    "day": "День",
+    "week": "Неделя",
+    "month": "Месяц",
+    "quarter": "Квартал",
+    "year": "Год"
+  },
+  "businessPlan": {
+    "phaseCreationRestricted": "Создание этапов доступно только на тарифе Business",
+    "taskCreationRestricted": "Создание задач доступно только на тарифе Business",
+    "phaseEditingRestricted": "Редактирование этапов доступно только на тарифе Business",
+    "taskEditingRestricted": "Редактирование задач доступно только на тарифе Business",
+    "phaseReorderingRestricted": "Изменение порядка этапов доступно только на тарифе Business"
+  },
+  "list": {
+    "taskNameColumn": "Название задачи",
+    "addNewPhase": "Добавить этап",
+    "addNewStatus": "Добавить статус",
+    "noTasksAvailable": "Нет задач",
+    "setDates": "Задать даты",
+    "clickToEditDates": "Нажмите, чтобы изменить даты"
+  },
+  "roadmap": {
+    "phasesAndTasks": "Этапы и задачи",
+    "tasksCount": "задач",
+    "complete": "выполнено",
+    "dragDisabledInChronological": "Переключитесь на ручной порядок, чтобы перетаскивать этапы"
+  },
+  "statusReorderSameCategory": "Порядок статусов можно менять только внутри одной категории.",
+  "unscheduledTasksTitle": "Задачи без срока",
+  "noUnscheduledTasks": "Нет задач без срока."
+}

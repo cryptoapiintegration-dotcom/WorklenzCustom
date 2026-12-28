@@ -3,7 +3,7 @@ import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { getUserSession } from '@/utils/session-helper';
 import { getLanguageFromLocalStorage } from '@/utils/language-utils';
-import { formatDate } from '@/utils/dateUtils';
+import { formatDate, getLongDateFormat } from '@/utils/dateUtils';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { theme } from '@/shared/antd-imports';
 
@@ -49,6 +49,7 @@ const getGreetingLabel = (tod: 'morning' | 'afternoon' | 'evening'): string => {
     pl: { morning: 'Dzień dobry', afternoon: 'Dzień dobry', evening: 'Dobry wieczór' },
     fr: { morning: 'Bonjour', afternoon: 'Bon après-midi', evening: 'Bonsoir' },
     it: { morning: 'Buongiorno', afternoon: 'Buon pomeriggio', evening: 'Buonasera' },
+    ru: { morning: 'Доброе утро', afternoon: 'Добрый день', evening: 'Добрый вечер' },
   };
   return (map[lang] || map.en)[tod] || map.en[tod];
 };
@@ -64,7 +65,7 @@ const GreetingWithTime: React.FC = () => {
   const { token }   = theme.useToken();
   const { t }       = useTranslation('home');
 
-  const dateStr = formatDate(dayjs(), 'dddd, MMMM D, YYYY');
+  const dateStr = formatDate(dayjs(), getLongDateFormat());
 
   return (
     <div

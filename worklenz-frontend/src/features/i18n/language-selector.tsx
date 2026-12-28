@@ -21,6 +21,7 @@ const LanguageSelector = () => {
     { key: 'pl', label: 'Polski' },
     { key: 'fr', label: 'Français' },
     { key: 'it', label: 'Italiano' },
+    { key: 'ru', label: 'Русский' },
   ];
 
   const languageLabels = {
@@ -33,6 +34,7 @@ const LanguageSelector = () => {
     pl: 'Pl',
     fr: 'Fr',
     it: 'It',
+    ru: 'Ru',
   };
 
   return (

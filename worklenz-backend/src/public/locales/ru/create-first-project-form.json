@@ -1,0 +1,13 @@
+{
+  "formTitle": "Создайте свой первый проект",
+  "inputLabel": "Над каким проектом вы работаете сейчас?",
+  "or": "или",
+  "templateButton": "Импорт из шаблона",
+  "createFromTemplate": "Создать из шаблона",
+  "goBack": "Назад",
+  "continue": "Продолжить",
+  "cancel": "Отмена",
+  "create": "Создать",
+  "templateDrawerTitle": "Выбор из шаблонов",
+  "createProject": "Создать проект"
+}

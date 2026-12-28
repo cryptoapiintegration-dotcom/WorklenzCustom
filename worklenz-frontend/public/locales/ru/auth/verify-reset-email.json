@@ -1,0 +1,23 @@
+{
+  "title": "Установите новый пароль",
+  "description": "Введите новый пароль",
+  "placeholder": "Введите новый пароль",
+  "confirmPasswordPlaceholder": "Подтвердите новый пароль",
+  "passwordHint": "Не менее 8 символов, включая заглавную и строчную буквы, цифру и специальный символ.",
+  "resetPasswordButton": "Сбросить пароль",
+  "orText": "Или",
+  "resendResetEmail": "Отправить письмо повторно",
+  "passwordRequired": "Введите новый пароль",
+  "returnToLoginButton": "Вернуться ко входу",
+  "confirmPasswordRequired": "Подтвердите новый пароль",
+  "passwordMismatch": "Пароли не совпадают",
+  "successTitle": "Пароль успешно сброшен",
+  "successMessage": "Ваш пароль обновлён. Теперь вы можете войти с новым паролем.",
+  "passwordChecklist": {
+    "minLength": "Не менее 8 символов",
+    "uppercase": "Одна заглавная буква",
+    "lowercase": "Одна строчная буква",
+    "number": "Одна цифра",
+    "special": "Один специальный символ"
+  }
+}

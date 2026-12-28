@@ -35,6 +35,9 @@ export const currentDateString = (): string => {
     case 'it':
       locale = 'it';
       break;
+    case 'ru':
+      locale = 'ru';
+      break;
     default:
       locale = 'en';
   }
@@ -68,6 +71,9 @@ export const currentDateString = (): string => {
       break;
     case 'it':
       todayText = 'Oggi è';
+      break;
+    case 'ru':
+      todayText = 'Сегодня:';
       break;
     default:
       todayText = 'Today is';

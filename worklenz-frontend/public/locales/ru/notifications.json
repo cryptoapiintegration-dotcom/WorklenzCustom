@@ -1,0 +1,18 @@
+{
+  "taskAssigned": "<strong>{{reporter}}</strong> назначил(а) вас исполнителем задачи <strong>{{task}}</strong>",
+  "taskRemoved": "<strong>{{reporter}}</strong> снял(а) вас с задачи <strong>{{task}}</strong>",
+  "taskAdded": "<strong>{{user}}</strong> добавил(а) задачу «<strong>{{task}}</strong>» в проект «<strong>{{project}}</strong>»",
+  "taskRemovedFromProject": "<strong>{{user}}</strong> удалил(а) задачу «<strong>{{task}}</strong>» из проекта «<strong>{{project}}</strong>»",
+  "addedToProject": "<strong>{{user}}</strong> добавил(а) вас в проект <strong>{{project}}</strong>",
+  "removedFromProject": "<strong>{{user}}</strong> удалил(а) вас из проекта <strong>{{project}}</strong>",
+  "addedToTeam": "Вас добавили в команду <strong>{{team}}</strong>",
+  "removedFromTeam": "<strong>{{user}}</strong> удалил(а) вас из команды <strong>{{team}}</strong>",
+  "commentAdded": "<strong>{{user}}</strong> добавил(а) комментарий к задаче <strong>{{task}}</strong>",
+  "mentionedInComment": "<strong>{{user}}</strong> упомянул(а) вас в комментарии к задаче <strong>{{task}}</strong>",
+  "mentionedInProjectComment": "<strong>{{user}}</strong> упомянул(а) вас в комментарии в проекте <strong>{{project}}</strong>",
+  "mentionedInProjectDocument": "<strong>{{user}}</strong> упомянул(а) вас в документе в проекте <strong>{{project}}</strong>",
+  "phaseTaskAssigned": "Вам назначена задача в этапе <strong>{{phase}}</strong>: <strong>{{task}}</strong>",
+  "taskMarkedDone": "Задача <strong>{{task}}</strong> отмечена как выполненная",
+  "orgSwapped": "Ваша организация <strong>{{previousOrganization}}</strong> заменена на <strong>{{organization}}</strong>. Теперь вы её владелец.",
+  "teamOwnershipChanged": "Ваши права владельца команды <strong>{{team}}</strong> изменились."
+}

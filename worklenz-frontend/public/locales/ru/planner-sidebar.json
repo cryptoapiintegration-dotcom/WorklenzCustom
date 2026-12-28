@@ -1,0 +1,10 @@
+{
+  "getMobileApp": "Мобильное приложение",
+  "helpSupport": "Помощь и поддержка",
+  "schedule": "Расписание",
+  "settingsTooltip": "Настройки",
+  "timeline": "Временная шкала",
+  "trialDaysLeft": "До конца пробного периода осталось дней: {{count}}",
+  "upgradeToPro": "Перейти на Pro",
+  "workload": "Нагрузка"
+}

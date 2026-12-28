@@ -19,6 +19,7 @@ const languages = [
   { key: Language.PL, label: 'Polski', flag: '🇵🇱' },
   { key: Language.FR, label: 'Français', flag: '🇫🇷' },
   { key: Language.IT, label: 'Italiano', flag: '🇮🇹' },
+  { key: Language.RU, label: 'Русский', flag: '🇷🇺' },
 ];
 
 interface InviteFooterUtilsProps {

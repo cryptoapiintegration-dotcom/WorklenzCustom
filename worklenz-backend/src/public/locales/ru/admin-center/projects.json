@@ -1,0 +1,12 @@
+{
+  "membersCount": "Участников",
+  "createdAt": "Создан",
+  "projectName": "Название проекта",
+  "teamName": "Название команды",
+  "refreshProjects": "Обновить проекты",
+  "searchPlaceholder": "Поиск по названию проекта",
+  "deleteProject": "Вы действительно хотите удалить этот проект?",
+  "confirm": "Подтвердить",
+  "cancel": "Отмена",
+  "delete": "Удалить проект"
+}

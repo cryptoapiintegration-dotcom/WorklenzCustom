@@ -6,6 +6,7 @@ import { Task } from '@/types/task-management.types';
 import { useSocket } from '@/socket/socketContext';
 import { SocketEvents } from '@/shared/socket-events';
 import { useTranslation } from 'react-i18next';
+import { formatDate as formatLocalizedDate } from '@/utils/dateUtils';
 
 interface DatePickerColumnProps {
   width: string;
@@ -180,7 +181,7 @@ export const DatePickerColumn: React.FC<DatePickerColumnProps> = memo(
           >
             {localDate ? (
               <span className="text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">
-                {localDate.format('MMM DD, YYYY')}
+                {formatLocalizedDate(localDate, 'MMM DD, YYYY')}
               </span>
             ) : (
               <span className="text-sm text-gray-400 dark:text-gray-500 whitespace-nowrap">

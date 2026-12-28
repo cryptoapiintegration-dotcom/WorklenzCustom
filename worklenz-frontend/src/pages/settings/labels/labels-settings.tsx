@@ -136,7 +136,7 @@ const LabelsSettings = () => {
       render: (record: ITaskLabel) => {
         const usageCount = record.usage || 0;
         const labelName = decodeHtmlEntities(record.name) || 'this label';
-        const plural = !i18n.resolvedLanguage?.startsWith('it') && usageCount > 1 ? 's' : '';
+        const plural = !['it', 'ru'].some(lng => i18n.resolvedLanguage?.startsWith(lng)) && usageCount > 1 ? 's' : '';
         const isInUse = usageCount > 0;
 
         return (

@@ -1,0 +1,32 @@
+{
+  "logoAlt": "Логотип Worklenz",
+  "home": "Главная",
+  "projects": "Проекты",
+  "schedule": "Расписание",
+  "reporting": "Отчёты",
+  "clients": "Клиенты",
+  "teams": "Команды",
+  "labels": "Метки",
+  "jobTitles": "Должности",
+  "upgradePlan": "Улучшить тариф",
+  "upgradePlanTooltip": "Улучшить тариф",
+  "invite": "Пригласить",
+  "inviteTooltip": "Пригласить участников в команду",
+  "switchTeamTooltip": "Сменить команду",
+  "help": "Справка",
+  "notificationTooltip": "Показать уведомления",
+  "profileTooltip": "Показать профиль",
+  "adminCenter": "Центр администрирования",
+  "settings": "Настройки",
+  "logOut": "Выйти",
+  "notificationsDrawer": {
+    "read": "Прочитанные уведомления",
+    "unread": "Непрочитанные уведомления",
+    "markAsRead": "Отметить прочитанным",
+    "readAndJoin": "Прочитать и присоединиться",
+    "accept": "Принять",
+    "acceptAndJoin": "Принять и присоединиться",
+    "noNotifications": "Нет уведомлений"
+  },
+  "guestRole": "Гость"
+}

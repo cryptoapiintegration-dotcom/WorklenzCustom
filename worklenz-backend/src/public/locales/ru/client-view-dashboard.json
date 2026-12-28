@@ -1,0 +1,11 @@
+{
+  "title": "Дашборд",
+  "totalRequests": "Всего запросов",
+  "pendingRequests": "Запросы в ожидании",
+  "activeProjects": "Активные проекты",
+  "unpaidInvoices": "Неоплаченные счета",
+  "recentRequests": "Недавние запросы",
+  "noRecentRequests": "Нет недавних запросов",
+  "recentMessages": "Недавние сообщения",
+  "noRecentMessages": "Нет недавних сообщений"
+}

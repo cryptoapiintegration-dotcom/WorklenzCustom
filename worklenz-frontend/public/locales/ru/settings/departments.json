@@ -1,0 +1,22 @@
+{
+  "title": "Управление отделами",
+  "nameColumn": "Название",
+  "search": "Поиск отделов",
+  "createDepartmentButton": "Создать отдел",
+  "createDepartmentDrawerTitle": "Создание отдела",
+  "updateDepartmentDrawerTitle": "Изменение отдела",
+  "nameLabel": "Название",
+  "namePlaceholder": "Введите название отдела",
+  "nameRequiredError": "Укажите название отдела",
+  "createButton": "Создать",
+  "updateButton": "Сохранить",
+  "editTooltip": "Изменить",
+  "deleteTooltip": "Удалить",
+  "deleteConfirmationTitle": "Удалить этот отдел?",
+  "deleteConfirmationOk": "Удалить",
+  "deleteConfirmationCancel": "Отмена",
+  "fetchDepartmentErrorMessage": "Не удалось загрузить отдел",
+  "createDepartmentErrorMessage": "Не удалось создать отдел",
+  "updateDepartmentErrorMessage": "Не удалось изменить отдел",
+  "pinTooltip": "Закрепить на панели навигации"
+}

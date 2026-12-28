@@ -17,6 +17,7 @@ import { sq } from 'date-fns/locale/sq';
 import { pl } from 'date-fns/locale/pl';
 import { fr } from 'date-fns/locale/fr';
 import { it } from 'date-fns/locale/it';
+import { ru } from 'date-fns/locale/ru';
 import { getLanguageFromLocalStorage } from './language-utils';
 
 const JUST_NOW: Record<string, string> = {
@@ -30,6 +31,7 @@ const JUST_NOW: Record<string, string> = {
   pl: 'Przed chwilą',
   fr: "À l'instant",
   it: 'Proprio ora',
+  ru: 'Только что',
 };
 
 const DATE_FNS_LOCALE: Record<string, typeof enUS> = {
@@ -42,6 +44,7 @@ const DATE_FNS_LOCALE: Record<string, typeof enUS> = {
   pl: pl,
   fr: fr,
   it: it,
+  ru: ru,
 };
 
 export function calculateTimeDifference(timestamp: string | Date, justNow?: string): string {

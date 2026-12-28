@@ -24,6 +24,7 @@ import {
 import './TaskCard.css';
 import { decodeHtmlEntities } from '@/utils/html-entities';
 import dayjs, { Dayjs } from 'dayjs';
+import { formatDate as formatLocalizedDate } from '@/utils/dateUtils';
 import AddMembersDropdown from '../../add-members-dropdown/add-members-dropdown';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { deleteTask } from '../../../features/tasks/tasks.slice';
@@ -106,7 +107,7 @@ const TaskCard: React.FC<taskProps> = ({ task }) => {
     } else if (date.isSame(tomorrow, 'day')) {
       return t('tomorrow');
     } else {
-      return date.isSame(today, 'year') ? date.format('MMM DD') : date.format('MMM DD, YYYY');
+      return formatLocalizedDate(date, date.isSame(today, 'year') ? 'MMM DD' : 'MMM DD, YYYY');
     }
   };
 

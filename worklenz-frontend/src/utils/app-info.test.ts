@@ -38,6 +38,10 @@ describe('app-info', () => {
       expect(formatBuildDate(SAMPLE_DATE, 'es')).toContain('septiembre');
     });
 
+    it('should localize to Russian', () => {
+      expect(formatBuildDate(SAMPLE_DATE, 'ru')).toContain('сентября');
+    });
+
     it("should map the app's non-BCP-47 codes ('alb', 'zh_cn') instead of falling back to English", () => {
       const albanian = formatBuildDate(SAMPLE_DATE, 'alb');
       const chinese = formatBuildDate(SAMPLE_DATE, 'zh_cn');

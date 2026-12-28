@@ -1,0 +1,82 @@
+{
+  "overviewTab": "Обзор",
+  "membersTab": "Участники",
+  "tasksTab": "Задачи",
+  "overview": {
+    "title": "Обзор",
+    "statusOverview": "Обзор по статусам",
+    "priorityOverview": "Обзор по приоритетам",
+    "lastUpdatedTasks": "Недавно обновлённые задачи"
+  },
+  "members": {
+    "title": "Участники",
+    "tooltip": "Участники",
+    "tasksByMembers": "Задачи по участникам",
+    "tasksByMembersTooltip": "Задачи по участникам",
+    "name": "Имя",
+    "taskCount": "Кол-во задач",
+    "contribution": "Вклад",
+    "completed": "Выполнено",
+    "incomplete": "Не завершено",
+    "overdue": "Просрочено",
+    "progress": "Прогресс"
+  },
+  "tasks": {
+    "overdueTasks": "Просроченные задачи",
+    "overLoggedTasks": "Задачи с превышением времени",
+    "tasksCompletedEarly": "Задачи, выполненные досрочно",
+    "tasksCompletedLate": "Задачи, выполненные с опозданием",
+    "overLoggedTasksTooltip": "Задачи, по которым учтено больше времени, чем было оценено",
+    "overdueTasksTooltip": "Задачи, срок которых истёк"
+  },
+  "projectDeadline": {
+    "title": "Срок проекта",
+    "overdueTasksHours": "Просроченные задачи (часы)",
+    "overdueTasksHoursTooltip": "Задачи, по которым время учтено после даты окончания проекта",
+    "overdueTasks": "Просроченные задачи",
+    "overdueTasksTooltip": "Задачи, срок которых выходит за дату окончания проекта"
+  },
+  "priorityChart": {
+    "priorityAxis": "Приоритет",
+    "taskCountAxis": "Кол-во задач",
+    "tasks": "Задачи",
+    "taskCount": "задач",
+    "noPriority": "Без приоритета",
+    "low": "Низкий",
+    "medium": "Средний",
+    "high": "Высокий",
+    "critical": "Критический"
+  },
+  "memberStats": {
+    "projectMembers": "Участники проекта",
+    "assigneesWithOverdueTasks": "Исполнители с просроченными задачами",
+    "unassignedMembers": "Участники без задач"
+  },
+  "common": {
+    "seeAll": "Показать все",
+    "paginationRange": "{{from}}–{{to}} из {{total}}",
+    "totalLoggedHours": "Всего учтено часов",
+    "totalEstimation": "Общая оценка",
+    "completedTasks": "Выполненные задачи",
+    "incompleteTasks": "Незавершённые задачи",
+    "overdueTasks": "Просроченные задачи",
+    "overdueTasksTooltip": "Задачи, срок которых истёк",
+    "totalLoggedHoursTooltip": "Оценка и учтённое время по задачам.",
+    "includeArchivedTasks": "Включая архивные задачи",
+    "export": "Экспорт",
+    "name": "Название",
+    "status": "Статус",
+    "dueDate": "Срок",
+    "lastUpdated": "Обновлена",
+    "na": "Н/Д"
+  },
+  "justNow": "Только что",
+  "tasksTable": {
+    "daysOverdue": "Дней просрочки",
+    "completedAt": "Завершена",
+    "members": "Участники",
+    "overLoggedTime": "Превышение времени",
+    "completedDate": "Дата завершения",
+    "totalAllocation": "Всего выделено"
+  }
+}

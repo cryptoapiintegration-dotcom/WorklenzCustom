@@ -1,0 +1,12 @@
+{
+  "createTaskTemplate": "Создание шаблона задач",
+  "editTaskTemplate": "Редактирование шаблона задач",
+  "cancelText": "Отмена",
+  "saveText": "Сохранить",
+  "templateNameText": "Название шаблона",
+  "templateNameRequired": "Укажите название шаблона",
+  "selectedTasks": "Выбранные задачи",
+  "removeTask": "Убрать",
+  "cancelButton": "Отмена",
+  "saveButton": "Сохранить"
+}

@@ -1,0 +1,30 @@
+{
+  "details": {
+    "task-key": "Ключ задачи",
+    "phase": "Этап",
+    "assignees": "Исполнители",
+    "due-date": "Срок",
+    "time-estimation": "Оценка времени",
+    "priority": "Приоритет",
+    "labels": "Метки",
+    "billable": "Оплачиваемая",
+    "notify": "Уведомить",
+    "when-done-notify": "Уведомить по завершении",
+    "start-date": "Дата начала",
+    "end-date": "Дата окончания",
+    "hide-start-date": "Скрыть дату начала",
+    "show-start-date": "Показать дату начала",
+    "hours": "Часы",
+    "minutes": "Минуты",
+    "recurring": "Повторение"
+  },
+  "description": {
+    "title": "Описание",
+    "placeholder": "Добавьте более подробное описание..."
+  },
+  "subTasks": {
+    "title": "Подзадачи",
+    "add-sub-task": "Добавить подзадачу",
+    "refresh-sub-tasks": "Обновить подзадачи"
+  }
+}

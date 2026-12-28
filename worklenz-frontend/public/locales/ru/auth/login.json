@@ -1,0 +1,49 @@
+{
+  "headline": "С возвращением",
+  "headerDescription": "Войдите в своё рабочее пространство Worklenz.",
+  "signInWithLabel": "Войти через",
+  "orText": "или",
+  "emailLabel": "Электронная почта",
+  "emailPlaceholder": "you@company.com",
+  "emailRequired": "Введите адрес электронной почты",
+  "nextButton": "Далее",
+  "changeEmailLink": "Изменить",
+  "passwordLabel": "Пароль",
+  "passwordPlaceholder": "Введите пароль",
+  "passwordRequired": "Введите пароль",
+  "loginButton": "Войти",
+  "signupButton": "Регистрация",
+  "forgotPasswordButton": "Забыли пароль?",
+  "signInWithGoogleButton": "Google",
+  "signInWithGoogleAriaLabel": "Войти через Google",
+  "signInWithAppleButton": "Apple",
+  "signInWithAppleAriaLabel": "Войти через Apple",
+  "dontHaveAccountText": "Нет аккаунта?",
+  "bySigningInText": "Входя в систему, вы принимаете наши",
+  "andText": "и",
+  "termsOfServiceLink": "Условия использования",
+  "privacyPolicyLink": "Политику конфиденциальности",
+  "successMessage": "Вы успешно вошли в систему!",
+  "loginError": "Не удалось войти",
+  "googleLoginError": "Не удалось войти через Google",
+  "appleLoginError": "Не удалось войти через Apple",
+  "validationMessages": {
+    "email": "Введите корректный адрес электронной почты",
+    "password": "Пароль должен содержать не менее 8 символов"
+  },
+  "errorMessages": {
+    "loginErrorTitle": "Не удалось войти",
+    "loginErrorMessage": "Проверьте адрес электронной почты и пароль и повторите попытку"
+  },
+  "rememberMe": "Запомнить меня",
+  "signInWithOidcButton": "Продолжить через {{provider}}",
+  "signInWithOidcAriaLabel": "Продолжить через {{provider}} (единый вход)",
+  "oidcDefaultProviderLabel": "SSO",
+  "oidcErrors": {
+    "oidc_unverified_email": "Ваш поставщик удостоверений не подтвердил ваш адрес электронной почты. Подтвердите его у поставщика и повторите попытку.",
+    "oidc_signup_disabled": "Учётной записи с этим адресом электронной почты нет, а самостоятельная регистрация отключена. Обратитесь к администратору.",
+    "oidc_state_mismatch": "Сеанс входа истёк или не совпадает. Попробуйте ещё раз.",
+    "oidc_unavailable": "Единый вход сейчас недоступен. Повторите попытку позже или войдите другим способом.",
+    "oidc_failed": "Не удалось выполнить единый вход. Попробуйте ещё раз."
+  }
+}

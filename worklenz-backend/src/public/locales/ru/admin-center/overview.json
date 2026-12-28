@@ -1,0 +1,15 @@
+{
+  "overview": "Обзор",
+  "name": "Название организации",
+  "owner": "Владелец организации",
+  "admins": "Администраторы организации",
+  "contactNumber": "Добавить контактный номер",
+  "edit": "Изменить",
+  "fileSizeUpgradeModalHeadline": "Загружайте файлы любого размера",
+  "fileSizeUpgradeModalBenefitFileSize": "Загрузка файлов до 250 МБ",
+  "fileSizeUpgradeModalBenefitFileTypes": "Поддерживаются все типы файлов",
+  "nextMonth": "Следующий месяц",
+  "fileSizeUpgradeModalBenefitStorage": "Увеличенный общий объём хранилища",
+  "previousMonth": "Предыдущий месяц",
+  "fileSizeUpgradeModalSubCopy": "Ваш текущий тариф поддерживает файлы до 25 МБ. Перейдите на тариф «Бизнес», чтобы загружать файлы до 250 МБ и держать крупные материалы рядом с работой над проектом."
+}

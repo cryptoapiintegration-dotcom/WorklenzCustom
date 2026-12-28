@@ -1,0 +1,10 @@
+{
+  "categoryColumn": "Категория",
+  "deleteConfirmationTitle": "Вы уверены?",
+  "deleteConfirmationOk": "Да",
+  "deleteConfirmationCancel": "Отмена",
+  "associatedTaskColumn": "Связанные проекты",
+  "searchPlaceholder": "Поиск по названию",
+  "emptyText": "Категории можно создавать при создании или редактировании проектов.",
+  "colorChangeTooltip": "Нажмите, чтобы изменить цвет"
+}
