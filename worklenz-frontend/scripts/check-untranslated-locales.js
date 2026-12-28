@@ -215,6 +215,9 @@ const LANGUAGE_SOURCE_VALUES = {
     'Cyan',
     'Orange',
     'Magenta',
+    // Home comment filter and badge; same spelling in French.
+    'Mention',
+    'Mentions',
   ]),
   // Color names that are identical in these languages.
   alb: new Set(['Magenta']),
