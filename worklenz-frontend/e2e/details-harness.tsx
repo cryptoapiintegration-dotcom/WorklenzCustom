@@ -34,8 +34,8 @@ const params = new URLSearchParams(window.location.search);
 const scenario = params.get('scenario') ?? 'all';
 const width = Number(params.get('width') ?? 0);
 
-// `?lang=de` starts in another language; `window.__setLang('fr')` switches it live (the app does the same
-// in ThemeWrapper: dayjs locale app-wide + i18next language).
+// `?lang=de` starts the harness in another language (the app does the same in ThemeWrapper: dayjs
+// locale app-wide + i18next language).
 const DAYJS_LOCALES: Record<string, string> = { alb: 'sq', zh_cn: 'zh-cn' };
 const applyLanguage = async (lng: string) => {
   dayjs.locale(DAYJS_LOCALES[lng] ?? lng);
@@ -112,13 +112,6 @@ store.dispatch({ type: fetchPriorities.fulfilled.type, payload: priorities });
 const App = () => {
   const [model, setModel] = useState(viewModel);
   // Lets the browser test change the task like a socket update would (e.g. remove the last label).
-  const [, setLanguageTick] = useState(0);
-  useEffect(() => {
-    (window as unknown as { __setLang: (lng: string) => Promise<void> }).__setLang = async lng => {
-      await applyLanguage(lng);
-      setLanguageTick(tick => tick + 1);
-    };
-  }, []);
   useEffect(() => {
     (window as unknown as { __patchTask: (patch: Record<string, unknown>) => void }).__patchTask =
       patch => setModel(previous => ({ ...previous, task: { ...previous.task, ...patch } }) as never);

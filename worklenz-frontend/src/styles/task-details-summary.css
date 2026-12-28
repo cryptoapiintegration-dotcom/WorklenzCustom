@@ -78,14 +78,6 @@
   .wl-details-body {
     padding-inline: 12px;
   }
-
-  .wl-details-section[data-mode='summary'] .wl-details-toggle {
-    padding-inline-end: 8px;
-  }
-
-  .wl-details-section[data-mode='summary'] .wl-details-body {
-    padding-inline: 0 12px;
-  }
 }
 
 .wl-details-body[data-has-chips='false'] .wl-task-details--summary {
