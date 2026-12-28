@@ -95,8 +95,7 @@
       "due-time": "截止时间",
       "add-details": "添加详情",
       "no-details": "未设置详情",
-      "summary-label": "详情摘要",
-      "more-details": "另有 {{count}} 项详情"
+      "summary-label": "详情摘要"
     },
     "customFields": {
       "title": "自定义字段",

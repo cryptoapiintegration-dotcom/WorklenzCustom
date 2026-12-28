@@ -49,7 +49,6 @@ const DETAILS_COLLAPSED = [
   { name: 'chip icon vs text', host: '.wl-task-details--summary .wl-details-field[data-details-set="true"] :is(.wl-prop, .wl-estimation-group)', icon: 'svg:not(.ant-select-arrow svg), .wl-chip__dot, .ant-avatar', text: 'input, .ant-select-selection-item, .wl-prop-label, .wl-chip__label', axes: 'none' },
   { name: 'chip trailing inset', host: '.wl-task-details--summary .wl-details-field[data-details-set="true"] .wl-prop', icon: '&', trail: true, axes: 'none' },
   { name: 'details toggle chevron', host: '.wl-details-toggle', icon: '.wl-details-toggle__chevron', axes: 'y' },
-  { name: '+N button text', host: '.wl-details-more', icon: '&', text: true },
 ];
 const DETAILS_EXPANDED = [
   { name: 'row glyph (status/priority/…)', host: '.wl-task-details:not(.wl-task-details--summary) .wl-prop', icon: '.wl-prop-value svg, .wl-prop-value .anticon', axes: 'y' },
@@ -371,12 +370,11 @@ try {
     for (const width of WIDTHS) {
       const page = await browser.newPage({ viewport: { width, height: 800 }, deviceScaleFactor: 4 });
 
-      // Details: collapsed chip bar (compaction level follows the width) and the expanded form.
+      // Details: collapsed chips and the expanded form.
       if (!ONLY || ONLY.includes('details')) {
       await load(page, 'details-harness.html', `scenario=all&theme=${theme}`, '.wl-details-field[data-details-set="true"]');
-      const level = Number(await page.evaluate(() => document.querySelector('.wl-details-body').dataset.compact));
-      for (const row of await page.evaluate(collect, DETAILS_COLLAPSED)) results.push({ ...row, surface: `details-collapsed (level ${level})`, theme, width });
-      for (const ink of await inkOffsets(page)) results.push({ name: 'chip ink', field: ink.field, label: '', index: '0', axes: 'ink', dx: ink.dx, dy: ink.dy, lead: null, leadExpected: null, overlap: null, surface: `details-collapsed (level ${level})`, theme, width });
+      for (const row of await page.evaluate(collect, DETAILS_COLLAPSED)) results.push({ ...row, surface: 'details-collapsed', theme, width });
+      for (const ink of await inkOffsets(page)) results.push({ name: 'chip ink', field: ink.field, label: '', index: '0', axes: 'ink', dx: ink.dx, dy: ink.dy, lead: null, leadExpected: null, overlap: null, surface: 'details-collapsed', theme, width });
       await page.click('.wl-details-toggle');
       await page.waitForTimeout(400);
       for (const row of await page.evaluate(collect, DETAILS_EXPANDED)) results.push({ ...row, surface: 'details-expanded', theme, width });

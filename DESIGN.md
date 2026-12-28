@@ -51,7 +51,7 @@ AntD component tokens for sidebar menus and property controls live in `config/th
 | `--wl-chip-height` / `--wl-chip-gap` / `--wl-chip-radius` | `24px` / `6px` / `12px` (collapsed Details summary bar) |
 | `--wl-chip-pad` / `--wl-chip-pad-avatar` / `--wl-chip-icon-gap` | `0 8px 0 6px` / `0 8px 0 4px` / `4px` |
 | `--wl-chip-icon-size` / `--wl-chip-avatar-size` / `--wl-chip-max-width` | `12px` / `16px` / `180px` |
-| `--wl-activity-row-height` / `--wl-activity-row-pad-y` / `--wl-activity-rail-width` | `26px` / `4px` / `20px` (Task Drawer Activity Log) |
+| `--wl-activity-row-height` / `--wl-activity-row-pad-y` / `--wl-activity-rail-width` | `28px` / `5px` / `20px` (Task Drawer Activity Log) |
 | `--wl-activity-avatar-size` / `--wl-activity-avatar-size-inline` / `--wl-activity-dot-size` / `--wl-activity-gap` | `18px` / `14px` / `8px` / `8px` |
 | `--wl-activity-time` / `-rail` / `-add` / `-remove` / `-dot-ring` | themed (see file): muted timestamp (4.76:1 light), connector line, add and remove glyphs, dot ring |
 | `--wl-chip-bg` / `-bg-hover` / `-bg-open` / `-border` / `-border-hover` / `-border-open` | themed (see file) |
@@ -62,15 +62,14 @@ Shared classes: `.wl-nav-item` (sidebar rows), `.wl-prop` (property control), `.
 Do not add hex/rgb literals or `transition: all` in components that use them.
 
 **Task Drawer Details (TAS-19).** Details is collapsed by default on every task open (the expanded state is
-per task and not persisted) and shows a one-line bar of non-default fields only: 24px chips, 6px gap,
-left-aligned, fixed order Priority, Assignees, Labels, Phase, Due Date, Due Time, Time Estimation, Billable,
+per task and not persisted) and shows chips of non-default fields only, on the same row as the "Details" heading:
+24px chips, 6px gap, left-aligned, fixed order Priority, Assignees, Labels, Phase, Due Date, Due Time, Time Estimation, Billable,
 Recurring. Medium is the default priority (`DEFAULT_PRIORITY_VALUE`) and gets no chip. Every chip is the real
 picker trigger, so one click opens its picker. The bar is the same mounted form as the expanded view, restyled
-by `mode`, so there is a single set of pickers and handlers. At narrow widths the bar steps through measured
-compaction levels (`data-compact` 0-4: icon-only 24x24 chips) and finally a `+N` chip, never wrapping or
-scrolling. In the expanded view keys are left-aligned in one column and every value ends on one right axis.
+by `mode`, so there is a single set of pickers and handlers. Chips keep their full size; those that do not fit
+beside the heading at the current drawer width wrap to the next line, aligned with the first chip. In the expanded view keys are left-aligned in one column and every value ends on one right axis.
 
-**Task Drawer Activity Log (TAS-119).** Each entry is one 26px line (an `<ol>` of `<li>` rows, 4px vertical padding,
+**Task Drawer Activity Log (TAS-119).** Each entry is one 28px line (an `<ol>` of `<li>` rows, 5px vertical padding,
 no gap): an 18px actor avatar in a 20px rail, then one inline text flow `Actor action value -> value · relative time`
 (13px/18px; actor and values 500 `--wl-text`, action 400 `--wl-text-secondary`, arrow, `·` and time 12px
 `--wl-activity-time`). A 1px `--wl-activity-rail` connector runs through the avatars, from the first to the
@@ -183,6 +182,6 @@ The trailing period after the attribute is no longer rendered.
 **Browser layout check (TAS-25).** `worklenz-frontend/e2e/details-layout.mjs` drives the real Details
 components in headless Chromium (harness: `e2e/details-harness.html`). Run `npx vite --port 5199 --host 127.0.0.1`
 and `npm run test:e2e-layout` (set `CHROMIUM_PATH` if Chromium is not at `/usr/bin/chromium`). It sweeps 1280px down to
-240px (`data-compact`, no overlap, one line, `+N`), measures the expanded right axis at 1280/720/360/320px (limit 0.5px),
-checks estimation digits, Tab reach and the 2px token focus ring of compacted chips, Esc on the assignees popup and focus
+320px (chips beside the heading, wrap only when needed, no overlap), measures the expanded right axis at 1280/720/360/320px (limit 0.5px),
+checks estimation digits, Tab reach and the 2px token focus ring of the chips, Esc on the assignees popup and focus
 fallback when the last label is removed.

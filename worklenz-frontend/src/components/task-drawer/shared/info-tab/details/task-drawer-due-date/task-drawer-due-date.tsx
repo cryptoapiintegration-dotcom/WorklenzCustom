@@ -323,8 +323,7 @@ const handleDueTimeChange = useCallback(
 
 /**
  * Natural text width of a chip picker, as a custom property: the stylesheet adds the chip's own
- * chrome (border, padding, icon) and turns it into `width`, so the icon-only compaction levels can
- * override it (an inline `width` would always win). `measuredPx` is the real width of the text in
+ * chrome (border, padding, icon) and turns it into `width`. `measuredPx` is the real width of the text in
  * the input's font; until it is known (no canvas) every character is counted as a full digit width
  * (`1ch`), which is wider than any date or time in the fonts we ship.
  */

@@ -95,8 +95,7 @@
       "due-time": "Godzina terminu",
       "add-details": "Dodaj szczegóły",
       "no-details": "Brak ustawionych szczegółów",
-      "summary-label": "Podsumowanie szczegółów",
-      "more-details": "{{count}} więcej szczegółów"
+      "summary-label": "Podsumowanie szczegółów"
     },
     "customFields": {
       "title": "Pola niestandardowe",

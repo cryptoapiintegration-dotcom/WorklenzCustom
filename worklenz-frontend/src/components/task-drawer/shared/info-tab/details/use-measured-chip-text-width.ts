@@ -45,8 +45,7 @@ export const measureTextWidth = (text: string, input: HTMLElement): number | nul
  * Natural text width of a chip picker's input, measured from the real font rather than guessed from
  * glyph classes (TAS-37). `rootRef` is any ancestor of the picker's `<input>`. Re-measures when the
  * text changes and when a web font finishes loading. `null` until measured / when it cannot be.
- * The probe span is appended to and removed from the picker synchronously, so it never paints and
- * the chip bar's mutation observer sees no net change.
+ * The probe span is appended to and removed from the picker synchronously, so it never paints.
  * The value carries a safety margin of `SAFETY_MARGIN_PX` (rounding of the layout), which also keeps
  * the trailing inset constant.
  */

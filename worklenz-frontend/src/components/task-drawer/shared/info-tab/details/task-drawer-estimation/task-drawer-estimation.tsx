@@ -17,7 +17,7 @@ interface TaskDrawerEstimationProps {
 
 const TaskDrawerEstimation = ({ t, task, form, disabled = false }: TaskDrawerEstimationProps) => {
   const { socket, connected } = useSocket();
-  const { mode, requestExpand } = useTaskDetailsMode();
+  const { mode } = useTaskDetailsMode();
   const isSummary = mode === 'summary';
 
   // Tracks whether either input is actively being edited, so an external update (e.g. the
@@ -66,13 +66,6 @@ const TaskDrawerEstimation = ({ t, task, form, disabled = false }: TaskDrawerEst
     );
   };
 
-  // Icon-only chips (compaction level >= 1) cannot be edited in place, so the collapsed chip
-  // exposes a real <button> (shown by CSS only at that level) that expands Details and focuses
-  // the hours input. Enter / Space activate it natively.
-  const handleSummaryClick = () => {
-    requestExpand?.('estimation');
-  };
-
   const estimationLabel = t('taskInfoTab.details.time-estimation', {
     defaultValue: 'Time Estimation',
   });
@@ -100,15 +93,6 @@ const TaskDrawerEstimation = ({ t, task, form, disabled = false }: TaskDrawerEst
         title={isSummary ? summaryText : undefined}
       >
         <FieldTimeOutlined className="wl-estimation-group__icon" aria-hidden="true" />
-        {isSummary && (
-          <button
-            type="button"
-            className="wl-estimation-group__expand"
-            aria-label={`${estimationLabel}: ${summaryText}`}
-            title={summaryText}
-            onClick={handleSummaryClick}
-          />
-        )}
         <Form.Item
           name={'hours'}
           className={`wl-estimation-unit${totalHours > 0 ? '' : ' is-zero'}`}

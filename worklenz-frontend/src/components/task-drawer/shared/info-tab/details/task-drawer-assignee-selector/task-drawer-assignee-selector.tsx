@@ -39,7 +39,7 @@ interface TaskDrawerAssigneeSelectorProps {
   ariaLabel?: string;
   /** Extra class on the trigger (the collapsed Details bar skins it as a chip). */
   triggerClassName?: string;
-  /** Tooltip text for the trigger (icon-only chips). */
+  /** Tooltip text for the trigger (collapsed chips). */
   triggerTitle?: string;
 }
 

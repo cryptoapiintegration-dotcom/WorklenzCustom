@@ -1,9 +1,9 @@
 // Real-browser layout checks for the task drawer Details block (TAS-25).
-//   1. Compaction: the "all set" task (9 chips) is swept from 1280px down to 320px; the chip bar
-//      must stay on one line, chips must not overlap, and `data-compact` must grow as it narrows.
+//   1. Collapsed layout: the "all set" task (9 chips) is swept from 1280px down to 320px; the chips start on
+//      the heading's row, to its right, stay full-size and wrap only when the next chip does not fit.
 //   2. Right axis: in the expanded form every value ends on the row's right edge (within 0.5px).
 //   3. Estimation digits: 2-digit hours / minutes fit inside their inputs.
-//   4. Keyboard: Tab reaches every compacted chip, Esc closes dropdowns and focus never falls to <body>.
+//   4. Keyboard: Tab reaches every chip, Esc closes dropdowns and focus never falls to <body>.
 //
 // Usage (needs a Vite dev server and a Chromium binary):
 //   npx vite --port 5199 --host 127.0.0.1 &
@@ -14,17 +14,12 @@
 //      leading / trailing inset stays 7 / 9px (within 1px). The expanded picker is checked too.
 //   5b. The collapsed Due Date / Due Time popups stay inside the viewport (720 to 320px) and the chips keep
 //      their fill and border in the dark theme.
-//   6. Re-fit (TAS-37): a text change that gets shorter at an icon-only level (labels, locale switch)
-//      brings the bar back to the level a fresh measurement gives, with no resize.
 // Exit code 1 when any check fails. `--report` prints the measured numbers as a table.
 import { chromium } from 'playwright-core';
 
 const BASE_URL = process.env.HARNESS_URL ?? 'http://127.0.0.1:5199/e2e/details-harness.html';
 const AXIS_TOLERANCE_PX = 0.5;
-const COMPACTION_WIDTHS = [1280, 1024, 720, 540, 480, 420, 400, 380, 360, 340, 320, 240];
-const STABILITY_WIDTHS = Array.from({ length: 91 }, (_, index) => 480 - index * 2);
-const STABILITY_SAMPLES = 6;
-const STABILITY_INTERVAL_MS = 150;
+const LAYOUT_WIDTHS = [1280, 1024, 720, 540, 480, 420, 380, 360, 320];
 const AXIS_WIDTHS = [1280, 720, 360, 320];
 const LOCALES = ['en', 'de', 'fr', 'pl', 'zh_cn'];
 // One date in every month, in both chip forms: `MMM D, YYYY` (2025, other year) and `MMM D` (the current
@@ -60,44 +55,51 @@ const open = async (browser, width, { scenario = 'all', expanded = false, query 
 
 const measureBar = page =>
   page.evaluate(() => {
-    const body = document.querySelector('.wl-details-body');
-    const bar = body.querySelector('.wl-task-details--summary');
+    const bar = document.querySelector('.wl-task-details--summary');
     const barBox = bar.getBoundingClientRect();
+    const barCss = getComputedStyle(bar);
+    const contentRight = barBox.right - parseFloat(barCss.paddingRight);
+    const gap = parseFloat(barCss.columnGap);
+    const toggle = document.querySelector('.wl-details-toggle').getBoundingClientRect();
     const chips = [...bar.querySelectorAll('.wl-details-field[data-details-set="true"]')]
       .filter(chip => chip.getClientRects().length > 0)
       .map(chip => {
         const rect = chip.getBoundingClientRect();
-        return { field: chip.dataset.detailsField, left: rect.left, right: rect.right, top: rect.top, height: rect.height, width: rect.width };
+        return { chip, field: chip.dataset.detailsField, left: rect.left, right: rect.right, top: rect.top, height: rect.height, width: rect.width };
       })
-      .sort((a, b) => a.left - b.left);
-    const more = body.querySelector('.wl-details-more')?.getBoundingClientRect();
-    const items = more ? [...chips, { field: '+N', left: more.left, right: more.right, top: more.top, height: more.height, width: more.width }] : chips;
-    let overlaps = 0;
-    for (let index = 1; index < items.length; index += 1) {
-      if (items[index].left < items[index - 1].right - 0.5) overlaps += 1;
+      .sort((a, b) => a.top - b.top || a.left - b.left);
+    const lines = [];
+    for (const item of chips) {
+      const line = lines.find(entry => Math.abs(entry[0].top - item.top) < 1);
+      if (line) line.push(item);
+      else lines.push([item]);
     }
+    const overlaps = lines.flatMap(line => line.slice(1).filter((item, index) => item.left < line[index].right - 0.5)).length;
+    // A new line is justified only if its first chip did not fit at the end of the line above.
+    const earlyWraps = lines
+      .slice(1)
+      .filter((line, index) => lines[index].at(-1).right + gap + line[0].width <= contentRight - 0.5)
+      .map(line => line[0].field);
     // Content must not spill out of its chip either.
-    const spilling = [...bar.querySelectorAll('.wl-details-field[data-details-set="true"]')]
-      .filter(chip => chip.getClientRects().length > 0)
-      .filter(chip => {
-        const box = chip.getBoundingClientRect();
-        return [...chip.querySelectorAll('*')].some(node => {
+    const spilling = chips
+      .filter(({ chip, right }) =>
+        [...chip.querySelectorAll('*')].some(node => {
           const rect = node.getBoundingClientRect();
-          return rect.width > 0 && rect.right > box.right + 1.5;
-        });
-      })
-      .map(chip => chip.dataset.detailsField);
+          return rect.width > 0 && rect.right > right + 1.5;
+        })
+      )
+      .map(item => item.field);
     return {
-      compact: Number(body.dataset.compact),
-      overflow: body.dataset.overflow === 'true',
-      hidden: body.querySelectorAll('[data-overflow-hidden]').length,
       visible: chips.length,
-      moreLabel: body.querySelector('.wl-details-more')?.textContent ?? null,
+      lines: lines.map(line => line.length),
       overlaps,
+      earlyWraps,
       spilling,
-      oneLine: items.every(item => Math.abs(item.top - items[0].top) < 1),
-      insideBar: items.every(item => item.left >= barBox.left - 1 && item.right <= barBox.right + 1),
-      sizes: Object.fromEntries(chips.map(chip => [chip.field, Math.round(chip.width * 10) / 10])),
+      // The first line shares the heading's row: same vertical centre, to its right.
+      headingOffset: Math.abs(lines[0][0].top + lines[0][0].height / 2 - (toggle.top + toggle.height / 2)),
+      afterHeading: chips.every(item => item.left >= toggle.right - 1),
+      insideBar: chips.every(item => item.left >= barBox.left - 1 && item.right <= barBox.right + 1),
+      pageScroll: document.documentElement.scrollWidth > document.documentElement.clientWidth,
     };
   });
 
@@ -201,82 +203,40 @@ const browser = await chromium.launch({
 });
 
 try {
-  // 1. Compaction sweep.
+  // 1. Collapsed layout sweep.
   const sweep = [];
-  for (const width of COMPACTION_WIDTHS) {
-    const page = await open(browser, width);
-    const result = await measureBar(page);
-    sweep.push({ width, ...result });
-    check(result.oneLine, `compaction @${width}px: chips are not on one line`);
-    check(result.overlaps === 0, `compaction @${width}px: ${result.overlaps} chips overlap`);
-    check(result.spilling.length === 0, `compaction @${width}px: content spills out of ${result.spilling.join(', ')}`);
-    check(result.insideBar, `compaction @${width}px: a chip is outside the bar`);
-    await page.close();
-  }
-  for (let index = 1; index < sweep.length; index += 1) {
-    check(
-      sweep[index].compact >= sweep[index - 1].compact,
-      `compaction: level dropped from ${sweep[index - 1].compact} to ${sweep[index].compact} when narrowing ${sweep[index - 1].width}px -> ${sweep[index].width}px`
-    );
-  }
-  check(sweep[0].compact === 0, `compaction @${sweep[0].width}px: expected level 0, got ${sweep[0].compact}`);
-  const at360 = sweep.find(entry => entry.width === 360);
-  const at320 = sweep.find(entry => entry.width === 320);
-  check(at360.compact >= 2, `compaction @360px: expected level >= 2, got ${at360.compact}`);
-  const at240 = sweep.find(entry => entry.width === 240);
-  check(at240.compact === 4 && at240.overflow && at240.hidden > 0 && /^\+\d+$/.test(at240.moreLabel ?? ''),
-    `compaction @240px: expected level 4 with a +N button, got level ${at240.compact}, +N ${at240.moreLabel}`);
-  check(at320.compact >= 3, `compaction @320px: expected level >= 3, got ${at320.compact}`);
-
-  // Stability (TAS-34): at every drawer width from 480px down to 300px in 2px steps the level must
-  // settle and then stay put (the chip bar used to alternate between levels 3 and 4 about every
-  // 200ms at ~414px), and the level (plus hidden chips) must never drop while the room of the bar narrows.
-  {
-    const page = await open(browser, STABILITY_WIDTHS[0]);
-    const readLevel = () =>
-      page.evaluate(() => {
-        const body = document.querySelector('.wl-details-body');
-        return {
-          level: Number(body.dataset.compact) * 100 + body.querySelectorAll('[data-overflow-hidden]').length,
-          // The drawer tightens its padding at <= 360px (media query), which gives the bar more room.
-          room: body.querySelector('.wl-task-details--summary').clientWidth,
-        };
-      });
-    let previous = null;
-    const unstable = [];
-    for (const width of STABILITY_WIDTHS) {
-      await page.setViewportSize({ width, height: 800 });
-      await page.waitForTimeout(250);
-      const samples = [];
-      for (let sample = 0; sample < STABILITY_SAMPLES; sample += 1) {
-        samples.push(await readLevel());
-        await page.waitForTimeout(STABILITY_INTERVAL_MS);
-      }
-      const settled = new Set(samples.map(sample => sample.level));
-      if (settled.size > 1) unstable.push(`${width}px: ${[...settled].join('/')}`);
-      const { level, room } = samples[samples.length - 1];
-      if (previous !== null && level < previous.level && room <= previous.room) {
-        failures.push(`stability: level dropped from ${previous.level} to ${level} when the bar narrowed ${previous.room}px -> ${room}px (${previous.width}px -> ${width}px)`);
-      }
-      previous = { width, level, room };
+  for (const width of LAYOUT_WIDTHS) {
+    for (const scenario of ['all', 'few']) {
+      const page = await open(browser, width, { scenario });
+      const result = await measureBar(page);
+      sweep.push({ width, scenario, ...result });
+      const tag = `layout ${scenario} @${width}px`;
+      check(result.headingOffset <= 1, `${tag}: the first chip line is ${result.headingOffset}px off the heading's row`);
+      check(result.afterHeading, `${tag}: a chip is not to the right of the heading`);
+      check(result.earlyWraps.length === 0, `${tag}: ${result.earlyWraps.join(', ')} wrapped although it fits on the line above`);
+      check(result.overlaps === 0, `${tag}: ${result.overlaps} chips overlap`);
+      check(result.spilling.length === 0, `${tag}: content spills out of ${result.spilling.join(', ')}`);
+      check(result.insideBar && !result.pageScroll, `${tag}: a chip is outside the bar or the page scrolls horizontally`);
+      if (scenario === 'all') check(result.visible === 9, `${tag}: expected all 9 chips, got ${result.visible}`);
+      if (scenario === 'few' && width >= 420) check(result.lines.length === 1, `${tag}: expected one line, got ${result.lines.join('+')}`);
+      if (scenario === 'all' && width >= 1280) check(result.lines.length === 1, `${tag}: expected one line, got ${result.lines.join('+')}`);
+      if (scenario === 'all' && width <= 420) check(result.lines.length > 1, `${tag}: expected the chips to wrap`);
+      await page.close();
     }
-    check(unstable.length === 0, `stability: compaction level changes while idle at ${unstable.join(', ')}`);
-    await page.close();
   }
 
-  // Resizing an open page re-evaluates the level in both directions.
+  // Resizing an open page re-flows the chips in both directions.
   {
     const page = await open(browser, 1280);
-    const wide = (await measureBar(page)).compact;
-    await page.setViewportSize({ width: 360, height: 800 });
+    const wide = (await measureBar(page)).lines;
+    await page.setViewportSize({ width: 420, height: 800 });
     await page.waitForTimeout(300);
-    const narrow = await measureBar(page);
+    const narrow = (await measureBar(page)).lines;
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.waitForTimeout(300);
-    const back = (await measureBar(page)).compact;
-    check(narrow.compact > wide, 'resize: narrowing the viewport did not raise the compaction level');
-    check(back === wide, `resize: widening back gave level ${back}, expected ${wide}`);
-    check(narrow.overlaps === 0 && narrow.oneLine, 'resize: chips overlap / wrap after a live resize to 360px');
+    const back = (await measureBar(page)).lines;
+    check(narrow.length > wide.length, `resize: narrowing to 420px did not wrap the chips (${narrow.join('+')})`);
+    check(back.join() === wide.join(), `resize: widening back gave lines ${back.join('+')}, expected ${wide.join('+')}`);
     await page.close();
   }
 
@@ -380,45 +340,6 @@ try {
     }
   }
 
-  // 6. Re-fit after a shrink at an icon-only level (TAS-37): the level a live text change settles at
-  // must equal the one a fresh measurement (a 1px resize wiggle) gives, and be lower than before.
-  const levelOf = page =>
-    page.evaluate(() => {
-      const body = document.querySelector('.wl-details-body');
-      return Number(body.dataset.compact) * 100 + body.querySelectorAll('[data-overflow-hidden]').length;
-    });
-  const refitCases = [
-    {
-      name: 'labels renamed shorter and due date changed to a short one',
-      width: 420,
-      query: '&end_date=2025-12-22',
-      change: () => window.__patchTask({ labels: [{ id: 'l1', name: 'A', color_code: '#1677ff' }], end_date: '2026-12-24', priority_id: 'p-low' }),
-    },
-    {
-      name: 'locale switch de -> zh_cn',
-      width: 460,
-      query: '&end_date=2025-09-30&lang=de',
-      change: () => window.__setLang('zh_cn'),
-    },
-  ];
-  const refit = [];
-  for (const testCase of refitCases) {
-    const page = await open(browser, testCase.width, { query: testCase.query });
-    const before = await levelOf(page);
-    await page.evaluate(testCase.change);
-    await page.waitForTimeout(600);
-    const after = await levelOf(page);
-    await page.setViewportSize({ width: testCase.width + 1, height: 800 });
-    await page.waitForTimeout(300);
-    await page.setViewportSize({ width: testCase.width, height: 800 });
-    await page.waitForTimeout(500);
-    const fresh = await levelOf(page);
-    refit.push({ ...testCase, before, after, fresh });
-    check(fresh < before, `re-fit (${testCase.name}): the case is vacuous, a fresh fit gives ${fresh}, the same as before (${before})`);
-    check(after === fresh, `re-fit (${testCase.name}): level stays ${after} after the text got shorter, a fresh fit gives ${fresh}`);
-    await page.close();
-  }
-
   // 2 + 3. Expanded form: right axis and estimation digits.
   const axis = [];
   for (const width of AXIS_WIDTHS) {
@@ -459,7 +380,8 @@ try {
     page.evaluate(() => {
       const element = document.activeElement;
       const css = element ? getComputedStyle(element) : null;
-      const picker = element?.closest('.ant-picker');
+      // A picker or time-estimation input is focused inside its chip, which draws the ring.
+      const picker = element?.closest('.ant-picker, .wl-estimation-group');
       return {
         tag: element?.tagName ?? null,
         field: element?.closest('[data-details-field]')?.getAttribute('data-details-field') ?? null,
@@ -476,7 +398,6 @@ try {
 
   for (const width of [720, 540, 360, 320]) {
     const page = await open(browser, width);
-    const level = (await measureBar(page)).compact;
     await page.focus('.wl-details-toggle');
     const reached = [];
     for (let step = 0; step < 14; step += 1) {
@@ -488,7 +409,7 @@ try {
     const fields = [...new Set(reached.map(entry => entry.field))];
     const expected = ['priority', 'assignees', 'labels', 'phase', 'dueDate', 'dueTime', 'estimation', 'billable', 'recurring'];
     for (const field of expected) {
-      check(fields.includes(field), `keyboard @${width}px (level ${level}): Tab never reaches the ${field} chip`);
+      check(fields.includes(field), `keyboard @${width}px: Tab never reaches the ${field} chip`);
     }
     // Focus rings are the 2px solid token ring (never the browser default `auto 1px`).
     for (const entry of reached) {
@@ -529,13 +450,8 @@ try {
   }
 
   if (report) {
-    console.log('\nCompaction (all-set task, 9 chips):');
-    console.log('width  data-compact  visible  +N  overlaps  sizes');
-    for (const entry of sweep) {
-      console.log(
-        `${String(entry.width).padStart(5)}  ${String(entry.compact).padStart(12)}  ${String(entry.visible).padStart(7)}  ${String(entry.moreLabel ?? '-').padStart(2)}  ${String(entry.overlaps).padStart(8)}  ${JSON.stringify(entry.sizes)}`
-      );
-    }
+    console.log('\nCollapsed layout (chips per line):');
+    for (const entry of sweep) console.log(`${String(entry.width).padStart(5)}  ${entry.scenario.padEnd(4)} ${entry.lines.join('+')}`);
     console.log('\nDue Date chip, tightest of 12 dates per locale and font (slack = free px after the text; insets in px):');
     for (const entry of dueProbe) {
       console.log(`${entry.locale.padEnd(6)} ${entry.font.padEnd(9)} "${entry.text}"  slack=${entry.slack}  leading=${entry.leading}  trailing=${entry.trailing}`);
@@ -543,10 +459,6 @@ try {
     console.log('\nCollapsed Due Date / Due Time popups (x range of the viewport width):');
     for (const entry of popups) {
       console.log(`${entry.theme.padEnd(5)} @${entry.width}px ${entry.field.padEnd(7)} x = ${entry.left}..${entry.right} of ${entry.vw}`);
-    }
-    console.log('\nRe-fit after a text shrink (level*100 + hidden chips):');
-    for (const entry of refit) {
-      console.log(`${entry.name} @${entry.width}px: before=${entry.before} after=${entry.after} fresh=${entry.fresh}`);
     }
     console.log('\nRight axis (value edge minus row edge, px):');
     for (const entry of axis) {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PlusOutlined, RightOutlined } from '@ant-design/icons';
 import { Typography } from '@/shared/antd-imports';
@@ -10,12 +10,7 @@ import { isSoftwareProjectType } from '@/lib/project/software-project';
 import type { ITaskFormViewModel, ITaskViewModel } from '@/types/tasks/task.types';
 import { mergePriorityValues } from './details/details-summary-state';
 import TaskDetailsForm from './task-details-form';
-import {
-  DetailsChipField,
-  getDetailsSummaryState,
-  hasDetailsSummary,
-} from './details/details-summary-state';
-import { useChipBarFit } from './details/use-chip-bar-fit';
+import { getDetailsSummaryState, hasDetailsSummary } from './details/details-summary-state';
 
 interface TaskDetailsSectionProps {
   taskFormViewModel?: ITaskFormViewModel | null;
@@ -25,14 +20,10 @@ interface TaskDetailsSectionProps {
   headingClassName?: string;
 }
 
-/** Selector of the control to focus after an overflow / icon-only chip expands Details. */
-const FOCUS_SELECTORS: Partial<Record<DetailsChipField, string>> = {
-  estimation: 'input',
-};
-
 /**
  * Details block of the task drawer (TAS-19). It is collapsed by default on every task open and
- * shows a one-line bar of non-default fields; the expanded state is per task and not persisted.
+ * shows chips of non-default fields next to the heading; the expanded state is per task and not
+ * persisted.
  * The bar is the same mounted `TaskDetailsForm`, restyled by `mode`, so there is a single set of
  * pickers, handlers and socket listeners in both states.
  */
@@ -90,37 +81,13 @@ const TaskDetailsSection = ({
   );
   const hasChips = hasDetailsSummary(summaryState);
 
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const signature = `${taskId}|${Object.values(summaryState).map(Number).join('')}`;
-  const { hiddenCount } = useChipBarFit(bodyRef, mode === 'summary' && hasChips, signature);
-
-  const pendingFocusRef = useRef<DetailsChipField | null>(null);
-  const requestExpand = useCallback(
-    (field?: DetailsChipField) => {
-      if (!taskId) return;
-      setExpandedTaskId(taskId);
-      pendingFocusRef.current = field ?? null;
-    },
-    [taskId]
-  );
+  const expand = useCallback(() => {
+    if (taskId) setExpandedTaskId(taskId);
+  }, [taskId]);
   const toggle = useCallback(() => {
     if (!taskId) return;
     setExpandedTaskId(current => (current === taskId ? null : taskId));
   }, [taskId]);
-
-  // After a chip expanded Details, move focus to the field it stands for.
-  useEffect(() => {
-    const pendingFocus = pendingFocusRef.current;
-    if (!pendingFocus || !isExpanded) return;
-    pendingFocusRef.current = null;
-    const field = bodyRef.current?.querySelector<HTMLElement>(
-      `[data-details-field="${pendingFocus}"]`
-    );
-    const control = field?.querySelector<HTMLElement>(
-      FOCUS_SELECTORS[pendingFocus] ?? 'button, input, [tabindex]'
-    );
-    control?.focus({ preventScroll: true });
-  }, [isExpanded]);
 
   const title = t('taskInfoTab.details.title', { defaultValue: 'Details' });
   const showEmptyState = mode === 'summary' && !hasChips;
@@ -139,14 +106,14 @@ const TaskDetailsSection = ({
           {title}
         </Typography.Text>
       </button>
-      <div id={panelId} className="wl-details-body" ref={bodyRef} data-has-chips={hasChips}>
+      <div id={panelId} className="wl-details-body" data-has-chips={hasChips}>
         {showEmptyState &&
           (isReadOnly ? (
             <span className="wl-details-empty">
               {t('taskInfoTab.details.no-details', { defaultValue: 'No details set' })}
             </span>
           ) : (
-            <button type="button" className="wl-details-add" onClick={() => requestExpand()}>
+            <button type="button" className="wl-details-add" onClick={expand}>
               <PlusOutlined aria-hidden="true" />
               <span>{t('taskInfoTab.details.add-details', { defaultValue: 'Add details' })}</span>
             </button>
@@ -157,25 +124,7 @@ const TaskDetailsSection = ({
           isGuest={isGuest}
           mode={mode}
           summaryState={summaryState}
-          onRequestExpand={requestExpand}
         />
-        {mode === 'summary' && hiddenCount > 0 && (
-          <button
-            type="button"
-            className="wl-details-more"
-            aria-label={t('taskInfoTab.details.more-details', {
-              count: hiddenCount,
-              defaultValue: '{{count}} more details',
-            })}
-            title={t('taskInfoTab.details.more-details', {
-              count: hiddenCount,
-              defaultValue: '{{count}} more details',
-            })}
-            onClick={() => requestExpand()}
-          >
-            +{hiddenCount}
-          </button>
-        )}
       </div>
     </section>
   );

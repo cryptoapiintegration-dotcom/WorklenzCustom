@@ -95,8 +95,7 @@
       "due-time": "Due Time",
       "add-details": "Add details",
       "no-details": "No details set",
-      "summary-label": "Details summary",
-      "more-details": "{{count}} more details"
+      "summary-label": "Details summary"
     },
     "customFields": {
       "title": "Custom Fields",
