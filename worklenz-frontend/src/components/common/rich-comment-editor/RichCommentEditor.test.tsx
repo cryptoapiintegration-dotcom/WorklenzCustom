@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
@@ -13,6 +13,7 @@ vi.mock('react-i18next', () => ({
 }));
 
 import { AlignedTableCell, AlignedTableHeader, getRichCommentCssVars, MarkdownLink, RichCommentEditor, SAFE_URL_REGEX } from './RichCommentEditor';
+import type { RichCommentEditorProps } from './RichCommentEditor';
 import { Table, TableRow } from '@tiptap/extension-table';
 import { theme } from 'antd';
 
@@ -25,8 +26,11 @@ const sampleMembers = [
   { id: 'u-2', name: 'Bob Jones' },
 ];
 
+const openMore = async () =>
+  userEvent.click(await screen.findByRole('button', { name: 'More formatting' }));
+
 describe('RichCommentEditor', () => {
-  it('renders all 10 requested formatting buttons and an accessible textbox', async () => {
+  it('renders all 10 formatting actions, the less frequent ones under More', async () => {
     render(
       <RichCommentEditor
         value=""
@@ -40,21 +44,22 @@ describe('RichCommentEditor', () => {
     expect(await screen.findByRole('textbox', { name: 'Task comment' })).toBeInTheDocument();
     expect(screen.getByRole('toolbar', { name: 'Formatting' })).toBeInTheDocument();
 
-    const expectedButtons = [
+    for (const name of [
       'Bold',
       'Italic',
       'Strikethrough',
-      'Code block',
-      'Quote block',
       'Link',
-      'Text color',
-      'Checklist',
-      'Numbered list',
       'Bullet list',
-    ];
-
-    for (const name of expectedButtons) {
+      'Numbered list',
+      'Checklist',
+    ]) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    }
+    expect(screen.queryByRole('button', { name: 'Code block' })).not.toBeInTheDocument();
+
+    await openMore();
+    for (const name of ['Code block', 'Quote block', 'Text color', 'Table']) {
+      expect(await screen.findByRole('button', { name })).toBeInTheDocument();
     }
   });
 
@@ -142,6 +147,7 @@ describe('RichCommentEditor', () => {
       />
     );
 
+    await openMore();
     await userEvent.click(await screen.findByRole('button', { name: 'Table' }));
 
     await waitFor(() => {
@@ -308,7 +314,8 @@ describe('RichCommentEditor', () => {
     expect(onChange.mock.calls.at(-1)?.[0]?.html).not.toContain('<em>');
 
     // Pasting Markdown inside a codeBlock does not convert to HTML
-    await userEvent.click(screen.getByRole('button', { name: 'Code block' }));
+    await openMore();
+    await userEvent.click(await screen.findByRole('button', { name: 'Code block' }));
     const callsBeforeCodePaste = onChange.mock.calls.length;
     fireEvent.paste(textbox, {
       clipboardData: {
@@ -350,11 +357,11 @@ describe('RichCommentEditor', () => {
 
   it('resets charCount on external value="" in Markdown mode and syncs parent on Visual switch', async () => {
     const onChange = vi.fn();
-    const { rerender } = render(
+    const { container, rerender } = render(
       <RichCommentEditor
         value="<p>Initial</p>"
         controlled
-        maxLength={500}
+        maxLength={20}
         onChange={onChange}
         ariaLabel="Task comment"
       />
@@ -363,20 +370,21 @@ describe('RichCommentEditor', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Markdown' }));
     const textarea = await screen.findByRole('textbox', { name: 'Task comment' });
     fireEvent.change(textarea, { target: { value: 'Hello **sync**' } });
-    expect(screen.getByText(/\/500/)).not.toHaveTextContent('0/500');
+    expect(screen.getByText(/\/20$/)).toHaveClass('is-over');
+    expect(container.querySelector('.rich-comment-editor-wrapper')).toHaveClass('has-error');
 
     rerender(
       <RichCommentEditor
         value=""
         controlled
-        maxLength={500}
+        maxLength={20}
         onChange={onChange}
         ariaLabel="Task comment"
       />
     );
 
     await waitFor(() => {
-      expect(screen.getByText('0/500')).toBeInTheDocument();
+      expect(screen.queryByText(/\/20$/)).not.toBeInTheDocument();
     });
 
     fireEvent.change(textarea, { target: { value: 'Updated' } });
@@ -386,6 +394,167 @@ describe('RichCommentEditor', () => {
       expect(onChange).toHaveBeenLastCalledWith(
         expect.objectContaining({ html: '<p>Updated</p>', text: 'Updated' })
       );
+    });
+  });
+
+  it('shows the character counter only from 80% of the limit', async () => {
+    const props = { controlled: true, maxLength: 100, onChange: vi.fn() };
+    // "<p>…</p>" adds 7 characters to the text length.
+    const { rerender } = render(<RichCommentEditor {...props} value={`<p>${'a'.repeat(72)}</p>`} />);
+    await screen.findByRole('textbox');
+    expect(screen.queryByText(/\/100$/)).not.toBeInTheDocument();
+
+    rerender(<RichCommentEditor {...props} value={`<p>${'a'.repeat(73)}</p>`} />);
+    expect(await screen.findByText('80/100')).not.toHaveClass('is-over');
+  });
+
+  describe('focus from anywhere in the card', () => {
+    const renderEditor = (props: Partial<RichCommentEditorProps> = {}) =>
+      render(<RichCommentEditor ariaLabel="Task comment" onChange={vi.fn()} {...props} />);
+    const wrapperOf = (container: HTMLElement) =>
+      container.querySelector('.rich-comment-editor-wrapper') as HTMLElement;
+
+    it.each([
+      ['the card itself', '.rich-comment-editor-wrapper'],
+      ['the writing area around the text', '.rich-comment-content'],
+      ['an empty part of the bar', '.rich-comment-toolbar-spacer'],
+    ])('focuses the editor on a press on %s', async (_label, selector) => {
+      const { container } = renderEditor();
+      const textbox = await screen.findByRole('textbox', { name: 'Task comment' });
+      expect(textbox).not.toHaveFocus();
+
+      const notCancelled = fireEvent.mouseDown(container.querySelector(selector) as Element);
+
+      expect(notCancelled).toBe(false);
+      await waitFor(() => expect(textbox).toHaveFocus());
+    });
+
+    it('focuses the textarea in Markdown mode', async () => {
+      const { container } = renderEditor();
+      await userEvent.click(await screen.findByRole('button', { name: 'Markdown' }));
+      const textarea = await screen.findByRole('textbox', { name: 'Task comment' });
+
+      fireEvent.mouseDown(wrapperOf(container));
+
+      expect(textarea).toHaveFocus();
+    });
+
+    it('leaves presses on controls, secondary buttons and a disabled editor alone', async () => {
+      const { container, rerender } = renderEditor();
+      const textbox = await screen.findByRole('textbox', { name: 'Task comment' });
+
+      // the mode switch keeps its own behaviour
+      expect(fireEvent.mouseDown(screen.getByRole('button', { name: 'Markdown' }))).toBe(true);
+      expect(fireEvent.mouseDown(wrapperOf(container), { button: 2 })).toBe(true);
+
+      rerender(<RichCommentEditor ariaLabel="Task comment" onChange={vi.fn()} disabled />);
+      expect(fireEvent.mouseDown(wrapperOf(container))).toBe(true);
+      expect(textbox).not.toHaveFocus();
+    });
+  });
+
+  describe('attachments and resting state', () => {
+    it('puts the paperclip first in the bar and renders the file chips inside the card', async () => {
+      const onAttach = vi.fn();
+      const { container } = render(
+        <RichCommentEditor
+          onAttach={onAttach}
+          attachLabel="Attach files"
+          attachments={<ul data-testid="chips" />}
+        />
+      );
+      const toolbar = await screen.findByRole('toolbar', { name: 'Formatting' });
+
+      const [first] = within(toolbar).getAllByRole('button');
+      expect(first).toHaveAccessibleName('Attach files');
+      await userEvent.click(first);
+      expect(onAttach).toHaveBeenCalledTimes(1);
+      expect(container.querySelector('.rich-comment-editor-wrapper')).toContainElement(
+        screen.getByTestId('chips')
+      );
+    });
+
+    it('collapses to the writing area and the paperclip, without the bar', async () => {
+      const { container, rerender } = render(
+        <RichCommentEditor collapsed onAttach={vi.fn()} attachLabel="Attach files" />
+      );
+      await screen.findByRole('textbox');
+
+      expect(container.querySelector('.rich-comment-editor-wrapper')).toHaveClass('is-collapsed');
+      expect(screen.queryByRole('toolbar')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Attach files' })).toBeEnabled();
+
+      rerender(<RichCommentEditor onAttach={vi.fn()} attachLabel="Attach files" />);
+      expect(await screen.findByRole('toolbar')).toBeInTheDocument();
+    });
+
+    it('disables the paperclip at the file limit', async () => {
+      render(<RichCommentEditor onAttach={vi.fn()} attachLabel="Attach files" attachDisabled />);
+      expect(await screen.findByRole('button', { name: 'Attach files' })).toBeDisabled();
+    });
+  });
+
+  describe('More menu and narrow cards', () => {
+    const stubWidth = (width: number) => {
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(private callback: () => void) {}
+          observe() {
+            this.callback();
+          }
+          unobserve() {}
+          disconnect() {}
+        }
+      );
+      return vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(width);
+    };
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    it('closes on Escape, returns focus and keeps the event from the drawer', async () => {
+      const onOuterKeyDown = vi.fn();
+      render(
+        <div onKeyDown={onOuterKeyDown}>
+          <RichCommentEditor />
+        </div>
+      );
+      const more = await screen.findByRole('button', { name: 'More formatting' });
+      expect(more).toHaveAttribute('aria-expanded', 'false');
+
+      await userEvent.click(more);
+      expect(more).toHaveAttribute('aria-expanded', 'true');
+      fireEvent.keyDown(await screen.findByRole('button', { name: 'Code block' }), {
+        key: 'Escape',
+      });
+
+      expect(more).toHaveAttribute('aria-expanded', 'false');
+      expect(more).toHaveFocus();
+      expect(onOuterKeyDown).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [420, ['Bold', 'Strikethrough', 'Link', 'Bullet list'], ['Numbered list', 'Checklist']],
+      [340, ['Bold', 'Bullet list'], ['Strikethrough', 'Link', 'Numbered list', 'Checklist']],
+    ])('moves actions under More at %ipx', async (width, inBar, inMenu) => {
+      stubWidth(width);
+      render(<RichCommentEditor />);
+      const toolbar = await screen.findByRole('toolbar', { name: 'Formatting' });
+
+      for (const name of inBar) {
+        expect(within(toolbar).getByRole('button', { name })).toBeInTheDocument();
+      }
+      for (const name of inMenu) {
+        expect(within(toolbar).queryByRole('button', { name })).not.toBeInTheDocument();
+      }
+
+      await openMore();
+      for (const name of inMenu) {
+        expect(await screen.findByRole('button', { name })).toBeInTheDocument();
+      }
     });
   });
 

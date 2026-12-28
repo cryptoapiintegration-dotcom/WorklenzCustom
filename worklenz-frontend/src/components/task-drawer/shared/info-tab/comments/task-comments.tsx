@@ -1488,11 +1488,6 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
       '--tc-fill': token.colorFillTertiary,
       '--tc-fill-hover': token.colorFillSecondary,
       '--tc-primary': token.colorPrimary,
-      '--tc-error': token.colorError,
-      '--tc-success': token.colorSuccess,
-      '--tc-success-bg': token.colorSuccessBg,
-      '--tc-success-border': token.colorSuccessBorder,
-      '--tc-bg': token.colorBgContainer,
     };
     const body = Object.entries(vars)
       .map(([k, v]) => `${k}:${v};`)
