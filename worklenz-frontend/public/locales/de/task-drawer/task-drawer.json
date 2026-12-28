@@ -1,5 +1,8 @@
 {
   "upgradeNow": "Jetzt upgraden",
+  "resizeHandle": {
+    "label": "Größe des Aufgabenfensters ändern"
+  },
   "description": {
     "loadingEditor": "Editor wird geladen...",
     "mentionSuggestions": "Vorschläge für Teammitglieder",

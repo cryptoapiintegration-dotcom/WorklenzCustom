@@ -1,5 +1,8 @@
 {
   "upgradeNow": "立即升级",
+  "resizeHandle": {
+    "label": "调整任务面板宽度"
+  },
   "description": {
     "loadingEditor": "正在加载编辑器...",
     "mentionSuggestions": "团队成员建议",

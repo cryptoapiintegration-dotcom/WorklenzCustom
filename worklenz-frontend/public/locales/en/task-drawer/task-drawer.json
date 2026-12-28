@@ -1,5 +1,8 @@
 {
   "upgradeNow": "Upgrade Now",
+  "resizeHandle": {
+    "label": "Resize task drawer"
+  },
   "description": {
     "loadingEditor": "Loading editor...",
     "mentionSuggestions": "Team member suggestions",

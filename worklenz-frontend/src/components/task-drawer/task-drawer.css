@@ -66,3 +66,25 @@
   font-size: 48px;
   color: var(--ant-color-primary, #1890ff);
 }
+
+/* Resizable task drawer (left-edge handle). */
+.wl-task-drawer--resizing.ant-drawer .ant-drawer-content-wrapper {
+  /* The width follows the pointer: no easing while dragging. */
+  transition: none !important;
+}
+
+.wl-task-drawer-resize-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 10;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+  /* The drawer root has `pointer-events: none` (no mask); only .ant-drawer-content re-enables it. */
+  pointer-events: auto;
+  background: transparent;
+  transition: background-color 0.15s ease;
+  outline: none;
+}

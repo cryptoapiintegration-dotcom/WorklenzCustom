@@ -21,6 +21,8 @@ import {
 } from '@/features/task-drawer/task-drawer.slice';
 
 import './task-drawer.css';
+import { TaskDrawerResizeHandle } from './task-drawer-resize-handle';
+import { useResizableDrawerWidth } from './use-resizable-drawer-width';
 import TaskDrawerHeader from './task-drawer-header/task-drawer-header';
 import TaskDrawerTitleSection from './task-drawer-title-section/task-drawer-title-section';
 import TaskDrawerActivityLog from './shared/activity-log/task-drawer-activity-log';
@@ -77,6 +79,9 @@ const TaskDrawer = () => {
   const isAssigneeScopeReadonly = !!taskFormViewModel?.task?.assignee_scope_readonly;
   const isTaskReadOnly = isGuest || isAssigneeScopeReadonly;
   const isSoftwareProject = isSoftwareProjectType(project?.project_type);
+  const resize = useResizableDrawerWidth(
+    isSoftwareProject ? SOFTWARE_DRAWER_DEFAULT_WIDTH : DEFAULT_DRAWER_WIDTH
+  );
 
   const { clearTaskFromUrl } = useTaskDrawerUrlSync();
   useTaskDrawerNavigation();
@@ -331,7 +336,14 @@ const TaskDrawer = () => {
     maskClosable: true,
     keyboard: true,
     afterOpenChange: handleAfterOpenChange,
-    width: isSoftwareProject ? SOFTWARE_DRAWER_WIDTH : 720,
+    width: resize.width ?? '100vw',
+    rootClassName: resize.isDragging ? 'wl-task-drawer--resizing' : undefined,
+    drawerRender: (node: React.ReactNode) => (
+      <>
+        <TaskDrawerResizeHandle resize={resize} />
+        {node}
+      </>
+    ),
     destroyOnHidden: false,
     title: taskAccessDenied ? (
       t('taskAccessDenied.title', { defaultValue: 'No access' })
@@ -428,6 +440,7 @@ const TaskDrawer = () => {
   );
 };
 
-const SOFTWARE_DRAWER_WIDTH = 'min(520px, 100vw)';
+const DEFAULT_DRAWER_WIDTH = 720;
+const SOFTWARE_DRAWER_DEFAULT_WIDTH = 520;
 
 export default TaskDrawer;

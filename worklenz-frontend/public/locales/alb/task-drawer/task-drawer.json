@@ -1,5 +1,8 @@
 {
   "upgradeNow": "Bëj upgrade tani",
+  "resizeHandle": {
+    "label": "Ndrysho madhësinë e panelit të detyrës"
+  },
   "description": {
     "loadingEditor": "Duke ngarkuar editorin...",
     "mentionSuggestions": "Sugjerime për anëtarët e ekipit",
