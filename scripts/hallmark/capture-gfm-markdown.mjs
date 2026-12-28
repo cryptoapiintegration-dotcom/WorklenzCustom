@@ -70,6 +70,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import i18next from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
 import './index.css';
+import './styles/design-tokens.css';
 import { getThemeConfig } from './config/theme.config';
 import enCommon from '../public/locales/en/common.json';
 import enTaskDrawer from '../public/locales/en/task-drawer/task-drawer.json';
