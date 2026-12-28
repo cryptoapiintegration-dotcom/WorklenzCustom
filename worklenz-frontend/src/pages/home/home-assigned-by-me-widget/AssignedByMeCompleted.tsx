@@ -16,6 +16,8 @@ import { CompletedByCell, CompletedTime } from '../completed-by-me/CompletedTask
 const MIN_ROWS = 3;
 const TABLE_ROW_HEIGHT = 45;
 const TABLE_HEADER_HEIGHT = 29;
+// In pixels: a percentage gets too narrow for the heading's word in some locales.
+const COMPLETED_COLUMN_WIDTH = 128;
 const LIST_ROW_HEIGHT = 90;
 const MY_TASKS_COMPLETED_PATH = '/worklenz/home/my-tasks?filter=assigned-by-me&tab=completed';
 
@@ -106,7 +108,7 @@ export const AssignedByMeCompleted: React.FC<{ isWide: boolean }> = ({ isWide })
       {
         key: 'completedAt',
         title: t('completedByMe.columnCompleted', { defaultValue: 'Completed' }),
-        width: '14%',
+        width: COMPLETED_COLUMN_WIDTH,
         render: (_, record) => <CompletedTime completedAt={record.completed_at} />,
       },
     ],
@@ -180,12 +182,25 @@ export const AssignedByMeCompleted: React.FC<{ isWide: boolean }> = ({ isWide })
                   >
                     {decodeHtmlEntities(task.project_name)}
                   </Typography.Text>
-                  <span style={{ display: 'block', marginTop: 4 }}>
+                  {/* The time shares this line, or takes its own, so it never narrows the name. */}
+                  <span
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      columnGap: 8,
+                      marginTop: 4,
+                    }}
+                  >
                     <TaskAssignees
                       members={task.assignees}
                       isDarkMode={isDarkMode}
                       onClick={open}
                     />
+                    <span style={{ marginInlineStart: 'auto' }}>
+                      <CompletedTime completedAt={task.completed_at} />
+                    </span>
                   </span>
                   {task.completed_by && (
                     <Typography.Text
@@ -204,7 +219,6 @@ export const AssignedByMeCompleted: React.FC<{ isWide: boolean }> = ({ isWide })
                     </Typography.Text>
                   )}
                 </span>
-                <CompletedTime completedAt={task.completed_at} />
               </button>
             );
           })

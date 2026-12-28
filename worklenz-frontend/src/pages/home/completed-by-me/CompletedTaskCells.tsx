@@ -10,10 +10,7 @@ export const CompletedTime: React.FC<{ completedAt: string }> = ({ completedAt }
   const { token } = theme.useToken();
   return (
     <Tooltip title={formatDateTimeWithLocale(completedAt)}>
-      <time
-        dateTime={completedAt}
-        style={{ fontSize: 12, whiteSpace: 'nowrap', color: token.colorTextSecondary }}
-      >
+      <time dateTime={completedAt} style={{ fontSize: 12, color: token.colorTextSecondary }}>
         {fromNow(completedAt)}
       </time>
     </Tooltip>
