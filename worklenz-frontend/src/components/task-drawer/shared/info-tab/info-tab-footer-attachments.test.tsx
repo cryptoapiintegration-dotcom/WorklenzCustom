@@ -31,7 +31,11 @@ vi.mock('@/hooks/useAppSelector', () => ({
     selector({
       taskDrawerReducer: {
         taskFormViewModel: {
-          task: { created_at: null, updated_at: null, assignee_scope_readonly: mocks.state.readonly },
+          task: {
+            created_at: null,
+            updated_at: null,
+            assignee_scope_readonly: mocks.state.readonly,
+          },
         },
         selectedTaskId: 'task-1',
       },
@@ -121,9 +125,7 @@ describe('InfoTabFooter composer attachments', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /Remove/ })).toHaveFocus());
 
     await userEvent.click(screen.getByRole('button', { name: /Remove/ }));
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Attach files' })).toHaveFocus()
-    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Attach files' })).toHaveFocus());
   });
 
   it('disables the paperclip once five files are attached', async () => {
