@@ -36,6 +36,9 @@ export default class TasksControllerBase extends WorklenzControllerBase {
   }
 
   public static updateTaskViewModel(task: any) {
+    // get_single_task отдаёт идентификатор приоритета только в `priority`, а контракт требует `priority_id`
+    if (task.priority_id === undefined) task.priority_id = task.priority ?? null;
+
     // For parent tasks (with subtasks), always use calculated progress from subtasks
     if (task.sub_tasks_count > 0) {
       // Ensure progress matches complete_ratio for consistency

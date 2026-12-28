@@ -7,6 +7,9 @@
  * forced a default priority or could not set, keep or match a NULL one. Existing rows are
  * not changed.
  *
+ * import_tasks_from_template also stops reading project_members.user_id: the column does not exist,
+ * so every import from a task template failed.
+ *
  * update_task keeps the assignee handling of 1798300000000 and now writes priority_id only
  * when the key is present in the body.
  */
@@ -30,6 +33,7 @@ const PREVIOUS = {
   sortPriorityAssignment: "COALESCE($3, priority_id)",
   sortHasPriorityArgument: "_update_record.task_id;\n",
   ptSortFromPriority: "priority_id = _from_group",
+  templateGuestMembership: "pm.user_id = _user_id",
   updatePriority: "(_body ->> 'priority_id')::UUID",
 };
 
@@ -46,6 +50,7 @@ const NULLABLE = {
   sortPriorityAssignment: "CASE WHEN $5 THEN $3 ELSE priority_id END",
   sortHasPriorityArgument: "_update_record.task_id,\n            _update_record.has_priority;\n",
   ptSortFromPriority: "priority_id IS NOT DISTINCT FROM _from_group",
+  templateGuestMembership: "pm.team_member_id = tm.id",
   updatePriority: "CASE\n                            WHEN (_body::jsonb ? 'priority_id') THEN (_body ->> 'priority_id')::UUID\n                            ELSE priority_id\n                        END",
 };
 
@@ -547,7 +552,7 @@ AS $function$
                   OR EXISTS (
                       SELECT 1 FROM project_members pm
                       WHERE pm.project_id = _project_id
-                        AND pm.user_id = _user_id
+                        AND ${p.templateGuestMembership}
                   )
               )
         ) THEN
