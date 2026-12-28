@@ -103,7 +103,8 @@ function PillToggle<T extends string>({
             onClick={() => onChange(opt.value)}
             onKeyDown={event => handleKeyDown(event, idx)}
             style={{
-              padding: '5px 12px',
+              // Tighter sides for a wrapping control, so its longest words fit a phone-width card.
+              padding: wrapLabels ? '5px 8px' : '5px 12px',
               border: 'none',
               cursor: 'pointer',
               fontSize: 12,
