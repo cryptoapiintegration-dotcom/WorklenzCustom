@@ -120,7 +120,8 @@ export const HomeMentionsWidget: React.FC = () => {
           >
             <div {...{ [WIDGET_DATA_ATTRIBUTE]: '' }}>
               {items.map(item => (
-                <div key={item.id} className="home-comment-item">
+                // flow-root keeps the actions' margin inside the row's box, which the list height is measured from.
+                <div key={item.id} className="home-comment-item" style={{ display: 'flow-root' }}>
                   <button
                     type="button"
                     className="home-widget-row"
