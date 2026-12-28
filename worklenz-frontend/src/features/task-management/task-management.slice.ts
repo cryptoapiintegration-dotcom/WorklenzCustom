@@ -32,6 +32,7 @@ import { InlineMember } from '@/types/teamMembers/inlineMember.types';
 import { IDuplicateOptions } from '@/types/tasks/task-duplicate.types';
 import { decodeHtmlEntities } from '@/utils/html-entities';
 import { resolveTaskProgress } from './task-progress';
+import { NO_PRIORITY_COLOR, priorityKeyFromValue, toPriorityId } from '@/utils/priority';
 
 // Helper function to safely convert time values
 const convertTimeValue = (value: any): number => {
@@ -73,7 +74,8 @@ const applyTaskGroupingValue = (
       task.status = groupId;
       break;
     case IGroupBy.PRIORITY:
-      task.priority = groupId;
+      task.priority = toPriorityId(groupId);
+      task.priority_id = task.priority;
       break;
     case IGroupBy.PHASE:
       task.phase = groupId;
@@ -167,25 +169,8 @@ export const fetchTasks = createAsyncThunk(
       // Since the API doesn't provide priority names in the group structure
       response.body.forEach((group: any) => {
         group.tasks.forEach((task: any) => {
-          // Map priority value to name (this is an assumption based on common patterns)
-          if (task.priority_value !== undefined) {
-            switch (task.priority_value) {
-              case 0:
-                priorityIdToNameMap[task.priority] = 'low';
-                break;
-              case 1:
-                priorityIdToNameMap[task.priority] = 'medium';
-                break;
-              case 2:
-                priorityIdToNameMap[task.priority] = 'high';
-                break;
-              case 3:
-                priorityIdToNameMap[task.priority] = 'critical';
-                break;
-              default:
-                priorityIdToNameMap[task.priority] = 'medium';
-            }
-          }
+          const priorityKey = priorityKeyFromValue(task.priority_value);
+          if (priorityKey) priorityIdToNameMap[task.priority] = priorityKey;
         });
       });
 
@@ -200,7 +185,7 @@ export const fetchTasks = createAsyncThunk(
             title: taskTitle || DEFAULT_TASK_NAME,
             description: task.description || '',
             status: statusIdToNameMap[task.status] || 'todo',
-            priority: priorityIdToNameMap[task.priority] || 'medium',
+            priority: priorityIdToNameMap[task.priority] ?? null,
             phase: task.phase_name || 'Development',
             progress: typeof task.complete_ratio === 'number' ? task.complete_ratio : 0,
             // Handle both string-ID arrays (REST) and object arrays (socket acks)
@@ -366,7 +351,8 @@ export const fetchTasksV3 = createAsyncThunk(
           description: task.description || '',
           // Handle status name from backend; status_id is a UUID and not a valid status name, so don't fall back to it
           status: task.status || task.status_name || 'todo',
-          priority: task.priority || 'medium',
+          priority: task.priority ?? null,
+          priority_id: task.priority_id ?? null,
           phase: task.phase_id || task.phase || '', // Use phase_id if available, fall back to phase field
           epic_id: task.epic_id || null,
           story_points: task.story_points ?? null,
@@ -760,12 +746,13 @@ const taskManagementSlice = createSlice({
 
       // If group doesn't exist and it's "Unmapped", create it dynamically
       if (!group && groupId === 'Unmapped') {
+        const isPriorityGrouping = state.grouping === IGroupBy.PRIORITY;
         const unmappedGroup = {
           id: 'Unmapped',
-          title: 'Unmapped',
+          title: isPriorityGrouping ? 'No priority' : 'Unmapped',
           taskIds: [],
-          type: 'phase' as const,
-          color: '#fbc84c69',
+          type: isPriorityGrouping ? ('priority' as const) : ('phase' as const),
+          color: isPriorityGrouping ? NO_PRIORITY_COLOR : '#fbc84c69',
           groupValue: 'Unmapped',
         };
         state.groups.push(unmappedGroup);
@@ -1190,7 +1177,7 @@ const taskManagementSlice = createSlice({
           name: decodedName,
           description: '',
           status: 'todo',
-          priority: 'low',
+          priority: null,
           phase: 'Development',
           progress: 0,
           assignees: [],
@@ -1502,7 +1489,7 @@ const taskManagementSlice = createSlice({
               name: subtaskTitle,
               description: subtask.description || '',
               status: subtask.status || 'todo',
-              priority: subtask.priority || 'low',
+              priority: subtask.priority ?? null,
               phase: subtask.phase_name || subtask.phase || 'Development',
               progress,
               complete_ratio: progress,

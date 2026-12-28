@@ -25,6 +25,7 @@ import { SocketEvents } from '@/shared/socket-events';
 import { ITaskRecurringScheduleData } from '@/types/tasks/task-recurring-schedule';
 import { decodeHtmlEntities } from '@/utils/html-entities';
 import { toArray } from '@/utils/to-array';
+import { NO_PRIORITY_GROUP_ID } from '@/utils/priority';
 
 export enum IGroupBy {
   STATUS = 'status',
@@ -441,7 +442,7 @@ const getGroupIdByGroupedColumn = (task: IProjectTask): string | null => {
     case GROUP_BY_STATUS_VALUE:
       return task.status as string;
     case GROUP_BY_PRIORITY_VALUE:
-      return task.priority as string;
+      return task.priority || NO_PRIORITY_GROUP_ID;
     case GROUP_BY_PHASE_VALUE:
       return task.phase_id as string;
     default:
@@ -1001,26 +1002,27 @@ const taskSlice = createSlice({
 
       // Find the task in any group
       const taskInfo = findTaskInGroups(state.taskGroups, id);
-      if (!taskInfo || !priority_id) return;
+      if (!taskInfo || priority_id === undefined) return;
 
       const { task, groupId } = taskInfo;
+      const targetGroupId = priority_id ?? NO_PRIORITY_GROUP_ID;
 
       // Update the task properties
-      task.priority = priority_id;
-      task.priority_color = color_code;
-      task.priority_color_dark = color_code_dark;
+      task.priority = priority_id ?? undefined;
+      task.priority_color = color_code ?? undefined;
+      task.priority_color_dark = color_code_dark ?? undefined;
 
       // If grouped by priority and not a subtask, move the task to the new priority group
       if (
         state.groupBy === GROUP_BY_PRIORITY_VALUE &&
         !task.is_sub_task &&
-        groupId !== priority_id
+        groupId !== targetGroupId
       ) {
         // Remove from current group
         deleteTaskFromGroup(state.taskGroups, task, groupId);
 
         // Add to new priority group
-        addTaskToGroup(state.taskGroups, task, priority_id, false);
+        addTaskToGroup(state.taskGroups, task, targetGroupId, false);
       }
     },
 

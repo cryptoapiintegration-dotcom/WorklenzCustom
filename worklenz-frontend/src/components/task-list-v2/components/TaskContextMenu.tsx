@@ -52,6 +52,7 @@ import {
   RocketOutlined,
 } from '@/shared/antd-imports';
 import { isSoftwareProjectType } from '@/lib/project/software-project';
+import { NO_PRIORITY_COLOR, NO_PRIORITY_GROUP_ID } from '@/utils/priority';
 
 interface TaskContextMenuProps {
   task: Task;
@@ -355,8 +356,8 @@ const TaskContextMenu: React.FC<TaskContextMenuProps> = ({
   );
 
   const handlePriorityMoveTo = useCallback(
-    async (targetId: string) => {
-      if (!projectId || !task.id || !targetId) return;
+    async (targetId: string | null) => {
+      if (!projectId || !task.id) return;
 
       try {
         socket?.emit(
@@ -432,6 +433,16 @@ const TaskContextMenu: React.FC<TaskContextMenuProps> = ({
           ),
           onClick: () => handlePriorityMoveTo(priority.id!),
         }));
+      options.push({
+        key: NO_PRIORITY_GROUP_ID,
+        label: (
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: NO_PRIORITY_COLOR }}></span>
+            <span>{t('noPriority', { ns: 'common', defaultValue: 'No priority' })}</span>
+          </div>
+        ),
+        onClick: () => handlePriorityMoveTo(null),
+      });
     } else if (currentGrouping === IGroupBy.PHASE) {
       options = phaseList
         .filter(phase => phase.id)
@@ -458,6 +469,7 @@ const TaskContextMenu: React.FC<TaskContextMenuProps> = ({
     handleStatusMoveTo,
     handlePriorityMoveTo,
     handlePhaseMoveTo,
+    t,
   ]);
 
   const sprintMoveOptions = useMemo(() => {

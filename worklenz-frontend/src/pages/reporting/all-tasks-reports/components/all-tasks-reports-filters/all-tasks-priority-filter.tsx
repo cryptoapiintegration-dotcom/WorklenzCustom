@@ -10,6 +10,7 @@ import {
   togglePriority,
   fetchAllTasks,
 } from '@/features/reporting/allTasksReports/all-tasks-reports-slice';
+import { NO_PRIORITY_COLOR, NO_PRIORITY_FILTER } from '@/utils/priority';
 
 const AllTasksPriorityFilter = () => {
   const { t } = useTranslation('reporting-all-tasks');
@@ -43,7 +44,14 @@ const AllTasksPriorityFilter = () => {
           </Button>
         </Flex>
         <Flex vertical gap={4}>
-          {priorities.map(priority => (
+          {[
+            ...priorities,
+            {
+              id: NO_PRIORITY_FILTER,
+              name: t('noPriority', { ns: 'common', defaultValue: 'No priority' }),
+              color_code: NO_PRIORITY_COLOR,
+            },
+          ].map(priority => (
             <Checkbox
               key={priority.id}
               checked={selectedPriorities.includes(priority.id || '')}

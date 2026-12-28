@@ -1,5 +1,6 @@
 export interface ITaskListPriorityChangeResponse {
-  priority_id: string | undefined;
+  /** null when the priority was cleared. */
+  priority_id: string | null | undefined;
   /** Display name of the new priority, sent so consumers don't need the
    *  priority list loaded to resolve it. */
   priority_name?: string;

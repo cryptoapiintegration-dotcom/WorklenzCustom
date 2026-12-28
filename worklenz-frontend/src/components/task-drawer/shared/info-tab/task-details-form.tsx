@@ -42,7 +42,7 @@ import {
 import type { DetailsSummaryState } from './details/details-summary-state';
 
 const FORM_INITIAL_VALUES = {
-  priority: 'medium',
+  priority: null,
   hours: 0,
   minutes: 0,
   billable: false,
@@ -296,7 +296,7 @@ const TaskDetailsForm = ({
         dueTime: task?.due_time || null,
         hours: task?.total_hours || 0,
         minutes: task?.total_minutes || 0,
-        priority: task?.priority_id || 'medium',
+        priority: task?.priority_id ?? null,
         labels: task?.labels || [],
         billable: task?.billable || false,
         notify: [],

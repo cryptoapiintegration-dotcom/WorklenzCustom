@@ -8,7 +8,7 @@ export interface IBulkTasksStatusChangeRequest {
 
 export interface IBulkTasksPriorityChangeRequest {
   tasks: string[];
-  priority_id: string;
+  priority_id: string | null;
 }
 
 export interface IBulkTasksPhaseChangeRequest {

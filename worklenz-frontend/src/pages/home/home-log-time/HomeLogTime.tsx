@@ -90,12 +90,16 @@ const resolveStatusFields = (
 };
 
 const resolvePriorityFields = (
-  priorityId: string | undefined,
+  priorityId: string | null | undefined,
   priorities: ITaskPriority[],
   // Prefer the name from the socket payload so this works before the priority
   // list has loaded.
   payloadName?: string
 ): Partial<IRecentTimeLog> => {
+  // null means the priority was cleared; undefined means it is unknown.
+  if (priorityId === null) {
+    return { priority_name: undefined, priority_color: undefined, priority_color_dark: undefined };
+  }
   const priority = priorities.find(item => item.id === priorityId);
   const name = payloadName || priority?.name;
   if (!name && !priority) return {};
@@ -443,6 +447,7 @@ const HomeLogTime: React.FC = () => {
       ...(priority?.name ? { priority_name: priority.name } : {}),
       ...(priority?.color_code ? { priority_color: priority.color_code } : {}),
       ...(priority?.color_code_dark ? { priority_color_dark: priority.color_code_dark } : {}),
+      ...(priorityId === null ? resolvePriorityFields(null, []) : {}),
       ...(drawerTask.billable !== undefined ? { billable: drawerTask.billable } : {}),
     });
   }, [
@@ -620,9 +625,12 @@ const HomeLogTime: React.FC = () => {
 
   const logPriorityFilterOptions = useMemo(() => {
     const seen = new Set<string>();
-    recentLogs.forEach(l => { if (l.priority_name) seen.add(l.priority_name); });
-    return Array.from(seen).map(name => ({ text: name, value: name }));
-  }, [recentLogs]);
+    recentLogs.forEach(l => { seen.add(l.priority_name || ''); });
+    return Array.from(seen).map(name => ({
+      text: name || t('noPriority', { ns: 'common', defaultValue: 'No priority' }),
+      value: name,
+    }));
+  }, [recentLogs, t]);
 
   const logBillableFilterOptions = [
     { text: t('logTime.yes', { defaultValue: 'Yes' }), value: 'yes' },
@@ -708,6 +716,10 @@ const HomeLogTime: React.FC = () => {
         return (new Date(a.created_at).getTime() - new Date(b.created_at).getTime()) * dir;
       }
       if (logSortField === 'priority_name') {
+        // Entries without a priority stay at the bottom in both directions.
+        if (!a.priority_name || !b.priority_name) {
+          return Number(!a.priority_name) - Number(!b.priority_name);
+        }
         return (getPriorityRank(a.priority_name) - getPriorityRank(b.priority_name)) * dir;
       }
       const av = (a[logSortField] || '').toString().toLowerCase();
@@ -804,7 +816,7 @@ const HomeLogTime: React.FC = () => {
         ellipsis: true,
         filters: logPriorityFilterOptions,
         filteredValue: selectedLogPriorityNames,
-        onFilter: (value, record) => record.priority_name === value,
+        onFilter: (value, record) => (record.priority_name || '') === value,
         render: (_, record) =>
           record.priority_name ? (
             <Tag

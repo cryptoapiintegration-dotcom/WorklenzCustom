@@ -13,6 +13,7 @@ import useTabSearchParam from '@/hooks/useTabSearchParam';
 
 import { fetchBoardTaskGroups, setBoardPriorities } from '@/features/board/board-slice';
 import { fetchTaskGroups as fetchTaskGroupsList } from '@/features/tasks/tasks.slice';
+import { NO_PRIORITY_COLOR, NO_PRIORITY_FILTER } from '@/utils/priority';
 
 interface PriorityFilterDropdownProps {
   priorities: ITaskPriority[];
@@ -78,7 +79,14 @@ const PriorityFilterDropdown = ({ priorities }: PriorityFilterDropdownProps) => 
     () => (
       <Card className="custom-card" style={{ width: 120 }} styles={{ body: { padding: 0 } }}>
         <List style={{ padding: 0, maxHeight: 250, overflow: 'auto' }}>
-          {priorities?.map(priority => (
+          {[
+            ...(priorities ?? []),
+            {
+              id: NO_PRIORITY_FILTER,
+              name: t('noPriority', { ns: 'common', defaultValue: 'No priority' }),
+              color_code: NO_PRIORITY_COLOR,
+            },
+          ].map(priority => (
             <List.Item
               className={`custom-list-item ${themeMode === 'dark' ? 'dark' : ''}`}
               key={priority.id}
@@ -109,7 +117,7 @@ const PriorityFilterDropdown = ({ priorities }: PriorityFilterDropdownProps) => 
         </List>
       </Card>
     ),
-    [priorities, selectedPriorities, boardSelectedPriorities, themeMode, handleSelectedPriority]
+    [priorities, selectedPriorities, boardSelectedPriorities, themeMode, handleSelectedPriority, t]
   );
 
   return (

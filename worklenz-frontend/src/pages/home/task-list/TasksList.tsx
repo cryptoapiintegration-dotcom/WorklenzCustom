@@ -56,6 +56,7 @@ import { fetchPriorities } from '@/features/taskAttributes/taskPrioritySlice';
 import { setProjectId } from '@/features/project/project.slice';
 import { getTeamMembers } from '@/features/team-members/team-members.slice';
 import { decodeHtmlEntities } from '@/utils/html-entities';
+import { NO_PRIORITY_FILTER } from '@/utils/priority';
 
 /** However few tasks there are, the table area keeps room for this many rows. */
 const MIN_ROWS = 5;
@@ -136,8 +137,11 @@ const TasksList: React.FC<TasksListProps> = React.memo(({ cardTitle }) => {
   );
 
   const priorityFilterOptions = useMemo(
-    () => priorities.map(p => ({ text: p.name, value: p.id || '' })),
-    [priorities]
+    () => [
+      ...priorities.map(p => ({ text: p.name, value: p.id || '' })),
+      { text: t('noPriority', { ns: 'common', defaultValue: 'No priority' }), value: NO_PRIORITY_FILTER },
+    ],
+    [priorities, t]
   );
 
   // Server-filtered, server-sorted and limited to MAX_ROWS already — these are

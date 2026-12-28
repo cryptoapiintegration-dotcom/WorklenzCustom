@@ -90,7 +90,7 @@ type SubtaskCreatePayload = {
   reporter_id?: string;
   team_id?: string;
   status_id?: string;
-  priority_id?: string;
+  priority_id?: string | null;
   phase_id?: string;
   parent_task_id?: string;
 };

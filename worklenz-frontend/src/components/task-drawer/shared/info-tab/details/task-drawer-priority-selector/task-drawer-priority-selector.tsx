@@ -1,5 +1,7 @@
 import { Select } from '@/shared/antd-imports';
-import PriorityGlyph from '@/components/task-drawer/shared/priority-glyph';
+import PriorityGlyph, {
+  NO_PRIORITY_GLYPH_NAME,
+} from '@/components/task-drawer/shared/priority-glyph';
 import './priority-dropdown.css';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useCallback, useEffect, useMemo } from 'react';
@@ -17,6 +19,7 @@ import { setTaskPriority } from '@/features/task-drawer/task-drawer.slice';
 import { updateTaskPriority as updateBoardTaskPriority } from '@/features/board/board-slice';
 import { updateTaskPriority as updateTasksListTaskPriority } from '@/features/tasks/tasks.slice';
 import { updateEnhancedKanbanTaskPriority } from '@/features/enhanced-kanban/enhanced-kanban.slice';
+import { getNoPriorityColor, NO_PRIORITY_GROUP_ID, toPriorityId } from '@/utils/priority';
 
 type PriorityDropdownProps = {
   task: ITaskViewModel | undefined | null;
@@ -58,14 +61,14 @@ const PriorityDropdown = ({ task }: PriorityDropdownProps) => {
   }, [socket, task?.id, tab, dispatch]);
 
   const handlePriorityChange = useCallback(
-    (priorityId: string) => {
-      if (!task?.id || !priorityId) return;
+    (value: string) => {
+      if (!task?.id) return;
 
       socket?.emit(
         SocketEvents.TASK_PRIORITY_CHANGE.toString(),
         JSON.stringify({
           task_id: task.id,
-          priority_id: priorityId,
+          priority_id: toPriorityId(value),
           team_id: currentSession?.team_id,
         })
       );
@@ -79,14 +82,19 @@ const PriorityDropdown = ({ task }: PriorityDropdownProps) => {
     [themeMode]
   );
 
+  const noPriorityLabel = t('noPriority', { ns: 'common', defaultValue: 'No priority' });
+  const noPriorityColor = getNoPriorityColor(themeMode === 'dark');
+
   const options = useMemo(
-    () =>
-      priorityList?.map(priority => ({
+    () => [
+      ...(priorityList ?? []).map(priority => ({
         value: priority.id,
         label: priority.name,
         priority,
       })),
-    [priorityList]
+      { value: NO_PRIORITY_GROUP_ID, label: noPriorityLabel, priority: undefined },
+    ],
+    [priorityList, noPriorityLabel]
   );
 
   const selectedPriority = useMemo(
@@ -105,17 +113,20 @@ const PriorityDropdown = ({ task }: PriorityDropdownProps) => {
       className={`wl-prop wl-prop-select${isSummary ? ' wl-chip-select' : ''}`}
       aria-label={
         isSummary
-          ? `${t('taskInfoTab.details.priority', { defaultValue: 'Priority' })}: ${selectedPriority?.name ?? ''}`
+          ? `${t('taskInfoTab.details.priority', { defaultValue: 'Priority' })}: ${selectedPriority?.name ?? noPriorityLabel}`
           : t('taskInfoTab.details.priority', { defaultValue: 'Priority' })
       }
       variant="borderless"
-      value={task?.priority_id}
+      value={task?.priority_id || NO_PRIORITY_GROUP_ID}
       onChange={handlePriorityChange}
       popupMatchSelectWidth={false}
       classNames={{ popup: { root: 'wl-prop-dropdown' } }}
       labelRender={option => (
         <span className="wl-prop-value" title={String(option.label ?? '')}>
-          <PriorityGlyph name={selectedPriority?.name} color={getPriorityColor(selectedPriority)} />
+          <PriorityGlyph
+            name={task?.priority_id ? selectedPriority?.name : NO_PRIORITY_GLYPH_NAME}
+            color={task?.priority_id ? getPriorityColor(selectedPriority) : noPriorityColor}
+          />
           <span className="wl-prop-value__text wl-chip__text">{option.label}</span>
         </span>
       )}
@@ -123,7 +134,10 @@ const PriorityDropdown = ({ task }: PriorityDropdownProps) => {
         const priority = (option.data as { priority?: typeof selectedPriority }).priority;
         return (
           <span className="wl-prop-value">
-            <PriorityGlyph name={priority?.name} color={getPriorityColor(priority)} />
+            <PriorityGlyph
+              name={priority ? priority.name : NO_PRIORITY_GLYPH_NAME}
+              color={priority ? getPriorityColor(priority) : noPriorityColor}
+            />
             <span className="wl-prop-value__text">{option.label}</span>
           </span>
         );
