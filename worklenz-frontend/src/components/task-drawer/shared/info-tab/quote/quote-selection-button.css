@@ -38,7 +38,7 @@
 
 /* The comment's own action bar would sit under the button. */
 .comment-wrapper.has-quote-button .comment-hover-bar {
-  display: none;
+  display: none !important; /* the bar forces its own display */
 }
 
 @keyframes comment-quote-fade {

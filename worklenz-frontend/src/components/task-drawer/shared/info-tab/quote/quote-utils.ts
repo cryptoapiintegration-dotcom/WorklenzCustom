@@ -5,8 +5,11 @@ export interface QuoteEventDetail {
 }
 
 export const COMMENT_LINK_PREFIX = '/worklenz/c/';
-/** The author line of a quote taken from a comment: the link that opens the quoted comment. */
-export const QUOTE_AUTHOR_SELECTOR = `blockquote > p:first-child > a:first-child[href^="${COMMENT_LINK_PREFIX}"]`;
+/**
+ * The author line of a quote taken from a comment: the link that opens the quoted comment. Not
+ * `:first-child`: the API sends the line breaks of a quote posted from Markdown as `<br>` elements.
+ */
+export const QUOTE_AUTHOR_SELECTOR = `blockquote > p:first-of-type > a:first-child[href^="${COMMENT_LINK_PREFIX}"]`;
 export const MAX_EXCERPT_LENGTH = 500;
 
 const BLOCK_SELECTOR = 'address,article,div,h1,h2,h3,h4,h5,h6,li,ol,p,pre,section,table,tr,ul';

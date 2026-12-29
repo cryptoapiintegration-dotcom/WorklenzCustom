@@ -46,7 +46,7 @@ describeDatabase("task comment reaction migration (PostgreSQL)", () => {
       INSERT INTO task_comment_reactions VALUES (1, 'like'), (2, 'curious');
     `);
     const statements: string[] = [];
-    await require("../../database/pg-migrations/1798300000000_allow_any_emoji_task_comment_reactions.js")
+    await require("../../database/pg-migrations/1798500000000_allow_any_emoji_task_comment_reactions.js")
       .up({ sql: (value: string) => statements.push(value) });
     for (const sql of statements) await client.query(sql);
 

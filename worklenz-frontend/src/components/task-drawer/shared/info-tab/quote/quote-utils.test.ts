@@ -113,4 +113,14 @@ describe('markDeletedQuotes', () => {
     );
     expect(result).toContain('secret-kept');
   });
+
+  it('finds a quote posted from Markdown, where line breaks surround the author paragraph', () => {
+    const result = markDeletedQuotes(
+      '<blockquote><br><p><a href="/worklenz/c/gone">Bob</a><br>secret</p><br></blockquote>',
+      new Set(['gone']),
+      'This message was deleted'
+    );
+    expect(result).not.toContain('secret');
+    expect(result).toContain('This message was deleted');
+  });
 });

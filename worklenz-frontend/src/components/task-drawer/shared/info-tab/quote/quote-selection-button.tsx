@@ -97,12 +97,23 @@ const QuoteSelectionButton = ({ taskId }: { taskId: string | null }) => {
       schedule(SELECTION_SETTLE_MS);
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || !targetRef.current) return;
-      // Only the button closes; the task drawer stays open.
+      const button = buttonRef.current;
+      if (!targetRef.current || !button) return;
+      if (event.key === 'Escape') {
+        // Only the button closes; the task drawer stays open.
+        clearTimeout(timer);
+        update(null);
+      } else if (event.key === 'Tab' && !event.shiftKey) {
+        // A mouse selection leaves the focus on a container around the text, from where Tab would
+        // start at its first control.
+        const focused = document.activeElement;
+        if (focused === button || !focused?.contains(button)) return;
+        button.focus();
+      } else {
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
-      clearTimeout(timer);
-      update(null);
     };
 
     document.addEventListener('selectionchange', handleSelectionChange);

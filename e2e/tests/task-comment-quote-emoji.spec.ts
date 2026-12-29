@@ -20,6 +20,23 @@ const pickerSettled = async (page: Page) => {
 
 const reactionOf = (card: Locator, emoji: string) => card.locator('.reaction').filter({ hasText: emoji });
 
+// The action bar of the comment that shows `words`.
+const barOf = (words: Locator) =>
+  words
+    .locator('xpath=ancestor::*[contains(concat(" ", @class, " "), " comment-wrapper ")][1]')
+    .locator('.comment-hover-bar');
+
+// A plain click retries until nothing covers the target, so it passes on a button that a person cannot hit.
+const expectUncovered = (target: Locator) =>
+  expect
+    .poll(() =>
+      target.evaluate(node => {
+        const box = node.getBoundingClientRect();
+        return node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      }),
+    )
+    .toBe(true);
+
 test('existing replies stay readable and a reaction from the picker survives a reload', async ({
   workspace,
   openAs,
@@ -78,7 +95,7 @@ test('existing replies stay readable and a reaction from the picker survives a r
 });
 
 test('selected comment and description text is quoted into the composer', async ({ workspace, openAs }) => {
-  const { owner } = workspace;
+  const { owner, member } = workspace;
   const projectId = owner.seedProjectId;
   const taskName = 'Quote task';
   const taskId = await owner.api.createTask(projectId, taskName, { status: 'To Do' });
@@ -87,6 +104,16 @@ test('selected comment and description text is quoted into the composer', async 
     content: '<p>The budget was approved on Monday</p>',
     attachments: [],
   });
+  const addComment = (content: string, extra: { parent_comment_id?: string; assignee_id?: string }) =>
+    owner.api.must<{ id: string }>('POST', '/api/v1/task-comments', {
+      task_id: taskId,
+      content,
+      attachments: [],
+      ...extra,
+    });
+  await addComment('<p>Finance confirmed it</p>', { parent_comment_id: source.id });
+  const assigned = await addComment('<p>Please check the totals</p>', { assignee_id: member.userId });
+  await addComment('<p>The totals are in the sheet</p>', { parent_comment_id: assigned.id });
 
   const page = await openAs(owner);
   await page.goto(projectUrl(projectId, taskId));
@@ -98,9 +125,31 @@ test('selected comment and description text is quoted into the composer', async 
   const editable = composer.locator('.ProseMirror[contenteditable="true"]');
   const quoteButton = drawer.getByRole('button', { name: 'Quote', exact: true });
 
+  // The hover bar of the comment gives way to the button, in ordinary comments, cards and replies.
+  for (const text of [
+    'The budget was approved on Monday',
+    'Finance confirmed it',
+    'Please check the totals',
+    'The totals are in the sheet',
+  ]) {
+    const words = drawer.getByText(text);
+    await words.hover();
+    await expect(barOf(words)).toBeVisible();
+    await words.click({ clickCount: 3 });
+    await expect(quoteButton).toBeVisible();
+    await expect(barOf(words)).toBeHidden();
+    await expectUncovered(quoteButton);
+    await page.keyboard.press('Escape');
+    await expect(quoteButton).toHaveCount(0);
+  }
+
   // A triple click on the last paragraph ends the selection past the footer of the comment.
+  // Tab goes from the selection to the button.
   await drawer.getByText('The budget was approved on Monday').click({ clickCount: 3 });
-  await quoteButton.click();
+  await expect(quoteButton).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(quoteButton).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(editable.locator('blockquote')).toContainText('The budget was approved on Monday');
   await expect(editable).toBeFocused();
   await page.keyboard.type('Agreed');
@@ -176,7 +225,7 @@ test('emoji is inserted into the composer, whose bar stays on one row at narrow 
   await expect(drawer.locator('.comment-wrapper').filter({ hasText: 'Great 👍🎉' })).toBeVisible();
 });
 
-test('the author of a quote opens the quoted reply', async ({ workspace, openAs }) => {
+test('a quote opens the quoted reply and follows its deletion, also when posted from Markdown', async ({ workspace, openAs }) => {
   const { owner } = workspace;
   const projectId = owner.seedProjectId;
   const taskId = await owner.api.createTask(projectId, 'Quoted reply task', { status: 'To Do' });
@@ -205,18 +254,56 @@ test('the author of a quote opens the quoted reply', async ({ workspace, openAs 
   await expect(reply).toHaveAttribute('style', /rgba/);
   await expect(reply).not.toHaveAttribute('style', /rgba/);
   await expect(reply).toBeInViewport();
+
+  const composer = drawer.locator('.task-comment-composer');
+  await composer.locator('.ProseMirror[contenteditable="true"]').click();
+  await composer.getByRole('button', { name: 'Markdown', exact: true }).click();
+  await reply.getByText('First reply').click({ clickCount: 3 });
+  await drawer.getByRole('button', { name: 'Quote', exact: true }).click();
+  await page.keyboard.type('From Markdown');
+  await drawer.getByRole('button', { name: 'Comment', exact: true }).click();
+  await page.reload();
+
+  // It looks like the Visual quote of the same words.
+  const posted = drawer.locator('.comment-wrapper').filter({ hasText: 'From Markdown' }).locator('blockquote');
+  const visual = drawer.locator('.comment-wrapper').filter({ hasText: 'See above' }).locator('blockquote');
+  await expect(posted.locator('a')).toHaveCSS('display', 'block');
+  expect((await posted.boundingBox())!.height).toBe((await visual.boundingBox())!.height);
+
+  await posted.locator('a').click();
+  await expect(reply).toHaveAttribute('style', /rgba/);
+  await expect(reply).not.toHaveAttribute('style', /rgba/);
+  await expect(reply).toBeInViewport();
+  expect(page.context().pages()).toHaveLength(1);
+
+  await owner.api.must('DELETE', `/api/v1/task-comments/${first.id}/${taskId}`);
+  await page.reload();
+  await expect(posted).toContainText('This message was deleted');
+  await expect(posted).not.toContainText('First reply');
 });
 
-test('on a touch screen the comment actions fit and the reactions are in the picker', async ({
+test('on a touch screen the comment actions fit and give way to Quote', async ({
   workspace,
   openAs,
 }) => {
-  const { owner } = workspace;
+  const { owner, member } = workspace;
   const projectId = owner.seedProjectId;
   const taskId = await owner.api.createTask(projectId, 'Touch reactions task', { status: 'To Do' });
   const comment = await owner.api.must<{ id: string }>('POST', '/api/v1/task-comments', {
     task_id: taskId,
     content: '<p>Release is ready</p>',
+    attachments: [],
+  });
+  const assigned = await owner.api.must<{ id: string }>('POST', '/api/v1/task-comments', {
+    task_id: taskId,
+    content: '<p>Please check the totals</p>',
+    assignee_id: member.userId,
+    attachments: [],
+  });
+  await owner.api.must('POST', '/api/v1/task-comments', {
+    task_id: taskId,
+    content: '<p>The totals are in the sheet</p>',
+    parent_comment_id: assigned.id,
     attachments: [],
   });
 
@@ -234,4 +321,21 @@ test('on a touch screen the comment actions fit and the reactions are in the pic
   const box = (await bar.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(320);
+
+  // Here the bars are always on screen, so they must not cover the button.
+  const drawer = drawerOf(page);
+  const quoteButton = drawer.getByRole('button', { name: 'Quote', exact: true });
+  for (const text of ['Release is ready', 'Please check the totals', 'The totals are in the sheet']) {
+    const words = drawer.getByText(text);
+    // The drawer scrolls smoothly: without `instant` the positions below would be read on the way.
+    await words.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await words.selectText();
+    await expect(quoteButton).toBeVisible();
+    await expect(barOf(words)).toBeHidden();
+    await expectUncovered(quoteButton);
+  }
+  await quoteButton.tap();
+  await expect(drawer.locator('.task-comment-composer .ProseMirror blockquote')).toContainText(
+    'The totals are in the sheet',
+  );
 });

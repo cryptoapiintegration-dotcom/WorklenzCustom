@@ -636,9 +636,15 @@
   margin: 0;
 }
 
+/* The API sends the line breaks of a Markdown quote as <br> elements. */
+.task-view-comments blockquote > br,
+.task-view-comments blockquote + br {
+  display: none;
+}
+
 /* The author line of a quoted comment. */
-.task-view-comments blockquote > p:first-child > a:first-child[href^='/worklenz/c/'],
-.task-comment-composer blockquote > p:first-child > a:first-child[href^='/worklenz/c/'] {
+.task-view-comments blockquote > p:first-of-type > a:first-child[href^='/worklenz/c/'],
+.task-comment-composer blockquote > p:first-of-type > a:first-child[href^='/worklenz/c/'] {
   display: block;
   overflow: hidden;
   color: var(--wl-selected-text);
@@ -649,14 +655,14 @@
   white-space: nowrap;
 }
 
-.task-view-comments blockquote > p:first-child > a:first-child[href^='/worklenz/c/']:hover,
-.task-comment-composer blockquote > p:first-child > a:first-child[href^='/worklenz/c/']:hover {
+.task-view-comments blockquote > p:first-of-type > a:first-child[href^='/worklenz/c/']:hover,
+.task-comment-composer blockquote > p:first-of-type > a:first-child[href^='/worklenz/c/']:hover {
   text-decoration: underline;
 }
 
 /* Markdown drafts keep the author and the text in one paragraph. */
-.task-view-comments blockquote > p:first-child > a:first-child[href^='/worklenz/c/'] + br,
-.task-comment-composer blockquote > p:first-child > a:first-child[href^='/worklenz/c/'] + br {
+.task-view-comments blockquote > p:first-of-type > a:first-child[href^='/worklenz/c/'] + br,
+.task-comment-composer blockquote > p:first-of-type > a:first-child[href^='/worklenz/c/'] + br {
   display: none;
 }
 
