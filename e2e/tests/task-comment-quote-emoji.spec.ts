@@ -11,6 +11,12 @@ import { drawerOf, projectUrl, setDescriptionInDrawer } from '../support/ui';
 const EMOJI_DATA_CHUNK = /\/assets\/js\/compact-[^/]*\.js$/;
 
 const pickerOf = (page: Page) => page.getByRole('dialog', { name: 'Emoji picker' });
+// A click on a cell of a still animating popover makes Playwright retry with another scroll
+// alignment, which scrolls the page and moves the popover from under the pointer.
+const pickerSettled = async (page: Page) => {
+  await expect(pickerOf(page)).toBeVisible();
+  await expect(page.locator('.ant-popover[class*="ant-zoom-big"]')).toHaveCount(0);
+};
 
 const reactionOf = (card: Locator, emoji: string) => card.locator('.reaction').filter({ hasText: emoji });
 
@@ -50,6 +56,7 @@ test('existing replies stay readable and a reaction from the picker survives a r
   expect(emojiDataRequests).toEqual([]);
 
   await card.locator('.comment-add-reaction').first().click();
+  await pickerSettled(page);
   const search = pickerOf(page).getByRole('textbox', { name: 'Search emoji' });
   await expect(search).toBeFocused();
   await search.fill('rocket');
@@ -61,6 +68,7 @@ test('existing replies stay readable and a reaction from the picker survives a r
 
   // One reaction per person: a named one replaces the emoji and is stored under its key.
   await card.getByRole('button', { name: 'Add reaction' }).last().click();
+  await pickerSettled(page);
   await pickerOf(page).getByRole('button', { name: 'red heart' }).first().click();
   await expect(reactionOf(card, '❤️')).toHaveAttribute('aria-pressed', 'true');
   await expect(reactionOf(card, '🚀')).toHaveCount(0);
@@ -132,6 +140,7 @@ test('emoji is inserted into the composer, whose bar stays on one row at narrow 
   await page.keyboard.type('Great ');
 
   await composer.getByRole('button', { name: 'Insert emoji' }).click();
+  await pickerSettled(page);
   await pickerOf(page).getByRole('button', { name: /thumbs up/ }).first().click();
   await expect(editable).toHaveText('Great 👍');
   await expect(editable).toBeFocused();
@@ -149,6 +158,7 @@ test('emoji is inserted into the composer, whose bar stays on one row at narrow 
 
   // On a phone the picker is a bottom sheet.
   await composer.getByRole('button', { name: 'Insert emoji' }).click();
+  await pickerSettled(page);
   await expect(page.locator('.emoji-picker-sheet .emoji-picker.is-sheet')).toBeVisible();
   await pickerOf(page).getByRole('button', { name: /^(🎉|party popper)$/ }).first().click();
   await expect(editable).toHaveText('Great 👍🎉');
