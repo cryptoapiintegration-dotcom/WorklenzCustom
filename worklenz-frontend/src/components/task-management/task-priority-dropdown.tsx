@@ -216,7 +216,7 @@ const TaskPriorityDropdown: React.FC<TaskPriorityDropdownProps> = ({
           <div
             ref={dropdownRef}
             className={`
-            fixed min-w-[160px] max-w-[220px] 
+            fixed min-w-[160px] max-w-[260px] 
             rounded border backdrop-blur-xs z-9999
             ${
               isDarkMode
