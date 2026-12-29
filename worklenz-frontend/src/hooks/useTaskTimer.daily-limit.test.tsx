@@ -52,20 +52,27 @@ function renderRunningTimer() {
   return renderHook(() => useTaskTimer('task', Date.parse(START_TIME)), { wrapper });
 }
 
+/** Delivers the refusal to every mounted hook, as the socket does. */
 function answerStop(remainingSeconds: number) {
-  const listener = runtime.socket.on.mock.calls.find(
-    ([event]) => event === SocketEvents.TASK_TIMER_STOP.toString()
-  )?.[1];
+  const listeners = runtime.socket.on.mock.calls
+    .filter(([event]) => event === SocketEvents.TASK_TIMER_STOP.toString())
+    .map(([, listener]) => listener);
   act(() =>
-    listener({
-      task_id: 'task',
-      over_limit: true,
-      start_time: START_TIME,
-      elapsed_seconds: 7200,
-      remaining_seconds: remainingSeconds,
-      exceeded_day: '2026-11-14',
-    })
+    listeners.forEach(listener =>
+      listener({
+        task_id: 'task',
+        over_limit: true,
+        start_time: START_TIME,
+        elapsed_seconds: 7200,
+        remaining_seconds: remainingSeconds,
+        exceeded_day: '2026-11-14',
+      })
+    )
   );
+}
+
+function closeDialogs() {
+  runtime.confirm.mock.calls.forEach(([dialog]) => dialog.afterClose?.());
 }
 
 beforeEach(() => {
@@ -74,6 +81,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-11-14T12:00:00Z'));
 });
 afterEach(() => {
+  closeDialogs();
   cleanup();
   vi.useRealTimers();
 });
@@ -105,4 +113,16 @@ describe('task timer stop refused by the daily limit', () => {
       );
     }
   );
+
+  it('asks once when two views of the task are mounted, and again after the answer', () => {
+    renderRunningTimer();
+    renderRunningTimer();
+
+    answerStop(0);
+    expect(runtime.confirm).toHaveBeenCalledTimes(1);
+
+    closeDialogs();
+    answerStop(0);
+    expect(runtime.confirm).toHaveBeenCalledTimes(2);
+  });
 });

@@ -136,7 +136,8 @@ test('create a project and a task, edit it, move it To Do -> Doing -> Done, and 
         is_visible: true,
         configuration: { field_title: name, field_type: fieldType, ...configuration },
       });
-    for (const name of ['Hours', 'Rate', 'Extra']) {
+    // Three columns in total: plans without Business access allow no more custom fields.
+    for (const name of ['Hours', 'Rate']) {
       await createColumn(`e2e-${name.toLowerCase()}`, name, 'number', { number_type: 'unformatted' });
     }
     await createColumn('e2e-total', 'Total', 'formula', {
@@ -154,8 +155,11 @@ test('create a project and a task, edit it, move it To Do -> Doing -> Done, and 
     await openColumnSettings();
     await expect(operand('First Column').locator('.ant-select-selection-item')).toHaveText('Hours');
     await expect(operand('Second Column').locator('.ant-select-selection-item')).toHaveText('Rate');
-    await operand('Second Column').locator('.ant-select').click();
-    await page.locator('.ant-select-dropdown:visible .ant-select-item-option[title="Extra"]').click();
+    // Swap the operands.
+    for (const [label, name] of [['First Column', 'Rate'], ['Second Column', 'Hours']]) {
+      await operand(label).locator('.ant-select').click();
+      await page.locator(`.ant-select-dropdown:visible .ant-select-item-option[title="${name}"]`).click();
+    }
     await modal.getByRole('button', { name: 'Update', exact: true }).click();
     await expect(modal).toBeHidden();
 
@@ -166,10 +170,10 @@ test('create a project and a task, edit it, move it To Do -> Doing -> Done, and 
         const total = columns.find((column) => column.key === 'e2e-total')!.custom_column_obj;
         return [total.firstNumericColumnKey, total.secondNumericColumnKey];
       })
-      .toEqual(['e2e-hours', 'e2e-extra']);
+      .toEqual(['e2e-rate', 'e2e-hours']);
 
     await openColumnSettings();
-    await expect(operand('First Column').locator('.ant-select-selection-item')).toHaveText('Hours');
-    await expect(operand('Second Column').locator('.ant-select-selection-item')).toHaveText('Extra');
+    await expect(operand('First Column').locator('.ant-select-selection-item')).toHaveText('Rate');
+    await expect(operand('Second Column').locator('.ant-select-selection-item')).toHaveText('Hours');
   });
 });

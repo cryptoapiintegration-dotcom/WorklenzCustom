@@ -12,6 +12,10 @@ import { store } from '@/app/store';
 
 const DEFAULT_TIME_LEFT = buildTimeString(0, 0, 0);
 
+// The task drawer and the list row behind it run this hook for the same task, and both receive the
+// server's answer. One question per task is enough.
+const openLimitDialogs = new Set<string>();
+
 export const useTaskTimer = (taskId: string, initialStartTime: number | null) => {
   const dispatch = useAppDispatch();
   const { socket } = useSocket();
@@ -133,6 +137,9 @@ export const useTaskTimer = (taskId: string, initialStartTime: number | null) =>
               const startEpoch = new Date(parsed.start_time).getTime();
               dispatch(updateTaskTimeTracking({ taskId, timeTracking: startEpoch }));
             }
+            if (openLimitDialogs.has(taskId)) return;
+            openLimitDialogs.add(taskId);
+
             const remaining = Number(parsed.remaining_seconds) || 0;
             const elapsed = Number(parsed.elapsed_seconds) || 0;
             const day = parsed.exceeded_day || '';
@@ -147,6 +154,9 @@ export const useTaskTimer = (taskId: string, initialStartTime: number | null) =>
               content: `Total logged time cannot exceed 24 hours per day. This timer ran for ${formatSecs(elapsed)}, but you only have ${formatSecs(remaining)} remaining for ${day}.`,
               okText: remaining > 0 ? `Log Remaining (${formatSecs(remaining)})` : 'Discard Timer',
               cancelText: 'Keep Running',
+              afterClose: () => {
+                openLimitDialogs.delete(taskId);
+              },
               onOk: () => {
                 if (remaining > 0) {
                   socket?.emit(

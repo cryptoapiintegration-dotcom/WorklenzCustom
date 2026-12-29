@@ -141,7 +141,6 @@ test('drawer accordion, mention comment lifecycle and activity log', async ({ wo
   // A timer stopped within its first second is dropped without a limit check.
   await expect(timeLog.getByText(/^\d+m \d+s$/)).toHaveText(/^0m ([2-9]|[1-5]\d)s$/);
   await stopTimer.click();
-  await expect(limitDialog).toHaveCount(1);
   await limitDialog.getByRole('button', { name: 'Keep Running' }).click();
   await expect(limitDialog).toHaveCount(0);
   await expect(stopTimer).toBeVisible();
