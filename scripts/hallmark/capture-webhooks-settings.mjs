@@ -143,6 +143,11 @@ webhooksApiService.listTokens = async () => ({
       organization_id: 'o1',
       user_id: 'u1',
       name: 'Emplair Production Token',
+      user_name: 'Build Agent',
+      issued_by: 'u1',
+      issued_by_name: 'Workspace Admin',
+      on_behalf: true,
+      can_rotate: true,
       token_prefix: 'wlz_st_9a8b7c',
       scopes: ['read', 'write'],
       last_used_at: '2026-12-14T10:15:00.000Z',
@@ -152,6 +157,11 @@ webhooksApiService.listTokens = async () => ({
       updated_at: '2026-12-14T08:00:00.000Z',
     },
   ],
+});
+
+webhooksApiService.listTokenAccounts = async () => ({
+  done: true,
+  body: [{ id: 'u2', name: 'Build Agent', email: 'agent@example.com' }],
 });
 
 projectsApiService.getProjects = async () => ({

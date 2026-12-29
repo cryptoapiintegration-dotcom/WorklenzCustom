@@ -48,6 +48,7 @@ import {
   IWebhookDelivery,
   IWebhookEventDescriptor,
   IServiceToken,
+  IServiceTokenAccount,
   ServiceTokenScope,
   WebhookDeliveryStatus,
   WebhookEventCategory,
@@ -70,11 +71,13 @@ interface IWebhookFormValues {
 
 interface ITokenFormValues {
   name: string;
+  account: string;
   scopes: ServiceTokenScope[];
   expires_at?: { toISOString: () => string } | null;
 }
 
 const ALL_PROJECTS_VALUE = '__all__';
+const OWN_ACCOUNT_VALUE = '__self__';
 
 const DELIVERY_STATUS_COLOR: Record<WebhookDeliveryStatus, string> = {
   delivered: 'success',
@@ -165,6 +168,9 @@ export const WebhooksSettings: React.FC = () => {
   const [isTokenModalOpen, setIsTokenModalOpen] = useState(false);
   const [isSavingToken, setIsSavingToken] = useState(false);
   const [tokenForm] = Form.useForm<ITokenFormValues>();
+  const [tokenAccounts, setTokenAccounts] = useState<IServiceTokenAccount[]>([]);
+  const [isLoadingAccounts, setIsLoadingAccounts] = useState(false);
+  const [hasAccountsError, setHasAccountsError] = useState(false);
 
   const latestWebhooksReq = useRef(0);
   const latestTokensReq = useRef(0);
@@ -268,6 +274,36 @@ export const WebhooksSettings: React.FC = () => {
       }
     }
   }, [isOwnerOrAdmin]);
+
+  const loadTokenAccounts = async () => {
+    setIsLoadingAccounts(true);
+    setHasAccountsError(false);
+    try {
+      const response = await webhooksApiService.listTokenAccounts();
+      if (response.done && Array.isArray(response.body)) {
+        setTokenAccounts(response.body);
+      } else {
+        setHasAccountsError(true);
+      }
+    } catch (error) {
+      logger.error('Failed to load accounts for service tokens', error);
+      setHasAccountsError(true);
+    } finally {
+      setIsLoadingAccounts(false);
+    }
+  };
+
+  const openTokenModal = () => {
+    tokenForm.setFieldsValue({
+      name: '',
+      account: OWN_ACCOUNT_VALUE,
+      scopes: ['read', 'write'],
+      expires_at: null,
+    });
+    setTokenAccounts([]);
+    setIsTokenModalOpen(true);
+    void loadTokenAccounts();
+  };
 
   useEffect(() => {
     void loadWebhooksData(scopeFilter);
@@ -540,6 +576,7 @@ export const WebhooksSettings: React.FC = () => {
         name: values.name.trim(),
         scopes: values.scopes,
         expires_at: values.expires_at ? values.expires_at.toISOString() : null,
+        ...(values.account !== OWN_ACCOUNT_VALUE && { user_id: values.account }),
       });
       if (response.done && response.body) {
         setIsTokenModalOpen(false);
@@ -785,6 +822,18 @@ export const WebhooksSettings: React.FC = () => {
       render: (name: string) => <Typography.Text strong>{name}</Typography.Text>,
     },
     {
+      title: t('colTokenAccount', { defaultValue: 'Account' }),
+      dataIndex: 'user_name',
+      key: 'user_name',
+      render: (name?: string) => name || '—',
+    },
+    {
+      title: t('colTokenIssuedBy', { defaultValue: 'Issued by' }),
+      dataIndex: 'issued_by_name',
+      key: 'issued_by_name',
+      render: (name?: string | null) => name || '—',
+    },
+    {
       title: t('colTokenPrefix', { defaultValue: 'Prefix' }),
       dataIndex: 'token_prefix',
       key: 'token_prefix',
@@ -835,10 +884,23 @@ export const WebhooksSettings: React.FC = () => {
       title: t('colActions', { defaultValue: 'Actions' }),
       key: 'actions',
       width: 140,
+      // Rotate and Revoke stay on screen while the table scrolls; on a narrow screen a pinned column would cover it.
+      fixed: screens.lg ? 'right' : undefined,
       render: (_, record) =>
         record.revoked_at ? null : (
           <Space size={4}>
-            {!isTokenExpired(record.expires_at) && (
+            {!isTokenExpired(record.expires_at) && record.can_rotate === false && (
+              <Tooltip
+                title={t('rotateTokenForbidden', {
+                  defaultValue: 'Only your own token or the token of an active Member can be rotated',
+                })}
+              >
+                <Button icon={<SyncOutlined />} disabled>
+                  {t('rotateBtn', { defaultValue: 'Rotate' })}
+                </Button>
+              </Tooltip>
+            )}
+            {!isTokenExpired(record.expires_at) && record.can_rotate !== false && (
               <Popconfirm
                 title={t('rotateTokenConfirmTitle', { defaultValue: 'Rotate service token?' })}
                 description={t('rotateTokenConfirmDesc', {
@@ -957,10 +1019,7 @@ export const WebhooksSettings: React.FC = () => {
               type="primary"
               icon={<KeyOutlined />}
               disabled={isLoadingTokens || tokensUnavailable || hasTokensError}
-              onClick={() => {
-                tokenForm.setFieldsValue({ name: '', scopes: ['read', 'write'], expires_at: null });
-                setIsTokenModalOpen(true);
-              }}
+              onClick={openTokenModal}
             >
               {t('generateTokenBtn', { defaultValue: 'Generate token' })}
             </Button>
@@ -1155,18 +1214,7 @@ export const WebhooksSettings: React.FC = () => {
                       defaultValue: 'No service API tokens generated yet.',
                     })}
                   >
-                    <Button
-                      type="primary"
-                      icon={<KeyOutlined />}
-                      onClick={() => {
-                        tokenForm.setFieldsValue({
-                          name: '',
-                          scopes: ['read', 'write'],
-                          expires_at: null,
-                        });
-                        setIsTokenModalOpen(true);
-                      }}
-                    >
+                    <Button type="primary" icon={<KeyOutlined />} onClick={openTokenModal}>
                       {t('generateTokenBtn', { defaultValue: 'Generate token' })}
                     </Button>
                   </Empty>
@@ -1477,6 +1525,39 @@ export const WebhooksSettings: React.FC = () => {
             ]}
           >
             <Input placeholder={t('fieldTokenNamePlaceholder', { defaultValue: 'e.g. Emplair Production' })} />
+          </Form.Item>
+
+          <Form.Item
+            name="account"
+            label={t('fieldTokenAccount', { defaultValue: 'Account' })}
+            extra={t('fieldTokenAccountHelp', {
+              defaultValue:
+                'A token issued for a Member acts with their permissions and works only while they have the Member role.',
+            })}
+            validateStatus={hasAccountsError ? 'warning' : undefined}
+            help={
+              hasAccountsError
+                ? t('tokenAccountsLoadError', {
+                    defaultValue: 'Could not load members. You can still issue a token for yourself.',
+                  })
+                : undefined
+            }
+          >
+            <Select
+              showSearch
+              optionFilterProp="label"
+              loading={isLoadingAccounts}
+              options={[
+                {
+                  value: OWN_ACCOUNT_VALUE,
+                  label: t('tokenAccountSelf', { defaultValue: 'Yourself' }),
+                },
+                ...tokenAccounts.map(account => ({
+                  value: account.id,
+                  label: `${account.name} (${account.email})`,
+                })),
+              ]}
+            />
           </Form.Item>
 
           <Form.Item

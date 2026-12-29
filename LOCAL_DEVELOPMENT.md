@@ -51,6 +51,8 @@ sed \
 ```
 <!-- /local-dev:env -->
 
+Optional provisioning settings stay as in `.env.example`: the API is disabled while `WORKLENZ_PROVISIONING_API_KEY` is empty, and `WORKLENZ_PROVISIONING_SERVICE_TOKEN_ACCESS` (default `false`) matters only with `WORKLENZ_DEPLOYMENT_MODE=cloud` (see [`provisioning-api.md`](worklenz-backend/docs/provisioning-api.md)).
+
 ## 3. Generate a Self-Signed TLS Certificate
 
 Nginx requires `nginx/ssl/cert.pem` and `nginx/ssl/key.pem` before starting. For local development only, create a self-signed certificate for `localhost`:
@@ -110,7 +112,7 @@ docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build b
 ```
 <!-- /local-dev:rebuild-backend -->
 
-  If you also added or modified database migrations under `worklenz-backend/database/pg-migrations/`, rebuild and re-run `migrate` before starting `backend`. The files in `worklenz-backend/database/sql/` only initialise an empty database, so an existing local database receives function changes (such as `update_task`) through these migrations:
+  If you also added or modified database migrations under `worklenz-backend/database/pg-migrations/`, rebuild and re-run `migrate` before starting `backend`. The files in `worklenz-backend/database/sql/` only initialise an empty database, so an existing local database receives function changes (such as `update_task`) and new columns (such as those of `1798800000000_add_service_token_issuer.js`, which the service token endpoints and bearer authentication read) through these migrations:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build migrate backend

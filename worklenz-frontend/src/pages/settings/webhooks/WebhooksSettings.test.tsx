@@ -37,6 +37,7 @@ vi.mock('@/api/webhooks/webhooks.api.service', () => ({
     ping: vi.fn(),
     listDeliveries: vi.fn(),
     listTokens: vi.fn(),
+    listTokenAccounts: vi.fn(),
     createToken: vi.fn(),
     rotateToken: vi.fn(),
     revokeToken: vi.fn(),
@@ -122,6 +123,10 @@ describe('WebhooksSettings', () => {
     vi.mocked(webhooksApiService.listTokens).mockResolvedValue({
       done: true,
       body: sampleTokens as never,
+    });
+    vi.mocked(webhooksApiService.listTokenAccounts).mockResolvedValue({
+      done: true,
+      body: [{ id: 'user-bot', name: 'Build Bot', email: 'bot@example.com' }],
     });
   });
 
@@ -525,5 +530,78 @@ describe('WebhooksSettings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'View deliveries for Alpha Sync' }));
     expect(await screen.findByText('Deliveries: Alpha Sync')).toBeInTheDocument();
     expect(await screen.findByText('Failed to load delivery history')).toBeInTheDocument();
+  });
+
+  const openTokenDialog = async () => {
+    render(<WebhooksSettings />);
+    fireEvent.click(screen.getByRole('tab', { name: /Service API Tokens/i }));
+    await screen.findByText('Emplair Prod');
+    fireEvent.click(screen.getByRole('button', { name: /Generate token/i }));
+    fireEvent.change(await screen.findByLabelText('Token name'), { target: { value: 'Agent' } });
+  };
+
+  it('issues a token for the caller by default, without user_id', async () => {
+    vi.mocked(webhooksApiService.createToken).mockResolvedValue({
+      done: true,
+      body: { ...sampleTokens[0], token: 'wlz_st_own' } as never,
+    });
+    await openTokenDialog();
+    expect(screen.getByText('Yourself')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Generate$/i }));
+
+    await waitFor(() => expect(webhooksApiService.createToken).toHaveBeenCalled());
+    expect(vi.mocked(webhooksApiService.createToken).mock.calls[0][0]).not.toHaveProperty(
+      'user_id'
+    );
+  });
+
+  it('issues a token for the Member chosen in the Account selector', async () => {
+    vi.mocked(webhooksApiService.createToken).mockResolvedValue({
+      done: true,
+      body: { ...sampleTokens[0], token: 'wlz_st_member' } as never,
+    });
+    await openTokenDialog();
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Account' }));
+    fireEvent.click(await screen.findByText('Build Bot (bot@example.com)'));
+    fireEvent.click(screen.getByRole('button', { name: /^Generate$/i }));
+
+    await waitFor(() =>
+      expect(webhooksApiService.createToken).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Agent', user_id: 'user-bot' })
+      )
+    );
+  });
+
+  it('keeps issuing for yourself available when the member list fails to load', async () => {
+    vi.mocked(webhooksApiService.listTokenAccounts).mockRejectedValue(new Error('down'));
+    await openTokenDialog();
+
+    expect(
+      await screen.findByText('Could not load members. You can still issue a token for yourself.')
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Generate$/i })).toBeEnabled();
+  });
+
+  it('shows account and issuer and disables rotation the server would refuse', async () => {
+    vi.mocked(webhooksApiService.listTokens).mockResolvedValue({
+      done: true,
+      body: [
+        {
+          ...sampleTokens[0],
+          user_name: 'Olga Owner',
+          issued_by_name: 'Adam Admin',
+          can_rotate: false,
+        },
+      ] as never,
+    });
+    render(<WebhooksSettings />);
+    fireEvent.click(screen.getByRole('tab', { name: /Service API Tokens/i }));
+
+    expect(await screen.findByText('Olga Owner')).toBeInTheDocument();
+    expect(screen.getByText('Adam Admin')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Rotate/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Revoke' })).toBeEnabled();
   });
 });

@@ -10,9 +10,11 @@ import safeControllerFunction from "../../shared/safe-controller-function";
 import verifyTaskAccess, {commentExistsOr404, rejectGuestViaComment, verifyTaskAccessViaComment, verifyTaskAccessViaCommentAttachment, verifyNonGuestTaskAccess, verifyTaskRolePermission} from "../../middlewares/verify-task-access";
 import { PROJECT_ROLE_PERMISSIONS } from "../../shared/organization-permissions";
 
+import {useTaskOfComment, verifyCommentUpdateRefs, verifyNewCommentRefs} from "../../middlewares/verify-workspace-refs";
+
 const taskCommentsApiRouter = express.Router();
 
-taskCommentsApiRouter.post("/", taskCommentBodyValidator, taskCommentThreadFieldsValidator, verifyTaskAccess('body', 'task_id'), verifyTaskRolePermission('body', 'task_id', PROJECT_ROLE_PERMISSIONS.COMMENT), safeControllerFunction(TaskCommentsController.create));
+taskCommentsApiRouter.post("/", taskCommentBodyValidator, taskCommentThreadFieldsValidator, verifyTaskAccess('body', 'task_id'), verifyTaskRolePermission('body', 'task_id', PROJECT_ROLE_PERMISSIONS.COMMENT), verifyNewCommentRefs, safeControllerFunction(TaskCommentsController.create));
 // Thread actions. PATCH is used by no other route on this router, so these cannot be shadowed.
 const threadActionGuards = [idParamValidator, commentExistsOr404('params', 'id'), verifyTaskAccessViaComment('params', 'id'), rejectGuestViaComment('params', 'id')];
 taskCommentsApiRouter.patch("/:id/assign", ...threadActionGuards, safeControllerFunction(TaskCommentsController.assign));
@@ -25,8 +27,8 @@ taskCommentsApiRouter.delete("/attachment/:id/:taskId", idParamValidator, verify
 
 taskCommentsApiRouter.delete("/:id/:taskId", idParamValidator, verifyTaskAccess('params', 'taskId'), verifyTaskRolePermission('params', 'taskId', PROJECT_ROLE_PERMISSIONS.COMMENT), safeControllerFunction(TaskCommentsController.deleteById));
 
-taskCommentsApiRouter.put("/reaction/:id", verifyTaskAccessViaComment('params', 'id'), safeControllerFunction(TaskCommentsController.updateReaction));
-taskCommentsApiRouter.put("/:id", taskCommentBodyValidator, verifyTaskAccessViaComment('params', 'id'), safeControllerFunction(TaskCommentsController.update));
-taskCommentsApiRouter.post("/attachment", taskCommentAttachmentValidator, verifyTaskAccess('body', 'task_id'), verifyTaskRolePermission('body', 'task_id', PROJECT_ROLE_PERMISSIONS.COMMENT), safeControllerFunction(TaskCommentsController.createAttachment));
+taskCommentsApiRouter.put("/reaction/:id", verifyTaskAccessViaComment('params', 'id'), useTaskOfComment, safeControllerFunction(TaskCommentsController.updateReaction));
+taskCommentsApiRouter.put("/:id", taskCommentBodyValidator, verifyTaskAccessViaComment('params', 'id'), verifyCommentUpdateRefs, safeControllerFunction(TaskCommentsController.update));
+taskCommentsApiRouter.post("/attachment", taskCommentAttachmentValidator, verifyTaskAccess('body', 'task_id'), verifyTaskRolePermission('body', 'task_id', PROJECT_ROLE_PERMISSIONS.COMMENT), verifyNewCommentRefs, safeControllerFunction(TaskCommentsController.createAttachment));
 
 export default taskCommentsApiRouter;

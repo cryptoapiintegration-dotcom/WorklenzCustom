@@ -10,6 +10,7 @@ webhooksApiRouter.use(teamOwnerOrAdminValidator);
 
 webhooksApiRouter.get("/events", safeControllerFunction(WebhooksController.listEvents));
 webhooksApiRouter.get("/tokens", safeControllerFunction(WebhooksController.listTokens));
+webhooksApiRouter.get("/tokens/accounts", safeControllerFunction(WebhooksController.listTokenAccounts));
 webhooksApiRouter.post("/tokens", safeControllerFunction(WebhooksController.createToken));
 webhooksApiRouter.post("/tokens/:id/rotate", idParamValidator, safeControllerFunction(WebhooksController.rotateToken));
 webhooksApiRouter.delete("/tokens/:id", idParamValidator, safeControllerFunction(WebhooksController.revokeToken));

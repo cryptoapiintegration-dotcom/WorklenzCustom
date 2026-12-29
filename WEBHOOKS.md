@@ -283,10 +283,24 @@ All endpoints require an authenticated workspace **Owner** or **Admin** (`teamOw
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/api/v1/webhooks/tokens` | List workspace service tokens (masked by `token_prefix`) |
-| `POST` | `/api/v1/webhooks/tokens` | Create a service token (`name`, `scopes`, optional `expires_at`; returns one-time `token`) |
+| `GET` | `/api/v1/webhooks/tokens` | List workspace service tokens, masked by `token_prefix` (optional `?user_id=<uuid>`). Each entry has `user_name`, `issued_by`, `issued_by_name`, `on_behalf` and `can_rotate` |
+| `GET` | `/api/v1/webhooks/tokens/accounts` | Accounts the caller may issue a token for, apart from their own |
+| `POST` | `/api/v1/webhooks/tokens` | Create a service token (`name`, `scopes`, optional `expires_at`, optional `user_id`; returns one-time `token`) |
 | `POST` | `/api/v1/webhooks/tokens/:id/rotate` | Rotate a service token (returns new one-time `token`) |
 | `DELETE` | `/api/v1/webhooks/tokens/:id` | Revoke a service token |
+
+#### Tokens for Member accounts
+
+`POST` with another user's `user_id` issues a token that acts as that user, for example for an AI employee. The account must be an active, non-guest, not deleted user of the workspace with the `Member` role:
+
+- an Owner, Admin or Team Lead account is refused with `403`;
+- an unknown user, a user of another workspace, a deactivated, guest or deleted account is refused with `400` and one common message.
+
+Such a token is issued **on behalf** of the user, and whoever issued it holds the secret. It therefore works only while the user has the `Member` role (`403 role_not_allowed` after a promotion; it works again after a demotion) and cannot use the personal to-do list (`/api/v1/todo-list*`, `403 route_not_allowed`).
+
+**Rotation** is allowed only for the caller's own token or for a token whose user is currently an eligible Member; otherwise `403`. Rotating another user's token marks it as issued on behalf by the caller. Listing and revoking are available for every workspace token.
+
+Tokens survive when their issuer leaves the workspace or is demoted. Deactivating or removing the token's user revokes their tokens permanently, and no bearer token of a deleted account authenticates. Issuing, rotating and revoking another user's token is recorded in the audit log.
 
 > **Provisioning:** creating a workspace together with a webhook through the master-key API (`POST /api/v1/admin/provisioning/workspaces`) is documented in [`worklenz-backend/docs/provisioning-api.md`](worklenz-backend/docs/provisioning-api.md).
 
@@ -299,6 +313,8 @@ Authorization: Bearer wlz_st_<token>
 ```
 
 Requests carrying a Service API token are authenticated by `mcpBearerAuth` and authorized against `route-allowlist.ts` according to the token's `scopes` (`read`, `write`).
+
+With `WORKLENZ_DEPLOYMENT_MODE=cloud` this also requires the Business plan (`mcp_hosted`), otherwise `403 plan_required`. An operator can let Service API tokens of workspaces created by the provisioning API work without it by setting `WORKLENZ_PROVISIONING_SERVICE_TOKEN_ACCESS=true` (see [`provisioning-api.md`](worklenz-backend/docs/provisioning-api.md#deployment-mode)).
 
 Custom fields (for example a task summary text field) use these routes. A token cannot create, edit or delete the field definitions; those stay session-only.
 

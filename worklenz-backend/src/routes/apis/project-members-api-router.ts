@@ -9,6 +9,8 @@ import safeControllerFunction from "../../shared/safe-controller-function";
 import { requireProjectPermission } from "../../middlewares/validators/require-project-permission";
 import verifyProjectAccess from "../../middlewares/verify-project-access";
 
+import {verifyNewProjectMemberRefs, verifyRemovedProjectMember} from "../../middlewares/verify-workspace-refs";
+
 const projectMembersApiRouter = express.Router();
 
 projectMembersApiRouter.post(
@@ -16,6 +18,7 @@ projectMembersApiRouter.post(
   requireProjectPermission("members.add", {
     sources: ["query.current_project_id", "body.project_id"],
   }),
+  verifyNewProjectMemberRefs,
   safeControllerFunction(ProjectMembersController.create)
 );
 
@@ -53,6 +56,7 @@ projectMembersApiRouter.delete(
   requireProjectPermission("members.removeMember", {
     sources: ["query.current_project_id", "body.project_id"],
   }),
+  verifyRemovedProjectMember,
   safeControllerFunction(ProjectMembersController.deleteById)
 );
 

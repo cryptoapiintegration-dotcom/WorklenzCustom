@@ -12,8 +12,8 @@ export default async function (req: IWorkLenzRequest, res: IWorkLenzResponse, ne
 
   if (Array.isArray(entries) && entries.length > 0) {
     for (const entry of entries) {
-      const entryTaskId = entry.id || id;
-      if (!entryTaskId || !entry.seconds_spent || !entry.formatted_start) {
+      const entryTaskId = entry?.id || id;
+      if (!entryTaskId || !entry?.seconds_spent || !entry.formatted_start) {
         return res.sendStatus(400);
       }
 

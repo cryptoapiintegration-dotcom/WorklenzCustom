@@ -1,9 +1,13 @@
-jest.mock("../config/db", () => ({
-  __esModule: true,
-  default: {
-    query: jest.fn(),
-  },
-}));
+jest.mock("../config/db", () => {
+  const query = jest.fn();
+  // Transaction statements are not under test: only the data queries consume the mocked results.
+  const connect = jest.fn(async () => ({
+    query: async (sql: string, params?: unknown[]) =>
+      /^(BEGIN|COMMIT|ROLLBACK)$/.test(sql) ? { rows: [] } : query(sql, params),
+    release: jest.fn(),
+  }));
+  return { __esModule: true, default: { query, connect } };
+});
 
 jest.mock("../passport/deserialize", () => ({
   deserialize: jest.fn(),
@@ -104,14 +108,16 @@ describe("Service tokens, self-hosted mcp_hosted & mcpBearerAuth", () => {
     const insertArgs = mockedDb.query.mock.calls[0][1];
     expect(insertArgs[5]).toBe(hashToken(created.token));
 
-    mockedDb.query.mockResolvedValueOnce({ rows: [{ id: "st-1" }] });
-    const rotated = await ServiceTokenService.rotateToken("t-1", "st-1");
-    expect(rotated?.token.startsWith(SERVICE_TOKEN_PREFIX)).toBe(true);
-    expect(rotated?.token).not.toBe(created.token);
+    mockedDb.query
+      .mockResolvedValueOnce({ rows: [{ user_id: "u-1", name: "Emplair Connector" }] })
+      .mockResolvedValueOnce({ rows: [{ id: "st-1" }] });
+    const result = await ServiceTokenService.rotateToken("t-1", "st-1", "u-1");
+    expect(result?.rotated.token.startsWith(SERVICE_TOKEN_PREFIX)).toBe(true);
+    expect(result?.rotated.token).not.toBe(created.token);
 
     mockedDb.query.mockResolvedValueOnce({ rowCount: 1, rows: [{ id: "st-1" }] });
     const revoked = await ServiceTokenService.revokeToken("t-1", "st-1", "u-1");
-    expect(revoked).toBe(true);
+    expect(revoked).toEqual({ id: "st-1" });
   });
 
   it("exposes token endpoints on WebhooksController with validation", async () => {
@@ -304,7 +310,7 @@ describe("Service tokens, self-hosted mcp_hosted & mcpBearerAuth", () => {
 
       // rotateToken SQL includes expiry check
       mockedDb.query.mockResolvedValueOnce({ rows: [] });
-      const expiredRotate = await ServiceTokenService.rotateToken("t-1", "st-expired");
+      const expiredRotate = await ServiceTokenService.rotateToken("t-1", "st-expired", "u-1");
       expect(expiredRotate).toBeNull();
       expect(String(mockedDb.query.mock.calls.at(-1)?.[0])).toContain("expires_at > NOW()");
     } finally {
@@ -321,7 +327,7 @@ describe("Service tokens, self-hosted mcp_hosted & mcpBearerAuth", () => {
 
     const revoked = await ServiceTokenService.revokeToken("t-1", "st-expired", "u-1");
 
-    expect(revoked).toBe(true);
+    expect(revoked).toEqual({ id: "st-expired" });
     const sql = String(mockedDb.query.mock.calls.at(-1)?.[0]);
     expect(sql).toContain("UPDATE mcp_service_tokens");
     expect(sql).toContain("revoked_at IS NULL");

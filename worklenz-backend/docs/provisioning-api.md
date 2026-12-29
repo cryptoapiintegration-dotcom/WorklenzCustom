@@ -10,6 +10,7 @@ Base path: `/api/v1/admin/provisioning`
 | --- | --- | --- |
 | `WORKLENZ_PROVISIONING_API_KEY` | _(empty)_ | Master key. **Unset or empty disables the API: every route under the prefix answers `503`.** Generate one with `openssl rand -hex 32`. It must not start with `wlz_st_` or `wlz_at_` (those prefixes are reserved for token auth). |
 | `WORKLENZ_PROVISIONING_RATE_LIMIT_PER_MINUTE` | `30` | Per-IP request limit for the prefix. Failed authentication attempts count. Exceeding it answers `429`. |
+| `WORKLENZ_PROVISIONING_SERVICE_TOKEN_ACCESS` | `false` | Cloud deployment mode only: `true` lets Service API tokens of provisioned workspaces work without the hosted MCP plan (see [Deployment mode](#deployment-mode)). Any other value leaves it off. |
 | `WEBHOOK_ALLOW_LOCAL_URLS` | `false` | Same switch as for regular webhooks: localhost/private webhook targets are rejected unless it is `true`. |
 | `ENCRYPTION_KEY` | – | Required to store the webhook secret (already required for webhooks). |
 
@@ -35,7 +36,7 @@ The router is mounted in `src/app.ts` right after `mcpBearerAuth` and before the
 
 ## `POST /api/v1/admin/provisioning/workspaces`
 
-Creates, in one database transaction: the owner account, the organization (license `SELF_HOSTED`), the team with its four default roles, the owner team membership, the initial project and, optionally, a team-level webhook. The owner has no password hash, so the account cannot sign in with a password, and `setup_completed` is set so no setup wizard is offered.
+Creates, in one database transaction: the owner account, the organization, the team with its four default roles, the owner team membership, the initial project and, optionally, a team-level webhook. The owner has no password hash, so the account cannot sign in with a password, and `setup_completed` is set so no setup wizard is offered.
 
 ### Request
 
@@ -201,7 +202,7 @@ Mints a personal access token (a Service API token, `wlz_st_…`) for a member, 
 | `name` | Required, up to 255 characters. |
 | `idempotency_key` | Required string, 8–128 characters, unique per workspace. |
 
-Scopes are fixed to `["read","write"]` and the token does not expire; `scopes` and `expires_at` in the request are ignored. Several tokens per user are possible under different keys. Revoke or rotate them with the regular token endpoints of the workspace owner.
+Scopes are fixed to `["read","write"]` and the token does not expire; `scopes` and `expires_at` in the request are ignored. Several tokens per user are possible under different keys. An Owner or Admin of the workspace can revoke them with the regular token endpoints, and can rotate their own tokens and tokens of accounts with the `Member` role (see [`WEBHOOKS.md`](../../WEBHOOKS.md#tokens-for-member-accounts)); rotating another user's token marks it as issued on behalf of that user, with the restrictions that come with it.
 
 ### Response
 
@@ -225,7 +226,7 @@ Scopes are fixed to `["read","write"]` and the token does not expire; `scopes` a
 
 `plaintext_token` is returned **once**, in the response that creates the token. A replay (same `(team_id, idempotency_key)`, same request) answers `200` with the same metadata, `created: false` and **no** `plaintext_token`; a lost token cannot be recovered, mint a new one with a new key (and revoke the old one). Same key with a different `team_id`/`user_id`/`name` answers `409`; a replay whose token was deleted answers `410`. The token insert and the idempotency row are written in one transaction.
 
-A PAT is not accepted by the provisioning API itself (`403`, the prefix is off the MCP route allowlist), and it can only reach the routes on `src/mcp/route-allowlist.ts`, within its own workspace (a request against another workspace's project or task answers `403`).
+A PAT is not accepted by the provisioning API itself (`403`, the prefix is off the MCP route allowlist), and it can only reach the routes on `src/mcp/route-allowlist.ts`, within its own workspace (a request against another workspace's project or task answers `403`, as does a `POST /task-time-log` entry that names such a task; a write whose body names a member, task, status, phase, category or folder that does not belong there answers `400`, for browser sessions too).
 
 ### Errors (both endpoints)
 
@@ -262,8 +263,10 @@ The same calls can be repeated verbatim: every response is then `200` with `crea
 
 `mcpBearerAuth` requires the member to be active and not a guest, and the `mcp_hosted` (Business) entitlement. In the default **self-hosted** deployment mode (`WORKLENZ_DEPLOYMENT_MODE=self_hosted`) every organization is granted Business entitlements, so a freshly provisioned PAT works immediately; this is covered by `src/__tests__/provisioning-pat.e2e.test.ts`.
 
-**Known limit:** with `WORKLENZ_DEPLOYMENT_MODE=cloud` the entitlement is derived from the organization's plan data, and the `SELF_HOSTED` license type that provisioning writes on the organization is not enough. PATs of a provisioned workspace are then refused with `403 plan_required` until the organization has a Business plan source (Paddle subscription, override or trial). Provisioning does not grant one. The same test pins this behavior.
+With `WORKLENZ_DEPLOYMENT_MODE=cloud` the entitlement is derived from the organization's plan data. Provisioning does not grant a paid plan, so PATs of a provisioned workspace are refused with `403 plan_required` unless the organization has a Business plan source (Paddle subscription, override or trial) or the operator sets `WORKLENZ_PROVISIONING_SERVICE_TOKEN_ACCESS=true`.
+
+The setting is off by default. It skips only the `mcp_hosted` check, and only for Service API tokens (`wlz_st_`) of workspaces created by this API. Every other check stays; OAuth connections, other plan features, other workspaces, the organization license and billing data are not affected.
 
 ## Tests
 
-`provisioning-user-request.test.ts` (validation and hashing), `provisioning-master-key.test.ts` (503/401/403 per endpoint, mocked database), `provisioning-users-tokens.integration.test.ts` and `provisioning-pat.e2e.test.ts` (real PostgreSQL via `TEST_PROVISIONING_DATABASE_URL`, skipped when it is unset; the Fork CI job sets it).
+`provisioning-user-request.test.ts` (validation and hashing), `provisioning-master-key.test.ts` (503/401/403 per endpoint, mocked database), `provisioning-users-tokens.integration.test.ts`, `provisioning-pat.e2e.test.ts` and `member-service-tokens.e2e.test.ts` (real PostgreSQL via `TEST_PROVISIONING_DATABASE_URL`, skipped when it is unset; the Fork CI job sets it).

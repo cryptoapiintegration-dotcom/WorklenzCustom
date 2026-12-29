@@ -4,6 +4,8 @@ interface IMcpRoute {
   method: string;
   pattern: RegExp;
   scope: McpScope;
+  /** Data of the user across all their workspaces; refused to on-behalf service tokens. */
+  personal?: boolean;
 }
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -125,9 +127,9 @@ export const MCP_ROUTES: IMcpRoute[] = [
   { method: "GET", pattern: /^\/api\/v1\/notifications$/,              scope: "read" },
 
   // get_my_todos / manage_todo
-  { method: "GET",  pattern: /^\/api\/v1\/todo-list$/,                 scope: "read" },
-  { method: "POST", pattern: /^\/api\/v1\/todo-list$/,                 scope: "write" },
-  { method: "PUT",  pattern: uuidPath("/api/v1/todo-list/status/"),    scope: "write" },
+  { method: "GET",  pattern: /^\/api\/v1\/todo-list$/,                 scope: "read",  personal: true },
+  { method: "POST", pattern: /^\/api\/v1\/todo-list$/,                 scope: "write", personal: true },
+  { method: "PUT",  pattern: uuidPath("/api/v1/todo-list/status/"),    scope: "write", personal: true },
 
   // update_task_status / update_task — needs statuses & priorities lists for name→id resolution
   { method: "GET", pattern: /^\/api\/v1\/statuses$/,                   scope: "read" },

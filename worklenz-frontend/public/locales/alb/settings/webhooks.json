@@ -126,5 +126,12 @@
   "deliveriesLoadErrorTitle": "Dështoi ngarkimi i historikut të dërgesave",
   "deliveriesLoadErrorDesc": "Nuk u arrit të merreshin dërgesat e webhook-ut. Ju lutemi provoni përsëri.",
   "tokensLoadErrorTitle": "Dështoi ngarkimi i token-ave të shërbimit",
-  "tokensLoadErrorDesc": "Nuk u arrit të merreshin token-at e API-së së shërbimit. Ju lutemi provoni përsëri."
+  "tokensLoadErrorDesc": "Nuk u arrit të merreshin token-at e API-së së shërbimit. Ju lutemi provoni përsëri.",
+  "colTokenAccount": "Llogaria",
+  "colTokenIssuedBy": "Lëshuar nga",
+  "fieldTokenAccount": "Llogaria",
+  "fieldTokenAccountHelp": "Token-i i lëshuar për një anëtar vepron me lejet e tij dhe funksionon vetëm për sa kohë ai ka rolin Anëtar.",
+  "tokenAccountSelf": "Ju vetë",
+  "tokenAccountsLoadError": "Anëtarët nuk u ngarkuan. Ende mund të lëshoni një token për veten.",
+  "rotateTokenForbidden": "Mund të rrotullohet vetëm token-i juaj ose ai i një anëtari aktiv"
 }

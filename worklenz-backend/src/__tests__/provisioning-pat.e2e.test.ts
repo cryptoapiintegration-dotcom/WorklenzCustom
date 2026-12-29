@@ -308,9 +308,9 @@ integration("provisioning -> PAT end-to-end", () => {
       expect(list.status).toBe(200);
     });
 
-    // Documented limit (see docs/provisioning-api.md): in cloud mode the entitlement gate ignores the organization's
-    // SELF_HOSTED license type, so a provisioned workspace needs a Business plan source there. Provisioning does not
-    // grant one; this test pins the current behavior so a change is noticed.
+    // See docs/provisioning-api.md: provisioning grants no paid plan, so in cloud mode a provisioned workspace is
+    // refused unless the organization has a Business plan source or the operator enables
+    // WORKLENZ_PROVISIONING_SERVICE_TOKEN_ACCESS (off here).
     it("is refused with plan_required in cloud mode, where a provisioned organization has no Business plan", async () => {
       const p = await provision();
       const { created, list } = await inMode("cloud", () => createAndRead(p));
