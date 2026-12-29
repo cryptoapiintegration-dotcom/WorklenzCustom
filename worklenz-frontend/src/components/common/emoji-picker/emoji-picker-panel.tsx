@@ -68,7 +68,6 @@ const EmojiPickerPanel = ({ selected, isSheet, onSelect, escapeRef }: EmojiPicke
 
   useEffect(() => {
     let isCurrent = true;
-    setHasFailed(false);
     const timer = setTimeout(() => setIsSlow(true), SKELETON_DELAY_MS);
     loadEmojiData(i18n?.language)
       .then(data => isCurrent && setEntries(data))
@@ -101,12 +100,14 @@ const EmojiPickerPanel = ({ selected, isSheet, onSelect, escapeRef }: EmojiPicke
     return () => observer.disconnect();
   }, []);
 
-  escapeRef.current = () => {
-    if (!query) return false;
-    setQuery('');
-    searchRef.current?.focus();
-    return true;
-  };
+  useLayoutEffect(() => {
+    escapeRef.current = () => {
+      if (!query) return false;
+      setQuery('');
+      searchRef.current?.focus();
+      return true;
+    };
+  });
 
   const titles: Record<EmojiCategoryId, string> = {
     common: t('emoji.category.common', { defaultValue: 'Common' }),
@@ -357,7 +358,13 @@ const EmojiPickerPanel = ({ selected, isSheet, onSelect, escapeRef }: EmojiPicke
         {hasFailed && (
           <div className="emoji-picker-message" role="alert">
             <span>{t('emoji.loadFailed', { defaultValue: "Couldn't load emoji." })}</span>
-            <button type="button" onClick={() => setAttempt(value => value + 1)}>
+            <button
+              type="button"
+              onClick={() => {
+                setHasFailed(false);
+                setAttempt(value => value + 1);
+              }}
+            >
               {t('error.retry', { defaultValue: 'Try Again' })}
             </button>
           </div>
