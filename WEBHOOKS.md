@@ -100,9 +100,11 @@ Each logical mutation of a task, subtask, status, assignee, comment or dependenc
 
 A subtask is a task. Creation, update, status change, assignment and deletion use the regular `task.*` events, and `data.parent_task_id` holds the parent task id (`null` for top-level tasks). There is no separate subtask event type.
 
+`task.created` and `task.updated` always carry `data.priority_id`: the current priority of the task, or `null` for "No priority".
+
 ### Cross-project moves
 
-Moving tasks to another project emits `task.updated` for **every moved task**: the selected ones and the subtasks that follow their parent. `data` is `{ task_id, source_project_id, destination_project_id, parent_task_id }` and `changes.project_id` is `{ old: <source>, new: <destination> }`. Each moved task produces two events with the same `actor`, `data` and `changes`, but different `event_id`s:
+Moving tasks to another project emits `task.updated` for **every moved task**: the selected ones and the subtasks that follow their parent. `data` is `{ task_id, source_project_id, destination_project_id, parent_task_id, priority_id }` and `changes.project_id` is `{ old: <source>, new: <destination> }`. Each moved task produces two events with the same `actor`, `data` and `changes`, but different `event_id`s:
 
 | Envelope `project_id` | Delivered to |
 | --- | --- |
@@ -121,7 +123,7 @@ So a subscription scoped to either project, or to the whole workspace, receives 
 The envelope `project_id` is the task's own project, so the event reaches subscriptions scoped to that project and workspace-wide subscriptions.
 
 ```json
-"data": { "task_id": "uuid", "project_id": "uuid", "archived": true, "parent_task_id": null },
+"data": { "task_id": "uuid", "project_id": "uuid", "archived": true, "parent_task_id": null, "priority_id": null },
 "changes": { "archived": { "old": false, "new": true } }
 ```
 
