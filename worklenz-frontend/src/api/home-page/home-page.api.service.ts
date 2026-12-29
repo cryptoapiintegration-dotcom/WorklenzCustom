@@ -4,6 +4,11 @@ import type { HomePreferences } from '@/features/home-page/homePreferences.slice
 import { API_BASE_URL } from '@/shared/constants';
 import { IServerResponse } from '@/types/common.types';
 import { toQueryString } from '@/utils/toQueryString';
+import type {
+  ICompletedAssignedByMeFilterOptions,
+  ICompletedAssignedByMeModel,
+  ICompletedAssignedByMeParams,
+} from '@/types/home/completed-tasks.types';
 import { IHomeTasksModel, IHomeTasksConfig, IHomeCalendarTask, IHomeTaskFilterOptions } from '@/types/home/home-page.types';
 import { IMyTask } from '@/types/home/my-tasks.types';
 import { IProject } from '@/types/project/project.types';
@@ -239,6 +244,21 @@ const api = createApi({
       query: ({ group_by }) => `${rootUrl}/tasks/filter-options${toQueryString({ group_by })}`,
       providesTags: ['myTasks'],
     }),
+    // The 'myTasks' tag refreshes this list together with the other Home tasks (status or assignee changes).
+    getCompletedAssignedByMe: builder.query<
+      IServerResponse<ICompletedAssignedByMeModel>,
+      ICompletedAssignedByMeParams
+    >({
+      query: params => `${rootUrl}/assigned-by-me/completed${toQueryString(params)}`,
+      providesTags: ['myTasks'],
+    }),
+    getCompletedAssignedByMeFilterOptions: builder.query<
+      IServerResponse<ICompletedAssignedByMeFilterOptions>,
+      void
+    >({
+      query: () => `${rootUrl}/assigned-by-me/completed/filter-options`,
+      providesTags: ['myTasks'],
+    }),
     getProjects: builder.query<IServerResponse<IProject[]>, { view: number; limit?: number }>({
       query: ({ view, limit }) => `${rootUrl}/projects${toQueryString({ view, limit })}`,
     }),
@@ -321,6 +341,8 @@ export const {
   useGetMyTasksQuery,
   useGetUnassignedTasksQuery,
   useGetTaskFilterOptionsQuery,
+  useGetCompletedAssignedByMeQuery,
+  useGetCompletedAssignedByMeFilterOptionsQuery,
   useGetMyProgressQuery,
   useGetTaskStatsQuery,
   useGetPersonalTasksQuery,

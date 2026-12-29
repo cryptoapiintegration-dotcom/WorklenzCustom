@@ -559,5 +559,18 @@
     "unpinView": "Desfijar esta vista",
     "expand": "Expandir",
     "collapse": "Contraer"
+  },
+  "completedByMe": {
+    "tabsLabel": "Tareas asignadas por mí",
+    "tabActive": "Activas",
+    "tabCompleted": "Completadas recientemente",
+    "columnCompletedBy": "Completada por",
+    "columnCompleted": "Completada",
+    "completedByName": "Completada por {{name}}",
+    "emptyTitle": "Nada completado recientemente",
+    "empty": "No se ha completado en los últimos 14 días ninguna tarea que hayas asignado a otras personas.",
+    "viewAll": "Ver todas las tareas completadas ({{total}})",
+    "loadError": "No se pudieron cargar las tareas completadas.",
+    "loadErrorHint": "Comprueba tu conexión e inténtalo de nuevo."
   }
 }

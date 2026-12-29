@@ -1,5 +1,4 @@
-import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
-import Skeleton from 'antd/es/skeleton';
+import React, { useState, useMemo, useCallback, useEffect, useId, useRef } from 'react';
 import Tooltip from 'antd/es/tooltip';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
@@ -12,8 +11,6 @@ import {
   SearchOutlined,
   Table,
   TableProps,
-  Dropdown,
-  CaretDownFilled,
 } from '@/shared/antd-imports';
 import HomeAddTaskModal from './task-list/HomeAddTaskModal';
 import PlannerMultiFilterDropdown from '@/features/schedule/PlannerMultiFilterDropdown';
@@ -43,6 +40,10 @@ import { fetchLabels } from '@/features/taskAttributes/taskLabelSlice';
 import { fetchPriorities } from '@/features/taskAttributes/taskPrioritySlice';
 import { getTeamMembers } from '@/features/team-members/team-members.slice';
 import { useResponsive } from '@/hooks/useResponsive';
+import { AssignedByMeTabs, type AssignedByMeTab } from './completed-by-me/AssignedByMeTabs';
+import { MyTasksCompletedByMe } from './completed-by-me/MyTasksCompletedByMe';
+import { MyTasksPagination } from './my-tasks/MyTasksPagination';
+import { MyTasksTableSkeleton, type SkeletonColumn } from './my-tasks/MyTasksTableSkeleton';
 import './HomeMyTasksView.css';
 
 type SideFilter = 'everything' | 'assigned-me' | 'assigned-by-me' | 'overdue' | 'unassigned' | 'no-due';
@@ -137,6 +138,13 @@ const HomeMyTasksView: React.FC = () => {
   const [page,     setPage]     = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [addTaskOpen, setAddTaskOpen] = useState(false);
+  // "Recently completed" is a tab of the "Assigned by me" view only (`?tab=completed`).
+  const [assignedTab, setAssignedTab] = useState<AssignedByMeTab>(() =>
+    searchParams.get('tab') === 'completed' ? 'completed' : 'active'
+  );
+  const panelId = useId();
+  const isAssignedByMe = sideFilter === 'assigned-by-me';
+  const isCompletedView = isAssignedByMe && assignedTab === 'completed';
 
   const isUnassigned = sideFilter === 'unassigned';
 
@@ -192,7 +200,7 @@ const HomeMyTasksView: React.FC = () => {
   ]);
 
   const { data, isLoading, refetch } = useGetMyTasksQuery(queryConfig, {
-    skip: isUnassigned,
+    skip: isUnassigned || isCompletedView,
     refetchOnMountOrArgChange: true,
     refetchOnReconnect: false,
     refetchOnFocus: false,
@@ -225,7 +233,10 @@ const HomeMyTasksView: React.FC = () => {
   // Filter dropdown option lists — scoped to the My Tasks group_by (not the
   // team-wide lookups), and independent of the currently-selected filters
   // themselves so picking one doesn't shrink the others' choices.
-  const { data: filterOptionsData } = useGetTaskFilterOptionsQuery({ group_by: groupBy });
+  const { data: filterOptionsData } = useGetTaskFilterOptionsQuery(
+    { group_by: groupBy },
+    { skip: isCompletedView }
+  );
 
   useEffect(() => {
     dispatch(fetchLabels());
@@ -290,9 +301,6 @@ const HomeMyTasksView: React.FC = () => {
   const statDueToday   = activeBody?.today ?? 0;
   const statInProgress = activeBody?.in_progress ?? 0;
 
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
-  const safePage    = Math.min(page, totalPages);
-
   const showAssignee = sideFilter !== 'assigned-me';
   const sideLabel = sideLabels[sideFilter] || t('myTasksView.title', { defaultValue: 'My Tasks' });
 
@@ -346,18 +354,6 @@ const HomeMyTasksView: React.FC = () => {
     ),
     [sortField, sortOrder, handleSortClick]
   );
-
-  // Page buttons helper
-  const pageNumbers = useMemo(() => {
-    const nums: (number | '…')[] = [];
-    const pages = Array.from({ length: totalPages }, (_, i) => i + 1)
-      .filter(p => p === 1 || p === totalPages || Math.abs(p - safePage) <= 1);
-    pages.forEach((p, i) => {
-      if (i > 0 && p - (pages[i - 1] as number) > 1) nums.push('…');
-      nums.push(p);
-    });
-    return nums;
-  }, [totalPages, safePage]);
 
   const columns = useMemo<TableProps<IMyTask>['columns']>(() => {
     const cols: NonNullable<TableProps<IMyTask>['columns']> = [
@@ -525,8 +521,8 @@ const HomeMyTasksView: React.FC = () => {
 
   // Mirrors the real `columns` widths/shapes above so the loading state reads
   // as "this table, not yet loaded" instead of a generic unrelated skeleton.
-  const skeletonColumns = useMemo<{ width: string; shape: 'text' | 'avatar' | 'pill' }[]>(() => {
-    const cols: { width: string; shape: 'text' | 'avatar' | 'pill' }[] = [
+  const skeletonColumns = useMemo<SkeletonColumn[]>(() => {
+    const cols: SkeletonColumn[] = [
       { width: '7%', shape: 'text' }, // id
       { width: showAssignee ? '22%' : '29%', shape: 'text' }, // task
       { width: '15%', shape: 'text' }, // project
@@ -539,40 +535,6 @@ const HomeMyTasksView: React.FC = () => {
     );
     return cols;
   }, [showAssignee]);
-
-  const btnStyle = (active: boolean): React.CSSProperties => ({
-    minWidth: 28,
-    height: 28,
-    border: `1px solid ${token.colorBorder}`,
-    borderRadius: 5,
-    cursor: active ? 'pointer' : 'default',
-    fontSize: 12,
-    fontWeight: active ? 600 : 400,
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    background: active ? token.colorPrimary : 'transparent',
-    color: active ? token.colorTextLightSolid : token.colorText,
-    opacity: active ? 1 : undefined,
-    transition: 'all .1s',
-    padding: '0 4px',
-  });
-
-  const navBtnStyle = (enabled: boolean): React.CSSProperties => ({
-    minWidth: 28,
-    height: 28,
-    border: `1px solid ${token.colorBorder}`,
-    borderRadius: 5,
-    cursor: enabled ? 'pointer' : 'not-allowed',
-    fontSize: 13,
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    background: 'transparent',
-    color: enabled ? token.colorText : token.colorTextDisabled,
-    transition: 'all .1s',
-    padding: '0 4px',
-  });
 
   return (
     <div style={{ display: 'flex', flexDirection: isDesktop ? 'row' : 'column', height: '100%' }}>
@@ -668,253 +630,196 @@ const HomeMyTasksView: React.FC = () => {
       }}>
 
         {/* Title */}
-        <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 16px', color: token.colorText, flexShrink: 0 }}>{sideLabel}</h1>
-
-        {/* Stat cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 16, marginBottom: 20, flexShrink: 0 }}>
-          {[
-            { label: t('myTasksView.statTotalTasks', { defaultValue: 'Total Tasks' }), value: statTotal,      color: token.colorText },
-            { label: t('tasks.overdue', { defaultValue: 'Overdue' }),              value: statOverdue,    color: '#ff4d4f' },
-            { label: t('myTasksView.statDueToday', { defaultValue: 'Due Today' }),   value: statDueToday,   color: '#1677ff' },
-            { label: t('myTasksView.statInProgress', { defaultValue: 'In Progress' }), value: statInProgress, color: '#52c41a' },
-          ].map(s => (
-            <div key={s.label} style={{
-              borderRadius: 10,
-              padding: '18px 20px',
-              border: `1px solid ${token.colorBorderSecondary}`,
-              background: token.colorBgContainer,
-            }}>
-              <div style={{ fontSize: 12, marginBottom: 4, color: token.colorTextSecondary }}>{s.label}</div>
-              <div style={{ fontSize: 26, fontWeight: 700, lineHeight: 1.2, color: s.color }}>
-                {isTasksLoading ? '—' : s.value}
-              </div>
-            </div>
-          ))}
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16, flexShrink: 0 }}>
+          <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0, color: token.colorText }}>{sideLabel}</h1>
+          {isAssignedByMe && <AssignedByMeTabs value={assignedTab} onChange={setAssignedTab} panelId={panelId} />}
         </div>
 
-        {/* Filter bar — boxed to match the table below (mirrors Planner's toolbar
-            box / the task list view's bordered filter bar). */}
+        {/* On "Assigned by me" this is the panel the tabs switch; other views have no tabs. */}
         <div
-          style={{
-            display: 'flex',
-            gap: 8,
-            alignItems: 'center',
-            marginBottom: 16,
-            flexWrap: 'wrap',
-            flexShrink: 0,
-            padding: '10px 12px',
-            border: `1px solid ${token.colorBorderSecondary}`,
-            borderRadius: 8,
-            background: token.colorBgContainer,
-          }}
+          {...(isAssignedByMe
+            ? { role: 'tabpanel', id: panelId, 'aria-labelledby': `${panelId}-tab-${assignedTab}` }
+            : {})}
+          style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}
         >
-          <PlannerMultiFilterDropdown
-            label={t('tasks.status', { defaultValue: 'Status' })}
-            options={statusFilterOptions}
-            selected={selectedStatusIds}
-            onChange={setSelectedStatusIds}
-          />
-          <PlannerMultiFilterDropdown
-            label={t('tasks.priority', { defaultValue: 'Priority' })}
-            options={priorityFilterOptions}
-            selected={selectedPriorityIds}
-            onChange={setSelectedPriorityIds}
-            showSearch={false}
-          />
-          <PlannerMultiFilterDropdown
-            label={t('myTasksView.filterProjects', { defaultValue: 'Projects' })}
-            options={projectFilterOptions}
-            selected={selectedProjectIds}
-            onChange={setSelectedProjectIds}
-          />
-          <PlannerMultiFilterDropdown
-            label={t('myTasksView.columnAssignee', { defaultValue: 'Assignee' })}
-            options={assigneeFilterOptions}
-            selected={selectedAssigneeIds}
-            onChange={setSelectedAssigneeIds}
-          />
-
-          {/* Search — pushed to the far right via marginLeft: auto, filters stay
-              grouped on the left. */}
-          <Input
-            prefix={<SearchOutlined style={{ color: token.colorTextTertiary }} />}
-             placeholder={t('myTasksView.searchPlaceholder', { defaultValue: 'Search tasks...' })}
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            allowClear
-            style={{
-              width: isDesktop ? 220 : '100%',
-              flex: isDesktop ? undefined : '1 1 100%',
-              height: 32,
-              fontSize: 12,
-              borderRadius: 7,
-              marginLeft: isDesktop ? 'auto' : 0,
-            }}
-          />
-        </div>
-
-        {/* Table — wrapped in the same bordered card the loaded table uses
-            (see below) so the loading state doesn't look glued to the filter
-            bar above it. Rows are split into column-shaped blocks matching
-            skeletonColumns rather than one generic full-width block, so this
-            reads as "the table" loading, not an unrelated placeholder. */}
-        {isTasksLoading ? (
-          <div style={{
-            borderRadius: 10,
-            border: `1px solid ${token.colorBorderSecondary}`,
-            background: token.colorBgContainer,
-            maxHeight: 'calc(100vh - 320px)',
-            overflowY: 'auto',
-          }}>
-            {Array.from({ length: pageSize }).map((_, row) => (
-              <div
-                key={row}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 16,
-                  height: 45,
-                  boxSizing: 'border-box',
-                  padding: '0 16px',
-                  borderBottom: row < pageSize - 1 ? `1px solid ${token.colorBorderSecondary}` : 'none',
-                }}
-              >
-                {skeletonColumns.map((col, i) => (
-                  <div key={i} style={{ width: col.width, flexShrink: 0 }}>
-                    {col.shape === 'avatar' ? (
-                      <Skeleton.Avatar active size={26} shape="circle" />
-                    ) : col.shape === 'pill' ? (
-                      <Skeleton.Button active size="small" block style={{ height: 22, minWidth: 0, borderRadius: 4 }} />
-                    ) : (
-                      <Skeleton.Input active size="small" block style={{ height: 16, minWidth: 0 }} />
-                    )}
+          {isCompletedView ? (
+            <MyTasksCompletedByMe />
+          ) : (
+            <>
+              {/* Stat cards */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 16, marginBottom: 20, flexShrink: 0 }}>
+                {[
+                  { label: t('myTasksView.statTotalTasks', { defaultValue: 'Total Tasks' }), value: statTotal,      color: token.colorText },
+                  { label: t('tasks.overdue', { defaultValue: 'Overdue' }),              value: statOverdue,    color: '#ff4d4f' },
+                  { label: t('myTasksView.statDueToday', { defaultValue: 'Due Today' }),   value: statDueToday,   color: '#1677ff' },
+                  { label: t('myTasksView.statInProgress', { defaultValue: 'In Progress' }), value: statInProgress, color: '#52c41a' },
+                ].map(s => (
+                  <div key={s.label} style={{
+                    borderRadius: 10,
+                    padding: '18px 20px',
+                    border: `1px solid ${token.colorBorderSecondary}`,
+                    background: token.colorBgContainer,
+                  }}>
+                    <div style={{ fontSize: 12, marginBottom: 4, color: token.colorTextSecondary }}>{s.label}</div>
+                    <div style={{ fontSize: 26, fontWeight: 700, lineHeight: 1.2, color: s.color }}>
+                      {isTasksLoading ? '—' : s.value}
+                    </div>
                   </div>
                 ))}
               </div>
-            ))}
-          </div>
-        ) : (
-          // No flex-grow here on purpose — with flex:1 this box always stretched
-          // to fill the panel's full remaining height, so a short page (e.g. 10
-          // rows) left a big empty gap with the pagination bar pinned to the
-          // bottom of that stretch instead of sitting right under the last row.
-          // maxHeight instead lets it shrink-to-fit small result sets, and only
-          // kicks in (capping + letting my-tasks-table-card's own overflow:auto
-          // take over) once content actually exceeds the available space.
-          <div style={{
-            borderRadius: 10,
-            border: `1px solid ${token.colorBorderSecondary}`,
-            overflow: 'hidden',
-            background: token.colorBgContainer,
-            maxHeight: 'calc(100vh - 320px)',
-            display: 'flex',
-            flexDirection: 'column',
-          }}>
-            {tasks.length === 0 ? (
-              <div style={{ padding: '40px 0', overflowY: 'auto' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, textAlign: 'center' }}>
-                   {hasActiveFilters ? (
-                     <>
-                       <div style={{ fontSize: 14, fontWeight: 600 }}>{t('myTasksView.emptyFilteredTitle', { defaultValue: 'No matching tasks' })}</div>
-                       <p style={{ opacity: 0.6, fontSize: 12, margin: 0, maxWidth: 280 }}>
-                         {t('myTasksView.emptyFilteredSubtitle', { defaultValue: 'Try adjusting your filters or search term.' })}
-                       </p>
-                       <Button size="small" onClick={clearFilters}>{t('myTasksView.clearFilters', { defaultValue: 'Clear filters' })}</Button>
-                    </>
-                  ) : (
-                     <>
-                       <div style={{ fontSize: 14, fontWeight: 600 }}>{t('myTasksView.emptyTitle', { defaultValue: 'No tasks yet' })}</div>
-                       <p style={{ opacity: 0.6, fontSize: 12, margin: 0, maxWidth: 280 }}>
-                         {t('myTasksView.emptySubtitle', { defaultValue: 'Create your first task to get started.' })}
-                       </p>
-                       <Button type="primary" size="small" icon={<PlusOutlined />} onClick={() => setAddTaskOpen(true)}>
-                         {t('tasks.addTaskButton', { defaultValue: 'Add Task' })}
-                       </Button>
-                    </>
-                  )}
-                </div>
-              </div>
-            ) : (
+
+              {/* Filter bar — boxed to match the table below (mirrors Planner's toolbar
+                  box / the task list view's bordered filter bar). */}
               <div
-                className="my-tasks-table-card"
                 style={{
-                  '--my-tasks-sticky-bg': token.colorBgContainer,
-                  flex: 1,
-                  minHeight: 0,
-                  overflowY: 'auto',
-                } as React.CSSProperties}
+                  display: 'flex',
+                  gap: 8,
+                  alignItems: 'center',
+                  marginBottom: 16,
+                  flexWrap: 'wrap',
+                  flexShrink: 0,
+                  padding: '10px 12px',
+                  border: `1px solid ${token.colorBorderSecondary}`,
+                  borderRadius: 8,
+                  background: token.colorBgContainer,
+                }}
               >
-                <Table
-                  dataSource={tasks}
-                  rowKey={record => record.id || ''}
-                  columns={columns}
-                  size="middle"
-                  rowClassName="custom-row-height"
-                  pagination={false}
-                  tableLayout="fixed"
-                  onChange={(_pagination, filters) => {
-                    setPage(1);
-                    setSelectedProjectIds((filters.project as string[]) || []);
-                    setSelectedPriorityIds((filters.priority as string[]) || []);
-                    setSelectedStatusIds((filters.status as string[]) || []);
+                <PlannerMultiFilterDropdown
+                  label={t('tasks.status', { defaultValue: 'Status' })}
+                  options={statusFilterOptions}
+                  selected={selectedStatusIds}
+                  onChange={setSelectedStatusIds}
+                />
+                <PlannerMultiFilterDropdown
+                  label={t('tasks.priority', { defaultValue: 'Priority' })}
+                  options={priorityFilterOptions}
+                  selected={selectedPriorityIds}
+                  onChange={setSelectedPriorityIds}
+                  showSearch={false}
+                />
+                <PlannerMultiFilterDropdown
+                  label={t('myTasksView.filterProjects', { defaultValue: 'Projects' })}
+                  options={projectFilterOptions}
+                  selected={selectedProjectIds}
+                  onChange={setSelectedProjectIds}
+                />
+                <PlannerMultiFilterDropdown
+                  label={t('myTasksView.columnAssignee', { defaultValue: 'Assignee' })}
+                  options={assigneeFilterOptions}
+                  selected={selectedAssigneeIds}
+                  onChange={setSelectedAssigneeIds}
+                />
+
+                {/* Search — pushed to the far right via marginLeft: auto, filters stay
+                    grouped on the left. */}
+                <Input
+                  prefix={<SearchOutlined style={{ color: token.colorTextTertiary }} />}
+                   placeholder={t('myTasksView.searchPlaceholder', { defaultValue: 'Search tasks...' })}
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  allowClear
+                  style={{
+                    width: isDesktop ? 220 : '100%',
+                    flex: isDesktop ? undefined : '1 1 100%',
+                    height: 32,
+                    fontSize: 12,
+                    borderRadius: 7,
+                    marginLeft: isDesktop ? 'auto' : 0,
                   }}
                 />
               </div>
-            )}
 
-            {/* Pagination — flexShrink: 0 keeps it pinned below the scrolling
-                table instead of being scrolled out of view with the rows. */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 8,
-              padding: '10px 16px',
-              borderTop: `1px solid ${token.colorBorderSecondary}`,
-              flexShrink: 0,
-            }}>
-              {/* Left: rows per page + count */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 12, color: token.colorTextSecondary }}>{t('myTasksView.rowsPerPage', { defaultValue: 'Rows per page' })}</span>
-                <Dropdown
-                  trigger={['click']}
-                  menu={{
-                     items: [10, 20, 50, 100].map(n => ({ key: String(n), label: String(n) })),
-                    selectedKeys: [String(pageSize)],
-                    onClick: info => { setPageSize(Number(info.key)); setPage(1); },
-                  }}
-                >
-                  <Button size="small">
-                    {pageSize} <CaretDownFilled />
-                  </Button>
-                </Dropdown>
-                <span style={{ fontSize: 12, color: token.colorTextSecondary, marginLeft: 4 }}>
-                   {t('myTasksView.paginationSummary', {
-                     range: totalCount === 0
-                       ? '0'
-                       : `${(safePage - 1) * pageSize + 1} – ${Math.min(safePage * pageSize, totalCount)}`,
-                     total: totalCount,
-                     defaultValue: '{{range}} of {{total}}',
-                   })}
-                </span>
-              </div>
+              {/* Table — wrapped in the same bordered card the loaded table uses
+                  (see below) so the loading state doesn't look glued to the filter
+                  bar above it. Rows are split into column-shaped blocks matching
+                  skeletonColumns rather than one generic full-width block, so this
+                  reads as "the table" loading, not an unrelated placeholder. */}
+              {isTasksLoading ? (
+                <MyTasksTableSkeleton rows={pageSize} columns={skeletonColumns} />
+              ) : (
+                // No flex-grow here on purpose — with flex:1 this box always stretched
+                // to fill the panel's full remaining height, so a short page (e.g. 10
+                // rows) left a big empty gap with the pagination bar pinned to the
+                // bottom of that stretch instead of sitting right under the last row.
+                // maxHeight instead lets it shrink-to-fit small result sets, and only
+                // kicks in (capping + letting my-tasks-table-card's own overflow:auto
+                // take over) once content actually exceeds the available space.
+                <div style={{
+                  borderRadius: 10,
+                  border: `1px solid ${token.colorBorderSecondary}`,
+                  overflow: 'hidden',
+                  background: token.colorBgContainer,
+                  maxHeight: 'calc(100vh - 320px)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                }}>
+                  {tasks.length === 0 ? (
+                    <div style={{ padding: '40px 0', overflowY: 'auto' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, textAlign: 'center' }}>
+                         {hasActiveFilters ? (
+                           <>
+                             <div style={{ fontSize: 14, fontWeight: 600 }}>{t('myTasksView.emptyFilteredTitle', { defaultValue: 'No matching tasks' })}</div>
+                             <p style={{ opacity: 0.6, fontSize: 12, margin: 0, maxWidth: 280 }}>
+                               {t('myTasksView.emptyFilteredSubtitle', { defaultValue: 'Try adjusting your filters or search term.' })}
+                             </p>
+                             <Button size="small" onClick={clearFilters}>{t('myTasksView.clearFilters', { defaultValue: 'Clear filters' })}</Button>
+                          </>
+                        ) : (
+                           <>
+                             <div style={{ fontSize: 14, fontWeight: 600 }}>{t('myTasksView.emptyTitle', { defaultValue: 'No tasks yet' })}</div>
+                             <p style={{ opacity: 0.6, fontSize: 12, margin: 0, maxWidth: 280 }}>
+                               {t('myTasksView.emptySubtitle', { defaultValue: 'Create your first task to get started.' })}
+                             </p>
+                             <Button type="primary" size="small" icon={<PlusOutlined />} onClick={() => setAddTaskOpen(true)}>
+                               {t('tasks.addTaskButton', { defaultValue: 'Add Task' })}
+                             </Button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      className="my-tasks-table-card"
+                      style={{
+                        '--my-tasks-sticky-bg': token.colorBgContainer,
+                        flex: 1,
+                        minHeight: 0,
+                        overflowY: 'auto',
+                      } as React.CSSProperties}
+                    >
+                      <Table
+                        dataSource={tasks}
+                        rowKey={record => record.id || ''}
+                        columns={columns}
+                        size="middle"
+                        rowClassName="custom-row-height"
+                        pagination={false}
+                        tableLayout="fixed"
+                        onChange={(_pagination, filters) => {
+                          setPage(1);
+                          setSelectedProjectIds((filters.project as string[]) || []);
+                          setSelectedPriorityIds((filters.priority as string[]) || []);
+                          setSelectedStatusIds((filters.status as string[]) || []);
+                        }}
+                      />
+                    </div>
+                  )}
 
-              {/* Right: page navigation */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap' }}>
-                <button style={navBtnStyle(safePage > 1)} disabled={safePage === 1} onClick={() => setPage(1)}>«</button>
-                <button style={navBtnStyle(safePage > 1)} disabled={safePage === 1} onClick={() => setPage(p => Math.max(1, p - 1))}>‹</button>
-                {pageNumbers.map((p, i) =>
-                  typeof p === 'number'
-                    ? <button key={i} style={btnStyle(p === safePage)} onClick={() => setPage(p)}>{p}</button>
-                    : <span key={i} style={{ fontSize: 12, padding: '0 4px', opacity: .5 }}>…</span>
-                )}
-                <button style={navBtnStyle(safePage < totalPages)} disabled={safePage === totalPages} onClick={() => setPage(p => Math.min(totalPages, p + 1))}>›</button>
-                <button style={navBtnStyle(safePage < totalPages)} disabled={safePage === totalPages} onClick={() => setPage(totalPages)}>»</button>
-              </div>
-            </div>
-          </div>
-        )}
+                  <MyTasksPagination
+                    page={page}
+                    pageSize={pageSize}
+                    total={totalCount}
+                    onPageChange={setPage}
+                    onPageSizeChange={size => {
+                      setPageSize(size);
+                      setPage(1);
+                    }}
+                  />
+                </div>
+              )}
+            </>
+          )}
+        </div>
       </div>
 
       <HomeAddTaskModal

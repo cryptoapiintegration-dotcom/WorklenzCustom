@@ -559,5 +559,18 @@
     "unpinView": "Hiq fiksimin e kësaj pamjeje",
     "expand": "Zgjero",
     "collapse": "Palos"
+  },
+  "completedByMe": {
+    "tabsLabel": "Detyrat që kam caktuar",
+    "tabActive": "Aktive",
+    "tabCompleted": "Përfunduar së fundi",
+    "columnCompletedBy": "Përfunduar nga",
+    "columnCompleted": "Përfunduar",
+    "completedByName": "Përfunduar nga {{name}}",
+    "emptyTitle": "Asgjë e përfunduar së fundi",
+    "empty": "Asnjë detyrë që ua keni caktuar të tjerëve nuk është përfunduar në 14 ditët e fundit.",
+    "viewAll": "Shiko të gjitha detyrat e përfunduara ({{total}})",
+    "loadError": "Detyrat e përfunduara nuk mund të ngarkoheshin.",
+    "loadErrorHint": "Kontrolloni lidhjen dhe provoni përsëri."
   }
 }

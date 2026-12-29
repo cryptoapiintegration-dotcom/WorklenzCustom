@@ -559,5 +559,18 @@
     "unpinView": "取消固定此视图",
     "expand": "展开",
     "collapse": "收起"
+  },
+  "completedByMe": {
+    "tabsLabel": "我分配的任务",
+    "tabActive": "进行中",
+    "tabCompleted": "最近完成",
+    "columnCompletedBy": "完成者",
+    "columnCompleted": "完成时间",
+    "completedByName": "由 {{name}} 完成",
+    "emptyTitle": "最近没有完成的任务",
+    "empty": "过去 14 天内，您分配给他人的任务中没有已完成的。",
+    "viewAll": "查看所有已完成任务（{{total}}）",
+    "loadError": "无法加载已完成的任务。",
+    "loadErrorHint": "请检查网络连接后重试。"
   }
 }

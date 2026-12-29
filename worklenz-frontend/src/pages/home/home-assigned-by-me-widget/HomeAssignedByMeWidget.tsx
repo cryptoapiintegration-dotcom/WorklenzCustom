@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useId, useMemo, useRef, useState } from 'react';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -14,13 +14,15 @@ import {
   type MenuProps,
   type TableProps,
 } from '@/shared/antd-imports';
-import AvatarGroup from '@/components/AvatarGroup';
 import HomeTasksDatePicker from '@/components/home-tasks/taskDatePicker/home-tasks-date-picker';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useGetMyTasksQuery, useGetTaskFilterOptionsQuery } from '@/api/home-page/home-page.api.service';
 import type { IHomeTasksConfig } from '@/types/home/home-page.types';
 import type { IMyTask } from '@/types/home/my-tasks.types';
 import HomeAddTaskModal from '../task-list/HomeAddTaskModal';
+import { AssignedByMeTabs, type AssignedByMeTab } from '../completed-by-me/AssignedByMeTabs';
+import { AssignedByMeCompleted } from './AssignedByMeCompleted';
+import { TaskAssignees, type AssigneeMember } from '../home-widgets/TaskAssignees';
 import { HomeWidgetCard, WidgetEmpty, WidgetError, WidgetLoading } from '../home-widgets/HomeWidgetCard';
 import { useHomeWidget } from '../home-widgets/HomeWidgetContext';
 import { decodeHtmlEntities } from '@/utils/html-entities';
@@ -75,6 +77,8 @@ export const HomeAssignedByMeWidget: React.FC = () => {
   const themeMode = useAppSelector(state => state.themeReducer.mode);
   const isWide = useHomeWidget()?.column === 'main';
   const [isCreating, setIsCreating] = useState(false);
+  const [tab, setTab] = useState<AssignedByMeTab>('active');
+  const panelId = useId();
 
   // Filters and sorting only apply to the table; the compact list is always soonest-due-first.
   const [projectIds, setProjectIds] = useState<React.Key[]>([]);
@@ -103,7 +107,7 @@ export const HomeAssignedByMeWidget: React.FC = () => {
   const total = data?.body?.total ?? 0;
 
   const scrollerRef = useRef<HTMLDivElement>(null);
-  const viewportLimits = useRowsViewport(scrollerRef, tasks.length, {
+  const viewportLimits = useRowsViewport(scrollerRef, tab === 'active' ? tasks.length : 0, {
     rowSelector: isWide ? 'tbody > tr.ant-table-row' : '.home-widget-row',
     headerSelector: isWide ? 'thead' : undefined,
     minRows: MIN_ROWS,
@@ -175,7 +179,12 @@ export const HomeAssignedByMeWidget: React.FC = () => {
         width: '23%',
         filters: assigneeFilterOptions,
         filteredValue: assigneeIds,
-        render: (_, record) => <Assignees task={record} isDarkMode={themeMode === 'dark'} />,
+        render: (_, record) => (
+          <TaskAssignees
+            members={(record.assignees?.length ? record.assignees : (record.names ?? [])) as AssigneeMember[]}
+            isDarkMode={themeMode === 'dark'}
+          />
+        ),
       },
       {
         key: 'project',
@@ -227,9 +236,14 @@ export const HomeAssignedByMeWidget: React.FC = () => {
       title={t('customize.widgets.assignedByMe', { defaultValue: 'Tasks assigned by me' })}
       menuItems={menuItems}
     >
-      {isLoading && <WidgetLoading />}
-      {isError && !data && <WidgetError onRetry={refetch} />}
-      {data &&
+      <div style={{ marginBottom: 10 }}>
+        <AssignedByMeTabs value={tab} onChange={setTab} panelId={panelId} />
+      </div>
+      <div role="tabpanel" id={panelId} aria-labelledby={`${panelId}-tab-${tab}`}>
+      {tab === 'completed' && <AssignedByMeCompleted isWide={isWide} />}
+      {tab === 'active' && isLoading && <WidgetLoading />}
+      {tab === 'active' && isError && !data && <WidgetError onRetry={refetch} />}
+      {tab === 'active' && data &&
         (tasks.length === 0 && !hasFilters ? (
           <WidgetEmpty
             text={t('assignedByMe.empty', { defaultValue: "You haven't assigned any open tasks." })}
@@ -306,6 +320,7 @@ export const HomeAssignedByMeWidget: React.FC = () => {
             </div>
           </div>
         ))}
+      </div>
 
       <HomeAddTaskModal
         open={isCreating}
@@ -314,30 +329,6 @@ export const HomeAssignedByMeWidget: React.FC = () => {
         onTaskCreated={() => refetch()}
       />
     </HomeWidgetCard>
-  );
-};
-
-interface AssigneeMember {
-  team_member_id?: string;
-  name?: string;
-  avatar_url?: string;
-  color_code?: string;
-}
-
-/** Who the task was given to: their avatars, and the name when there is just one. */
-const Assignees: React.FC<{ task: IMyTask; isDarkMode: boolean }> = ({ task, isDarkMode }) => {
-  const { token } = theme.useToken();
-  const members = (task.assignees?.length ? task.assignees : (task.names ?? [])) as AssigneeMember[];
-  if (members.length === 0) return <span style={{ color: token.colorTextQuaternary }}>—</span>;
-  return (
-    <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-      <AvatarGroup members={members} maxCount={3} size={24} isDarkMode={isDarkMode} />
-      {members.length === 1 && (
-        <Typography.Text ellipsis style={{ fontSize: 12, color: token.colorTextSecondary, minWidth: 0 }}>
-          {members[0].name}
-        </Typography.Text>
-      )}
-    </span>
   );
 };
 

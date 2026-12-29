@@ -110,7 +110,7 @@ docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build b
 ```
 <!-- /local-dev:rebuild-backend -->
 
-  If you also added or modified database migrations under `worklenz-backend/database/pg-migrations/`, rebuild and re-run `migrate` before starting `backend`:
+  If you also added or modified database migrations under `worklenz-backend/database/pg-migrations/`, rebuild and re-run `migrate` before starting `backend`. The files in `worklenz-backend/database/sql/` only initialise an empty database, so an existing local database receives function changes (such as `update_task`) through these migrations:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build migrate backend

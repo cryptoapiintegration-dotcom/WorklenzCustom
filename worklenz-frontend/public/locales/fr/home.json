@@ -559,5 +559,18 @@
     "unpinView": "Désépingler cette vue",
     "expand": "Développer",
     "collapse": "Réduire"
+  },
+  "completedByMe": {
+    "tabsLabel": "Tâches que j'ai attribuées",
+    "tabActive": "En cours",
+    "tabCompleted": "Terminées récemment",
+    "columnCompletedBy": "Terminée par",
+    "columnCompleted": "Terminée le",
+    "completedByName": "Terminée par {{name}}",
+    "emptyTitle": "Rien de terminé récemment",
+    "empty": "Aucune tâche que vous avez attribuée à d'autres n'a été terminée au cours des 14 derniers jours.",
+    "viewAll": "Voir toutes les tâches terminées ({{total}})",
+    "loadError": "Impossible de charger les tâches terminées.",
+    "loadErrorHint": "Vérifiez votre connexion et réessayez."
   }
 }

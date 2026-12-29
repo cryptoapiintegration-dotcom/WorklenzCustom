@@ -14,6 +14,8 @@ vi.mock('react-i18next', () => ({
     t: (key: string, options: Record<string, string> = {}) =>
       (options.defaultValue ?? key).replace(/\{\{(\w+)\}\}/g, (_, name) => String(options[name] ?? '')),
   }),
+  // The completed tab's date helpers import the app's i18n setup, which registers this plugin.
+  initReactI18next: { type: '3rdParty', init: () => {} },
 }));
 
 const navigate = vi.hoisted(() => vi.fn());
@@ -23,7 +25,16 @@ const openTask = vi.hoisted(() => vi.fn());
 vi.mock('../home-widgets/useOpenHomeTask', () => ({ useOpenHomeTask: () => openTask }));
 
 const query = vi.hoisted(() => ({ tasks: [] as unknown[], total: 0, lastArg: undefined as unknown }));
+const completed = vi.hoisted(() => ({
+  result: {} as Record<string, unknown>,
+  lastArg: undefined as unknown,
+  refetch: vi.fn(),
+}));
 vi.mock('@/api/home-page/home-page.api.service', () => ({
+  useGetCompletedAssignedByMeQuery: (arg: unknown) => {
+    completed.lastArg = arg;
+    return { isLoading: false, isError: false, refetch: completed.refetch, ...completed.result };
+  },
   useGetMyTasksQuery: (arg: unknown) => {
     query.lastArg = arg;
     return { data: { body: { tasks: query.tasks, total: query.total } }, isLoading: false, isError: false, refetch: vi.fn() };
@@ -78,8 +89,31 @@ const renderWidget = (column: HomeColumn | null) => {
   );
 };
 
+const COMPLETED_AT = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+
+const makeCompletedTask = (i: number, over: Record<string, unknown> = {}) => ({
+  id: `c${i}`,
+  name: `Done ${i}`,
+  project_id: 'p1',
+  project_name: 'Website',
+  project_color: '#1677ff',
+  completed_at: COMPLETED_AT,
+  completed_by: { team_member_id: 'm9', name: 'Bob Jones', color_code: '#000000' },
+  assignees: [{ team_member_id: 'm1', name: 'Alice Smith' }],
+  ...over,
+});
+
+const showCompleted = async () => {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('tab', { name: 'Recently completed' }));
+  return user;
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
+  completed.result = {
+    data: { body: { tasks: [makeCompletedTask(1), makeCompletedTask(2, { completed_by: null })], total: 2 } },
+  };
   query.tasks = [makeTask(1), makeTask(2, { assignees: [], end_date: null })];
   query.total = 2;
 });
@@ -188,5 +222,95 @@ describe('HomeAssignedByMeWidget', () => {
     renderWidget('main');
     await user.click(screen.getByRole('button', { name: 'View all assigned tasks (31)' }));
     expect(navigate).toHaveBeenCalledWith('/worklenz/home/my-tasks?filter=assigned-by-me');
+  });
+
+  it('opens on the Active tab', () => {
+    renderWidget('main');
+    expect(screen.getByRole('tab', { name: 'Active' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('Task 1');
+    expect(screen.queryByText('Done 1')).toBeNull();
+  });
+
+  it('in the main area, lists recently completed tasks as a table', async () => {
+    renderWidget('main');
+    await showCompleted();
+
+    expect(completed.lastArg).toEqual({ index: 1, size: 50 });
+    expect(screen.queryByText('Task 1')).toBeNull();
+    expect(screen.getAllByRole('columnheader').map(h => h.textContent)).toEqual([
+      'Task Name',
+      'Assignee',
+      'Project',
+      'Completed by',
+      'Completed',
+    ]);
+    const first = screen.getByText('Done 1').closest('tr') as HTMLElement;
+    expect(within(first).getByText('Alice Smith')).toBeInTheDocument();
+    expect(within(first).getByText('Website')).toBeInTheDocument();
+    expect(within(first).getByText('Bob Jones')).toBeInTheDocument();
+    expect(within(first).getByText('2 hours ago')).toHaveAttribute('dateTime', COMPLETED_AT);
+    // Nobody to name: the cell stays, without a name.
+    const second = screen.getByText('Done 2').closest('tr') as HTMLElement;
+    expect(within(second).queryByText('Bob Jones')).toBeNull();
+    expect(within(second).getByText('—')).toBeInTheDocument();
+  });
+
+  it('in the side panel, lists them as rows and omits an unknown completer', async () => {
+    renderWidget('side');
+    await showCompleted();
+
+    expect(screen.queryByRole('table')).toBeNull();
+    const first = screen.getByText('Done 1').closest('button') as HTMLElement;
+    expect(within(first).getByText('Website')).toBeInTheDocument();
+    expect(within(first).getByText('Alice Smith')).toBeInTheDocument();
+    expect(within(first).getByText('Completed by Bob Jones')).toBeInTheDocument();
+    expect(within(first).getByText('2 hours ago')).toBeInTheDocument();
+    const second = screen.getByText('Done 2').closest('button') as HTMLElement;
+    expect(within(second).queryByText(/Completed by/)).toBeNull();
+  });
+
+  it('shows the exact completion time in a tooltip', async () => {
+    renderWidget('side');
+    const user = await showCompleted();
+    await user.hover(screen.getAllByText('2 hours ago')[0]);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(String(new Date(COMPLETED_AT).getFullYear()));
+  });
+
+  it.each([['main' as const], ['side' as const]])('in %s opens a completed task on click', async column => {
+    renderWidget(column);
+    const user = await showCompleted();
+    await user.click(screen.getByText('Done 1'));
+    expect(openTask).toHaveBeenCalledWith('c1', 'p1');
+  });
+
+  it('goes to My Tasks, on the completed tab, from View all', async () => {
+    renderWidget('main');
+    const user = await showCompleted();
+    await user.click(screen.getByRole('button', { name: 'View all completed tasks (2)' }));
+    expect(navigate).toHaveBeenCalledWith('/worklenz/home/my-tasks?filter=assigned-by-me&tab=completed');
+  });
+
+  it('says so when nothing was completed recently', async () => {
+    completed.result = { data: { body: { tasks: [], total: 0 } } };
+    renderWidget('main');
+    await showCompleted();
+    expect(screen.getByText('No tasks you assigned to others were completed in the last 14 days.')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('shows the loader while the completed tasks load', async () => {
+    completed.result = { isLoading: true };
+    renderWidget('main');
+    await showCompleted();
+    expect(screen.getByRole('tabpanel').querySelector('[data-widget-data]')).not.toBeNull();
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('offers a retry when the completed tasks fail to load', async () => {
+    completed.result = { isError: true };
+    renderWidget('main');
+    const user = await showCompleted();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(completed.refetch).toHaveBeenCalled();
   });
 });

@@ -6492,15 +6492,25 @@ BEGIN
              --
          ) rec;
 
-    -- delete existing task assignees
-    DELETE FROM tasks_assignees WHERE task_id = (_body ->> 'id')::UUID;
+    -- remove only the people who are no longer assigned
+    DELETE FROM tasks_assignees
+    WHERE task_id = (_body ->> 'id')::UUID
+      AND NOT (team_member_id = ANY
+               (ARRAY(SELECT JSON_ARRAY_ELEMENTS_TEXT((_body ->> 'assignees')::JSON))::UUID[]));
 
-    -- insert task assignees
+    -- insert new task assignees
     FOR _assignee IN SELECT * FROM JSON_ARRAY_ELEMENTS((_body ->> 'assignees')::JSON)
         LOOP
             _assignee_id = TRIM('"' FROM _assignee)::UUID;
-            PERFORM create_task_assignee(_assignee_id, (_body ->> 'project_id')::UUID, (_body ->> 'id')::UUID,
-                                         (_body ->> 'reporter_id')::UUID);
+            -- an existing assignee keeps the row and its assigned_by
+            IF NOT EXISTS(SELECT 1
+                          FROM tasks_assignees
+                          WHERE task_id = (_body ->> 'id')::UUID
+                            AND team_member_id = _assignee_id)
+            THEN
+                PERFORM create_task_assignee(_assignee_id, (_body ->> 'project_id')::UUID, (_body ->> 'id')::UUID,
+                                             (_body ->> 'reporter_id')::UUID);
+            END IF;
         END LOOP;
 
     IF ((_body ->> 'inline')::BOOLEAN IS FALSE)
