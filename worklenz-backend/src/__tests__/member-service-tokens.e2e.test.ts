@@ -36,6 +36,7 @@ import { createProvisioningRouter } from "../routes/provisioning-router";
 import { PROVISIONING_SERVICE_TOKEN_ACCESS_ENV } from "../services/provisioning/provisioned-token-access";
 import { closeServer, listen, requestJson } from "../tests/utils/http-request";
 import { PROJECT_ROLE_PERMISSIONS } from "../shared/organization-permissions";
+import { IO } from "../shared/io";
 
 const KEY = "member-token-e2e-test-key-4b1c9d7e2a5f";
 const BASE = "/api/v1/admin/provisioning";
@@ -792,6 +793,10 @@ integration("service tokens issued for Member accounts", () => {
       { name: "POST /task-comments mentions", method: "POST", request: (from) => ({ path: "/task-comments", body: comment(from) }) },
       { name: "PUT /task-comments/:id mentions", method: "PUT", request: (from) => ({ path: `/task-comments/${a.comment}`, body: comment(from) }) },
       {
+        name: "PUT /task-comments/:id mentions with the task of the mentioned member", method: "PUT",
+        request: (from) => ({ path: `/task-comments/${a.comment}`, body: { ...comment(from), task_id: from.task } }),
+      },
+      {
         name: "PUT /projects/:id project_manager", method: "PUT",
         request: async (from) => ({
           path: `/projects/${a.projectId}?current_project_id=${a.projectId}`,
@@ -975,9 +980,14 @@ integration("service tokens issued for Member accounts", () => {
 
       const updated = await send("token", "PUT", `/tasks/${a.otherTask}`, taskBody({ project_id: b.projectId, assignees: [a.owner] }));
       expect(updated.body.done).toBe(true);
+      const rooms: string[] = [];
+      const socket = jest.spyOn(IO, "getInstance")
+        .mockReturnValue({ to: (room: string) => (rooms.push(room), { emit: () => true }) } as never);
       const grouped = await send("token", "PUT", `/tasks/${a.otherTask}/group`,
         { group_type: "phase", group_value: a.phase, project_id: b.projectId });
+      socket.mockRestore();
       expect(grouped.body.done).toBe(true);
+      expect(rooms).toEqual([a.projectId]);
 
       expect(await rowsOfB()).toEqual(before);
     });
