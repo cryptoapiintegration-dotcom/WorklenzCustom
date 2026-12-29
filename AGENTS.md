@@ -42,6 +42,19 @@ interface ComponentProps {
 }
 ```
 
+## 🧠 Low-Memory Workspaces (1 vCPU / 4 GiB)
+
+The memory-bounded defaults keep `build`, `type-check` and tests of the frontend, and `compile` and tests of the backend, within 2.5 GiB each. They hold only for one command at a time.
+
+- **Run heavy Node steps one at a time**: never build, type-check or tests in parallel.
+- **Run targeted tests first** (a file or a folder), and the full suite only after they pass.
+- **Do not raise limits** in a 4 GiB workspace: keep the heap at or below `--max-old-space-size=2048` and keep the default worker counts (Jest: 1; Vitest: at most 2).
+- **Do not run `e2e/scripts/build-apps.mjs`** there: it builds both apps in parallel.
+- **The full frontend test suite takes about 35 minutes on 1 CPU**: run it in the background, or in parts with `--shard=i/4`.
+- **Without `g++`**, install the backend with `npm ci --ignore-scripts && npm rebuild bcrypt` (`segfault-handler` fails to compile and is optional at runtime).
+- **Two TypeScript versions are installed in the frontend.** `npm run type-check` uses TypeScript 7 (`typescript-native`), and `npx tsc` resolves to it as well. Scripts that import the compiler API use `typescript` 5.9, whose CLI is `node node_modules/typescript/bin/tsc`.
+- **Larger machines** can override the worker count with `--maxWorkers=N` and collect backend coverage with `--coverage`.
+
 ## 🚀 Frontend-Specific Rules
 
 ### React/TypeScript Patterns

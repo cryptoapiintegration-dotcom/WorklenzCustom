@@ -1,6 +1,7 @@
 /// <reference types="vitest" />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import os from 'os';
 import path from 'path';
 
 export default defineConfig({
@@ -17,6 +18,8 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     css: true,
     reporters: ['verbose'],
+    // Each worker holds its own jsdom heap. Override with --maxWorkers on larger machines.
+    maxWorkers: Math.max(1, Math.min(2, os.availableParallelism() - 1)),
     coverage: {
       reporter: ['text', 'json', 'html'],
       exclude: ['node_modules/', 'src/test/'],
