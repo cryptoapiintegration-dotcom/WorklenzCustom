@@ -5,7 +5,7 @@ interface Migration {
   up(pgm: { sql(statement: string): void }): Promise<void>;
   down(pgm: { sql(statement: string): void }): Promise<void>;
 }
-const migration: Migration = require("../../database/pg-migrations/1798500000000_make_task_priority_nullable");
+const migration: Migration = require("../../database/pg-migrations/1798700000000_make_task_priority_nullable");
 const integration = process.env.TEST_TASK_GUARD_DATABASE_URL ? describe : describe.skip;
 
 const TABLES = ["tasks", "cpt_tasks", "pt_tasks", "task_recurring_templates"];
