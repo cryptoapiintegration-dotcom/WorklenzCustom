@@ -8,6 +8,9 @@ import {
   setFirstNumericColumn,
   setSecondNumericColumn,
 } from '@/features/projects/singleProject/task-list-custom-columns/task-list-custom-columns-slice';
+import { selectCustomColumns } from '@/features/task-management/task-management.selectors';
+import { ITaskCustomColumn } from '@/types/tasks/task.types';
+import { getTaskCustomFieldDisplayName } from '@/utils/task-custom-columns';
 
 const FormulaTypeColumn = () => {
   const { t } = useTranslation('task-list-table');
@@ -16,15 +19,11 @@ const FormulaTypeColumn = () => {
   // get initial data from task list custom column slice
   const expression = useAppSelector(state => state.taskListCustomColumnsReducer.expression);
 
-  // get columns from column slice and filter only numeric columns
-  const columnsOptions = useAppSelector(
-    state => state.projectViewTaskListColumnsReducer.columnList
-  );
-
-  // filter numeric columns only
-  const numericColumns = columnsOptions.filter(
-    column => column.customColumnObj?.fieldType === 'number'
-  );
+  // Only the project's numeric custom fields can be formula operands.
+  const customColumns = useAppSelector(selectCustomColumns) as ITaskCustomColumn[];
+  const numericColumnOptions = customColumns
+    .filter(column => column.custom_column_obj?.fieldType === 'number')
+    .map(column => ({ value: column.key, label: getTaskCustomFieldDisplayName(column) }));
 
   // expression types options
   const expressionTypesOptions = [
@@ -54,11 +53,7 @@ const FormulaTypeColumn = () => {
         style={{ flex: 1, minWidth: 0 }}
       >
         <Select
-          options={numericColumns.map(col => ({
-            key: col.key,
-            value: col.key,
-            label: col.name,
-          }))}
+          options={numericColumnOptions}
           onChange={value => dispatch(setFirstNumericColumn(value))}
           placeholder={t('customColumns.fieldTypeForms.selectFirstColumn')}
         />
@@ -82,11 +77,7 @@ const FormulaTypeColumn = () => {
         style={{ flex: 1, minWidth: 0 }}
       >
         <Select
-          options={numericColumns.map(col => ({
-            key: col.key,
-            value: col.key,
-            label: col.name,
-          }))}
+          options={numericColumnOptions}
           onChange={value => dispatch(setSecondNumericColumn(value))}
           placeholder={t('customColumns.fieldTypeForms.selectSecondColumn')}
         />

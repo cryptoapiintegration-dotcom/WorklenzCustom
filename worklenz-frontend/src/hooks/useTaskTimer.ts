@@ -128,7 +128,7 @@ export const useTaskTimer = (taskId: string, initialStartTime: number | null) =>
         const targetId = parsed?.task_id || parsed?.id;
         if (targetId === taskId) {
           if (parsed?.over_limit) {
-            setLocalStarted(true);
+            // The server keeps the timer running, so put its start time back before asking the user.
             if (parsed.start_time) {
               const startEpoch = new Date(parsed.start_time).getTime();
               dispatch(updateTaskTimeTracking({ taskId, timeTracking: startEpoch }));

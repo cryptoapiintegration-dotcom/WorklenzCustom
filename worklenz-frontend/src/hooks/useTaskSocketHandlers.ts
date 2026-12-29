@@ -1201,7 +1201,8 @@ export const useTaskSocketHandlers = () => {
         const parsed = typeof data === 'string' ? JSON.parse(data) : data;
         if (!parsed) return;
         const targetId = parsed.task_id || parsed.id;
-        if (!targetId) return;
+        // A stop refused by the daily limit leaves the timer running on the server.
+        if (!targetId || parsed.over_limit) return;
 
         // Update the task-management slice to remove timer state
         const currentTask = store.getState().taskManagement.entities[targetId];
