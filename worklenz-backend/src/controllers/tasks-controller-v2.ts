@@ -48,6 +48,7 @@ import {
   NO_PRIORITY_GROUP_NAME,
   splitPriorityFilter,
 } from "../shared/priority-filter";
+import {hasForeignMember} from "../middlewares/verify-workspace-refs";
 
 /** Internal map key for the synthetic Backlog group; avoids colliding with a phase named "Unmapped". */
 const SYNTHETIC_UNMAPPED_GROUP_KEY = "__worklenz_unmapped__";
@@ -2198,6 +2199,10 @@ export default class TasksControllerV2 extends TasksControllerBase {
       value === '' ||
       (Array.isArray(value) && value.length === 0) ||
       (fieldType === "people" && normalizedPeopleValue !== null && normalizedPeopleValue.length === 0);
+
+    if (normalizedPeopleValue && await hasForeignMember(project_id, normalizedPeopleValue)) {
+      return res.status(400).send(new ServerResponse(false, null, "Members must belong to your workspace"));
+    }
 
     const emitValueChange = async (newValue: unknown): Promise<void> => {
       const teamId = (req.user?.team_id as string | undefined) || await DomainEventEmitter.resolveTeamIdByProject(project_id);

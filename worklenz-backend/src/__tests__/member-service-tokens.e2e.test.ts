@@ -11,6 +11,15 @@ jest.mock("../config/db", () => {
     },
   };
 });
+// No object storage here: an upload must succeed so that the attachment rows stay.
+jest.mock("../shared/storage", () => ({
+  ...jest.requireActual("../shared/storage"),
+  uploadBase64: jest.fn().mockResolvedValue("https://storage.example.com/file"),
+}));
+jest.mock("../shared/s3", () => ({
+  ...jest.requireActual("../shared/s3"),
+  uploadBase64: jest.fn().mockResolvedValue("https://storage.example.com/file"),
+}));
 // The MCP audit/rate-limit side tables are not under test.
 jest.mock("../mcp/audit", () => ({ recordToolCall: jest.fn().mockResolvedValue(true) }));
 
@@ -601,6 +610,294 @@ integration("service tokens issued for Member accounts", () => {
       const oauth = await oauthToken(w, w.memberId);
       const res = await inCloud("true", () => use(oauth, taskList(w.projectId)));
       expect([res.status, res.body.body]).toEqual([403, { code: "plan_required" }]);
+    });
+  });
+
+  describe("writes that name objects of another workspace", () => {
+    type Caller = "token" | "session";
+
+    /** A workspace with one row of every kind a write can reference. */
+    const seed = async (tag: string) => {
+      const w = await provision();
+      const one = async (text: string, params: unknown[]) => (await db.query(text, params)).rows[0];
+      const teamMember = async (userId: string) =>
+        (await one("SELECT id FROM team_members WHERE team_id = $1 AND user_id = $2", [w.teamId, userId])).id as string;
+      const owner = await teamMember(w.ownerId);
+      const member = await teamMember(w.memberId);
+      const statuses = (await db.query("SELECT id FROM task_statuses WHERE project_id = $1 ORDER BY sort_order", [w.projectId])).rows;
+      const priority = (await one("SELECT id FROM task_priorities WHERE value = 1", [])).id as string;
+      let order = 0;
+      const task = async (name: string) => (await one(
+        `INSERT INTO tasks (name, priority_id, project_id, reporter_id, status_id, sort_order)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+        [`${tag} ${name}`, priority, w.projectId, w.ownerId, statuses[0].id, ++order],
+      )).id as string;
+      const taskId = await task("task");
+      const otherTaskId = await task("other task");
+      const phase = (await one(
+        "INSERT INTO project_phases (name, color_code, project_id) VALUES ($1, '#000000', $2) RETURNING id",
+        [`${tag} phase`, w.projectId],
+      )).id as string;
+      const columnKey = `${tag}people`;
+      await db.query(
+        "INSERT INTO cc_custom_columns (project_id, name, key, field_type, is_custom_column) VALUES ($1, $2, $2, 'people', TRUE)",
+        [w.projectId, columnKey],
+      );
+      const comment = (await one(
+        "INSERT INTO task_comments (user_id, team_member_id, task_id) VALUES ($1, $2, $3) RETURNING id",
+        [w.ownerId, owner, taskId],
+      )).id as string;
+      await db.query("INSERT INTO task_comment_contents (index, comment_id, text_content) VALUES (0, $1, $2)", [comment, `${tag} words`]);
+      const attachment = (await one(
+        `INSERT INTO task_attachments (name, type, task_id, team_id, project_id, uploaded_by)
+         VALUES ($1, 'txt', $2, $3, $4, $5) RETURNING id`,
+        [`${tag} file`, taskId, w.teamId, w.projectId, w.ownerId],
+      )).id as string;
+      const projectMember = (await one(
+        "SELECT id FROM project_members WHERE project_id = $1 AND team_member_id = $2", [w.projectId, member],
+      )).id as string;
+      const category = (await one(
+        "INSERT INTO project_categories (name, color_code, team_id, created_by) VALUES ($1, '#000000', $2, $3) RETURNING id",
+        [`${tag} category`, w.teamId, w.ownerId],
+      )).id as string;
+      const folder = (await one(
+        `INSERT INTO project_folders (name, key, color_code, created_by, team_id)
+         VALUES ($1, $1, '#000000', $2, $3) RETURNING id`,
+        [`${tag}folder`, w.ownerId, w.teamId],
+      )).id as string;
+      return {
+        ...w, owner, member, priority, task: taskId, otherTask: otherTaskId, phase, columnKey, comment, attachment,
+        projectMember, category, folder, status: statuses[0].id as string, otherStatus: statuses[1].id as string,
+      };
+    };
+    type Seeded = Awaited<ReturnType<typeof seed>>;
+
+    let a: Seeded;
+    let b: Seeded;
+    let token: string;
+    /** A second project of workspace A, without the Member in it. */
+    let secondProject: string;
+    let snapshotQuery: string;
+
+    beforeAll(async () => {
+      a = await seed("aside");
+      b = await seed("bsecret");
+      token = (await mint(a, a.ownerId)).secret;
+      const project = (await db.query("SELECT status_id, health_id FROM projects WHERE id = $1", [a.projectId])).rows[0];
+      const created = await requestJson(server, "POST", "/api/v1/projects", {
+        headers: session(a, a.ownerId),
+        body: { name: "Second", color_code: "#154c9b", status_id: project.status_id, health_id: project.health_id, key: "SEC" },
+      });
+      expect(created.body.done).toBe(true);
+      secondProject = (await db.query("SELECT id FROM projects WHERE team_id = $1 AND name = 'Second'", [a.teamId])).rows[0].id;
+
+      const tables = (await db.query(
+        "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'",
+      )).rows as Array<{ table_name: string }>;
+      snapshotQuery = tables.map(({ table_name }) =>
+        `SELECT '${table_name}' AS t, md5(string_agg(x::text, '|' ORDER BY x::text)) AS h
+           FROM "${table_name}" x WHERE x::text ~ $1`).join(" UNION ALL ") + " ORDER BY t";
+    });
+
+    /** Every row of the database that mentions an id of workspace B: a refused write leaves all of them as they were. */
+    const rowsOfB = async () => {
+      const ids = [
+        b.teamId, b.projectId, b.ownerId, b.memberId, b.owner, b.member, b.task, b.otherTask, b.status, b.phase,
+        b.comment, b.attachment, b.projectMember, b.category, b.folder,
+      ];
+      return (await db.query(snapshotQuery, [ids.join("|")])).rows;
+    };
+
+    const send = (caller: Caller, method: string, path: string, body?: unknown) =>
+      requestJson(server, method, `/api/v1${path}`, {
+        headers: caller === "token" ? bearer(token) : session(a, a.ownerId),
+        body,
+      });
+
+    const taskBody = (over: Record<string, unknown>) =>
+      ({ name: "n", project_id: a.projectId, priority_id: a.priority, status_id: a.status, assignees: [], labels: [], ...over });
+
+    const projectBody = async (over: Record<string, unknown>) => {
+      const project = (await db.query("SELECT status_id, health_id, key FROM projects WHERE id = $1", [a.projectId])).rows[0];
+      return { name: "Onboarding", color_code: "#154c9b", ...project, ...over };
+    };
+
+    interface ICase {
+      name: string;
+      method: string;
+      /** Builds the request with the referenced ids taken from `from`: workspace B to be refused, A to be accepted. */
+      request: (from: Seeded) => Promise<{ path: string; body?: unknown }> | { path: string; body?: unknown };
+    }
+
+    const comment = (from: Seeded) =>
+      ({ task_id: a.task, content: "hello [0]", attachments: [], mentions: [{ team_member_id: from.member, name: "bot user" }] });
+
+    const cases: ICase[] = [
+      {
+        name: "POST /project-members team_member_id", method: "POST",
+        request: (from) => ({
+          path: `/project-members?current_project_id=${secondProject}`,
+          body: { project_id: secondProject, team_member_id: from.member, access_level: "MEMBER" },
+        }),
+      },
+      {
+        name: "POST /project-members project_id other than the authorized one", method: "POST",
+        request: (from) => ({
+          path: `/project-members?current_project_id=${a.projectId}`,
+          body: { project_id: from.projectId, team_member_id: a.owner, access_level: "MEMBER" },
+        }),
+      },
+      { name: "POST /tasks assignees", method: "POST", request: (from) => ({ path: "/tasks", body: taskBody({ assignees: [from.member] }) }) },
+      { name: "POST /tasks parent_task_id", method: "POST", request: (from) => ({ path: "/tasks", body: taskBody({ parent_task_id: from.task }) }) },
+      { name: "POST /tasks status_id", method: "POST", request: (from) => ({ path: "/tasks", body: taskBody({ status_id: from.status }) }) },
+      { name: "POST /tasks phase_id", method: "POST", request: (from) => ({ path: "/tasks", body: taskBody({ phase_id: from.phase }) }) },
+      ...([["assignees", (from: Seeded) => [from.member]], ["parent_task_id", (from: Seeded) => from.task],
+        ["status_id", (from: Seeded) => from.status], ["phase_id", (from: Seeded) => from.phase]] as const).map(
+        ([field, value]): ICase => ({
+          name: `POST /tasks/quick-task ${field}`, method: "POST",
+          request: (from) => ({ path: "/tasks/quick-task", body: { name: "n", project_id: a.projectId, [field]: value(from) } }),
+        })),
+      {
+        name: "POST /task-dependencies related_task_id", method: "POST",
+        request: (from) => ({
+          path: "/task-dependencies",
+          body: { task_id: a.task, related_task_id: from === a ? a.otherTask : from.otherTask, dependency_type: "blocked_by" },
+        }),
+      },
+      {
+        name: "PUT custom-column people value", method: "PUT",
+        request: (from) => ({ path: `/tasks/${a.task}/custom-column`, body: { column_key: a.columnKey, value: [a.owner, from.member] } }),
+      },
+      {
+        name: "PUT custom-column people value sent as a JSON string", method: "PUT",
+        request: (from) => ({
+          path: `/tasks/${a.task}/custom-column`,
+          body: { column_key: a.columnKey, value: JSON.stringify([from.member]) },
+        }),
+      },
+      { name: "PUT /tasks/:id assignees", method: "PUT", request: (from) => ({ path: `/tasks/${a.task}`, body: taskBody({ assignees: [from.member] }) }) },
+      { name: "PUT /tasks/:id status_id", method: "PUT", request: (from) => ({ path: `/tasks/${a.task}`, body: taskBody({ status_id: from.status }) }) },
+      {
+        name: "PUT /tasks/:id/group phase", method: "PUT",
+        request: (from) => ({ path: `/tasks/${a.task}/group`, body: { group_type: "phase", group_value: from.phase, project_id: a.projectId } }),
+      },
+      {
+        name: "PUT /tasks/bulk/assign-me project_id", method: "PUT",
+        request: (from) => ({ path: "/tasks/bulk/assign-me", body: { tasks: [a.task], project_id: from.projectId } }),
+      },
+      {
+        name: "PUT /tasks/bulk/priority ?project=", method: "PUT",
+        request: (from) => ({ path: `/tasks/bulk/priority?project=${from.projectId}`, body: { tasks: [a.task], priority_id: a.priority } }),
+      },
+      { name: "POST /task-comments mentions", method: "POST", request: (from) => ({ path: "/task-comments", body: comment(from) }) },
+      { name: "PUT /task-comments/:id mentions", method: "PUT", request: (from) => ({ path: `/task-comments/${a.comment}`, body: comment(from) }) },
+      {
+        name: "PUT /projects/:id project_manager", method: "PUT",
+        request: async (from) => ({
+          path: `/projects/${a.projectId}?current_project_id=${a.projectId}`,
+          body: await projectBody({ project_manager: { id: from.member } }),
+        }),
+      },
+      ...(["category_id", "folder_id"] as const).map((field): ICase => ({
+        name: `PUT /projects/:id ${field}`, method: "PUT",
+        request: async (from) => ({
+          path: `/projects/${a.projectId}?current_project_id=${a.projectId}`,
+          body: await projectBody({ [field]: field === "category_id" ? from.category : from.folder }),
+        }),
+      })),
+    ];
+
+    it.each(cases)("refuses $name from workspace B and accepts it from workspace A", async ({ method, request }) => {
+      const foreign = await request(b);
+      const before = await rowsOfB();
+      for (const caller of ["token", "session"] as const) {
+        const refused = await send(caller, method, foreign.path, foreign.body);
+        expect([caller, refused.status, refused.body.done]).toEqual([caller, 400, false]);
+        expect(refused.raw).not.toContain("bsecret");
+      }
+      expect(await rowsOfB()).toEqual(before);
+
+      const own = await request(a);
+      const accepted = await send("token", method, own.path, own.body);
+      expect([accepted.status, accepted.body.done]).toEqual([200, true]);
+    });
+
+    // Only the refusal: `updateTaskGroup` fails for a status of the own project too, with or without this check.
+    it("refuses a status of workspace B in the group of a task", async () => {
+      const before = await rowsOfB();
+      for (const caller of ["token", "session"] as const) {
+        const refused = await send(caller, "PUT", `/tasks/${a.task}/group`,
+          { group_type: "status", group_value: b.status, project_id: a.projectId });
+        expect([refused.status, refused.body.done]).toEqual([400, false]);
+      }
+      expect(await rowsOfB()).toEqual(before);
+    });
+
+    it("removes a project member only through the project of the membership", async () => {
+      const remove = (caller: Caller, id: string) =>
+        send(caller, "DELETE", `/project-members/${id}?current_project_id=${a.projectId}`);
+      for (const caller of ["token", "session"] as const) {
+        const refused = await remove(caller, b.projectMember);
+        expect([refused.status, refused.body.done]).toEqual([400, false]);
+      }
+      expect((await db.query("SELECT 1 FROM project_members WHERE id = $1", [b.projectMember])).rows).toHaveLength(1);
+
+      const removed = await remove("token", a.projectMember);
+      expect([removed.status, removed.body.done]).toEqual([200, true]);
+      expect((await db.query("SELECT 1 FROM project_members WHERE id = $1", [a.projectMember])).rows).toHaveLength(0);
+    });
+
+    it("answers a reaction with the comments of the reacted comment only", async () => {
+      for (const caller of ["token", "session"] as const) {
+        const res = await send(caller, "PUT", `/task-comments/reaction/${a.comment}?reaction_type=like&task_id=${b.task}`);
+        expect([res.status, res.body.done]).toEqual([200, true]);
+        expect(res.raw).not.toContain("bsecret");
+        expect(res.raw).toContain(a.comment);
+      }
+    });
+
+    it("takes the project of a new file from its task and ignores ids of stored files and schedules", async () => {
+      const before = await rowsOfB();
+      const file = { file: "data:text/plain;base64,aGk=", file_name: "note.txt", project_id: b.projectId, size: 2 };
+      const projectsOf = async (table: string, taskId: string) =>
+        (await db.query(`SELECT DISTINCT project_id FROM ${table} WHERE task_id = $1`, [taskId])).rows.map((row) => row.project_id);
+
+      const uploaded = await send("token", "POST", "/attachments/tasks", { ...file, task_id: a.otherTask });
+      expect(uploaded.body.done).toBe(true);
+      expect(await projectsOf("task_attachments", a.otherTask)).toEqual([a.projectId]);
+
+      for (const path of ["/task-comments", "/task-comments/attachment"]) {
+        const commented = await send("token", "POST", path,
+          { task_id: a.otherTask, content: "file", attachments: [{ ...file }] });
+        expect(commented.body.done).toBe(true);
+      }
+      expect(await projectsOf("task_comment_attachments", a.otherTask)).toEqual([a.projectId]);
+
+      const created = await send("token", "POST", "/tasks",
+        taskBody({ name: "with file", attachments: [b.attachment], attachments_raw: [{ ...file }] }));
+      expect(created.body.done).toBe(true);
+      const newTask = (await db.query("SELECT id FROM tasks WHERE project_id = $1 AND name = 'with file'", [a.projectId])).rows[0].id;
+      expect(await projectsOf("task_attachments", newTask)).toEqual([a.projectId]);
+
+      const quick = await send("token", "POST", "/tasks/quick-task",
+        { name: "scheduled", project_id: a.projectId, schedule_id: b.task });
+      expect(quick.body.done).toBe(true);
+      expect((await db.query("SELECT schedule_id FROM tasks WHERE project_id = $1 AND name = 'scheduled'", [a.projectId])).rows)
+        .toEqual([{ schedule_id: null }]);
+
+      const updated = await send("token", "PUT", `/tasks/${a.otherTask}`, taskBody({ project_id: b.projectId, assignees: [a.owner] }));
+      expect(updated.body.done).toBe(true);
+      const grouped = await send("token", "PUT", `/tasks/${a.otherTask}/group`,
+        { group_type: "phase", group_value: a.phase, project_id: b.projectId });
+      expect(grouped.body.done).toBe(true);
+
+      expect(await rowsOfB()).toEqual(before);
+    });
+
+    it("keeps a saved people value of a removed member editable", async () => {
+      const res = await send("token", "PUT", `/tasks/${a.task}/custom-column`,
+        { column_key: a.columnKey, value: [randomUUID(), a.owner] });
+      expect([res.status, res.body.done]).toEqual([200, true]);
     });
   });
 

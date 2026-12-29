@@ -191,6 +191,16 @@ const fakeDb = (rawSql: string, params: unknown[] = []) => {
       ? [{ team_role: "Owner", is_guest: false, active: true, access_level: null, finance_access: false, is_project_member: true, project_team_id: projectTeam[p0] }]
       : []);
   }
+  // verify-workspace-refs: ids of the body must be in the scope of the written task, project or workspace
+  if (sql.startsWith("SELECT project_id FROM tasks WHERE id = $1")) {
+    return rows(taskTeam[p0] ? [{ project_id: taskTeam[p0].project }] : []);
+  }
+  const inScope = (predicate: (id: string) => boolean) =>
+    rows((p1 as unknown as string[]).filter(predicate).map((id) => ({ id })));
+  if (sql.includes("FROM team_members tm JOIN projects p")) return inScope((id) => memberTeam[id] === projectTeam[p0]);
+  if (sql.startsWith("SELECT id FROM task_statuses WHERE project_id = $1")) return inScope((id) => statusProject[id] === p0);
+  if (sql.startsWith("SELECT id FROM tasks WHERE project_id = $1")) return inScope((id) => taskTeam[id]?.project === p0);
+  if (sql.includes("JOIN tasks r ON r.project_id = rp.id")) return inScope((id) => taskTeam[id]?.team === taskTeam[p0]?.team);
   throw new Error(`Unexpected query in PAT spec: ${sql.slice(0, 200)}`);
 };
 

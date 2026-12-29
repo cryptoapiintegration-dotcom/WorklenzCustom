@@ -12,6 +12,8 @@ import verifyProjectAccess from "../../middlewares/verify-project-access";
 import {verifyNonGuestTaskAccessViaAttachment, verifyTaskAccessViaAttachment, verifyTaskRolePermission} from "../../middlewares/verify-task-access";
 import { PROJECT_ROLE_PERMISSIONS } from "../../shared/organization-permissions";
 
+import {useProjectOfTask} from "../../middlewares/verify-workspace-refs";
+
 const attachmentsApiRouter = express.Router();
 
 // New presigned URL upload flow (3-step: presign → upload → confirm)
@@ -20,7 +22,7 @@ attachmentsApiRouter.post("/tasks/presign", verifyTaskAccess('body', 'task_id'),
 attachmentsApiRouter.post("/tasks/confirm", verifyTaskAccess('body', 'task_id'), verifyTaskRolePermission('body', 'task_id', PROJECT_ROLE_PERMISSIONS.EDIT_TASKS), safeControllerFunction(AttachmentController.confirmTaskAttachment));
 
 // Legacy base64 upload (kept for backward compatibility)
-attachmentsApiRouter.post("/tasks", taskAttachmentsValidator, verifyTaskAccess('body', 'task_id'), verifyTaskRolePermission('body', 'task_id', PROJECT_ROLE_PERMISSIONS.EDIT_TASKS), safeControllerFunction(AttachmentController.createTaskAttachment));
+attachmentsApiRouter.post("/tasks", taskAttachmentsValidator, verifyTaskAccess('body', 'task_id'), verifyTaskRolePermission('body', 'task_id', PROJECT_ROLE_PERMISSIONS.EDIT_TASKS), useProjectOfTask, safeControllerFunction(AttachmentController.createTaskAttachment));
 
 // Avatar uploads
 attachmentsApiRouter.post("/avatar", avatarValidator, safeControllerFunction(imageToWebp), safeControllerFunction(AttachmentController.createAvatarAttachment));

@@ -16,6 +16,8 @@ import projectLinksApiRouter from "./project-links-api-router";
 import projectSavedViewsApiRouter from "./project-saved-views-api-router";
 import taskExportApiRouter from "./task-export-api-router";
 
+import { verifyProjectBodyRefs } from "../../middlewares/verify-workspace-refs";
+
 const projectsApiRouter = express.Router();
 
 // db changes. One time only
@@ -32,6 +34,7 @@ projectsApiRouter.post(
   "/",
   teamOwnerOrAdminValidator,
   projectsBodyValidator,
+  verifyProjectBodyRefs,
   safeControllerFunction(ProjectsController.create),
 );
 projectsApiRouter.get("/", safeControllerFunction(ProjectsController.get));
@@ -116,6 +119,7 @@ projectsApiRouter.put(
   }),
   idParamValidator,
   projectsBodyValidator,
+  verifyProjectBodyRefs,
   safeControllerFunction(ProjectsController.update),
 );
 const requireStatusCategoryOrderPermission = requireProjectPermission("statuses", {
