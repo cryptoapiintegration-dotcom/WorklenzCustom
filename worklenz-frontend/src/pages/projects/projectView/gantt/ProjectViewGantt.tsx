@@ -256,8 +256,8 @@ const ProjectViewGantt: React.FC = React.memo(() => {
                       ...child,
                       start_date: child.start_date ? new Date(child.start_date) : null,
                       end_date: child.end_date ? new Date(child.end_date) : null,
-                      phase_id: task.phase_id,
-                      parent_phase_id: task.phase_id,
+                      phase_id: task.phase_id ?? undefined,
+                      parent_phase_id: task.phase_id ?? undefined,
                     });
                   });
                 }
@@ -1351,7 +1351,7 @@ const newlyCollapsed = new Set(Array.from(previousExpanded).filter(id => !curren
         projectId: projectId || '',
         dateRange,
         onRefresh: handleRefresh,
-        timelineCalculator,
+        timelineCalculator: timelineCalculator ?? undefined,
         highlightedDateRange,
         setHighlightedDateRange,
         shouldScroll,

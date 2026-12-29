@@ -243,7 +243,10 @@ it.each([
   if (failure instanceof Error) {
     vi.mocked(projectDocumentsApiService.remove).mockRejectedValue(failure);
   } else {
-    vi.mocked(projectDocumentsApiService.remove).mockResolvedValue(failure);
+    vi.mocked(projectDocumentsApiService.remove).mockResolvedValue(
+      // A refused delete carries no body, unlike the success type.
+      failure as unknown as Awaited<ReturnType<typeof projectDocumentsApiService.remove>>
+    );
   }
   const error = vi.spyOn(message, 'error').mockImplementation(() => ({}) as never);
   vi.spyOn(Modal, 'confirm').mockImplementation(options => {

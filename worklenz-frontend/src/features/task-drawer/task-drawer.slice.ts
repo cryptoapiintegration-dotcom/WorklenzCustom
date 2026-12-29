@@ -303,7 +303,9 @@ const taskDrawerSlice = createSlice({
         assignee_names?: InlineMember[];
       };
       if (state.taskFormViewModel?.task && state.taskFormViewModel.task.id === taskId) {
-        state.taskFormViewModel.task.assignees = (assignees || []).map(m => m.team_member_id);
+        state.taskFormViewModel.task.assignees = (assignees || [])
+          .map(m => m.team_member_id)
+          .filter((id): id is string => Boolean(id));
         const assigneeNames = normalizeAssigneeNames(assignees, assignee_names || names);
         (state.taskFormViewModel.task as any).names = assigneeNames;
         (state.taskFormViewModel.task as any).assignee_names = assigneeNames;

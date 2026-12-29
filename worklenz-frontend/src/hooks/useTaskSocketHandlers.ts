@@ -163,7 +163,10 @@ export const useTaskSocketHandlers = () => {
         if (currentTask) {
           const updatedTask: Task = {
             ...currentTask,
-            assignees: data.assignees?.map(a => a.team_member_id) || [],
+            assignees:
+              data.assignees
+                ?.map(a => a.team_member_id)
+                .filter((id): id is string => Boolean(id)) || [],
             assignee_names: data.assignee_names || data.names || [],
             updatedAt: new Date().toISOString(),
             updated_at: new Date().toISOString(),

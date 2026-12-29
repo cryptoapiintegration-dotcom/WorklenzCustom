@@ -44,7 +44,14 @@ describe('configure-template-import-form (Phase 8)', () => {
       category_id: 'c1',
       estimated_working_days: 5,
       hours_per_day: 7,
-      advanced: { use_manual_progress: true },
+      advanced: {
+        use_manual_progress: true,
+        use_weighted_progress: false,
+        use_time_progress: false,
+        auto_assign_task_creator: false,
+        restrict_task_creation: false,
+        phase_assignees_enabled: false,
+      },
     });
     values.estimated_working_days = 12;
     const overrides = buildSettingsOverrides(values, {

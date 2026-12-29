@@ -349,7 +349,8 @@ const AddGuestModal = ({ open, onClose }: AddGuestModalProps) => {
       return;
     }
 
-    if (!values.projectId) {
+    const { projectId } = values;
+    if (!projectId) {
       message.error(
         t('projectRequired', {
           defaultValue: 'Please select a project first',
@@ -366,7 +367,7 @@ const AddGuestModal = ({ open, onClose }: AddGuestModalProps) => {
           try {
             const result = await projectMembersApiService.inviteByEmail({
               email,
-              project_id: values.projectId,
+              project_id: projectId,
               role_name: ROLE_NAMES.MEMBER,
               is_admin: false,
               access_level: 'GUEST',

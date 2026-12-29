@@ -118,7 +118,9 @@ const DrawerPeopleCustomField = ({
   const selectedMembers = useMemo(() => {
     const availableMembers = members?.data?.length ? members.data : teamMembers;
     if (!availableMembers.length || !displayedMemberIds.length) return [];
-    return availableMembers.filter(member => displayedMemberIds.includes(member.id));
+    return availableMembers.filter(
+      member => !!member.id && displayedMemberIds.includes(member.id)
+    );
   }, [displayedMemberIds, members?.data, teamMembers]);
 
   const handleMemberToggle = async (memberId: string, checked: boolean) => {

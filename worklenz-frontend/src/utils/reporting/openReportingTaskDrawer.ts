@@ -29,7 +29,7 @@ export interface ReportingTaskRow {
   total_minutes?: number;
   parent_task_id?: string | null;
   is_sub_task?: boolean;
-  sub_tasks_count?: number;
+  sub_tasks_count?: number | string;
   task_key?: string;
 }
 
@@ -64,9 +64,14 @@ const buildTaskFormSeed = (task: ReportingTaskRow, projectId: string): ITaskForm
     total_minutes: task.total_minutes,
     parent_task_id: task.parent_task_id ?? null,
     is_sub_task: task.is_sub_task,
-    sub_tasks_count: task.sub_tasks_count,
+    sub_tasks_count: Number(task.sub_tasks_count ?? 0),
     task_key: task.task_key,
-  } as ITaskViewModel,
+    // The row's display names keep the drawer header filled until fetchTask resolves.
+  } as ITaskViewModel &
+    Pick<
+      ReportingTaskRow,
+      'status_name' | 'priority_name' | 'priority_color' | 'phase_name' | 'completed_at'
+    >,
   priorities: [],
   projects: [],
   statuses: [],

@@ -232,7 +232,9 @@ describe('TimeLogForm used by the task drawer (no inModal)', () => {
     const OVERNIGHT_ENTRY: EditableTimeEntry = {
       id: 'log-overnight',
       task_id: 'task-1',
+      task_name: 'Deploy',
       project_id: 'project-1',
+      project_name: 'Operations',
       user_id: 'u-me',
       time_spent: '16200', // 4.5 hours
       description: 'Overnight deploy',
@@ -248,7 +250,7 @@ describe('TimeLogForm used by the task drawer (no inModal)', () => {
           created_at: '2026-09-24T22:00:00.000Z',
           start_time: '2026-09-24T22:00:00.000Z',
           end_time: '2026-09-25T02:30:00.000Z',
-          description: OVERNIGHT_ENTRY.description,
+          description: OVERNIGHT_ENTRY.description ?? undefined,
         }}
         onCancel={vi.fn()}
       />

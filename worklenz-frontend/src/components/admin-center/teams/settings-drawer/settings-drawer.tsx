@@ -102,11 +102,11 @@ const SettingTeamDrawer: React.FC<SettingTeamDrawerProps> = ({
   const startEditingName = (member: IOrganizationTeamMember) => {
     // Pending invitations have no real name to edit yet
     if (member.pending_invitation) return;
-    setEditingNameId(member.id);
+    setEditingNameId(member.id ?? null);
     setEditingNameValue(member.name || '');
   };
 
-  const commitNameEdit = (memberId: string) => {
+  const commitNameEdit = (memberId: string | undefined) => {
     committingRef.current = true;
     const trimmed = editingNameValue.trim();
 
@@ -115,7 +115,7 @@ const SettingTeamDrawer: React.FC<SettingTeamDrawerProps> = ({
         if (!prev) return prev;
         return {
           ...prev,
-          team_members: prev.team_members.map(m =>
+          team_members: prev.team_members?.map(m =>
             m.id === memberId ? { ...m, name: trimmed } : m
           ),
         };
@@ -139,13 +139,13 @@ const SettingTeamDrawer: React.FC<SettingTeamDrawerProps> = ({
     }, 0);
   };
 
-  const handleNameBlur = (memberId: string) => {
+  const handleNameBlur = (memberId: string | undefined) => {
     // Skip if blur was triggered by Enter/Escape handlers
     if (committingRef.current) return;
     commitNameEdit(memberId);
   };
 
-  const handleNameKeyDown = (e: React.KeyboardEvent, memberId: string) => {
+  const handleNameKeyDown = (e: React.KeyboardEvent, memberId: string | undefined) => {
     if (e.key === 'Enter') {
       e.preventDefault();
       commitNameEdit(memberId);

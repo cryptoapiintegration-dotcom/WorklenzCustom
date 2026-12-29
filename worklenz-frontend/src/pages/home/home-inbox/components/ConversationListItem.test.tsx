@@ -4,6 +4,7 @@ import { describe, it, expect, vi } from 'vitest';
 import i18n from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
 import ConversationListItem from './ConversationListItem';
+import type { InboxConversation } from '../hooks/useInboxConversations';
 import zhHomeInbox from '../../../../../public/locales/zh/home-inbox.json';
 
 // Initialize a test i18n instance with zh translations
@@ -33,9 +34,11 @@ describe('ConversationListItem Localization', () => {
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
 
-    const conversation = {
+    const conversation: InboxConversation = {
       id: 'c-1',
-      category: 'project' as const,
+      category: 'project',
+      chats_data: [],
+      status: 'unread',
       name: 'Alpha Project',
       authorName: 'Ushani',
       lastMessage: 'Hi check',

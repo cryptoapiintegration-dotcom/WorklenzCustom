@@ -28,7 +28,6 @@ import { getBase64 } from '@/utils/file-utils';
 import {
   ITaskAttachment,
   ITaskAttachmentViewModel,
-  IFileUploadState,
 } from '@/types/tasks/task-attachment-view-model';
 import taskAttachmentsApiService from '@/api/tasks/task-attachments.api.service';
 import AttachmentsGrid from './attachments/attachments-grid';
@@ -89,7 +88,7 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
   const selectedFilesRef = useRef<File[]>([]);
 
   // Track individual file upload progress
-  const [pendingFiles, setPendingFiles] = useState<IFileUploadState[]>([]);
+  const [pendingFiles, setPendingFiles] = useState<TaskAttachmentUploadItem[]>([]);
   const [uploadProgressItems, setUploadProgressItems] = useState<TaskAttachmentUploadItem[]>([]);
 
   const [taskAttachments, setTaskAttachments] = useState<ITaskAttachmentViewModel[]>([]);
@@ -150,7 +149,7 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
   // and leaving taskFormViewModel empty when the drawer reopens.
   const prevTaskIdRef = useRef<string | null>(null);
 
-  const updatePendingFile = (uid: string, updater: (file: IFileUploadState) => IFileUploadState) => {
+  const updatePendingFile = (uid: string, updater: (file: TaskAttachmentUploadItem) => TaskAttachmentUploadItem) => {
     setPendingFiles(prev => prev.map(file => (file.uid === uid ? updater(file) : file)));
   };
 
@@ -193,7 +192,7 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
         selectedFilesRef.current = filesToUpload;
 
         // Create pending file records with unique IDs
-        const newPendingFiles: IFileUploadState[] = filesToUpload.map((file, idx) => ({
+        const newPendingFiles: TaskAttachmentUploadItem[] = filesToUpload.map((file, idx) => ({
           uid: `${Date.now()}-${idx}`,
           name: file.name,
           size: file.size,

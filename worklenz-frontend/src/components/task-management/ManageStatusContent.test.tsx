@@ -2,7 +2,10 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mockDispatch = vi.fn(() => Promise.resolve({ unwrap: () => Promise.resolve({ done: true }) }));
+const mockDispatch = vi.fn(
+  (_action?: unknown): Promise<unknown> =>
+    Promise.resolve({ unwrap: () => Promise.resolve({ done: true }) })
+);
 const mockUpdateStatusCategory = vi.fn();
 const mockMessageError = vi.fn();
 

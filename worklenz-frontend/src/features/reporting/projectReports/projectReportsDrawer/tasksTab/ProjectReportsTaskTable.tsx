@@ -21,7 +21,7 @@ import { openReportingTaskDrawer, ReportingTaskRow } from '@/utils/reporting/ope
 import { decodeHtmlEntities } from '@/utils/html-entities';
 
 type ProjectReportsTasksTableProps = {
-  tasksData: Array<Record<string, unknown>>;
+  tasksData: ReportingTaskRow[];
   title: string;
   color: string;
   type: string;
@@ -52,7 +52,7 @@ const ProjectReportsTasksTable = ({
     openReportingTaskDrawer(dispatch, task, projectId);
   };
 
-  const columns: TableColumnsType = [
+  const columns: TableColumnsType<ReportingTaskRow> = [
     {
       key: 'task',
       dataIndex: 'name',

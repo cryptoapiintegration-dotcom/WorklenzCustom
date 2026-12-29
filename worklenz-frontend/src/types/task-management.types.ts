@@ -2,6 +2,7 @@ import { InlineMember } from './teamMembers/inlineMember.types';
 import { EntityState } from '@reduxjs/toolkit';
 import { ITaskListColumn } from './tasks/taskList.types';
 import { IssueType } from './project/softwareIssue.types';
+import type { ITaskAttachmentViewModel } from './tasks/task-attachment-view-model';
 
 export interface Task {
   id: string;
@@ -30,6 +31,7 @@ export interface Task {
   createdAt?: string; // Creation timestamp (camelCase from API)
   created_at: string; // Creation timestamp (snake_case, legacy)
   updated_at: string; // Update timestamp (snake_case, legacy)
+  completed_at?: string; // Completion date (snake_case, legacy)
   sub_tasks?: Task[];
   sub_tasks_count?: number;
   show_sub_tasks?: boolean;

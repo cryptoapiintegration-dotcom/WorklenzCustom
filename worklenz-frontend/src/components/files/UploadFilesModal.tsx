@@ -312,7 +312,7 @@ export const UploadFilesModal: React.FC<UploadFilesModalProps> = ({ open, onClos
                     icon={<DeleteOutlined />}
                     onClick={e => {
                       e.stopPropagation();
-                      actions.remove?.(file);
+                      actions.remove?.();
                     }}
                   />
                 )}

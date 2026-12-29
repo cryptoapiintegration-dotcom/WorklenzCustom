@@ -259,7 +259,9 @@ describe('RichCommentEditor', () => {
 
     const endPos = getFirstParagraphEnd(editor);
     editor.commands.setTextSelection(endPos);
-    editor.view.someProp('handleTextInput', fn => fn(editor.view, endPos, endPos, ' '));
+    editor.view.someProp('handleTextInput', fn =>
+      fn(editor.view, endPos, endPos, ' ', () => editor.state.tr)
+    );
 
     expect(editor.getHTML()).toContain('data-type="taskList"');
     expect(editor.getHTML()).toContain('data-type="taskItem"');
@@ -268,7 +270,9 @@ describe('RichCommentEditor', () => {
     editor.commands.setContent('<ul><li><p>[x]</p></li></ul>');
     const checkedPos = getFirstParagraphEnd(editor);
     editor.commands.setTextSelection(checkedPos);
-    editor.view.someProp('handleTextInput', fn => fn(editor.view, checkedPos, checkedPos, ' '));
+    editor.view.someProp('handleTextInput', fn =>
+      fn(editor.view, checkedPos, checkedPos, ' ', () => editor.state.tr)
+    );
 
     expect(editor.getHTML()).toContain('data-type="taskList"');
     expect(editor.getHTML()).toContain('data-checked="true"');

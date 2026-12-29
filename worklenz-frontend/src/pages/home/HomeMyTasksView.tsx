@@ -423,7 +423,7 @@ const HomeMyTasksView: React.FC = () => {
             return (
               <AvatarGroup
                 members={members.map(m => ({
-                  team_member_id: m.team_member_id,
+                  team_member_id: m.team_member_id ?? undefined,
                   name: m.name,
                   avatar_url: m.avatar_url,
                   color_code: m.color_code,
