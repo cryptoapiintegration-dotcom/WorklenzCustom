@@ -41,6 +41,15 @@ describe("toMentionExcerpt", () => {
     expect(toMentionExcerpt("{0} hi", [{ index: 0, name: "<b>x</b>" }])).toBe("@<b>x</b> hi");
   });
 
+  it("leaves quoted text out, so the excerpt starts with what the author wrote", () => {
+    const quote = "<blockquote><p><a href=\"/worklenz/c/1\">Ada</a></p><blockquote><p>older</p></blockquote><p>quoted</p></blockquote>";
+    expect(toMentionExcerpt(`${quote}<p>Done</p>${quote}<p>and checked</p>`, [])).toBe("Done and checked");
+  });
+
+  it("shows the quote when the comment has nothing else", () => {
+    expect(toMentionExcerpt("<blockquote><p>quoted</p></blockquote>", [])).toBe("quoted");
+  });
+
   it("collapses whitespace and newlines", () => {
     expect(toMentionExcerpt("  a \n\n  b\t c ", [])).toBe("a b c");
   });

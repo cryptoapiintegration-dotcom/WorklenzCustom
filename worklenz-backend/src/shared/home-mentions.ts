@@ -30,7 +30,21 @@ export function toMentionExcerpt(
 
   const namesByIndex = new Map(mentions.map(mention => [mention.index, mention.name]));
 
-  const text = content
+  // A quote would fill the short excerpt and hide what the author wrote. It is kept only when the
+  // comment has nothing else.
+  const text = toPlainText(withoutQuotes(content), namesByIndex) || toPlainText(content, namesByIndex);
+
+  return text.length > maxLength ? `${text.slice(0, maxLength - 1).trimEnd()}…` : text;
+}
+
+/** Removes blockquotes from the innermost out, so nested quotes go completely. */
+function withoutQuotes(content: string): string {
+  const stripped = content.replace(/<blockquote\b[^>]*>(?:(?!<blockquote\b)[\s\S])*?<\/blockquote>/gi, " ");
+  return stripped === content ? content : withoutQuotes(stripped);
+}
+
+function toPlainText(content: string, namesByIndex: Map<number, string>): string {
+  return content
     // Block-level breaks become a space so "one</p><p>two" doesn't read as "onetwo".
     .replace(/<\/?(p|br)\b[^>]*>/gi, " ")
     .replace(/<[^>]*>/g, "")
@@ -42,6 +56,4 @@ export function toMentionExcerpt(
     })
     .replace(/\s+/g, " ")
     .trim();
-
-  return text.length > maxLength ? `${text.slice(0, maxLength - 1).trimEnd()}…` : text;
 }
