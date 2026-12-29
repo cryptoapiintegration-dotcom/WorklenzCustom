@@ -415,6 +415,22 @@ describe('RichCommentEditor', () => {
     expect(await screen.findByText('80/100')).not.toHaveClass('is-over');
   });
 
+  it('inserts an emoji from the picker at the cursor', async () => {
+    const onChange = vi.fn();
+    render(<RichCommentEditor controlled value="<p>Done</p>" onChange={onChange} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Insert emoji' }));
+    const picker = await screen.findByRole('dialog', { name: 'Emoji picker' });
+    await userEvent.click(await within(picker).findByRole('button', { name: /^(👍|thumbs up)$/ }));
+
+    await waitFor(() =>
+      expect(onChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ html: expect.stringContaining('👍') })
+      )
+    );
+    expect(screen.getByRole('textbox')).toHaveFocus();
+  });
+
   describe('focus from anywhere in the card', () => {
     const renderEditor = (props: Partial<RichCommentEditorProps> = {}) =>
       render(<RichCommentEditor ariaLabel="Task comment" onChange={vi.fn()} {...props} />);

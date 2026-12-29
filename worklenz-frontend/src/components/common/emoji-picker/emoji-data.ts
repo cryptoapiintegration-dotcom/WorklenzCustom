@@ -33,7 +33,22 @@ export const EMOJI_CATEGORIES: { id: EmojiCategoryId; icon: string; group?: numb
 
 /** Common work reactions; available before the emoji data is loaded. */
 export const COMMON_EMOJIS = [
-  '👍', '❤️', '🎉', '💪', '💡', '🤔', '👎', '😄', '👀', '✅', '🚀', '🔥', '🙏', '👏', '💯', '😮',
+  '👍',
+  '❤️',
+  '🎉',
+  '💪',
+  '💡',
+  '🤔',
+  '👎',
+  '😄',
+  '👀',
+  '✅',
+  '🚀',
+  '🔥',
+  '🙏',
+  '👏',
+  '💯',
+  '😮',
 ];
 
 export const stripVariation = (emoji: string): string => emoji.replace(/\uFE0F/g, '');

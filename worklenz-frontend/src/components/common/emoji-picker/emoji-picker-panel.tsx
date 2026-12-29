@@ -80,12 +80,16 @@ const EmojiPickerPanel = ({ selected, isSheet, onSelect, escapeRef }: EmojiPicke
     };
   }, [i18n?.language, attempt]);
 
+  // The search field is disabled until the emoji data is there, so it can only be focused then.
+  const isReady = entries !== null;
   useEffect(() => {
     // On touch screens a focused search field would open the keyboard over the emoji.
-    if (!window.matchMedia?.('(pointer: coarse)').matches) {
-      searchRef.current?.focus({ preventScroll: true });
-    }
-  }, []);
+    if (!isReady || window.matchMedia?.('(pointer: coarse)').matches) return;
+    // The user may already be moving through the common emoji or the categories.
+    const focused = document.activeElement;
+    if (gridRef.current?.contains(focused) || tabsRef.current?.contains(focused)) return;
+    searchRef.current?.focus({ preventScroll: true });
+  }, [isReady]);
 
   useLayoutEffect(() => {
     const grid = gridRef.current;
@@ -203,7 +207,8 @@ const EmojiPickerPanel = ({ selected, isSheet, onSelect, escapeRef }: EmojiPicke
     let next = active;
     if (event.key === 'ArrowRight') next = Math.min(total - 1, active + 1);
     else if (event.key === 'ArrowLeft') next = Math.max(0, active - 1);
-    else if (event.key === 'ArrowDown') next = rows[rowIndex + 1] ? inRow(rows[rowIndex + 1]) : next;
+    else if (event.key === 'ArrowDown')
+      next = rows[rowIndex + 1] ? inRow(rows[rowIndex + 1]) : next;
     else if (event.key === 'ArrowUp') {
       if (!rows[rowIndex - 1]) searchRef.current?.focus();
       else next = inRow(rows[rowIndex - 1]);
@@ -353,7 +358,7 @@ const EmojiPickerPanel = ({ selected, isSheet, onSelect, escapeRef }: EmojiPicke
           <div className="emoji-picker-message" role="alert">
             <span>{t('emoji.loadFailed', { defaultValue: "Couldn't load emoji." })}</span>
             <button type="button" onClick={() => setAttempt(value => value + 1)}>
-              {t('retry', { defaultValue: 'Retry' })}
+              {t('error.retry', { defaultValue: 'Try Again' })}
             </button>
           </div>
         )}

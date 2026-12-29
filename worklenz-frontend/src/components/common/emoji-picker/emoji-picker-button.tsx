@@ -114,7 +114,7 @@ const EmojiPickerButton = ({
         <div className="emoji-picker-message" role="alert">
           <span>{t('emoji.loadFailed', { defaultValue: "Couldn't load emoji." })}</span>
           <button type="button" onClick={loadPanel}>
-            {t('retry', { defaultValue: 'Retry' })}
+            {t('error.retry', { defaultValue: 'Try Again' })}
           </button>
         </div>
       ) : null}
