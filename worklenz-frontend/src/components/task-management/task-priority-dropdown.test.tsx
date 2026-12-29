@@ -75,6 +75,7 @@ describe('TaskPriorityDropdown with "No priority"', () => {
       .map(label => label.closest('button'))
       .find(button => button !== trigger);
     expect(noPriorityOption).toHaveAttribute('aria-current', 'true');
+    expect(noPriorityOption).toHaveTextContent('Current');
     fireEvent.click(screen.getByText('Low').closest('button') as HTMLElement);
 
     expect(emittedPayload()).toMatchObject({ priority_id: 'low-priority' });

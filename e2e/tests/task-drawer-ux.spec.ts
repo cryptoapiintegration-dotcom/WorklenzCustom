@@ -128,6 +128,17 @@ test.describe('task drawer UX', () => {
     await expect.poll(() => countOf('High')).toBe(high);
     await expect.poll(() => countOf('No priority')).toBe(unprioritised);
 
+    // "Move to" opened near the bottom of the window must still show every group.
+    await page.goto(projectUrl(projectId));
+    await page.locator(`[data-task-id="${taskId}"]`).getByText('Triage me').click({ button: 'right' });
+    const moveTo = page.locator('button[aria-haspopup="true"]', { hasText: 'Move to' });
+    const { y } = (await moveTo.boundingBox())!;
+    await page.setViewportSize({ width: 1280, height: Math.ceil(y) + 80 });
+    await moveTo.hover();
+    await expect(page.getByRole('listitem').getByRole('button', { name: 'No priority' })).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(projectUrl(projectId, taskId));
+
     // Both survive a reload: the drawer says "No priority", not a default.
     await page.reload();
     await expect(drawer.getByRole('heading', { name: 'Triage me' })).toBeVisible();

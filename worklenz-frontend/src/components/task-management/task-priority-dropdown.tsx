@@ -139,6 +139,14 @@ const TaskPriorityDropdown: React.FC<TaskPriorityDropdownProps> = ({
         ? '#4b5563'
         : '#9ca3af';
   const isInline = variant === 'inline';
+  const currentBadge = (
+    <div className="flex items-center gap-1">
+      <div className={`w-1.5 h-1.5 rounded-full ${isDarkMode ? 'bg-blue-400' : 'bg-blue-500'}`} />
+      <span className={`text-xs font-medium ${isDarkMode ? 'text-blue-300' : 'text-blue-600'}`}>
+        Current
+      </span>
+    </div>
+  );
   // The neutral "No priority" colour is too light for the white text of the other pills.
   const pillTextColor = hasNoPriority ? '#1f1f1f' : 'white';
   const inlineTextColor = hasNoPriority ? '#8c8c8c' : priorityColor;
@@ -273,19 +281,7 @@ const TaskPriorityDropdown: React.FC<TaskPriorityDropdownProps> = ({
                       {formatPriorityName(priority.name || '')}
                     </span>
 
-                    {/* Current Priority Badge */}
-                    {isSelected && (
-                      <div className="flex items-center gap-1">
-                        <div
-                          className={`w-1.5 h-1.5 rounded-full ${isDarkMode ? 'bg-blue-400' : 'bg-blue-500'}`}
-                        />
-                        <span
-                          className={`text-xs font-medium ${isDarkMode ? 'text-blue-300' : 'text-blue-600'}`}
-                        >
-                          Current
-                        </span>
-                      </div>
-                    )}
+                    {isSelected && currentBadge}
                   </button>
                 );
               })}
@@ -315,6 +311,7 @@ const TaskPriorityDropdown: React.FC<TaskPriorityDropdownProps> = ({
                   style={{ backgroundColor: noPriorityColor }}
                 />
                 <span className="flex-1 truncate">{noPriorityLabel}</span>
+                {hasNoPriority && currentBadge}
               </button>
             </div>
           </div>,
