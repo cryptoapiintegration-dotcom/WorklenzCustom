@@ -323,6 +323,14 @@ const createTurndownService = (mentionOptions?: MarkdownMentionOption[]): Turndo
     strongDelimiter: '**',
   });
 
+  // Typed text such as "Array<string>" or "&lt;" must not turn into HTML when the Markdown is
+  // rendered. Code blocks and inline code are not escaped by Turndown.
+  const escapeMarkdown = turndown.escape.bind(turndown);
+  turndown.escape = (text: string) =>
+    escapeMarkdown(text)
+      .replace(/&(?=#?\w+;)/g, '&amp;')
+      .replace(/<(?=[a-z/!?])/gi, '&lt;');
+
   // Зачёркивание (GFM)
   turndown.addRule('strikethrough', {
     filter: node => node.nodeName === 'DEL' || node.nodeName === 'S' || node.nodeName === 'STRIKE',

@@ -1,11 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { getReactionEmoji, toReactionType } from '@/shared/reaction-config';
+import { serveEmojiData } from '@/test/serve-emoji-data';
 import { COMMON_EMOJIS, loadEmojiData, searchEmoji, type EmojiEntry } from './emoji-data';
 
 // The same rule the backend applies to a reaction.
 const RGI_EMOJI = new RegExp('^\\p{RGI_Emoji}$', 'v');
 
 describe('emoji data', () => {
+  beforeAll(() => {
+    vi.stubGlobal('fetch', serveEmojiData);
+  });
+  afterAll(() => {
+    vi.unstubAllGlobals();
+  });
+
   it.each(['de', 'en', 'es', 'fr', 'it', 'pl', 'pt', 'ru', 'zh'])(
     'offers only fully-qualified emoji for %s',
     async locale => {

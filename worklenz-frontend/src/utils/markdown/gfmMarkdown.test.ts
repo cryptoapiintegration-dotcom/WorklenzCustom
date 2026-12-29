@@ -196,6 +196,17 @@ describe('gfmMarkdown', () => {
     expect(html).not.toContain('contenteditable="true"');
     expect(html).toContain('<label contenteditable="false">Ok</label>');
   });
+
+  it('keeps typed tags and entities as text through Markdown', () => {
+    const text = 'Use Array<string> in <div> wrappers, a < b, R&D and a literal &lt; entity';
+    const source = document.createElement('p');
+    source.textContent = text;
+
+    const rendered = document.createElement('div');
+    rendered.innerHTML = markdownToHtml(htmlToMarkdown(source.outerHTML), { target: 'comment' });
+
+    expect(rendered.textContent?.trim()).toBe(text);
+  });
 });
 
 describe('collapsible blocks', () => {

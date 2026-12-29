@@ -1,12 +1,15 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { serveEmojiData } from '@/test/serve-emoji-data';
 import EmojiPickerButton from './emoji-picker-button';
+
+const ui = vi.hoisted(() => ({ language: 'en' }));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (_key: string, options?: Record<string, unknown>) => String(options?.defaultValue ?? _key),
-    i18n: { language: 'en' },
+    i18n: { language: ui.language },
   }),
 }));
 
@@ -24,6 +27,31 @@ const openPicker = async (selected?: string) => {
 };
 
 describe('EmojiPickerButton', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', serveEmojiData);
+  });
+  afterEach(() => {
+    ui.language = 'en';
+    vi.unstubAllGlobals();
+  });
+
+  it('downloads the emoji data again on Retry after a failure', async () => {
+    // A locale the other tests have not cached.
+    ui.language = 'pl';
+    const request = vi.fn(async () => new Response(null, { status: 503 }));
+    vi.stubGlobal('fetch', request);
+    render(<EmojiPickerButton label="Add reaction" onSelect={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Add reaction' }));
+    const retry = await screen.findByRole('button', { name: 'Try Again' });
+
+    request.mockImplementation(async (...args: unknown[]) => serveEmojiData(args[0] as string));
+    await userEvent.click(retry);
+
+    const search = screen.getByRole('textbox', { name: 'Search emoji' });
+    await vi.waitFor(() => expect(search).toBeEnabled());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('finds an emoji by name, sends it and returns the focus', async () => {
     const { button, picker, search, onSelect } = await openPicker();
 

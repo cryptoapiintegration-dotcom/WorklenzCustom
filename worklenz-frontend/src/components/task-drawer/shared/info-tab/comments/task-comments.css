@@ -373,7 +373,7 @@
 /* ─── Quick emoji reactions in the hover bar ─────────────────────────────── */
 
 .quick-reactions {
-  display: inline-flex !important;
+  display: inline-flex;
   flex-direction: row !important;
   align-items: center !important;
   flex-shrink: 0 !important;

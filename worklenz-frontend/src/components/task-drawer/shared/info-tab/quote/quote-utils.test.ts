@@ -47,10 +47,12 @@ describe('getExcerpt', () => {
 describe('readQuoteSelection', () => {
   const page = () =>
     mount(
-      '<div data-quote-source="comment"><p>inside</p></div><p id="next">outside</p><div id="x">plain</div>'
+      '<div data-quote-source="comment"><p>inside</p></div>' +
+        '<div><button>Resolve</button> <button>Assign</button></div>' +
+        '<p id="next">outside</p><div id="x">plain</div>'
     );
 
-  it('accepts a triple click that ends at the start of the next element', () => {
+  it('accepts a triple click that ends past the buttons of the comment footer', () => {
     const root = page();
     const inside = root.querySelector('[data-quote-source] p')!.firstChild!;
     const found = readQuoteSelection(select(inside, 0, root.querySelector('#next')!, 0));
@@ -65,6 +67,17 @@ describe('readQuoteSelection', () => {
     const start = root.querySelector(from)!.firstChild!;
     const end = root.querySelector(to)!.firstChild!;
     expect(readQuoteSelection(select(start, 0, end, 3))).toBeNull();
+  });
+
+  it.each([
+    ['comment', false],
+    ['description', true],
+  ])('offers a quote for text of a blockquote in a %s: %s', (source, isOffered) => {
+    const root = mount(
+      `<div data-quote-source="${source}"><blockquote><p>older words</p></blockquote></div>`
+    );
+    const words = root.querySelector('p')!.firstChild!;
+    expect(readQuoteSelection(select(words, 0, words, 5)) !== null).toBe(isOffered);
   });
 });
 

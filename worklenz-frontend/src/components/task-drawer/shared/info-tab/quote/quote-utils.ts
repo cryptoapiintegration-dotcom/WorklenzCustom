@@ -29,11 +29,19 @@ export const readQuoteSelection = (
   const source = toElement(range.startContainer)?.closest<HTMLElement>('[data-quote-source]');
   if (!source) return null;
   if (!source.contains(range.endContainer)) {
-    // A triple click ends the range at the start of the next element.
+    // A triple click ends the range at the start of a later element; the buttons of the comment
+    // footer in between are not selected text.
     const overflow = range.cloneRange();
     overflow.setStart(source, source.childNodes.length);
-    if (overflow.toString().trim()) return null;
+    const beyond = overflow.cloneContents();
+    beyond.querySelectorAll('button').forEach(button => button.remove());
+    if (beyond.textContent?.trim()) return null;
     range.setEnd(source, source.childNodes.length);
+  }
+  // Words of a quote inside a comment belong to someone else and must not be signed by its author.
+  if (source.dataset.quoteSource === 'comment') {
+    const quote = toElement(range.commonAncestorContainer)?.closest('blockquote');
+    if (quote && source.contains(quote)) return null;
   }
   return { source, range };
 };

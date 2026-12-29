@@ -3,19 +3,16 @@ import {
   useEffect,
   useRef,
   useState,
-  type ComponentType,
   type CSSProperties,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SmileOutlined } from '@ant-design/icons';
 import { Button, Modal, Popover, Tooltip, theme } from '@/shared/antd-imports';
 import { loadEmojiData } from './emoji-data';
-import type { EmojiPickerPanelProps } from './emoji-picker-panel';
+import EmojiPickerPanel from './emoji-picker-panel';
 import './emoji-picker.css';
 
 const SHEET_QUERY = '(max-width: 575.98px)';
-
-const importPanel = () => import('./emoji-picker-panel');
 
 export interface EmojiPickerButtonProps {
   /** Accessible name and tooltip of the button. */
@@ -30,8 +27,8 @@ export interface EmojiPickerButtonProps {
 }
 
 /**
- * Button that opens the emoji picker: a popover, or a bottom sheet on small screens. The picker and
- * the emoji data are loaded on first use.
+ * Button that opens the emoji picker: a popover, or a bottom sheet on small screens. The emoji data
+ * is downloaded on first use.
  */
 const EmojiPickerButton = ({
   label,
@@ -46,20 +43,10 @@ const EmojiPickerButton = ({
   const { token } = theme.useToken();
   const [isOpen, setIsOpen] = useState(false);
   const [isSheet, setIsSheet] = useState(false);
-  const [Panel, setPanel] = useState<ComponentType<EmojiPickerPanelProps> | null>(null);
-  const [hasFailed, setHasFailed] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const escapeRef = useRef<(() => boolean) | null>(null);
 
-  const loadPanel = useCallback(() => {
-    setHasFailed(false);
-    importPanel()
-      .then(module => setPanel(() => module.default))
-      .catch(() => setHasFailed(true));
-  }, []);
-
   const preload = () => {
-    importPanel().catch(() => undefined);
     loadEmojiData(i18n?.language).catch(() => undefined);
   };
 
@@ -67,12 +54,11 @@ const EmojiPickerButton = ({
     (next: boolean) => {
       if (next) {
         setIsSheet(window.matchMedia?.(SHEET_QUERY).matches ?? false);
-        loadPanel();
       }
       setIsOpen(next);
       onOpenChange?.(next);
     },
-    [loadPanel, onOpenChange]
+    [onOpenChange]
   );
 
   // In the capture phase, so that the task drawer stays open.
@@ -108,16 +94,12 @@ const EmojiPickerButton = ({
         } as CSSProperties
       }
     >
-      {Panel ? (
-        <Panel selected={selected} isSheet={isSheet} onSelect={choose} escapeRef={escapeRef} />
-      ) : hasFailed ? (
-        <div className="emoji-picker-message" role="alert">
-          <span>{t('emoji.loadFailed', { defaultValue: "Couldn't load emoji." })}</span>
-          <button type="button" onClick={loadPanel}>
-            {t('error.retry', { defaultValue: 'Try Again' })}
-          </button>
-        </div>
-      ) : null}
+      <EmojiPickerPanel
+        selected={selected}
+        isSheet={isSheet}
+        onSelect={choose}
+        escapeRef={escapeRef}
+      />
     </div>
   );
 

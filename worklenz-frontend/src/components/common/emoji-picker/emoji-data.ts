@@ -1,3 +1,14 @@
+// Only the addresses are bundled; a locale is downloaded when the picker is used.
+import deDataUrl from 'emojibase-data/de/compact.json?url';
+import enDataUrl from 'emojibase-data/en/compact.json?url';
+import esDataUrl from 'emojibase-data/es/compact.json?url';
+import frDataUrl from 'emojibase-data/fr/compact.json?url';
+import itDataUrl from 'emojibase-data/it/compact.json?url';
+import plDataUrl from 'emojibase-data/pl/compact.json?url';
+import ptDataUrl from 'emojibase-data/pt/compact.json?url';
+import ruDataUrl from 'emojibase-data/ru/compact.json?url';
+import zhDataUrl from 'emojibase-data/zh/compact.json?url';
+
 export type EmojiCategoryId =
   | 'common'
   | 'smileys'
@@ -82,30 +93,34 @@ export const toEmojiEntries = (data: CompactEmojiData[]): EmojiEntry[] =>
       group: item.group as number,
     }));
 
-// Every locale is its own chunk, fetched only when the picker is used.
-const DATA_LOADERS: Record<string, () => Promise<{ default: unknown }>> = {
-  de: () => import('emojibase-data/de/compact.json'),
-  en: () => import('emojibase-data/en/compact.json'),
-  es: () => import('emojibase-data/es/compact.json'),
-  fr: () => import('emojibase-data/fr/compact.json'),
-  it: () => import('emojibase-data/it/compact.json'),
-  pl: () => import('emojibase-data/pl/compact.json'),
-  pt: () => import('emojibase-data/pt/compact.json'),
-  ru: () => import('emojibase-data/ru/compact.json'),
-  zh: () => import('emojibase-data/zh/compact.json'),
+const DATA_URLS: Record<string, string> = {
+  de: deDataUrl,
+  en: enDataUrl,
+  es: esDataUrl,
+  fr: frDataUrl,
+  it: itDataUrl,
+  pl: plDataUrl,
+  pt: ptDataUrl,
+  ru: ruDataUrl,
+  zh: zhDataUrl,
 };
 
 const cache = new Map<string, Promise<EmojiEntry[]>>();
 
+// Fetched rather than imported: the browser keeps a failed import(), so it could not be retried.
+const fetchEntries = async (url: string): Promise<EmojiEntry[]> => {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Emoji data request failed: ${response.status}`);
+  return toEmojiEntries((await response.json()) as CompactEmojiData[]);
+};
+
 /** Emoji data named in the UI language; English for a language without data. */
 export const loadEmojiData = (language = 'en'): Promise<EmojiEntry[]> => {
   const code = language.split('-')[0];
-  const locale = code in DATA_LOADERS ? code : 'en';
+  const locale = code in DATA_URLS ? code : 'en';
   let pending = cache.get(locale);
   if (!pending) {
-    pending = DATA_LOADERS[locale]().then(module =>
-      toEmojiEntries(module.default as CompactEmojiData[])
-    );
+    pending = fetchEntries(DATA_URLS[locale]);
     // A failed load can be retried.
     pending.catch(() => cache.delete(locale));
     cache.set(locale, pending);

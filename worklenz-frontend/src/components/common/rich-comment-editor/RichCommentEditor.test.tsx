@@ -800,6 +800,20 @@ describe('RichCommentEditor', () => {
       expect(textarea).toHaveFocus();
       expect(onChange.mock.lastCall![0].html).toContain('href="/worklenz/c/c-1"');
     });
+
+    it('keeps quoted angle brackets in Markdown mode', async () => {
+      const { ref, onChange } = await renderWithHandle('');
+      await userEvent.click(screen.getByRole('button', { name: 'Markdown' }));
+      act(() =>
+        ref.current!.insertQuote(
+          quote.replace('first<br>second', 'Array&lt;string&gt; in &lt;div&gt;')
+        )
+      );
+
+      const posted = document.createElement('div');
+      posted.innerHTML = onChange.mock.lastCall![0].html;
+      expect(posted.textContent).toContain('Array<string> in <div>');
+    });
   });
 });
 
