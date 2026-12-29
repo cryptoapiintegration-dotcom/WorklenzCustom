@@ -85,6 +85,8 @@ const ALLOWED_SOURCE_VALUES = new Set([
   'Designer',
   'Bytes',
   'Roadmap',
+  // Borrowed word: the German emoji category name is the same.
+  'Smileys',
   'Version',
   'Labels',
   'Mobile App',
