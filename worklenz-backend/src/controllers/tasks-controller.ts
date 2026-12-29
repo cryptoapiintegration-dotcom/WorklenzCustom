@@ -1692,26 +1692,35 @@ export default class TasksController extends TasksControllerBase {
     req: IWorkLenzRequest,
     res: IWorkLenzResponse,
   ): Promise<IWorkLenzResponse> {
-    const q = `SELECT bulk_archive_tasks($1) AS task;`;
-    req.body.type = req.query.type;
-    await db.query(q, [JSON.stringify(req.body)]);
+    const archived = req.query.type === "archive";
     const tasks = req.body.tasks.map((t: any) => t.id);
+    // Selected tasks and all their descendants; only rows whose `archived` value changes.
+    const q = `
+      WITH RECURSIVE selected_and_descendants AS (
+        SELECT id FROM tasks WHERE id = ANY($1::UUID[])
+        UNION
+        SELECT t.id
+        FROM tasks t
+               INNER JOIN selected_and_descendants sd ON t.parent_task_id = sd.id
+      )
+      UPDATE tasks
+      SET archived = $2
+      WHERE id IN (SELECT id FROM selected_and_descendants)
+        AND archived IS DISTINCT FROM $2
+      RETURNING id, project_id, parent_task_id;
+    `;
+    const changed = await db.query(q, [tasks, archived]);
     TasksController.notifyProjectUpdates(
       req.user?.socket_id as string,
       req.query.project as string,
     );
     if (req.user?.team_id) {
-      const actor = DomainEventEmitter.buildActorFromRequest(req);
-      const projectId = (req.query.project as string) || req.body.project_id || null;
-      for (const taskId of tasks) {
-        await DomainEventEmitter.emit({
-          teamId: req.user.team_id,
-          projectId,
-          eventType: WEBHOOK_EVENTS.TASK_UPDATED,
-          actor,
-          data: { task_id: taskId, project_id: projectId, archived: req.body.type !== "unarchive" },
-        });
-      }
+      await DomainEventEmitter.emitTaskArchiveChanges({
+        teamId: req.user.team_id,
+        actor: DomainEventEmitter.buildActorFromRequest(req),
+        tasks: changed.rows,
+        archived,
+      });
     }
     return res.status(200).send(new ServerResponse(true, tasks));
   }

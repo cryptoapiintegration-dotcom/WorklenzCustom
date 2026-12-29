@@ -40,7 +40,8 @@ async function completeEndedSprints(client: PoolClient): Promise<number> {
   let completed = 0;
   for (const sprint of due.rows) {
     try {
-      const result = await completeSprintRecord(sprint.project_id, sprint.id, sprint.next_sprint_id ?? null);
+      // `null` actor: a system action.
+      const result = await completeSprintRecord(sprint.project_id, sprint.id, sprint.next_sprint_id ?? null, null);
       if (result.ok) {
         completed += 1;
         IO.emitToProjectRoom(sprint.project_id, SocketEvents.PROJECT_SPRINTS_UPDATED);

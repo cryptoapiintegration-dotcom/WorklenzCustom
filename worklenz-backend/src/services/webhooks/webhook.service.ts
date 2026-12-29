@@ -170,8 +170,8 @@ export class WebhookService {
        WHERE w.team_id = $4::UUID
          AND w.is_active = TRUE
          AND (
-           ($5::UUID IS NULL AND w.project_id IS NULL)
-           OR ($5::UUID IS NOT NULL AND (w.project_id IS NULL OR w.project_id = $5::UUID))
+           (w.project_id IS NULL AND NOT $6::BOOLEAN)
+           OR w.project_id = $5::UUID
          )
          AND $2 = ANY(w.events)
        RETURNING id`,
@@ -181,6 +181,7 @@ export class WebhookService {
         JSON.stringify(payload),
         input.teamId,
         input.projectId ?? null,
+        input.projectScopedOnly ?? false,
       ],
     );
 

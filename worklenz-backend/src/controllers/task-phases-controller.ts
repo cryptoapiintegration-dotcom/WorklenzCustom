@@ -9,6 +9,7 @@ import {TASK_STATUS_COLOR_ALPHA} from "../shared/constants";
 import {IO} from "../shared/io";
 import {isValidUuid} from "../shared/validation-helpers";
 import {SocketEvents} from "../socket.io/events";
+import {DomainEventEmitter} from "../services/webhooks/domain-event-emitter";
 import {
   completeSprintRecord,
   getSprintLengthDays,
@@ -477,7 +478,9 @@ export default class TaskPhasesController extends WorklenzControllerBase {
         ? null
         : destinationRaw;
 
-    const result = await completeSprintRecord(projectId, phaseId, destinationPhaseId);
+    const result = await completeSprintRecord(
+      projectId, phaseId, destinationPhaseId, DomainEventEmitter.buildActorFromRequest(req)
+    );
     if (!result.ok) {
       return res.status(400).send(new ServerResponse(false, null, result.error));
     }

@@ -103,4 +103,6 @@ export interface IEnqueueWebhookEventInput {
   actor?: IWebhookActor | null;
   data: Record<string, unknown>;
   changes?: Record<string, { old: unknown; new: unknown }> | null;
+  /** Deliver only to subscriptions scoped to `projectId`, skipping workspace-wide ones. */
+  projectScopedOnly?: boolean;
 }

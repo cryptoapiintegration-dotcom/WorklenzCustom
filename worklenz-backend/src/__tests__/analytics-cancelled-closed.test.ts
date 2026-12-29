@@ -303,7 +303,7 @@ describe("PR 2: Backend Analytics, Reports, Digests & Client Portal (Cancelled /
       };
       mockConnect.mockResolvedValue(client);
 
-      const res = await completeSprintRecord("proj-1", "ph-1", null);
+      const res = await completeSprintRecord("proj-1", "ph-1", null, null);
       expect(res.ok).toBe(true);
 
       const completeSql = capturedSql.find(s => s.includes("carried_over_points")) || "";

@@ -1,7 +1,7 @@
 import { IO } from "../shared/io";
 import { SocketEvents } from "../socket.io/events";
 import { IActivityLogAttributeTypes, IActivityLogChangeType } from "../services/activity-logs/interfaces";
-import TaskMoveService from "../services/task-move.service";
+import TaskMoveService, { IMoveTasksResult } from "../services/task-move.service";
 import { ParsedQs } from "qs";
 import { PoolClient } from "pg";
 
@@ -2356,24 +2356,29 @@ export default class TasksControllerV2 extends TasksControllerBase {
     res: IWorkLenzResponse
   ): Promise<IWorkLenzResponse> {
     const result = await TaskMoveService.moveTasksToProject(req.body, req.user);
-    if (result.response?.done && req.user?.team_id && Array.isArray(req.body?.task_ids)) {
+    if (result.response.done && req.user?.team_id) {
+      const teamId = req.user.team_id;
       const actor = DomainEventEmitter.buildActorFromRequest(req);
-      const destProjectId = req.body.destination_project_id ?? null;
-      for (const taskId of req.body.task_ids) {
-        await DomainEventEmitter.emit({
-          teamId: req.user.team_id,
-          projectId: destProjectId,
+      const { source_project_id: sourceProjectId, destination_project_id: destProjectId } = req.body;
+      // Includes the subtasks that followed their parent, not only the selected ids.
+      const { moved_task_ids: movedTaskIds } = result.response.body as IMoveTasksResult;
+      for (const taskId of movedTaskIds) {
+        const event = {
+          teamId,
           eventType: WEBHOOK_EVENTS.TASK_UPDATED,
           actor,
           data: {
             task_id: taskId,
-            source_project_id: req.body.source_project_id ?? null,
+            source_project_id: sourceProjectId,
             destination_project_id: destProjectId,
           },
           changes: {
-            project_id: { old: req.body.source_project_id ?? null, new: destProjectId },
+            project_id: { old: sourceProjectId, new: destProjectId },
           },
-        });
+        };
+        await DomainEventEmitter.emit({ ...event, projectId: destProjectId });
+        // Workspace-wide subscriptions already got the destination event.
+        await DomainEventEmitter.emit({ ...event, projectId: sourceProjectId, projectScopedOnly: true });
       }
     }
     return res.status(result.status).send(result.response);
