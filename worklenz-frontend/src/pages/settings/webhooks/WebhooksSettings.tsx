@@ -884,6 +884,8 @@ export const WebhooksSettings: React.FC = () => {
       title: t('colActions', { defaultValue: 'Actions' }),
       key: 'actions',
       width: 140,
+      // Rotate and Revoke stay on screen while the table scrolls; on a narrow screen a pinned column would cover it.
+      fixed: screens.lg ? 'right' : undefined,
       render: (_, record) =>
         record.revoked_at ? null : (
           <Space size={4}>
