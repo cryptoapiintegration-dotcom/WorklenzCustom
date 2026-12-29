@@ -100,8 +100,10 @@ test('comment feed badges, reply, resolve and jump to the comment', async ({ wor
   await widget.getByRole('radio', { name: 'Mentions' }).click();
   await expect(badges('own this one')).toHaveText(['Mention']);
   await row('own this one').locator('.home-widget-row').click();
-  await expect(drawer.getByTestId('resolved-summary').filter({ hasText: owner.name }).first()).toBeVisible();
-  await expect(drawer.locator('.comment-wrapper').filter({ hasText: 'own this one' })).toBeVisible();
+  const resolved = drawer.getByTestId('comment-card').filter({ hasText: 'own this one' });
+  await expect(resolved).toHaveClass(/is-resolved/);
+  await expect(resolved).toContainText(`Resolved by ${member.name}`);
+  await expect(resolved.locator('.comment-wrapper').filter({ hasText: 'own this one' })).toBeVisible();
 
   // Phone width with the longest labels (Polish): every filter option stays inside the card.
   await closeDrawer();
