@@ -441,7 +441,7 @@
       "greeting": "问候横幅",
       "teamMembers": "团队成员",
       "assignedByMe": "我分配的任务",
-      "mentions": "提及我的评论",
+      "mentions": "给我的评论",
       "todo": "我的待办事项"
     },
     "tabs": {
@@ -493,7 +493,7 @@
       "continue": "快速回到最近的项目、任务、动态和已记录的时间。",
       "teamMembers": "查看团队成员，并打开完整的团队页面。",
       "assignedByMe": "您分配给同事的任务，方便您跟进。",
-      "mentions": "同事在任务评论中 @提及 您的最新评论。",
+      "mentions": "@提及您的评论和分配给您的未解决评论",
       "todo": "记下个人待办事项，完成后逐项勾选。"
     },
     "drag": {
@@ -528,7 +528,18 @@
     "replyHint": "将作为评论发布在“{{task}}”下。",
     "replySent": "已将回复添加到“{{task}}”。",
     "replyFailed": "无法发布您的回复，请重试。",
-    "replyLabel": "回复 {{name}}"
+    "replyLabel": "回复 {{name}}",
+    "emptyAll": "没有等待您处理的评论。",
+    "emptyAssigned": "没有分配给您的未解决评论。",
+    "filterLabel": "筛选评论",
+    "filterAll": "全部",
+    "filterAssigned": "分配给我（{{total}}）",
+    "filterMentions": "提及",
+    "badgeAssigned": "已分配",
+    "badgeMention": "提及",
+    "resolve": "解决",
+    "resolveLabel": "解决 {{name}} 的评论",
+    "resolveFailed": "无法解决该评论，请重试。"
   },
   "todoWidget": {
     "addPlaceholder": "添加待办事项并按 Enter",

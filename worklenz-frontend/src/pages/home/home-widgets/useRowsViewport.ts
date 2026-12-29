@@ -16,6 +16,8 @@ interface RowsViewportOptions {
   headerSelector?: string;
   /** Rows of room the area always keeps, however short the list. */
   minRows: number;
+  /** Rows shown without scrolling; VISIBLE_ROWS unless the list has taller rows. */
+  visibleRows?: number;
   fallbackRowHeight: number;
   fallbackHeaderHeight?: number;
 }
@@ -33,7 +35,14 @@ export interface RowsViewportLimits {
 export const useRowsViewport = (
   ref: RefObject<HTMLElement | null>,
   rowCount: number,
-  { rowSelector, headerSelector, minRows, fallbackRowHeight, fallbackHeaderHeight = 0 }: RowsViewportOptions
+  {
+    rowSelector,
+    headerSelector,
+    minRows,
+    visibleRows = VISIBLE_ROWS,
+    fallbackRowHeight,
+    fallbackHeaderHeight = 0,
+  }: RowsViewportOptions
 ): RowsViewportLimits | undefined => {
   const [limits, setLimits] = useState<RowsViewportLimits>();
 
@@ -44,14 +53,14 @@ export const useRowsViewport = (
       const header = headerSelector
         ? scroller.querySelector(headerSelector)?.getBoundingClientRect().height || fallbackHeaderHeight
         : 0;
-      const rows = Array.from(scroller.querySelectorAll(rowSelector)).slice(0, VISIBLE_ROWS);
+      const rows = Array.from(scroller.querySelectorAll(rowSelector)).slice(0, visibleRows);
       const rowHeight = rows.length
         ? rows.reduce((sum, row) => sum + row.getBoundingClientRect().height, 0) / rows.length
         : fallbackRowHeight;
       setLimits({
         min: Math.ceil(header + rowHeight * minRows),
         // A pixel more, so the last of the rows isn't cut by its own border.
-        max: Math.ceil(header + rowHeight * VISIBLE_ROWS) + 1,
+        max: Math.ceil(header + rowHeight * visibleRows) + 1,
       });
     };
     measure();
@@ -60,7 +69,7 @@ export const useRowsViewport = (
     const content = scroller.firstElementChild;
     if (content) observer.observe(content);
     return () => observer.disconnect();
-  }, [ref, rowCount, rowSelector, headerSelector, minRows, fallbackRowHeight, fallbackHeaderHeight]);
+  }, [ref, rowCount, rowSelector, headerSelector, minRows, visibleRows, fallbackRowHeight, fallbackHeaderHeight]);
 
   return limits;
 };

@@ -441,7 +441,7 @@
       "greeting": "Banner de boas-vindas",
       "teamMembers": "Membros da equipe",
       "assignedByMe": "Tarefas atribuídas por mim",
-      "mentions": "Comentários que me mencionam",
+      "mentions": "Comentários para mim",
       "todo": "Minha lista de tarefas"
     },
     "tabs": {
@@ -493,7 +493,7 @@
       "continue": "Volte aos projetos, tarefas, atividades e tempo registrado recentes.",
       "teamMembers": "Veja quem está na sua equipe e abra a página completa da equipe.",
       "assignedByMe": "Tarefas que você atribuiu a colegas, para acompanhar o andamento.",
-      "mentions": "Comentários recentes em tarefas em que um colega @mencionou você.",
+      "mentions": "Menções @ e comentários abertos atribuídos a você",
       "todo": "Anote tarefas pessoais e marque-as como concluídas."
     },
     "drag": {
@@ -528,7 +528,18 @@
     "replyHint": "Publicado como comentário em “{{task}}”.",
     "replySent": "Resposta adicionada a “{{task}}”.",
     "replyFailed": "Não foi possível publicar sua resposta. Tente novamente.",
-    "replyLabel": "Responder a {{name}}"
+    "replyLabel": "Responder a {{name}}",
+    "emptyAll": "Nenhum comentário aguarda você.",
+    "emptyAssigned": "Nenhum comentário aberto está atribuído a você.",
+    "filterLabel": "Filtrar comentários",
+    "filterAll": "Todos",
+    "filterAssigned": "Atribuídos a mim ({{total}})",
+    "filterMentions": "Menções",
+    "badgeAssigned": "Atribuído",
+    "badgeMention": "Menção",
+    "resolve": "Resolver",
+    "resolveLabel": "Resolver o comentário de {{name}}",
+    "resolveFailed": "Não foi possível resolver o comentário. Tente novamente."
   },
   "todoWidget": {
     "addPlaceholder": "Adicione uma tarefa e pressione Enter",

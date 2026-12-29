@@ -486,7 +486,12 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
       if (el) {
         const scrollContainer = el.closest('.ant-drawer-body') as HTMLElement | null;
         if (scrollContainer) {
-          const offset = el.offsetTop - scrollContainer.clientHeight / 2 + el.clientHeight / 2;
+          // Not el.offsetTop: for a reply it is measured from its thread, not from the drawer body.
+          const top =
+            el.getBoundingClientRect().top -
+            scrollContainer.getBoundingClientRect().top +
+            scrollContainer.scrollTop;
+          const offset = top - scrollContainer.clientHeight / 2 + el.clientHeight / 2;
           scrollContainer.scrollTo({ top: offset, behavior: 'smooth' });
         } else {
           el.scrollIntoView({ behavior: 'smooth', block: 'center' });

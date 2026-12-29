@@ -441,7 +441,7 @@
       "greeting": "Striscione di saluto",
       "teamMembers": "Membri del team",
       "assignedByMe": "Compiti assegnati da me",
-      "mentions": "Commenti che mi menzionano",
+      "mentions": "Commenti per me",
       "todo": "La mia lista di cose da fare"
     },
     "tabs": {
@@ -493,7 +493,7 @@
       "continue": "Torna ai progetti, ai compiti, alle attività e al tempo registrato recenti.",
       "teamMembers": "Scopri chi fa parte della tua squadra e apri la pagina completa della squadra.",
       "assignedByMe": "Attività che hai affidato ai compagni di squadra, in modo che tu possa seguirle.",
-      "mentions": "Commenti recenti sulle attività in cui un compagno di squadra ti ha @menzionato.",
+      "mentions": "Menzioni @ e commenti aperti assegnati a te",
       "todo": "Annota le cose da fare personali e spuntale man mano che procedi."
     },
     "drag": {
@@ -528,7 +528,18 @@
     "replyHint": "Pubblicato come commento su “{{task}}”.",
     "replySent": "Risposta aggiunta a \"{{task}}\".",
     "replyFailed": "Impossibile pubblicare la tua risposta. Per favore riprova.",
-    "replyLabel": "Rispondi a {{name}}"
+    "replyLabel": "Rispondi a {{name}}",
+    "emptyAll": "Nessun commento ti aspetta.",
+    "emptyAssigned": "Nessun commento aperto è assegnato a te.",
+    "filterLabel": "Filtra commenti",
+    "filterAll": "Tutti",
+    "filterAssigned": "Assegnati a me ({{total}})",
+    "filterMentions": "Menzioni",
+    "badgeAssigned": "Assegnato",
+    "badgeMention": "Menzione",
+    "resolve": "Risolvi",
+    "resolveLabel": "Risolvi il commento di {{name}}",
+    "resolveFailed": "Impossibile risolvere il commento. Riprova."
   },
   "todoWidget": {
     "addPlaceholder": "Aggiungi una cosa da fare e premi Invio",

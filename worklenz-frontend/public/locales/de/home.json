@@ -441,7 +441,7 @@
       "greeting": "Begrüßungsbanner",
       "teamMembers": "Teammitglieder",
       "assignedByMe": "Von mir zugewiesene Aufgaben",
-      "mentions": "Kommentare, die mich erwähnen",
+      "mentions": "Kommentare an mich",
       "todo": "Meine Aufgabenliste"
     },
     "tabs": {
@@ -493,7 +493,7 @@
       "continue": "Springen Sie zurück zu zuletzt verwendeten Projekten, Aufgaben, Aktivitäten und erfasster Zeit.",
       "teamMembers": "Sehen Sie, wer in Ihrem Team ist, und öffnen Sie die vollständige Teamseite.",
       "assignedByMe": "Aufgaben, die Sie an Teammitglieder übergeben haben, damit Sie den Stand verfolgen können.",
-      "mentions": "Aktuelle Aufgabenkommentare, in denen ein Teammitglied Sie mit @ erwähnt hat.",
+      "mentions": "@Erwähnungen und offene Kommentare, die Ihnen zugewiesen sind",
       "todo": "Notieren Sie persönliche Aufgaben und haken Sie sie nach und nach ab."
     },
     "drag": {
@@ -528,7 +528,18 @@
     "replyHint": "Wird als Kommentar zu „{{task}}“ veröffentlicht.",
     "replySent": "Antwort zu „{{task}}“ hinzugefügt.",
     "replyFailed": "Ihre Antwort konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
-    "replyLabel": "Auf {{name}} antworten"
+    "replyLabel": "Auf {{name}} antworten",
+    "emptyAll": "Keine Kommentare warten auf Sie.",
+    "emptyAssigned": "Ihnen sind keine offenen Kommentare zugewiesen.",
+    "filterLabel": "Kommentare filtern",
+    "filterAll": "Alle",
+    "filterAssigned": "Mir zugewiesen ({{total}})",
+    "filterMentions": "Erwähnungen",
+    "badgeAssigned": "Zugewiesen",
+    "badgeMention": "Erwähnung",
+    "resolve": "Lösen",
+    "resolveLabel": "Kommentar von {{name}} lösen",
+    "resolveFailed": "Der Kommentar konnte nicht gelöst werden. Bitte versuchen Sie es erneut."
   },
   "todoWidget": {
     "addPlaceholder": "Aufgabe hinzufügen und Enter drücken",

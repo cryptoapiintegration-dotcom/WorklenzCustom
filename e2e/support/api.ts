@@ -33,7 +33,7 @@ export class ApiClient {
     return json.token as string;
   }
 
-  async call<T = any>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, data?: unknown): Promise<ApiResult<T>> {
+  async call<T = any>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, data?: unknown): Promise<ApiResult<T>> {
     const headers: Record<string, string> = {};
     if (method !== 'GET') headers['x-csrf-token'] = await this.csrfToken();
     const response = await this.request.fetch(`${this.baseUrl}${url}`, { method, data, headers, maxRedirects: 0 });
@@ -60,7 +60,7 @@ export class ApiClient {
   }
 
   /** Like `call` but fails the test setup loudly when the backend reports `done: false`. */
-  async must<T = any>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, data?: unknown): Promise<T> {
+  async must<T = any>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, data?: unknown): Promise<T> {
     const result = await this.call<T>(method, url, data);
     if (result.status >= 400 || !result.envelope?.done) {
       throw new Error(
