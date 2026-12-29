@@ -421,11 +421,11 @@ describe('RichCommentEditor', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Insert emoji' }));
     const picker = await screen.findByRole('dialog', { name: 'Emoji picker' });
-    await userEvent.click(await within(picker).findByRole('button', { name: /^(👍|thumbs up)$/ }));
+    await userEvent.click(await within(picker).findByRole('button', { name: /^(\u{1F44D}|thumbs up)$/u }));
 
     await waitFor(() =>
       expect(onChange).toHaveBeenLastCalledWith(
-        expect.objectContaining({ html: expect.stringContaining('👍') })
+        expect.objectContaining({ html: expect.stringContaining('\u{1F44D}') })
       )
     );
     expect(screen.getByRole('textbox')).toHaveFocus();
