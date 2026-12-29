@@ -226,7 +226,7 @@ Scopes are fixed to `["read","write"]` and the token does not expire; `scopes` a
 
 `plaintext_token` is returned **once**, in the response that creates the token. A replay (same `(team_id, idempotency_key)`, same request) answers `200` with the same metadata, `created: false` and **no** `plaintext_token`; a lost token cannot be recovered, mint a new one with a new key (and revoke the old one). Same key with a different `team_id`/`user_id`/`name` answers `409`; a replay whose token was deleted answers `410`. The token insert and the idempotency row are written in one transaction.
 
-A PAT is not accepted by the provisioning API itself (`403`, the prefix is off the MCP route allowlist), and it can only reach the routes on `src/mcp/route-allowlist.ts`, within its own workspace (a request against another workspace's project or task answers `403`; a write whose body names a member, task, status, phase, category or folder that does not belong there answers `400`, for browser sessions too).
+A PAT is not accepted by the provisioning API itself (`403`, the prefix is off the MCP route allowlist), and it can only reach the routes on `src/mcp/route-allowlist.ts`, within its own workspace (a request against another workspace's project or task answers `403`, as does a `POST /task-time-log` entry that names such a task; a write whose body names a member, task, status, phase, category or folder that does not belong there answers `400`, for browser sessions too).
 
 ### Errors (both endpoints)
 

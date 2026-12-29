@@ -347,6 +347,14 @@ integration("service tokens issued for Member accounts", () => {
 
       // A task of A must not pull in rows of B by their ids.
       const taskA = (await quickTask(token.secret, a.projectId, "Own task")).body.body.task_id.id as string;
+
+      // A browser session of that user may switch to B for a task of B, but one request logs in one workspace.
+      const split = await requestJson(server, "POST", "/api/v1/task-time-log", {
+        headers: session(a, a.memberId),
+        body: { id: taskA, entries: [{ id: taskB, seconds_spent: 60, formatted_start: new Date().toISOString() }] },
+      });
+      expect(split.status).toBe(403);
+      expect((await db.query("SELECT COUNT(*)::INT AS n FROM task_work_log WHERE task_id = $1", [taskB])).rows[0].n).toBe(0);
       const label = async (w: IWorkspace, name: string) =>
         (await db.query(
           "INSERT INTO team_labels (name, team_id, color_code) VALUES ($1, $2, '#000000') RETURNING id",
