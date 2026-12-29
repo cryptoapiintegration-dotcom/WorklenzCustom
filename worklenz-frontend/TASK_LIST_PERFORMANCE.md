@@ -3,14 +3,14 @@
 Use a normal production build to compare navigation speed:
 
 ```bash
-VITE_GENERATE_SOURCEMAP=true npm run build
+BUILD_HEAP_MB=4096 VITE_GENERATE_SOURCEMAP=true npm run build
 npm run serve -- --port 5173 --strictPort
 ```
 
 For component attribution, enable the optional React profiling renderer:
 
 ```bash
-VITE_REACT_PROFILING=true VITE_GENERATE_SOURCEMAP=true npm run build
+BUILD_HEAP_MB=4096 VITE_REACT_PROFILING=true VITE_GENERATE_SOURCEMAP=true npm run build
 npm run serve -- --port 5173 --strictPort
 ```
 

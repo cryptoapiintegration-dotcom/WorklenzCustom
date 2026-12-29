@@ -62,7 +62,7 @@ module.exports = {
   // globals: {},
 
   // The maximum amount of workers used to run your tests. Can be specified as % or a number. E.g. maxWorkers: 10% will use 10% of your CPU amount + 1 as the maximum worker number. maxWorkers: 2 will use a maximum of 2 workers.
-  // One worker fits a 4 GiB workspace; two reach ~2.9 GiB. Override with --maxWorkers.
+  // One worker fits the memory budget of a 4 GiB workspace. Override with --maxWorkers.
   maxWorkers: 1,
 
   // An array of directory names to be searched recursively up from the requiring module's location

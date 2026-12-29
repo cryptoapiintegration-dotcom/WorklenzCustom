@@ -48,7 +48,7 @@ The memory-bounded defaults keep `build`, `type-check` and tests of the frontend
 
 - **Run heavy Node steps one at a time**: never build, type-check or tests in parallel.
 - **Run targeted tests first** (a file or a folder), and the full suite only after they pass.
-- **Do not raise limits** in a 4 GiB workspace: keep the heap at or below `--max-old-space-size=2048` and keep the default worker counts (Jest: 1; Vitest: at most 2).
+- **Do not raise limits** in a 4 GiB workspace: keep the heap at or below `--max-old-space-size=2048` (do not set `BUILD_HEAP_MB`) and keep the default worker counts (Jest: 1; Vitest: at most 2). The `build` script also relies on `GOGC=30` and `--optimize-for-size` to fit: keep both. Source map builds do not fit in such a workspace.
 - **Do not run `e2e/scripts/build-apps.mjs`** there: it builds both apps in parallel.
 - **The full frontend test suite takes about 35 minutes on 1 CPU**: run it in the background, or in parts with `--shard=i/4`.
 - **Without `g++`**, install the backend with `npm ci --ignore-scripts && npm rebuild bcrypt` (`segfault-handler` fails to compile and is optional at runtime).
