@@ -1,11 +1,11 @@
-import { UNMAPPED } from '@/shared/constants';
-
 /**
  * A task whose priority nobody chose has no priority: `priority_id` is null in the API.
  * Priority grouping shows such tasks in a group with the `Unmapped` id (the same key the
  * socket handlers map back to null).
+ * Equals UNMAPPED from shared/constants, which is not imported: that module pulls antd icons
+ * into every consumer of this helper.
  */
-export const NO_PRIORITY_GROUP_ID = UNMAPPED;
+export const NO_PRIORITY_GROUP_ID = 'Unmapped';
 
 /** Priority filter value that selects tasks without a priority. */
 export const NO_PRIORITY_FILTER = 'none';
