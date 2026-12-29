@@ -1,4 +1,5 @@
 import DOMPurify from 'dompurify';
+import type { Config } from 'dompurify';
 
 /** Uses the DOMPurify instance, or initializes its factory with an available window. */
 const getPurify = () => {
@@ -24,11 +25,11 @@ const getPurify = () => {
  * @param options - DOMPurify configuration that replaces the default configuration
  * @returns Sanitized output, or an empty string for empty input
  */
-export const sanitizeInput = (input: string, options?: DOMPurify.Config): string => {
+export const sanitizeInput = (input: string, options?: Config): string => {
   if (!input) return '';
 
   // Default options for plain text inputs (strip all HTML)
-  const defaultOptions: DOMPurify.Config = {
+  const defaultOptions: Config = {
     ALLOWED_TAGS: [],
     ALLOWED_ATTR: [],
   };
@@ -129,12 +130,12 @@ const COMMENT_ALLOWED_CLASSES = new Set([
   'rich-table',
 ]);
 
-interface WorklenzSanitizeConfig extends DOMPurify.Config {
+interface WorklenzSanitizeConfig extends Config {
   [COMMENT_SANITIZE_MARKER]?: boolean;
   [DESCRIPTION_SANITIZE_MARKER]?: boolean;
 }
 
-type PurifyHookFn = (node: Element, data: unknown, config: DOMPurify.Config) => void;
+type PurifyHookFn = (node: Element, data: unknown, config: Config) => void;
 
 interface PurifyWithHooks {
   addHook(entryPoint: string, cb: PurifyHookFn): void;
@@ -153,7 +154,7 @@ const installCommentSanitizeHooks = (purify: PurifyWithHooks): void => {
   if (commentHooksInstalled || typeof purify.addHook !== 'function') return;
   commentHooksInstalled = true;
 
-  purify.addHook('afterSanitizeAttributes', (node: Element, _data: unknown, config: DOMPurify.Config) => {
+  purify.addHook('afterSanitizeAttributes', (node: Element, _data: unknown, config: Config) => {
     const typedConfig = config as WorklenzSanitizeConfig | undefined;
     const isComment = typedConfig?.[COMMENT_SANITIZE_MARKER] === true;
     const isDescription = typedConfig?.[DESCRIPTION_SANITIZE_MARKER] === true;

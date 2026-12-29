@@ -48,7 +48,7 @@ jobs:
       # Includes the static guard against reporting dates built from the server clock.
       # The database reconciliation suite skips itself without RECONCILIATION_DB.
       - name: Reporting Tests
-        run: npx jest reporting utilization-thresholds --coverage=false
+        run: npx jest reporting utilization-thresholds --coverage=false --maxWorkers=$(( $(nproc) - 1 ))
         env:
           TZ: UTC
 

@@ -13,7 +13,7 @@ RUN echo "window.VITE_API_URL='${VITE_API_URL:-http://backend:3000}';" > ./publi
     echo "window.VITE_SOCKET_URL='${VITE_SOCKET_URL:-ws://backend:3000}';" >> ./public/env-config.js && \
     echo "window.VITE_APP_VERSION='${VITE_APP_VERSION:-}';" >> ./public/env-config.js
 
-RUN NODE_OPTIONS="--max-old-space-size=4096" npm run build
+RUN npm run build
 
 FROM node:22-alpine AS production
 

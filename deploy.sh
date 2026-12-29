@@ -196,7 +196,7 @@ build_frontend() {
     echo -e "${BLUE}[Frontend]${NC} Building to temporary directory: ${temp_build}..."
     
     # Build to temporary directory
-    VITE_BUILD_OUTDIR="$temp_build" NODE_OPTIONS="--max-old-space-size=4096" npm run build > /dev/null 2>&1
+    VITE_BUILD_OUTDIR="$temp_build" npm run build > /dev/null 2>&1
     if [ $? -ne 0 ]; then
         echo -e "${RED}[Frontend]${NC} Build failed"
         rm -rf "$temp_build"

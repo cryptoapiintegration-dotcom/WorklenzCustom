@@ -116,7 +116,7 @@ jobs:
         run: |
           # --testPathIgnorePatterns overrides jest.config.js defaults, so node_modules, build/, and src/private/ are repeated.
           # Pre-existing failures on upstream main (c5a6371a) are explicitly excluded below.
-          npx jest --coverage=false --ci --testPathIgnorePatterns \
+          npx jest --coverage=false --ci --maxWorkers=$(( $(nproc) - 1 )) --testPathIgnorePatterns \
             '/node_modules/' \
             '<rootDir>/build/' \
             '<rootDir>/src/private/' \
@@ -162,7 +162,7 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=4096
         run: |
           # Pre-existing failures/hangs on upstream main (c5a6371a) are explicitly excluded below.
-          npx vitest run \
+          npx vitest run --maxWorkers=$(( $(nproc) - 1 )) \
             --exclude 'src/components/projects/sprint-health-bar/sprint-health-bar.test.tsx' \
             --exclude 'src/components/reporting/analytics/AnalyticsBusinessGate.test.tsx' \
             --exclude 'src/components/task-drawer/task-drawer-header/task-drawer-header.test.tsx' \
