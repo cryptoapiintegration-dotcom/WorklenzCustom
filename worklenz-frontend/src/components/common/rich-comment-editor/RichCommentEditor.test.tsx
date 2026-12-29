@@ -562,6 +562,7 @@ describe('RichCommentEditor', () => {
     it.each([
       [420, ['Bold', 'Strikethrough', 'Link', 'Bullet list'], ['Numbered list', 'Checklist']],
       [340, ['Bold', 'Bullet list'], ['Strikethrough', 'Link', 'Numbered list', 'Checklist']],
+      [280, [], ['Bold', 'Italic', 'Bullet list', 'Link']],
     ])('moves actions under More at %ipx', async (width, inBar, inMenu) => {
       stubWidth(width);
       render(<RichCommentEditor />);
@@ -578,6 +579,18 @@ describe('RichCommentEditor', () => {
       for (const name of inMenu) {
         expect(await screen.findByRole('button', { name })).toBeInTheDocument();
       }
+    });
+
+    it('moves actions out of the bar earlier for the wider touch buttons', async () => {
+      stubWidth(342);
+      vi.spyOn(window, 'matchMedia').mockImplementation(
+        query => ({ matches: query === '(pointer: coarse)' }) as MediaQueryList
+      );
+      render(<RichCommentEditor />);
+      const toolbar = await screen.findByRole('toolbar', { name: 'Formatting' });
+
+      expect(within(toolbar).queryByRole('button', { name: 'Bold' })).not.toBeInTheDocument();
+      expect(within(toolbar).queryByRole('button', { name: 'Italic' })).not.toBeInTheDocument();
     });
   });
 

@@ -1,10 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  buildQuoteHtml,
-  getExcerpt,
-  markDeletedQuotes,
-  readQuoteSelection,
-} from './quote-utils';
+import { buildQuoteHtml, getExcerpt, markDeletedQuotes, readQuoteSelection } from './quote-utils';
 
 const mount = (html: string) => {
   document.body.innerHTML = html;

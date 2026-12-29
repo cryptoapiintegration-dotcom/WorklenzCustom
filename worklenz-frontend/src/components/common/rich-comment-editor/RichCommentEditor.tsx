@@ -107,10 +107,17 @@ interface SuggestionState {
 const MAX_SUGGESTIONS = 8;
 /** The character counter appears from this share of maxLength. */
 const COUNTER_THRESHOLD = 0.8;
-/** Card widths below which formatting actions move from the bar into the More menu. */
-const NARROW_BAR_WIDTH = 470;
-const PHONE_BAR_WIDTH = 400;
-const TINY_BAR_WIDTH = 340;
+/**
+ * Card widths below which formatting actions move from the bar into the More menu:
+ * narrow - numbered list and checklist; phone - also strikethrough and link; tiny - also bullet
+ * list; micro - also bold and italic.
+ */
+const BAR_WIDTHS = { narrow: 470, phone: 400, tiny: 340, micro: 300 };
+/** Touch buttons are wider, so actions leave the bar earlier. */
+const TOUCH_BAR_WIDTHS = { narrow: 600, phone: 485, tiny: 400, micro: 356 };
+
+const getBarWidths = () =>
+  window.matchMedia?.('(pointer: coarse)').matches ? TOUCH_BAR_WIDTHS : BAR_WIDTHS;
 /** Below this width the character counter moves from the bar to a row under the card. */
 const COUNTER_IN_BAR_WIDTH = 540;
 /** Parts of the card that keep their own mouse behaviour; everything else focuses the writing area. */
@@ -849,7 +856,7 @@ export const RichCommentEditor = ({
       className={`rich-comment-editor-wrapper ${disabled ? 'is-disabled' : ''} ${
         collapsed ? 'is-collapsed' : ''
       } ${isOverLimit ? 'has-error' : ''} ${
-        width > 0 && width < NARROW_BAR_WIDTH ? 'is-narrow' : ''
+        width > 0 && width < getBarWidths().narrow ? 'is-narrow' : ''
       } ${className}`}
       style={{ ...cssVars, ...style }}
       onMouseDown={handleSurfaceMouseDown}
@@ -1054,9 +1061,11 @@ const Toolbar = ({
     }),
   });
 
-  const isNarrow = width > 0 && width < NARROW_BAR_WIDTH;
-  const isPhone = width > 0 && width < PHONE_BAR_WIDTH;
-  const isTiny = width > 0 && width < TINY_BAR_WIDTH;
+  const barWidths = getBarWidths();
+  const isNarrow = width > 0 && width < barWidths.narrow;
+  const isPhone = width > 0 && width < barWidths.phone;
+  const isTiny = width > 0 && width < barWidths.tiny;
+  const isMicro = width > 0 && width < barWidths.micro;
 
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
@@ -1130,6 +1139,7 @@ const Toolbar = ({
   };
 
   const overflowActions = [
+    ...(isMicro ? [bold, italic] : []),
     ...(isPhone ? [strike] : []),
     ...(isTiny ? [bulletList] : []),
     ...(isNarrow ? [orderedList, taskList] : []),
@@ -1201,6 +1211,8 @@ const Toolbar = ({
           role="group"
           aria-label={moreLabel}
         >
+          {isMicro && btn(bold, closeMore)}
+          {isMicro && btn(italic, closeMore)}
           {isPhone && btn(strike, closeMore)}
           {isPhone && (
             <LinkControl editor={editor} isActive={active.link} disabled={disabled} onDone={closeMore} />
@@ -1245,11 +1257,11 @@ const Toolbar = ({
       <div className="rich-comment-toolbar-divider" />
       {editorMode === 'visual' ? (
         <>
-          {btn(bold)}
-          {btn(italic)}
+          {!isMicro && btn(bold)}
+          {!isMicro && btn(italic)}
           {!isPhone && btn(strike)}
           {!isPhone && <LinkControl editor={editor} isActive={active.link} disabled={disabled} />}
-          <div className="rich-comment-toolbar-divider" />
+          {!isMicro && <div className="rich-comment-toolbar-divider" />}
           {!isTiny && btn(bulletList)}
           {!isNarrow && btn(orderedList)}
           {!isNarrow && btn(taskList)}

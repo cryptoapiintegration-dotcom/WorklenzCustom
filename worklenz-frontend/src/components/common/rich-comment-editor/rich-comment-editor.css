@@ -127,8 +127,10 @@
 
 .rich-comment-more-menu {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
+  max-width: calc(100vw - 24px);
 }
 
 .rich-comment-editor-wrapper.is-narrow .rich-comment-toolbar-divider {
