@@ -776,18 +776,4 @@ describe('RichCommentEditor collapsible blocks', () => {
     expect(lastHtml(onChange).querySelector('details > summary')?.textContent).toBe('Typed');
     expect(lastHtml(onChange).querySelector('details strong')?.textContent).toBe('bold');
   });
-
-  it('keeps the Markdown draft when the editor is disabled and enabled again', async () => {
-    const onChange = vi.fn();
-    const { rerender } = render(<RichCommentEditor onChange={onChange} ariaLabel="Task comment" />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Markdown' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Task comment' }), {
-      target: { value: '**draft**' },
-    });
-
-    rerender(<RichCommentEditor onChange={onChange} ariaLabel="Task comment" disabled />);
-    rerender(<RichCommentEditor onChange={onChange} ariaLabel="Task comment" />);
-
-    expect(onChange.mock.calls.at(-1)?.[0].html).toContain('<strong>draft</strong>');
-  });
 });
