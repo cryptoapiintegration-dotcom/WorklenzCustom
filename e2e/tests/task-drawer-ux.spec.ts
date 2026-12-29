@@ -191,6 +191,32 @@ test.describe('task drawer UX', () => {
       expect.soft(await label.evaluate(contrastRatio)).toBeGreaterThanOrEqual(4.5);
     });
 
+    await test.step('the reporting tasks window filters by "Critical" and "No priority"', async () => {
+      await owner.api.createTask(projectId, 'Ranked', { status: 'To Do', priority: 'Critical' });
+      await page.goto('/worklenz/reporting/projects');
+      await page.getByText('Grouped', { exact: true }).click();
+      const project = page.locator('.grouped-project-item').first();
+      // On the first load a group needs a second click to open.
+      await expect(async () => {
+        if (!(await project.isVisible())) await page.locator('.projects-grouped-view .ant-collapse-header').first().click();
+        await expect(project).toBeVisible({ timeout: 1_000 });
+      }).toPass({ timeout: 15_000 });
+      await project.click();
+      const window = page.getByRole('dialog');
+      const rows = window.locator('.ant-table-tbody tr.ant-table-row');
+      await expect(rows.filter({ hasText: 'Ranked' })).toBeVisible();
+
+      for (const [option, shown, hidden] of [
+        ['Critical', 'Ranked', 'Triage me'],
+        ['No priority', 'Triage me', 'Ranked'],
+      ]) {
+        await window.locator('.ant-select').nth(1).click();
+        await page.locator(`.ant-select-dropdown:visible .ant-select-item-option[title="${option}"]`).click({ timeout: 5_000 });
+        await expect(rows.filter({ hasText: hidden })).toHaveCount(0);
+        await expect(rows.filter({ hasText: shown })).toBeVisible();
+      }
+    });
+
     await test.step('the list dropdown marks "No priority" as current and shows it in full', async () => {
       // Russian has one of the longest labels, English would fit even a too narrow menu.
       await owner.api.must('PUT', '/api/v1/timezones', { language: 'ru' });
