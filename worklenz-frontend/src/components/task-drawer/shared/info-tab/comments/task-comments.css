@@ -818,8 +818,8 @@
   }
 }
 
-/* ─── Threads, replies, assignee, resolve (design: TAS-66) ───────────────── */
-/* All colors come from Ant Design tokens exposed as --tc-* on .task-view-comments. */
+/* ─── Threads, replies, assignee, resolve (design: TAS-66, TAS-168) ──────── */
+/* Colors come from design tokens (--wl-*) or Ant Design tokens exposed as --tc-*. */
 
 .comment-thread {
   margin-bottom: 12px;
@@ -873,7 +873,7 @@
 
 .comment-action-error {
   font-size: 12px;
-  color: var(--tc-error);
+  color: var(--wl-danger-text);
 }
 
 .comment-action-retry {
@@ -892,10 +892,6 @@
   margin: 6px 0 0 36px;
   padding-left: 12px;
   border-left: 2px solid var(--tc-border);
-}
-
-.comment-replies.is-resolved {
-  border-left-color: var(--tc-success-border);
 }
 
 .comment-replies-list {
@@ -925,13 +921,9 @@
   line-height: 24px;
 }
 
-/* Reply composer */
+/* Reply composer: the editor draws its own frame. */
 .comment-reply-composer {
   margin-top: 8px;
-  padding: 8px;
-  border: 1px solid var(--tc-border);
-  border-radius: 8px;
-  background: var(--tc-bg);
 }
 
 .comment-reply-composer-header {
@@ -1154,64 +1146,192 @@ button.comment-assignee-chip-main {
   padding-top: 4px;
 }
 
-/* Resolved summary + toggle */
-.comment-resolved-toggle {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 4px;
-  font-size: 12px;
-  color: var(--tc-text-secondary);
+/* Thread card: assigned and resolved threads */
+.comment-card {
+  --comment-card-indent: 0px;
+  padding: 8px 12px;
+  border: 1px solid var(--wl-chip-border);
+  border-radius: var(--wl-radius-control);
 }
 
-.comment-all-resolved {
+/* check (28px, pulled 5px left) + 8px gap: the body lines up with the avatar */
+.comment-card.has-check {
+  --comment-card-indent: 31px;
+}
+
+.comment-card.is-resolved {
+  background: var(--wl-fill-hover);
+}
+
+.comment-card-header {
   display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.comment-resolve-check {
+  display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 16px 0;
+  width: 28px;
+  height: 28px;
+  margin-left: -5px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--wl-icon);
+  font-size: 18px;
+}
+
+button.comment-resolve-check {
+  cursor: pointer;
+}
+
+.comment-resolve-check.is-resolved {
+  color: var(--wl-success-glyph);
+}
+
+button.comment-resolve-check:hover:not([aria-disabled='true']) {
+  background: var(--wl-fill-hover);
+  color: var(--wl-success-glyph);
+}
+
+button.comment-resolve-check:active:not([aria-disabled='true']) {
+  background: var(--wl-fill-active);
+}
+
+button.comment-resolve-check:focus-visible {
+  outline: var(--wl-focus-ring-width) solid var(--wl-focus-ring);
+  outline-offset: var(--wl-focus-ring-offset);
+}
+
+button.comment-resolve-check[aria-disabled='true'] {
+  cursor: default;
+}
+
+.comment-card-author {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 13px;
-  color: var(--tc-text-secondary);
+  font-weight: 500;
+  color: var(--wl-text);
 }
 
-.comment-resolved-summary {
+.comment-card-time {
+  flex: none;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--wl-text-meta);
+}
+
+.comment-card-assignee {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-height: 48px;
-  margin-bottom: 8px;
-  padding: 6px 8px 6px 12px;
-  border: 1px solid var(--tc-success-border);
-  border-radius: 8px;
-  background: var(--tc-success-bg);
+  justify-content: flex-end;
+  min-width: 0;
+  margin-left: auto;
 }
 
-.comment-resolved-summary-icon {
-  font-size: 16px;
-  color: var(--tc-success);
-}
-
-.comment-resolved-summary-text {
-  flex: 1 1 160px;
+.comment-card-assignee > span {
+  display: inline-flex;
   min-width: 0;
 }
 
-.comment-resolved-summary-line1 {
-  font-size: 13px;
-  color: var(--tc-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.comment-card .comment-assignee-chip {
+  min-width: 0;
+  height: 24px;
+  max-width: 180px;
+  border-radius: 12px;
 }
 
-.comment-resolved-summary-line2 {
+.comment-card .comment-assignee-chip.is-me {
+  background: var(--wl-fill-selected);
+}
+
+.comment-card-feedback,
+.comment-resolved-line,
+.comment-card-body {
+  margin-left: var(--comment-card-indent);
+}
+
+.comment-resolved-line {
   font-size: 12px;
-  color: var(--tc-text-secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--wl-text-secondary);
+}
+
+.comment-card .rich-comment-rendered {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.comment-card-body .ant-upload-list {
+  margin-top: 6px;
+  padding-left: 0;
+}
+
+.comment-replies.is-card {
+  margin: 8px 0 0 var(--comment-card-indent);
+  padding: 8px 0 0;
+  border-left: 0;
+  border-top: 1px solid var(--tc-border-secondary);
+}
+
+.comment-replies.is-card .comment-card-body {
+  margin-left: 32px;
+}
+
+.comment-card-footer {
+  margin-top: 6px;
+}
+
+/* the text button's own 6px padding brings its label to the body indent */
+.comment-card.has-check .comment-card-footer {
+  padding-left: 25px;
+}
+
+.comment-card-item:hover > .comment-wrapper > .comment-hover-bar {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 0.35s;
+}
+
+/* Touch: the always-visible bar sits under the body instead of covering the text above. */
+@media (hover: none), (pointer: coarse) {
+  .comment-card-item > .comment-wrapper {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .comment-card-item > .comment-wrapper > .comment-hover-bar {
+    position: static;
+    order: 1;
+    align-self: flex-start;
+    margin: 4px 0 0 var(--comment-card-indent);
+    box-shadow: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .comment-resolve-check {
+    position: relative;
+  }
+
+  .comment-resolve-check::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+}
+
+@media (max-width: 439px) {
+  .comment-card .comment-assignee-chip {
+    max-width: 128px;
+  }
 }
 
 .comment-orphan-placeholder {
@@ -1244,7 +1364,15 @@ button.comment-assignee-chip-main {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .comment-thread {
-    transition: opacity 200ms ease;
+  .comment-card,
+  .comment-resolve-check {
+    transition: background-color var(--wl-motion-fast) ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comment-resolve-check .anticon-loading,
+  .comment-resolve-check .anticon-loading svg {
+    animation: none;
   }
 }

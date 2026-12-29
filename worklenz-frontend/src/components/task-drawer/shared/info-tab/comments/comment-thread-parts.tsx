@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Avatar, Button, Input, Popover, Tooltip, Typography, theme } from '@/shared/antd-imports';
 import {
+  CheckCircleFilled,
   CheckCircleOutlined,
   CheckOutlined,
   CloseOutlined,
@@ -56,7 +57,7 @@ export const AssigneeChip = ({ assignee, t, isMe, onOpen, onClear, readOnly }: A
 
   return (
     <span
-      className={`comment-assignee-chip${readOnly ? ' is-readonly' : ''}`}
+      className={`comment-assignee-chip${readOnly ? ' is-readonly' : isMe ? ' is-me' : ''}`}
       style={style}
       data-testid="comment-assignee-chip"
     >
@@ -72,6 +73,7 @@ export const AssigneeChip = ({ assignee, t, isMe, onOpen, onClear, readOnly }: A
           <button
             type="button"
             className="comment-assignee-chip-main"
+            data-thread-focus="assignee"
             aria-label={`${label}. ${t('taskInfoTab.comments.changeAssignee', {
               defaultValue: 'Change assignee',
             })}`}
@@ -256,6 +258,7 @@ export const AssigneePicker = ({
             className="comment-action-btn"
             icon={<UserAddOutlined />}
             disabled={disabled}
+            data-thread-focus="assignee"
           >
             {t('taskInfoTab.comments.assign', { defaultValue: 'Assign' })}
           </Button>
@@ -265,50 +268,77 @@ export const AssigneePicker = ({
   );
 };
 
-interface ThreadActionRowProps {
+interface ResolveCheckProps {
   t: TFunction;
-  canReply: boolean;
-  canResolve: boolean;
   isResolved: boolean;
-  isOwn: boolean;
-  actionState?: ICommentActionState;
-  assignee?: ITaskCommentAssignee | null;
-  pickerOptions: ICommentAssigneeOption[];
-  currentUserId?: string;
-  onReply: () => void;
-  onResolve: () => void;
-  onReopen: () => void;
-  onAssign: (assigneeId: string | null) => void;
-  onRetry: () => void;
+  busy?: CommentActionKind;
+  /** Omitted for read-only viewers, who only see the resolved state. */
+  onToggle?: () => void;
 }
 
-/** Reply · Resolve/Reopen · Assign/assignee chip, shown under every root comment. */
-export const ThreadActionRow = ({
-  t,
-  canReply,
-  canResolve,
-  isResolved,
-  isOwn,
-  actionState,
-  assignee,
-  pickerOptions,
-  currentUserId,
-  onReply,
-  onResolve,
-  onReopen,
-  onAssign,
-  onRetry,
-}: ThreadActionRowProps) => {
-  const busy = actionState?.busy;
-  const error = actionState?.error;
-  const busyLabel =
+/** Top-left checkmark of a thread card: resolves an open thread and reopens a resolved one. */
+export const ResolveCheck = ({ t, isResolved, busy, onToggle }: ResolveCheckProps) => {
+  if (!onToggle) {
+    if (!isResolved) return null;
+    return (
+      <span
+        className="comment-resolve-check is-resolved"
+        role="img"
+        aria-label={t('taskInfoTab.comments.resolved', { defaultValue: 'Resolved' })}
+      >
+        <CheckCircleFilled />
+      </span>
+    );
+  }
+
+  const isToggling = busy === 'resolve' || busy === 'reopen';
+  const label =
     busy === 'resolve'
       ? t('taskInfoTab.comments.resolving', { defaultValue: 'Resolving…' })
       : busy === 'reopen'
         ? t('taskInfoTab.comments.reopening', { defaultValue: 'Reopening…' })
-        : busy === 'assign'
-          ? t('taskInfoTab.comments.assigning', { defaultValue: 'Assigning…' })
-          : '';
+        : isResolved
+          ? t('taskInfoTab.comments.reopen', { defaultValue: 'Reopen' })
+          : t('taskInfoTab.comments.resolve', { defaultValue: 'Resolve' });
+
+  return (
+    <Tooltip title={label}>
+      {/* aria-disabled rather than disabled, so keyboard focus stays here while saving. */}
+      <button
+        type="button"
+        className={`comment-resolve-check${isResolved ? ' is-resolved' : ''}`}
+        aria-label={label}
+        aria-disabled={busy ? true : undefined}
+        aria-busy={isToggling || undefined}
+        data-thread-focus="check"
+        onClick={() => {
+          if (!busy) onToggle();
+        }}
+      >
+        {isToggling ? (
+          <LoadingOutlined />
+        ) : isResolved ? (
+          <CheckCircleFilled />
+        ) : (
+          <CheckCircleOutlined />
+        )}
+      </button>
+    </Tooltip>
+  );
+};
+
+interface ThreadActionFeedbackProps {
+  t: TFunction;
+  actionState?: ICommentActionState;
+  onRetry: () => void;
+}
+
+/** "Assigning…" status and the failure message with Retry for a thread action. */
+export const ThreadActionFeedback = ({ t, actionState, onRetry }: ThreadActionFeedbackProps) => {
+  const busy = actionState?.busy;
+  const error = actionState?.error;
+  if (busy !== 'assign' && !error) return null;
+
   const errorLabel =
     error === 'reopen'
       ? t('taskInfoTab.comments.reopenFailed', { defaultValue: "Couldn't reopen thread." })
@@ -317,11 +347,124 @@ export const ThreadActionRow = ({
         : t('taskInfoTab.comments.resolveFailed', { defaultValue: "Couldn't resolve thread." });
 
   return (
+    <>
+      {busy === 'assign' && (
+        <span className="comment-action-status" role="status" aria-live="polite">
+          {t('taskInfoTab.comments.assigning', { defaultValue: 'Assigning…' })}
+        </span>
+      )}
+      {error && (
+        <span className="comment-action-error" role="alert">
+          {errorLabel}{' '}
+          <button type="button" className="comment-action-retry" onClick={onRetry}>
+            {t('taskInfoTab.comments.retry', { defaultValue: 'Retry' })}
+          </button>
+        </span>
+      )}
+    </>
+  );
+};
+
+interface ThreadActionRowProps {
+  t: TFunction;
+  isOwn: boolean;
+  actionState?: ICommentActionState;
+  pickerOptions: ICommentAssigneeOption[];
+  currentUserId?: string;
+  onReply: () => void;
+  onResolve: () => void;
+  onAssign: (assigneeId: string | null) => void;
+  onRetry: () => void;
+}
+
+/** Reply · Resolve · Assign, shown under an open root comment that has no assignee. */
+export const ThreadActionRow = ({
+  t,
+  isOwn,
+  actionState,
+  pickerOptions,
+  currentUserId,
+  onReply,
+  onResolve,
+  onAssign,
+  onRetry,
+}: ThreadActionRowProps) => {
+  const busy = actionState?.busy;
+
+  return (
     <div
       className={`comment-thread-actions${isOwn ? ' is-own' : ''}`}
       aria-busy={busy ? true : undefined}
     >
-      {canReply && !isResolved && (
+      <Button
+        type="text"
+        size="small"
+        className="comment-action-btn"
+        icon={<RollbackOutlined />}
+        disabled={Boolean(busy)}
+        onClick={onReply}
+      >
+        {t('taskInfoTab.comments.reply', { defaultValue: 'Reply' })}
+      </Button>
+      <Button
+        type="text"
+        size="small"
+        className="comment-action-btn"
+        icon={busy === 'resolve' ? <LoadingOutlined spin /> : <CheckCircleOutlined />}
+        disabled={Boolean(busy)}
+        data-thread-focus="resolve"
+        onClick={onResolve}
+      >
+        {busy === 'resolve'
+          ? t('taskInfoTab.comments.resolving', { defaultValue: 'Resolving…' })
+          : t('taskInfoTab.comments.resolve', { defaultValue: 'Resolve' })}
+      </Button>
+      <AssigneePicker
+        options={pickerOptions}
+        currentUserId={currentUserId}
+        t={t}
+        onSelect={onAssign}
+        disabled={Boolean(busy)}
+      />
+      <ThreadActionFeedback t={t} actionState={actionState} onRetry={onRetry} />
+    </div>
+  );
+};
+
+interface ThreadCardFooterProps {
+  t: TFunction;
+  isResolved: boolean;
+  actionState?: ICommentActionState;
+  onReply: () => void;
+  onReopen: () => void;
+}
+
+/** Footer of a thread card: Reply while open, Reopen once resolved. */
+export const ThreadCardFooter = ({
+  t,
+  isResolved,
+  actionState,
+  onReply,
+  onReopen,
+}: ThreadCardFooterProps) => {
+  const busy = actionState?.busy;
+
+  return (
+    <div className="comment-card-footer">
+      {isResolved ? (
+        <Button
+          type="text"
+          size="small"
+          className="comment-action-btn"
+          icon={busy === 'reopen' ? <LoadingOutlined spin /> : <UndoOutlined />}
+          disabled={Boolean(busy)}
+          onClick={onReopen}
+        >
+          {busy === 'reopen'
+            ? t('taskInfoTab.comments.reopening', { defaultValue: 'Reopening…' })
+            : t('taskInfoTab.comments.reopen', { defaultValue: 'Reopen' })}
+        </Button>
+      ) : (
         <Button
           type="text"
           size="small"
@@ -332,69 +475,6 @@ export const ThreadActionRow = ({
         >
           {t('taskInfoTab.comments.reply', { defaultValue: 'Reply' })}
         </Button>
-      )}
-      {canResolve &&
-        (isResolved ? (
-          <Button
-            type="text"
-            size="small"
-            className="comment-action-btn"
-            icon={busy === 'reopen' ? <LoadingOutlined spin /> : <UndoOutlined />}
-            disabled={Boolean(busy)}
-            onClick={onReopen}
-          >
-            {busy === 'reopen' ? busyLabel : t('taskInfoTab.comments.reopen', { defaultValue: 'Reopen' })}
-          </Button>
-        ) : (
-          <Button
-            type="text"
-            size="small"
-            className="comment-action-btn"
-            icon={busy === 'resolve' ? <LoadingOutlined spin /> : <CheckCircleOutlined />}
-            disabled={Boolean(busy)}
-            onClick={onResolve}
-          >
-            {busy === 'resolve'
-              ? busyLabel
-              : t('taskInfoTab.comments.resolve', { defaultValue: 'Resolve' })}
-          </Button>
-        ))}
-      {assignee && isResolved && (
-        <AssigneeChip assignee={assignee} t={t} readOnly />
-      )}
-      {canResolve && !isResolved && (
-        <AssigneePicker
-          options={pickerOptions}
-          selectedId={assignee?.id}
-          currentUserId={currentUserId}
-          t={t}
-          onSelect={onAssign}
-          disabled={Boolean(busy)}
-        >
-          {assignee ? (
-            <AssigneeChip
-              assignee={assignee}
-              t={t}
-              isMe={assignee.id === currentUserId}
-              onOpen={() => undefined}
-              onClear={() => onAssign(null)}
-            />
-          ) : undefined}
-        </AssigneePicker>
-      )}
-      {assignee && !canResolve && !isResolved && <AssigneeChip assignee={assignee} t={t} readOnly />}
-      {busy === 'assign' && (
-        <span className="comment-action-status" role="status" aria-live="polite">
-          {busyLabel}
-        </span>
-      )}
-      {error && (
-        <span className="comment-action-error" role="alert">
-          {errorLabel}{' '}
-          <button type="button" className="comment-action-retry" onClick={onRetry}>
-            {t('taskInfoTab.comments.retry', { defaultValue: 'Retry' })}
-          </button>
-        </span>
       )}
     </div>
   );

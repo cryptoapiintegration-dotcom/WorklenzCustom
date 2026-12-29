@@ -8,101 +8,184 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  border: 1px solid var(--rce-border);
+  border: 1px solid var(--wl-field-border);
   background-color: var(--rce-bg);
   color: var(--rce-text);
-  border-radius: var(--rce-radius, 8px);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  border-radius: var(--wl-radius-control);
+  transition:
+    border-color var(--wl-motion-fast) ease,
+    box-shadow var(--wl-motion-fast) ease;
   position: relative;
   overflow: visible;
+  cursor: text;
 }
 
-.rich-comment-editor-wrapper:focus-within {
-  border-color: var(--rce-focus-border);
-  box-shadow: 0 0 0 2px var(--rce-focus-ring);
+.rich-comment-editor-wrapper:hover:not(.is-disabled) {
+  border-color: var(--wl-text-secondary);
 }
 
-.rich-comment-editor-wrapper.has-error {
-  border-color: var(--rce-error-color);
+.rich-comment-editor-wrapper:focus-within:not(.is-disabled) {
+  border-color: var(--wl-focus-ring);
+  box-shadow: 0 0 0 1px var(--wl-focus-ring);
+}
+
+.rich-comment-editor-wrapper.has-error:not(.is-disabled) {
+  border-color: var(--wl-danger);
 }
 
 .rich-comment-editor-wrapper.is-disabled {
   opacity: 0.6;
   cursor: not-allowed;
-  background-color: var(--rce-disabled-bg);
 }
 
-/* Toolbar */
+/* Resting state: one row with the placeholder and the paperclip */
+.rich-comment-editor-wrapper.is-collapsed {
+  flex-direction: row;
+  align-items: center;
+  min-height: 40px;
+  padding-right: 4px;
+}
+
+.rich-comment-editor-wrapper.is-collapsed .rich-comment-content {
+  min-width: 0;
+  min-height: 0;
+}
+
+.rich-comment-editor-wrapper.is-collapsed .rich-comment-content .ProseMirror {
+  padding: 8px 0 8px 12px;
+}
+
+/* Bottom bar */
 .rich-comment-toolbar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 2px;
-  padding: 4px 8px;
-  border-bottom: 1px solid var(--rce-border-secondary);
-  background-color: var(--rce-toolbar-bg);
-  border-top-left-radius: inherit;
-  border-top-right-radius: inherit;
+  min-height: 37px;
+  padding: 0 8px;
+  border-top: 1px solid var(--rce-border-secondary);
+  cursor: text;
 }
 
-.rich-comment-toolbar .ant-btn {
+.rich-comment-toolbar-spacer {
+  flex: 1 1 0;
+  min-width: 0;
+  align-self: stretch;
+}
+
+.rich-comment-toolbar .rich-comment-bar-btn.ant-btn,
+.rich-comment-more-menu .rich-comment-bar-btn.ant-btn,
+.rich-comment-editor-wrapper.is-collapsed > .rich-comment-bar-btn.ant-btn {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
   padding: 0;
-  font-size: 14px;
-  border-radius: 4px;
-  color: var(--rce-text-secondary);
+  font-size: var(--wl-icon-size);
+  border-radius: var(--wl-radius-chip);
+  color: var(--wl-icon);
 }
 
-.rich-comment-toolbar .ant-btn:hover {
-  color: var(--rce-text);
-  background-color: var(--rce-hover-bg);
-}
-
-.rich-comment-toolbar .ant-btn.is-active {
-  color: var(--rce-primary);
-  background-color: var(--rce-active-bg);
+.rich-comment-toolbar .ant-btn:hover:not(:disabled),
+.rich-comment-more-menu .ant-btn:hover:not(:disabled),
+.rich-comment-editor-wrapper.is-collapsed > .ant-btn:hover:not(:disabled) {
+  color: var(--wl-text);
+  background-color: var(--wl-fill-hover);
 }
 
 .rich-comment-toolbar .ant-btn:active:not(:disabled),
-.rich-comment-mode-tab:active:not(:disabled),
-.rich-comment-mention-item:active {
-  transform: translateY(0.5px);
+.rich-comment-more-menu .ant-btn:active:not(:disabled) {
+  background-color: var(--wl-fill-active);
+}
+
+.rich-comment-toolbar .rich-comment-bar-btn.ant-btn.is-active,
+.rich-comment-more-menu .rich-comment-bar-btn.ant-btn.is-active {
+  color: var(--wl-selected-text);
+  background-color: var(--wl-fill-selected);
 }
 
 .rich-comment-toolbar .ant-btn:focus-visible,
+.rich-comment-more-menu .ant-btn:focus-visible,
+.rich-comment-editor-wrapper.is-collapsed > .ant-btn:focus-visible,
 .rich-comment-mode-tab:focus-visible,
 .rich-comment-mention-item:focus-visible {
-  outline: 2px solid var(--rce-focus-outline);
-  outline-offset: 2px;
+  outline: var(--wl-focus-ring-width) solid var(--wl-focus-ring);
+  outline-offset: var(--wl-focus-ring-offset);
   box-shadow: none;
 }
 
 .rich-comment-toolbar-divider {
+  flex: none;
   width: 1px;
   height: 16px;
-  background-color: var(--rce-border-secondary);
+  background-color: var(--rce-border);
   margin: 0 4px;
 }
 
-/* Editor surface */
+.rich-comment-more-menu {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.rich-comment-editor-wrapper.is-narrow .rich-comment-toolbar-divider {
+  margin: 0 2px;
+}
+
+.rich-comment-editor-wrapper.is-narrow .rich-comment-mode-tab {
+  padding: 0 4px;
+}
+
+@media (pointer: coarse) {
+  .rich-comment-toolbar .rich-comment-bar-btn.ant-btn,
+  .rich-comment-more-menu .rich-comment-bar-btn.ant-btn,
+  .rich-comment-editor-wrapper.is-collapsed > .rich-comment-bar-btn.ant-btn {
+    width: var(--wl-touch-min-height);
+    height: var(--wl-touch-min-height);
+    min-width: var(--wl-touch-min-height);
+  }
+
+  .rich-comment-toolbar .rich-comment-mode-tab {
+    min-height: calc(var(--wl-touch-min-height) - 4px);
+    margin: 0;
+  }
+
+  .rich-comment-toolbar .rich-comment-mode-tab::before {
+    inset: 0;
+  }
+
+  .rich-comment-toolbar {
+    min-height: calc(var(--wl-touch-min-height) + 5px);
+  }
+}
+
+/* Writing area: ProseMirror fills the whole box, so a click anywhere in it places the cursor */
 .rich-comment-content {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: var(--rce-min-height, 60px);
   max-height: var(--rce-max-height, 220px);
   overflow-y: auto;
-  padding: 8px 12px;
   line-height: 1.5;
   font-size: 13.5px;
   word-break: break-word;
 }
 
+.rich-comment-content .rich-comment-editor-host {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
 .rich-comment-content .ProseMirror {
+  flex: 1 0 auto;
+  padding: 8px 12px;
   outline: none;
-  min-height: 100%;
+  cursor: text;
 }
 
 .rich-comment-content .ProseMirror > :first-child {
@@ -121,7 +204,7 @@
 .rich-comment-content .ProseMirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;
-  color: var(--rce-placeholder);
+  color: var(--wl-text-meta);
   pointer-events: none;
   height: 0;
 }
@@ -329,12 +412,16 @@ li[data-checked="true"] > div {
   text-align: center;
 }
 
-/* Counter & Footer info */
+/* Character counter */
 .rich-comment-counter {
+  flex: none;
+  margin-right: 4px;
   font-size: 11px;
-  padding: 2px 8px 4px;
-  text-align: right;
-  color: var(--rce-text-tertiary);
+  color: var(--wl-text-meta);
+}
+
+.rich-comment-counter.is-over {
+  color: var(--wl-danger-text);
 }
 
 /* Headings & HR */
@@ -457,60 +544,85 @@ li[data-checked="true"] > div {
 
 /* Visual / Markdown mode switch & preview */
 .rich-comment-mode-switch {
-  margin-left: auto;
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 2px;
   padding: 2px;
-  border-radius: 6px;
-  background-color: var(--rce-hover-bg);
+  border-radius: var(--wl-radius-chip);
+  background-color: var(--wl-fill-hover);
+  cursor: default;
 }
 
 .rich-comment-mode-tab {
+  position: relative;
+  z-index: 0;
   border: none;
   background: transparent;
-  color: var(--rce-text-secondary);
-  font-size: 11px;
+  color: var(--wl-text-secondary);
+  font-size: var(--wl-font-size-chip);
+  font-weight: var(--wl-font-weight-control);
   line-height: 1;
+  /* 32px hit area around a 24px segment: the negative margin keeps the 28px track */
   min-height: 32px;
+  margin: -4px 0;
   display: inline-flex;
   align-items: center;
-  padding: 4px 8px;
+  padding: 0 8px;
   border-radius: 4px;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.rich-comment-mode-tab::before {
+  content: '';
+  position: absolute;
+  inset: 4px 0;
+  z-index: -1;
+  border-radius: 4px;
+  transition: background-color var(--wl-motion-fast) ease;
 }
 
 .rich-comment-mode-tab:hover:not(:disabled) {
-  color: var(--rce-text);
+  color: var(--wl-text);
 }
 
 .rich-comment-mode-tab.is-active {
-  background-color: var(--rce-bg);
-  color: var(--rce-text);
-  font-weight: 600;
+  color: var(--wl-text);
 }
 
-.rich-comment-toolbar .rich-comment-mode-btn {
-  width: auto;
+.rich-comment-mode-tab.is-active::before {
+  background-color: var(--wl-switch-thumb);
+  box-shadow: var(--wl-switch-thumb-shadow);
+}
+
+.rich-comment-toolbar .rich-comment-mode-btn.ant-btn {
+  height: 28px;
   padding: 0 8px;
-  font-size: 12px;
+  font-size: var(--wl-font-size-chip);
   gap: 4px;
+  color: var(--wl-icon);
+  border-radius: var(--wl-radius-chip);
 }
 
-.rich-comment-markdown-body {
-  padding: 0;
-  display: flex;
+.rich-comment-toolbar .rich-comment-mode-btn.ant-btn.is-active {
+  color: var(--wl-selected-text);
+  background-color: var(--wl-fill-selected);
+}
+
+.rich-comment-markdown-preview {
+  padding: 8px 12px;
+  cursor: auto;
 }
 
 .rich-comment-markdown-textarea {
+  flex: 1 0 auto;
   width: 100%;
   min-height: var(--rce-min-height, 60px);
   max-height: var(--rce-max-height, 220px);
   padding: 8px 12px;
   border: none;
   outline: none;
-  resize: vertical;
+  resize: none;
   background: transparent;
   color: var(--rce-text);
   font-family: monospace;
@@ -520,11 +632,11 @@ li[data-checked="true"] > div {
 }
 
 .rich-comment-markdown-textarea::placeholder {
-  color: var(--rce-placeholder);
+  color: var(--wl-text-meta);
 }
 
 .rich-comment-preview-empty {
-  color: var(--rce-placeholder);
+  color: var(--wl-text-meta);
   font-size: 13px;
 }
 

@@ -55,6 +55,10 @@ AntD component tokens for sidebar menus and property controls live in `config/th
 | `--wl-activity-avatar-size` / `--wl-activity-avatar-size-inline` / `--wl-activity-dot-size` / `--wl-activity-gap` | `18px` / `14px` / `8px` / `8px` |
 | `--wl-activity-time` / `-rail` / `-add` / `-remove` / `-dot-ring` | themed (see file): muted timestamp (4.76:1 light), connector line, add and remove glyphs, dot ring |
 | `--wl-chip-bg` / `-bg-hover` / `-bg-open` / `-border` / `-border-hover` / `-border-open` | themed (see file) |
+| `--wl-text-meta` / `--wl-success-glyph` / `--wl-danger-text` | themed (see file): muted metadata text, resolved check glyph, error text |
+| `--wl-switch-thumb` / `--wl-switch-thumb-shadow` | themed (see file): selected segment of the Visual / Markdown switch |
+| Composer bar button / bar height / resting composer | `28px` / `37px` / `40px` (buttons `--wl-touch-min-height` on coarse pointers) |
+| Comment thread check | `28px` box, `18px` glyph |
 
 Shared classes: `.wl-nav-item` (sidebar rows), `.wl-prop` (property control), `.wl-subtask-row` (sub-task row),
 `.wl-details-*` / `.wl-chip*` (Task Drawer Details toggle and summary chip bar, `styles/task-details-summary.css`),
