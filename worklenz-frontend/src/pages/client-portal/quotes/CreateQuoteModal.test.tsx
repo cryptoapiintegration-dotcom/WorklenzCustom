@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { message } from '@/shared/antd-imports';
 
 const mocks = vi.hoisted(() => ({
   downloadPortalPdf: vi.fn(),
@@ -74,6 +75,13 @@ describe('CreateQuoteModal', () => {
     mocks.createQuote.mockClear();
     mocks.changeRequests = [changeRequest()];
     mocks.clients = [{ id: 'client-1', name: 'TechFlow Inc', email: 'pm@techflow.com' }];
+  });
+
+  // Static messages render into their own root and would outlive the jsdom environment.
+  afterEach(async () => {
+    await act(async () => {
+      message.destroy();
+    });
   });
 
   it('starts with one empty line item that cannot be removed', () => {

@@ -157,6 +157,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Type Check
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm run type-check
+
       - name: Run Frontend Tests
         env:
           NODE_OPTIONS: --max-old-space-size=4096
@@ -164,27 +169,19 @@ jobs:
           # Pre-existing failures/hangs on upstream main (c5a6371a) are explicitly excluded below.
           npx vitest run --maxWorkers=$(( $(nproc) - 1 )) \
             --exclude 'src/components/projects/sprint-health-bar/sprint-health-bar.test.tsx' \
-            --exclude 'src/components/reporting/analytics/AnalyticsBusinessGate.test.tsx' \
-            --exclude 'src/components/task-drawer/task-drawer-header/task-drawer-header.test.tsx' \
-            --exclude 'src/components/task-list-v2/components/TaskListColumnHeaders.test.tsx' \
-            --exclude 'src/components/task-management/improved-task-filters/improved-task-filters-container.test.tsx' \
             --exclude 'src/components/time-entries/EditTimeEntryModal.form.test.tsx' \
             --exclude 'src/components/time-entries/LogTimeModal.test.tsx' \
             --exclude 'src/hooks/useTaskTimer.test.tsx' \
-            --exclude 'src/pages/auth/__tests__/LoggingOutPage.test.tsx' \
             --exclude 'src/pages/auth/__tests__/SignupPage.test.tsx' \
             --exclude 'src/pages/client-portal/invoices/CreateInvoiceModal.test.tsx' \
             --exclude 'src/pages/client-portal/invoices/Invoices-table/invoices-table.test.tsx' \
-            --exclude 'src/pages/client-portal/quotes/CreateQuoteModal.test.tsx' \
             --exclude 'src/pages/client-portal/quotes/QuotesTable.test.tsx' \
             --exclude 'src/pages/projects/project-view-1/docs/DocsEditor.test.tsx' \
-            --exclude 'src/pages/reporting/analytics/AllReportsPage.test.tsx' \
             --exclude 'src/pages/reporting/progress-tracking/progress-tracking-page.test.tsx' \
             --exclude 'src/pages/reporting/projects-reports/components/projects-reports-table/projects-reports-table.test.tsx' \
             --exclude 'src/pages/reporting/time-sheets/components/time-logs/TimeLogsGroupedList.test.tsx' \
             --exclude 'src/pages/reporting/time-sheets/components/time-logs/TimeLogsTable.test.tsx' \
-            --exclude 'src/pages/reporting/time-sheets/time-logs.test.tsx' \
-            --exclude 'src/utils/subscription-utils.canUseFeature.test.ts'
+            --exclude 'src/pages/reporting/time-sheets/time-logs.test.tsx'
 
   client-portal-lint-and-tests:
     name: Client Portal Lint & Tests

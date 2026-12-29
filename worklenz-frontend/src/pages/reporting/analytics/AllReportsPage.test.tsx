@@ -10,6 +10,7 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: translate }) }));
 vi.mock('react-router-dom', () => ({ useNavigate: () => state.navigate }));
 vi.mock('@/hooks/useAuth', () => ({ useAuthService: () => ({ getCurrentSession: () => state.session }) }));
 vi.mock('@/hooks/useAppDispatch', () => ({ useAppDispatch: () => state.dispatch }));
+vi.mock('@/hooks/useOrganizationPermission', () => ({ useOrganizationPermission: () => ({ hasPermission: true, isLoading: false }) }));
 vi.mock('@/hooks/useAppSelector', () => ({ useAppSelector: () => 'light' }));
 vi.mock('@/hooks/useDoumentTItle', () => ({ useDocumentTitle: vi.fn() }));
 vi.mock('@/features/admin-center/admin-center.slice', () => ({ openUpgradeModal: (payload: string) => ({ type: 'upgrade', payload }) }));

@@ -23,7 +23,7 @@ describe('canUseFeature', () => {
 
     expect(canUseFeature(business, 'finance_module')).toBe(true);
     expect(canUseFeature(pro, 'finance_module')).toBe(false);
-    expect(canUseFeature(pro, 'planner_schedule')).toBe(false);
+    expect(canUseFeature(pro, 'planner_schedule')).toBe(true);
     expect(canUseFeature(pro, 'project_phases')).toBe(true);
   });
 
