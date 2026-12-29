@@ -109,6 +109,19 @@ test('create a project and a task, edit it, move it To Do -> Doing -> Done, and 
     await expect(drawer.getByText(labelName)).toBeVisible();
   });
 
+  await test.step('a description edit made in Markdown mode is saved', async () => {
+    await drawer.getByText(description).click();
+    const editor = drawer.locator('.description-editor-active');
+    await editor.getByRole('button', { name: 'Markdown' }).click();
+    await editor.getByRole('textbox', { name: 'Description' }).fill(`${description}\n\nAdded in **Markdown** mode`);
+    await editor.locator('.description-editor-save-btn').click();
+
+    await expect
+      .poll(async () => (await owner.api.getTask(taskId, projectId)).description)
+      .toContain('Added in <strong>Markdown</strong> mode');
+    await expect(drawer.locator('.description-content')).toContainText('Added in Markdown mode');
+  });
+
   await test.step('the task is shown in the Board view in the Done column', async () => {
     await page.goto(`/worklenz/projects/${projectId}?tab=board&pinned_tab=tasks-list`);
     const doneColumn = page.locator('.enhanced-kanban-group').filter({ hasText: 'Done' }).filter({ hasText: taskName });
