@@ -1950,12 +1950,7 @@ export default class TeamMembersController extends WorklenzControllerBase {
                                  EXISTS(SELECT email
                                         FROM email_invitations
                                         WHERE team_member_id = team_members.id
-                                          AND email_invitations.team_id = team_members.team_id) AS pending_invitation,
-                                 (SELECT (ARRAY(SELECT NAME
-                                                FROM teams
-                                                WHERE id IN (SELECT team_id
-                                                             FROM team_members
-                                                             WHERE team_members.user_id = tmiv.user_id)))) AS member_teams
+                                          AND email_invitations.team_id = team_members.team_id) AS pending_invitation
                           FROM team_members
                                  LEFT JOIN users u ON team_members.user_id = u.ID ${timeRangeTaskWorkLog}
                                  LEFT JOIN team_member_info_view tmiv ON team_members.id = tmiv.team_member_id

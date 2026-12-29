@@ -27,6 +27,7 @@ import { randomUUID } from "crypto";
 import express, { NextFunction, Request, Response } from "express";
 import http from "http";
 import db from "../config/db";
+import mcpRouter from "../mcp/mcp-router";
 import { mcpBearerAuth } from "../middlewares/mcp-bearer-auth";
 import { PROVISIONING_API_KEY_ENV, createProvisioningRateLimiter } from "../middlewares/provisioning-master-key";
 import { ACCESS_TOKEN_PREFIX, generateToken, hashToken } from "../mcp/tokens";
@@ -56,6 +57,7 @@ const createApp = () => {
   app.use(express.json());
   app.use(mcpBearerAuth);
   app.use(BASE, createProvisioningRouter(createProvisioningRateLimiter(10_000)));
+  app.use("/mcp", mcpRouter);
   app.use((req: Request, _res: Response, next: NextFunction) => {
     const session = req.headers["x-test-session"];
     if ((req as any).user || typeof session !== "string") return next();
@@ -146,6 +148,18 @@ integration("service tokens issued for Member accounts", () => {
     };
   };
 
+  /** Provisioning never attaches a user across organizations; an accepted invitation does. */
+  const joinAsMember = async (w: IWorkspace, userId: string) => {
+    const membership = await db.query(
+      `INSERT INTO team_members (user_id, team_id, role_id)
+       SELECT $1, $2, id FROM roles WHERE team_id = $2 AND name = 'Member' RETURNING id`,
+      [userId, w.teamId],
+    );
+    await db.query("SELECT create_project_member($1::JSON)", [
+      JSON.stringify({ team_member_id: membership.rows[0].id, team_id: w.teamId, project_id: w.projectId }),
+    ]);
+  };
+
   const session = (w: IWorkspace, userId: string) => ({ "x-test-session": `${userId}:${w.teamId}` });
   const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
   const taskList = (projectId: string) => `/api/v1/tasks/list/v3/${projectId}`;
@@ -169,6 +183,12 @@ integration("service tokens issued for Member accounts", () => {
   const use = (token: string, path: string) => requestJson(server, "GET", path, { headers: bearer(token) });
   const quickTask = (token: string, projectId: string, name: string) =>
     requestJson(server, "POST", "/api/v1/tasks/quick-task", { headers: bearer(token), body: { name, project_id: projectId } });
+
+  const callTool = (token: string, name: string, args: Record<string, unknown>) =>
+    requestJson(server, "POST", "/mcp", {
+      headers: { ...bearer(token), accept: "application/json, text/event-stream" },
+      body: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } },
+    });
 
   const setRole = (teamId: string, userId: string, role: string) =>
     db.query(
@@ -319,15 +339,9 @@ integration("service tokens issued for Member accounts", () => {
     it("keeps a token of workspace A out of workspace B even when its user belongs to both", async () => {
       const a = await provision();
       const b = await provision();
-      // Provisioning never attaches a user across organizations; an accepted invitation does.
-      const membership = await db.query(
-        `INSERT INTO team_members (user_id, team_id, role_id)
-         SELECT $1, $2, id FROM roles WHERE team_id = $2 AND name = 'Member' RETURNING id`,
-        [a.memberId, b.teamId],
-      );
-      await db.query("SELECT create_project_member($1::JSON)", [
-        JSON.stringify({ team_member_id: membership.rows[0].id, team_id: b.teamId, project_id: b.projectId }),
-      ]);
+      await joinAsMember(b, a.memberId);
+      const workspaceB = `Secret workspace ${randomUUID()}`;
+      await db.query("UPDATE teams SET name = $2 WHERE id = $1", [b.teamId, workspaceB]);
       const secretName = `Workspace B only ${randomUUID()}`;
       const inB = await mint(b, b.adminId, { user_id: a.memberId });
       const taskB = (await quickTask(inB.secret, b.projectId, secretName)).body.body.task_id.id as string;
@@ -342,6 +356,12 @@ integration("service tokens issued for Member accounts", () => {
         await quickTask(token.secret, b.projectId, "Intruder"),
       ];
       for (const res of attempts) expect(res.raw).not.toContain(secretName);
+      // The member list names nobody's other workspaces, to a token or to a browser session.
+      for (const headers of [bearer(token.secret), session(a, a.adminId)]) {
+        const members = await requestJson(server, "GET", "/api/v1/team-members/list", { headers });
+        expect([members.status, members.raw.includes("bot user"), members.raw.includes(workspaceB)])
+          .toEqual([200, true, false]);
+      }
       expect(attempts.map((res) => res.status)).toEqual([403, 403, 403, 200, 403, 403]);
       expect((await db.query("SELECT COUNT(*)::INT AS n FROM tasks WHERE project_id = $1", [b.projectId])).rows[0].n).toBe(1);
 
@@ -421,6 +441,33 @@ integration("service tokens issued for Member accounts", () => {
       expect((await remove(token.secret)).status).toBe(403);
       expect((await db.query("SELECT 1 FROM task_attachments WHERE id = $1", [attachmentId])).rowCount).toBe(1);
       expect((await remove(inB.secret)).status).toBe(200);
+    });
+  });
+
+  describe("MCP idempotency_key", () => {
+    it("replays a saved result only inside the workspace of the token that saved it", async () => {
+      const a = await provision();
+      const b = await provision();
+      await joinAsMember(b, a.memberId);
+      const inA = await mint(a, a.adminId, { user_id: a.memberId });
+      const inB = await mint(b, b.adminId, { user_id: a.memberId });
+      const secretName = `Workspace B only ${randomUUID()}`;
+      const inProjectB = { project_id: b.projectId, name: secretName, idempotency_key: "nightly-1" };
+      const tasksOfB = async () =>
+        (await db.query("SELECT COUNT(*)::INT AS n FROM tasks WHERE project_id = $1", [b.projectId])).rows[0].n;
+
+      const saved = await callTool(inB.secret, "create_task", inProjectB);
+      expect([saved.body.result.isError, saved.raw.includes(secretName)]).toEqual([undefined, true]);
+
+      const fromA = await callTool(inA.secret, "create_task", inProjectB);
+      expect([fromA.body.result.isError, fromA.raw.includes(secretName)]).toEqual([true, false]);
+      const own = await callTool(inA.secret, "create_task", { ...inProjectB, project_id: a.projectId, name: "Own task" });
+      expect(own.body.result.isError).toBeUndefined();
+
+      const replayed = await callTool(inB.secret, "create_task", inProjectB);
+      const task = (res: typeof saved) => JSON.parse(res.body.result.content[0].text);
+      expect(task(replayed)).toEqual(task(saved));
+      expect(await tasksOfB()).toBe(1);
     });
   });
 

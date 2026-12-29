@@ -54,7 +54,9 @@ export const runTool = async (tool: IToolDefinition, ctx: IToolContext, args: un
       const result = await runWithIdempotency(
         ctx.auth.userId,
         tool.name,
-        idempotencyKey,
+        // The claim belongs to the connection's workspace: the same user can connect to another one,
+        // and a result saved there must not be replayed here.
+        `${ctx.auth.teamId}:${idempotencyKey}`,
         restArgs,
         () => tool.run(ctx, restArgs as never)
       );
