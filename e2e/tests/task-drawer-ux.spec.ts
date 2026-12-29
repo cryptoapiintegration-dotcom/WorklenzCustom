@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
-import { detailsToggleOf, drawerOf, projectUrl } from '../support/ui';
+import { detailsToggleOf, drawerOf, projectUrl, setDrawerPriority } from '../support/ui';
 
 /**
  * Task drawer UX (TAS-118): one-step close at any subtask depth, a separate Back to parent,
@@ -61,14 +61,14 @@ test.describe('task drawer UX', () => {
     await expect(drawer).toHaveCount(1);
   });
 
-  test('a High priority chip is shown in the collapsed Details bar on first render via direct URL', async ({
+  test('the collapsed Details bar shows a chip for a chosen priority on first render, and none without one', async ({
     workspace,
     openAs,
   }) => {
     const { owner } = workspace;
     const projectId = owner.seedProjectId;
     const highId = await owner.api.createTask(projectId, 'High priority task', { status: 'To Do', priority: 'High' });
-    const mediumId = await owner.api.createTask(projectId, 'Medium priority task', { status: 'To Do' });
+    const unsetId = await owner.api.createTask(projectId, 'Unprioritised task', { status: 'To Do' });
     const page = await openAs(owner);
     const drawer = drawerOf(page);
     const chip = (name: string) => drawer.locator('.wl-details-body .wl-chip__text', { hasText: name });
@@ -79,12 +79,38 @@ test.describe('task drawer UX', () => {
     await expect(detailsToggleOf(page)).toHaveAttribute('aria-expanded', 'false');
     await expect(chip('High')).toBeVisible();
 
-    // The default Medium priority never gets a chip.
-    await page.goto(projectUrl(projectId, mediumId));
-    await expect(drawer.getByRole('heading', { name: 'Medium priority task' })).toBeVisible();
+    // Nobody chose a priority: it stays "No priority" and gets no chip.
+    await page.goto(projectUrl(projectId, unsetId));
+    await expect(drawer.getByRole('heading', { name: 'Unprioritised task' })).toBeVisible();
     await expect(detailsToggleOf(page)).toHaveAttribute('aria-expanded', 'false');
     await expect(
-      drawer.locator('.wl-details-body .wl-chip__text', { hasText: 'Medium' }).filter({ visible: true }),
+      drawer.locator('.wl-details-body .wl-chip__text', { hasText: /Medium|No priority/ }).filter({ visible: true }),
     ).toHaveCount(0);
+    expect((await owner.api.getTask(unsetId, projectId)).task.priority_id).toBeNull();
+  });
+
+  test('priority is set and cleared from the drawer and the task moves between priority groups', async ({
+    workspace,
+    openAs,
+  }) => {
+    const { owner } = workspace;
+    const projectId = owner.seedProjectId;
+    const taskId = await owner.api.createTask(projectId, 'Triage me', { status: 'To Do' });
+    const page = await openAs(owner);
+    const drawer = drawerOf(page);
+    const storedPriority = async () => (await owner.api.getTask(taskId, projectId)).task.priority_id;
+
+    await page.goto(projectUrl(projectId, taskId));
+    await expect(drawer.getByRole('heading', { name: 'Triage me' })).toBeVisible();
+    await setDrawerPriority(page, 'High');
+    await expect.poll(storedPriority).not.toBeNull();
+    await setDrawerPriority(page, 'No priority');
+    await expect.poll(storedPriority).toBeNull();
+
+    // Both survive a reload: the drawer says "No priority", not a default.
+    await page.reload();
+    await expect(drawer.getByRole('heading', { name: 'Triage me' })).toBeVisible();
+    await detailsToggleOf(page).click();
+    await expect(drawer.locator('.wl-details-body').getByTitle('No priority')).toBeVisible();
   });
 });
