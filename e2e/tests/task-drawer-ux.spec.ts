@@ -86,7 +86,7 @@ test.describe('task drawer UX', () => {
     await expect(
       drawer.locator('.wl-details-body .wl-chip__text', { hasText: /Medium|No priority/ }).filter({ visible: true }),
     ).toHaveCount(0);
-    expect((await owner.api.getTask(unsetId, projectId)).task.priority_id).toBeNull();
+    expect((await owner.api.getTask(unsetId, projectId)).priority_id).toBeNull();
   });
 
   test('priority is set and cleared from the drawer and the task moves between priority groups', async ({
@@ -98,7 +98,7 @@ test.describe('task drawer UX', () => {
     const taskId = await owner.api.createTask(projectId, 'Triage me', { status: 'To Do' });
     const page = await openAs(owner);
     const drawer = drawerOf(page);
-    const storedPriority = async () => (await owner.api.getTask(taskId, projectId)).task.priority_id;
+    const storedPriority = async () => (await owner.api.getTask(taskId, projectId)).priority_id;
 
     await page.goto(projectUrl(projectId, taskId));
     await expect(drawer.getByRole('heading', { name: 'Triage me' })).toBeVisible();
