@@ -1,10 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-} from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SmileOutlined } from '@ant-design/icons';
 import { Button, Modal, Popover, Tooltip, theme } from '@/shared/antd-imports';
