@@ -134,6 +134,14 @@ test('collapsible blocks from the API toggle, survive UI edits and a reload', as
   await saveDescription(async () => {
     const editor = drawer.locator('.description-editor-surface .ProseMirror');
     await expect(editor.locator('div[data-type="details"]')).toHaveCount(2);
+    // Enter on the focused toggle opens the block and leaves the text at the caret alone.
+    await editor.getByText('Last paragraph').click();
+    const toggle = editor.locator('div[data-type="details"] > button').first();
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await editor.locator('div[data-type="details"] > button').first().click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await editor.getByText('Last paragraph').click();
     await page.keyboard.press('End');
     await page.keyboard.type(' edited');

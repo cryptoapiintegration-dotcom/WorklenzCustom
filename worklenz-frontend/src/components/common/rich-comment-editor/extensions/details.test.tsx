@@ -99,6 +99,31 @@ describe('collapsible blocks in the visual editor', () => {
     expect(inner?.textContent).toBe('innerdeep');
   });
 
+  it.each(['\u{1F50D}', '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}', 'e\u0301', 'x'])(
+    'removes the whole last character of a summary on Backspace: %s',
+    async character => {
+      render(
+        <RichCommentEditor
+          value={`<details open><summary>${MENTION} passed ${character}</summary><p>body</p></details>`}
+          ariaLabel="Comment"
+        />
+      );
+      const textbox = await screen.findByRole('textbox', { name: 'Comment' });
+      const { editor } = textbox as HTMLElement & { editor: Editor };
+      let end = 0;
+      editor.state.doc.descendants((node, pos) => {
+        if (node.type.name === 'detailsSummary') end = pos + node.nodeSize - 1;
+      });
+
+      editor.commands.setTextSelection(end);
+      editor.commands.keyboardShortcut('Backspace');
+
+      const summary = parse(editor.getHTML()).querySelector('summary');
+      expect(summary?.textContent).toBe('@Alice Smith passed ');
+      expect(editor.state.selection.from).toBe(end - character.length);
+    }
+  );
+
   it('localises the toggle button of the block', async () => {
     render(<RichCommentEditor value={REPORT} ariaLabel="Comment" />);
     expect(await screen.findByRole('button', { name: /details$/ })).toHaveAttribute('aria-label');
@@ -121,6 +146,23 @@ describe('collapsible blocks in Markdown mode', () => {
       mentionOptions: [{ id: 'u-1', name: 'Alice Smith' }],
     });
     expectReportKept((await loadEditor(restored)).getHTML());
+  });
+
+  it('keeps a block in a table cell unchanged over two round trips', async () => {
+    const block = `<details open=""><summary>S *a* _b_ [x](y) |</summary><div data-type="detailsContent"><p>2*3*4 and ~~plain~~ \\ text</p><pre><code>a|b\n\n  see(\`https://example.com\`)\n</code></pre></div></details>`;
+    const original = (
+      await loadEditor(
+        `<table><tbody><tr><th><p>H</p></th></tr><tr><td><p>intro</p>${block}<p>after</p></td></tr></tbody></table>`
+      )
+    ).getHTML();
+
+    const markdown = htmlToMarkdown(original);
+    const once = (await loadEditor(markdownToHtml(markdown))).getHTML();
+    const twice = (await loadEditor(markdownToHtml(htmlToMarkdown(once)))).getHTML();
+
+    expect(markdown).toMatch(/^\| intro<details open="">.*<\/details>after \|$/m);
+    expect(once).toBe(original);
+    expect(twice).toBe(original);
   });
 
   it('turns a block typed in Markdown into HTML with formatted body', () => {

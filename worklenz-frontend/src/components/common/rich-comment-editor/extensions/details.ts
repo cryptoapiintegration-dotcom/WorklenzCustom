@@ -19,7 +19,40 @@ const withLeadingSummary = (element: HTMLElement): HTMLElement => {
   return copy;
 };
 
+/** Last user-perceived character: an emoji or an accented letter spans several UTF-16 units. */
+const lastGraphemeLength = (text: string) =>
+  Array.from(new Intl.Segmenter().segment(text)).pop()?.segment.length ?? 0;
+
 const CollapsibleBlock = Details.extend({
+  addKeyboardShortcuts() {
+    const shortcuts = this.parent?.() ?? {};
+    return {
+      ...shortcuts,
+      // The stock handler deletes one UTF-16 unit in a summary, which splits emoji.
+      Backspace: props => {
+        const { empty, $anchor } = this.editor.state.selection;
+        if (empty && $anchor.parent.type.name === 'detailsSummary' && $anchor.parentOffset > 0) {
+          // Leaf nodes such as mentions take one position each.
+          const before = $anchor.parent.textBetween(0, $anchor.parentOffset, undefined, '\ufffc');
+          return this.editor.commands.deleteRange({
+            from: $anchor.pos - lastGraphemeLength(before),
+            to: $anchor.pos,
+          });
+        }
+        return shortcuts.Backspace?.(props) ?? false;
+      },
+    };
+  },
+  addNodeView() {
+    const render = this.parent?.();
+    if (!render) return null;
+    return props => {
+      const view = render(props);
+      const toggle = (view.dom as HTMLElement).querySelector(':scope > button');
+      // Without this ProseMirror takes Enter on the focused button and edits the text at the caret.
+      return Object.assign(view, { stopEvent: (event: Event) => event.target === toggle });
+    };
+  },
   parseHTML() {
     return [
       {

@@ -255,6 +255,22 @@ export const markdownToHtml = (
     : sanitizeRichTextDescription(rawHtml);
 };
 
+/** Raw HTML that Markdown cannot reinterpret: one line, with its syntax characters as entities. */
+const toSingleLineHtml = (element: HTMLElement): string => {
+  const copy = element.cloneNode(true) as HTMLElement;
+  const walker = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const text = walker.currentNode as Text;
+    // Code is not Markdown either, but GFM would still turn the addresses in it into links.
+    const special = text.parentElement?.closest('pre, code')
+      ? /[\\`*_[\]~\n.:@]/g
+      : /[\\`*_[\]~\n]/g;
+    // Private-use delimiters survive serialization, unlike a literal `&`.
+    text.data = text.data.replace(special, char => `\uE000${char.charCodeAt(0)}\uE001`);
+  }
+  return copy.outerHTML.replace(/\uE000(\d+)\uE001/g, '&#$1;').replace(/\n/g, ' ');
+};
+
 const createTurndownService = (mentionOptions?: MarkdownMentionOption[]): TurndownService => {
   const turndown = new TurndownService({
     headingStyle: 'atx',
@@ -383,9 +399,13 @@ const createTurndownService = (mentionOptions?: MarkdownMentionOption[]): Turndo
         Array.from(row.children)
           .filter(cell => cell.tagName === 'TH' || cell.tagName === 'TD')
           .map(cell => {
-            const cellMd = turndown.turndown((cell as HTMLElement).innerHTML)
+            // The element itself, not its markup: rules below need to see that they are in a cell.
+            const cellMd = turndown.turndown(cell as HTMLElement)
               .replace(/\n+/g, '<br>')
               .replace(/\|/g, '\\|')
+              // A collapsible block is a block already; a break next to it would add up on every switch.
+              .replace(/(?:\s*<br>)+\s*(?=<details[ >])/g, '')
+              .replace(/<\/details>(?:\s*<br>)+\s*/g, '</details>')
               .trim();
             return cellMd || ' ';
           })
@@ -425,6 +445,8 @@ const createTurndownService = (mentionOptions?: MarkdownMentionOption[]): Turndo
     filter: node => node.nodeName === 'DETAILS',
     replacement: (content, node) => {
       const el = node as HTMLElement;
+      // A table row is a single line, so there the whole block stays HTML.
+      if (el.closest('td, th')) return `\n\n${toSingleLineHtml(el)}\n\n`;
       const summary = Array.from(el.children).find(child => child.tagName === 'SUMMARY');
       // A blank line would end the raw HTML block of the summary.
       const summaryHtml = (summary?.innerHTML ?? '').replace(/\s*\n\s*/g, ' ').trim();
