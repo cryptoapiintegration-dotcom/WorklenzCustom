@@ -17,8 +17,8 @@ export interface ReportingTaskRow {
   status_id?: string;
   status_name?: string;
   status_color?: string;
-  priority?: string;
-  priority_id?: string;
+  priority?: string | null;
+  priority_id?: string | null;
   priority_name?: string;
   priority_color?: string;
   phase_id?: string;
@@ -54,7 +54,7 @@ const buildTaskFormSeed = (task: ReportingTaskRow, projectId: string): ITaskForm
     status_id: task.status_id || task.status || '',
     status_name: task.status_name,
     status_color: task.status_color,
-    priority_id: task.priority_id || task.priority,
+    priority_id: task.priority_id || task.priority || undefined,
     priority_name: task.priority_name,
     priority_color: task.priority_color,
     phase_id: task.phase_id || '',
