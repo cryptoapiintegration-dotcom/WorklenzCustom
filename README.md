@@ -150,7 +150,7 @@ _**Client Portal**_
 - Node.js v22.12.0 or newer (matches the `engines` field of the backend, the Dockerfiles, and CI)
 - PostgreSQL v15 or newer, including the `psql` client tools for the manual database setup
 - Docker and Docker Compose (for containerized setup)
-- Docker needs at least 6 GiB of RAM (8 GiB recommended) for a from-source build; see [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md#prerequisites). The frontend build allows Node up to 2 GiB of heap and the client portal build up to 4 GiB, so a manual production build needs a comparable amount of free memory.
+- Docker needs at least 6 GiB of RAM (8 GiB recommended) for a from-source build; see [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md#prerequisites). The frontend build allows Node up to 2 GiB of heap (4 GiB with source maps) and the client portal build up to 4 GiB, so a manual production build needs a comparable amount of free memory.
 
 ### Repository Layout
 
@@ -422,7 +422,7 @@ Notes on the builds:
 - The backend build copies `.env` into `build/` (`copy:config`), so create and fill `worklenz-backend/.env` first.
 - The frontend `prebuild` hook validates the locale files (`locales:validate`, `locales:usage`, `locales:compare --strict`, `locales:untranslated --strict`, `locales:interpolation --strict`, `locales:test`). A build fails if a locale check fails.
 - Set `VITE_*` values (for example `VITE_API_URL`) before running the frontend and portal builds; they are baked into the output.
-- The frontend build allows up to 2 GiB of Node heap, the portal build up to 4 GiB. A frontend build with source maps (`VITE_GENERATE_SOURCEMAP=true` or `VITE_SENTRY_AUTH_TOKEN`) needs more than 2 GiB: set `BUILD_HEAP_MB=4096`.
+- The frontend build allows up to 2 GiB of Node heap, or 4 GiB when it generates source maps (`VITE_GENERATE_SOURCEMAP=true` or `VITE_SENTRY_AUTH_TOKEN`); `BUILD_HEAP_MB` overrides either. The portal build allows up to 4 GiB.
 
 The frontend production files are written to `worklenz-frontend/build`, and the
 client portal files to `worklenz-client-portal/dist`. Configure your web server

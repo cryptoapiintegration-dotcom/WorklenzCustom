@@ -4,6 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { addonsPlugin } from './vite-plugin-addons';
+import { needsSourcemaps } from './scripts/build-env.mjs';
 
 export default defineConfig(({ command, mode }) => {
   const isProduction = command === 'build';
@@ -12,8 +13,7 @@ export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const hasSentryToken = Boolean(env.VITE_SENTRY_AUTH_TOKEN);
   const isReactProfilingEnabled = isProduction && env.VITE_REACT_PROFILING === 'true';
-  const shouldGenerateSourcemap =
-    hasSentryToken || env.VITE_GENERATE_SOURCEMAP === 'true';
+  const shouldGenerateSourcemap = needsSourcemaps(env);
 
   return {
     // **Esbuild optimization: fast multi-threaded JS transform and debug stripping**
