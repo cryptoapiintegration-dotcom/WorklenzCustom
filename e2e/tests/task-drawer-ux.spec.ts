@@ -107,7 +107,10 @@ test.describe('task drawer UX', () => {
 
     await page.goto(projectUrl(projectId));
     await page.getByRole('button', { name: /Group by/ }).click();
+    // The choice is saved to the server after a debounce; leaving the page earlier loses it.
+    const saved = page.waitForResponse((response) => response.url().includes('/update-pinned-view') && response.ok());
     await page.locator('button.w-full', { hasText: 'Priority' }).click();
+    await saved;
     await expect(header('No priority')).toBeVisible();
     await page.goto(projectUrl(projectId, taskId));
     await expect(drawer.getByRole('heading', { name: 'Triage me' })).toBeVisible();

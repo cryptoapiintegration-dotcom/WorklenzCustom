@@ -118,6 +118,8 @@ const DEFAULT_STATUSES = [
 describe('DefaultStatusesSettings', () => {
   beforeEach(() => {
     Modal.destroyAll();
+    // destroyAll closes asynchronously: drop a dialog left in <body> by the previous test.
+    document.body.innerHTML = '';
     vi.clearAllMocks();
     mocks.pinButtonProps.length = 0;
     mocks.dragEndHandlers.length = 0;
