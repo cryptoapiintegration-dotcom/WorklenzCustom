@@ -115,7 +115,12 @@ export const test = base.extend<Fixtures>({
       const email = `e2e.${unique}@example.test`;
       const name = `E2E ${label[0].toUpperCase()}${label.slice(1)} ${counter}`;
 
-      const requestContext = await playwrightRequest.newContext({ baseURL: API_URL, extraHTTPHeaders: { 'x-forwarded-for': clientIp } });
+      // Playwright pools sockets per worker process, and the backend closes idle ones after 5 s: a request sent
+      // at that moment fails with "socket hang up". A connection per request leaves nothing to reuse.
+      const requestContext = await playwrightRequest.newContext({
+        baseURL: API_URL,
+        extraHTTPHeaders: { 'x-forwarded-for': clientIp, connection: 'close' },
+      });
       contexts.push(requestContext);
       const api = new ApiClient(requestContext);
 
