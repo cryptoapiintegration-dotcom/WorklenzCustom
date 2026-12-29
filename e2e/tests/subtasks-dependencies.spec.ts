@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import type { ApiClient } from '../support/api';
-import { assignInDrawer, drawerOf, projectUrl, setDrawerStatus } from '../support/ui';
+import { assignInDrawer, drawerOf, openedDropdown, projectUrl, setDrawerStatus } from '../support/ui';
 
 const NOT_COMPLETED_TITLE = 'Task is not completed';
 const NOT_COMPLETED_TEXT = 'Please complete the task dependencies before proceeding';
@@ -11,7 +11,7 @@ async function addBlockedByDependency(page: Page, blockerName: string): Promise<
   const drawer = drawerOf(page);
   await drawer.getByText('+ Add new dependency').click();
   await drawer.locator('input#taskName').fill(blockerName);
-  await page.locator('.ant-select-item-option', { hasText: blockerName }).click();
+  await (await openedDropdown(page)).locator('.ant-select-item-option', { hasText: blockerName }).click();
   await expect(drawer.getByText('Blocked By', { exact: true })).toBeVisible();
 }
 

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
-import { detailsToggleOf, drawerOf, projectUrl, setDrawerPriority } from '../support/ui';
+import { detailsToggleOf, drawerOf, openedDropdown, projectUrl, setDrawerPriority } from '../support/ui';
 
 /**
  * Task drawer UX (TAS-118): one-step close at any subtask depth, a separate Back to parent,
@@ -211,7 +211,7 @@ test.describe('task drawer UX', () => {
         ['No priority', 'Triage me', 'Ranked'],
       ]) {
         await window.locator('.ant-select').nth(1).click();
-        await page.locator(`.ant-select-dropdown:visible .ant-select-item-option[title="${option}"]`).click({ timeout: 5_000 });
+        await (await openedDropdown(page)).locator(`.ant-select-item-option[title="${option}"]`).click({ timeout: 5_000 });
         await expect(rows.filter({ hasText: hidden })).toHaveCount(0);
         await expect(rows.filter({ hasText: shown })).toBeVisible();
       }
