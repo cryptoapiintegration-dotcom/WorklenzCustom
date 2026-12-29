@@ -1,4 +1,4 @@
-import { useEffect, useRef, FocusEvent } from 'react';
+import { useCallback, useEffect, useRef, FocusEvent } from 'react';
 import { SocketEvents } from '@/shared/socket-events';
 import { useSocket } from '@/socket/socketContext';
 import { colors } from '@/styles/colors';
@@ -7,6 +7,14 @@ import { Flex, Form, FormInstance, InputNumber, Typography } from '@/shared/antd
 import { FieldTimeOutlined } from '@ant-design/icons';
 import { useTaskDetailsMode } from '../task-details-mode-context';
 import { TFunction } from 'i18next';
+
+const toEstimate = (hours: unknown, minutes: unknown) => ({
+  hours: Number(hours) || 0,
+  minutes: Number(minutes) || 0,
+});
+
+const isSameEstimate = (a: ReturnType<typeof toEstimate>, b: ReturnType<typeof toEstimate>) =>
+  a.hours === b.hours && a.minutes === b.minutes;
 
 interface TaskDrawerEstimationProps {
   t: TFunction;
@@ -17,7 +25,7 @@ interface TaskDrawerEstimationProps {
 
 const TaskDrawerEstimation = ({ t, task, form, disabled = false }: TaskDrawerEstimationProps) => {
   const { socket, connected } = useSocket();
-  const { mode, requestExpand } = useTaskDetailsMode();
+  const { mode } = useTaskDetailsMode();
   const isSummary = mode === 'summary';
 
   // Tracks whether either input is actively being edited, so an external update (e.g. the
@@ -38,39 +46,51 @@ const TaskDrawerEstimation = ({ t, task, form, disabled = false }: TaskDrawerEst
     isEditingRef.current = false;
   };
 
+  const readFormEstimate = useCallback(
+    () => toEstimate(form.getFieldValue('hours'), form.getFieldValue('minutes')),
+    [form]
+  );
+
+  // The estimate last known to be stored: what the task reported, or what was sent since. The
+  // task prop alone is not enough, because not every host of the drawer feeds a save back.
+  const storedRef = useRef({
+    taskId: task?.id,
+    ...toEstimate(task?.total_hours, task?.total_minutes),
+  });
+
   // task-details-form.tsx only re-seeds the whole form when the task ID changes (by
   // design, to avoid resetting other fields on every socket update), so hours/minutes need
   // their own resync whenever this same task's estimate changes elsewhere while its drawer
   // stays open.
   useEffect(() => {
-    if (isEditingRef.current) return;
-    form.setFieldsValue({ hours: task?.total_hours || 0, minutes: task?.total_minutes || 0 });
-  }, [task?.total_hours, task?.total_minutes, form]);
+    const previous = storedRef.current;
+    const next = toEstimate(task?.total_hours, task?.total_minutes);
+    storedRef.current = { taskId: task?.id, ...next };
+    // Keep what the user has typed. Untouched inputs take the new value even while focused,
+    // so that leaving them does not send the old estimate back.
+    const isTyped = previous.taskId === task?.id && !isSameEstimate(readFormEstimate(), previous);
+    if (isEditingRef.current && isTyped) return;
+    form.setFieldsValue(next);
+  }, [task?.id, task?.total_hours, task?.total_minutes, form, readFormEstimate]);
 
   const handleTimeEstimationBlur = (e: FocusEvent<HTMLInputElement>) => {
     handleEstimationBlurTracking(e);
     if (disabled || !connected || !task.id) return;
 
-    // Get current form values instead of using state
-    const currentHours = form.getFieldValue('hours') || 0;
-    const currentMinutes = form.getFieldValue('minutes') || 0;
+    // Every blur lands here, including tabbing past the chip: save only a real change.
+    const current = readFormEstimate();
+    if (isSameEstimate(current, storedRef.current)) return;
 
     socket?.emit(
       SocketEvents.TASK_TIME_ESTIMATION_CHANGE.toString(),
       JSON.stringify({
         task_id: task.id,
-        total_hours: currentHours,
-        total_minutes: currentMinutes,
+        total_hours: current.hours,
+        total_minutes: current.minutes,
         parent_task: task.parent_task_id,
       })
     );
-  };
-
-  // Icon-only chips (compaction level >= 1) cannot be edited in place, so the collapsed chip
-  // exposes a real <button> (shown by CSS only at that level) that expands Details and focuses
-  // the hours input. Enter / Space activate it natively.
-  const handleSummaryClick = () => {
-    requestExpand?.('estimation');
+    storedRef.current = { taskId: task.id, ...current };
   };
 
   const estimationLabel = t('taskInfoTab.details.time-estimation', {
@@ -100,15 +120,6 @@ const TaskDrawerEstimation = ({ t, task, form, disabled = false }: TaskDrawerEst
         title={isSummary ? summaryText : undefined}
       >
         <FieldTimeOutlined className="wl-estimation-group__icon" aria-hidden="true" />
-        {isSummary && (
-          <button
-            type="button"
-            className="wl-estimation-group__expand"
-            aria-label={`${estimationLabel}: ${summaryText}`}
-            title={summaryText}
-            onClick={handleSummaryClick}
-          />
-        )}
         <Form.Item
           name={'hours'}
           className={`wl-estimation-unit${totalHours > 0 ? '' : ' is-zero'}`}

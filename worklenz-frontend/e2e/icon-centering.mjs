@@ -14,7 +14,6 @@
 //                must match its leading inset within 2px (TAS-34: Priority / Phase kept antd's 18px arrow
 //                reserve, 26px trailing vs 7px leading). Avatar chips are excluded (their token is asymmetric).
 //   Target 0.5px; 1px for glyphs with intrinsic asymmetry (the Phase flag).
-//   Icon-only chips are also checked on the rendered ink (pixel diff with / without the glyph).
 //
 // Usage (needs a Vite dev server and a Chromium binary):
 //   npx vite --port 5199 --host 127.0.0.1 &
@@ -31,7 +30,6 @@ const THEMES = (flag('themes') ?? 'light,dark').split(',');
 const ONLY = flag('only')?.split(',') ?? null;
 const TOLERANCE = 0.5;
 const ASYMMETRIC_TOLERANCE = 1;
-const INK_TOLERANCE = 1;
 const LEAD_TOLERANCE = 1;
 // 3px: a text chip is 1px border + 6px leading padding vs 8px trailing padding, so the trailing inset is
 // 2px larger by token; the Due Date chip adds a 0.5px measurement margin (TAS-37) so its text never clips.
@@ -49,7 +47,6 @@ const DETAILS_COLLAPSED = [
   { name: 'chip icon vs text', host: '.wl-task-details--summary .wl-details-field[data-details-set="true"] :is(.wl-prop, .wl-estimation-group)', icon: 'svg:not(.ant-select-arrow svg), .wl-chip__dot, .ant-avatar', text: 'input, .ant-select-selection-item, .wl-prop-label, .wl-chip__label', axes: 'none' },
   { name: 'chip trailing inset', host: '.wl-task-details--summary .wl-details-field[data-details-set="true"] .wl-prop', icon: '&', trail: true, axes: 'none' },
   { name: 'details toggle chevron', host: '.wl-details-toggle', icon: '.wl-details-toggle__chevron', axes: 'y' },
-  { name: '+N button text', host: '.wl-details-more', icon: '&', text: true },
 ];
 const DETAILS_EXPANDED = [
   { name: 'row glyph (status/priority/…)', host: '.wl-task-details:not(.wl-task-details--summary) .wl-prop', icon: '.wl-prop-value svg, .wl-prop-value .anticon', axes: 'y' },
@@ -153,7 +150,7 @@ const collect = probes =>
       host.querySelectorAll(textSelector).forEach(node => {
         const css = getComputedStyle(node);
         const nodeRect = node.getBoundingClientRect();
-        // Unpainted text (the icon-only chips hide their input with opacity 0) cannot be overlapped.
+        // Unpainted text cannot be overlapped.
         if (!nodeRect.width || node.contains(icon) || parseFloat(css.opacity) === 0 || css.visibility === 'hidden') return;
         let left;
         let right;
@@ -294,66 +291,6 @@ const collect = probes =>
     return rows;
   });
 
-// Ink check for icon-only chips: screenshot of the chip with and without its glyph; the changed pixels
-// are the glyph's ink; its bounding-box centre must be on the chip centre.
-const inkOffsets = async page => {
-  const hosts = await page.$$('.wl-task-details--summary .wl-details-field[data-details-set="true"] :is(.wl-prop, .wl-estimation-group)');
-  const out = [];
-  for (const host of hosts) {
-    const box = await host.boundingBox();
-    if (!box || box.width > 24.5 || box.width === 0) continue;
-    const field = await host.evaluate(node => node.closest('[data-details-field]')?.getAttribute('data-details-field'));
-    const clip = { x: box.x, y: box.y, width: box.width, height: box.height };
-    const withGlyph = await page.screenshot({ clip, scale: 'device' });
-    await host.evaluate(node => {
-      node.querySelectorAll('svg, .wl-chip__dot, .ant-avatar').forEach(glyph => {
-        glyph.dataset.inkVisibility = glyph.style.visibility;
-        glyph.style.visibility = 'hidden';
-      });
-    });
-    const without = await page.screenshot({ clip, scale: 'device' });
-    await host.evaluate(node => {
-      node.querySelectorAll('[data-ink-visibility]').forEach(glyph => {
-        glyph.style.visibility = glyph.dataset.inkVisibility;
-        delete glyph.dataset.inkVisibility;
-      });
-    });
-    const ink = await page.evaluate(async ([a, b, scale]) => {
-      const load = async data => {
-        const image = new Image();
-        image.src = `data:image/png;base64,${data}`;
-        await image.decode();
-        const canvas = document.createElement('canvas');
-        canvas.width = image.width;
-        canvas.height = image.height;
-        const context = canvas.getContext('2d');
-        context.drawImage(image, 0, 0);
-        return context.getImageData(0, 0, image.width, image.height);
-      };
-      const [first, second] = [await load(a), await load(b)];
-      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, weight = 0, sumX = 0, sumY = 0;
-      for (let y = 0; y < first.height; y += 1) {
-        for (let x = 0; x < first.width; x += 1) {
-          const i = (y * first.width + x) * 4;
-          const diff = Math.abs(first.data[i] - second.data[i]) + Math.abs(first.data[i + 1] - second.data[i + 1]) + Math.abs(first.data[i + 2] - second.data[i + 2]);
-          if (diff < 24) continue;
-          minX = Math.min(minX, x); maxX = Math.max(maxX, x + 1); minY = Math.min(minY, y); maxY = Math.max(maxY, y + 1);
-          weight += diff; sumX += (x + 0.5) * diff; sumY += (y + 0.5) * diff;
-        }
-      }
-      if (!weight) return null;
-      return {
-        dx: ((minX + maxX) / 2 - first.width / 2) / scale,
-        dy: ((minY + maxY) / 2 - first.height / 2) / scale,
-        cx: (sumX / weight - first.width / 2) / scale,
-        cy: (sumY / weight - first.height / 2) / scale,
-      };
-    }, [withGlyph.toString('base64'), without.toString('base64'), 4]);
-    if (ink) out.push({ field, dx: Math.round(ink.dx * 100) / 100, dy: Math.round(ink.dy * 100) / 100 });
-  }
-  return out;
-};
-
 const toleranceFor = row => (row.field === 'phase' ? ASYMMETRIC_TOLERANCE : TOLERANCE);
 const failures = [];
 const results = [];
@@ -371,12 +308,10 @@ try {
     for (const width of WIDTHS) {
       const page = await browser.newPage({ viewport: { width, height: 800 }, deviceScaleFactor: 4 });
 
-      // Details: collapsed chip bar (compaction level follows the width) and the expanded form.
+      // Details: collapsed chips and the expanded form.
       if (!ONLY || ONLY.includes('details')) {
       await load(page, 'details-harness.html', `scenario=all&theme=${theme}`, '.wl-details-field[data-details-set="true"]');
-      const level = Number(await page.evaluate(() => document.querySelector('.wl-details-body').dataset.compact));
-      for (const row of await page.evaluate(collect, DETAILS_COLLAPSED)) results.push({ ...row, surface: `details-collapsed (level ${level})`, theme, width });
-      for (const ink of await inkOffsets(page)) results.push({ name: 'chip ink', field: ink.field, label: '', index: '0', axes: 'ink', dx: ink.dx, dy: ink.dy, lead: null, leadExpected: null, overlap: null, surface: `details-collapsed (level ${level})`, theme, width });
+      for (const row of await page.evaluate(collect, DETAILS_COLLAPSED)) results.push({ ...row, surface: 'details-collapsed', theme, width });
       await page.click('.wl-details-toggle');
       await page.waitForTimeout(400);
       for (const row of await page.evaluate(collect, DETAILS_EXPANDED)) results.push({ ...row, surface: 'details-expanded', theme, width });
@@ -396,14 +331,10 @@ try {
 }
 
 for (const row of results) {
-  const tolerance = row.axes === 'ink' ? INK_TOLERANCE : toleranceFor(row);
+  const tolerance = toleranceFor(row);
   row.bad = [];
   if (row.axes.includes('x') && Math.abs(row.dx) > tolerance) row.bad.push(`dx ${row.dx}`);
   if (row.axes.includes('y') && Math.abs(row.dy) > tolerance) row.bad.push(`dy ${row.dy}`);
-  if (row.axes === 'ink') {
-    if (Math.abs(row.dx) > tolerance) row.bad.push(`ink dx ${row.dx}`);
-    if (Math.abs(row.dy) > tolerance) row.bad.push(`ink dy ${row.dy}`);
-  }
   // Leading inset from the border box vs the chip token: every chip, select or not, must agree within 1px.
   if (row.lead !== null && Math.abs(row.lead - row.leadExpected) > LEAD_TOLERANCE) row.bad.push(`leading inset ${row.lead} (token ${row.leadExpected})`);
   if (row.trail !== undefined && Math.abs(row.trail - row.inset) > TRAIL_TOLERANCE) row.bad.push(`trailing inset ${row.trail} vs leading ${row.inset}`);
@@ -418,8 +349,8 @@ if (report) {
     const key = `${row.surface} | ${row.name}${row.field ? ` [${row.field}]` : ''}`;
     const entry = worst.get(key) ?? { n: 0, dx: 0, dy: 0, lead: 0, overlap: 0, trailDiff: 0 };
     entry.n += 1;
-    if (row.axes.includes('x') || row.axes === 'ink') entry.dx = Math.max(entry.dx, Math.abs(row.dx));
-    if (row.axes.includes('y') || row.axes === 'ink') entry.dy = Math.max(entry.dy, Math.abs(row.dy));
+    if (row.axes.includes('x')) entry.dx = Math.max(entry.dx, Math.abs(row.dx));
+    if (row.axes.includes('y')) entry.dy = Math.max(entry.dy, Math.abs(row.dy));
     if (row.lead !== null) entry.lead = Math.max(entry.lead, Math.abs(row.lead));
     if (row.trail !== undefined) entry.trailDiff = Math.max(entry.trailDiff, Math.abs(row.trail - row.inset));
     if (row.overlap !== null) entry.overlap = Math.max(entry.overlap, row.overlap);

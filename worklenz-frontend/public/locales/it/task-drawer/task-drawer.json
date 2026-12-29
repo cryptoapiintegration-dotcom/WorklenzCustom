@@ -95,8 +95,7 @@
       "due-time": "Ora di scadenza",
       "add-details": "Aggiungi dettagli",
       "no-details": "Nessun dettaglio impostato",
-      "summary-label": "Riepilogo dei dettagli",
-      "more-details": "{{count}} altri dettagli"
+      "summary-label": "Riepilogo dei dettagli"
     },
     "customFields": {
       "title": "Campi personalizzati",

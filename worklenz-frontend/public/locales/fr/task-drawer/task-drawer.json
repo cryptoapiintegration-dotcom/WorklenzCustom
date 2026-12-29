@@ -95,8 +95,7 @@
       "due-time": "Heure d'échéance",
       "add-details": "Ajouter des détails",
       "no-details": "Aucun détail défini",
-      "summary-label": "Résumé des détails",
-      "more-details": "{{count}} détails de plus"
+      "summary-label": "Résumé des détails"
     },
     "customFields": {
       "title": "Champs personnalisés",

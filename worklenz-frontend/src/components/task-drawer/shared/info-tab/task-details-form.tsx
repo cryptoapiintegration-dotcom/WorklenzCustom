@@ -39,7 +39,7 @@ import {
   TaskDetailsModeContext,
   TaskDetailsModeValue,
 } from './details/task-details-mode-context';
-import type { DetailsChipField, DetailsSummaryState } from './details/details-summary-state';
+import type { DetailsSummaryState } from './details/details-summary-state';
 
 const FORM_INITIAL_VALUES = {
   priority: 'medium',
@@ -122,12 +122,10 @@ interface TaskDetailsFormProps {
   taskFormViewModel?: ITaskFormViewModel | null;
   canCreateTask?: boolean;
   isGuest?: boolean;
-  /** `summary` renders the same mounted fields as a one-line chip bar; `expanded` is the full form. */
+  /** `summary` renders the same mounted fields as chips; `expanded` is the full form. */
   mode?: TaskDetailsMode;
   /** Which fields are non-default (drives the chip bar). Required for `summary` to show chips. */
   summaryState?: DetailsSummaryState | null;
-  /** Expand Details and focus a field (icon-only chips that cannot be edited in place). */
-  onRequestExpand?: (field?: DetailsChipField) => void;
 }
 
 // Custom wrapper that enforces stricter rules for displaying progress input
@@ -175,7 +173,6 @@ const TaskDetailsForm = ({
   isGuest = false,
   mode = 'expanded',
   summaryState = null,
-  onRequestExpand,
 }: TaskDetailsFormProps) => {
   const { t } = useTranslation('task-drawer/task-drawer');
   const [form] = Form.useForm();
@@ -192,8 +189,8 @@ const TaskDetailsForm = ({
   const isReadOnly = isGuest || !canCreateTask;
   const isSummary = mode === 'summary';
   const modeValue = useMemo<TaskDetailsModeValue>(
-    () => ({ mode, summary: summaryState, requestExpand: onRequestExpand }),
-    [mode, summaryState, onRequestExpand]
+    () => ({ mode, summary: summaryState }),
+    [mode, summaryState]
   );
   const hiddenFields = isSimplifiedUi ? SIMPLIFIED_UI_HIDDEN_FIELDS : [];
   const formClassName = `wl-task-details${isSummary ? ' wl-task-details--summary' : ''}`;
@@ -219,8 +216,7 @@ const TaskDetailsForm = ({
     .filter(Boolean)
     .join(', ');
 
-  // Collapsed bar: 1 assignee = avatar + name, 2+ = up to 3 overlapping avatars + `+N`;
-  // at the deepest compaction level CSS keeps only the first avatar.
+  // Collapsed bar: 1 assignee = avatar + name, 2+ = up to 3 overlapping avatars + `+N`.
   const summaryAssigneeContent = (
     <>
       <span className="wl-chip__avatars">

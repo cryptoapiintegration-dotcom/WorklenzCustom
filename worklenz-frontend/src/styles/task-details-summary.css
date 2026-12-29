@@ -1,4 +1,4 @@
-/* Task Drawer Details: header toggle + collapsed one-line chip bar (TAS-19 §2-§4).
+/* Task Drawer Details: header toggle + collapsed chips on the same row (TAS-19 §2-§3).
    Metrics and colours come from design-tokens.css; no hard-coded colours here. */
 
 /* ── Section header (toggle) ────────────────────────────────────────────── */
@@ -43,9 +43,28 @@
   transform: rotate(90deg);
 }
 
+/* Collapsed: the chips sit to the right of the heading and wrap inside their own column, so a
+   second line appears only when they do not fit at the current drawer width. */
+.wl-details-section[data-mode='summary'] {
+  display: flex;
+  align-items: flex-start;
+}
+
+.wl-details-section[data-mode='summary'] .wl-details-toggle {
+  flex: none;
+  width: auto;
+  padding-inline-end: 8px;
+}
+
+.wl-details-section[data-mode='summary'] .wl-details-body {
+  flex: 1;
+  /* (36px toggle - 24px chip) / 2 keeps the first chip line centred on the heading. */
+  padding-block: 6px;
+  padding-inline-start: 0;
+}
+
 /* ── Body ───────────────────────────────────────────────────────────────── */
 .wl-details-body {
-  position: relative;
   box-sizing: border-box;
   min-width: 0;
   padding: 0 16px 8px;
@@ -66,8 +85,7 @@
 }
 
 .wl-details-add,
-.wl-details-empty,
-.wl-details-more {
+.wl-details-empty {
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
@@ -100,36 +118,9 @@
   color: var(--wl-text-secondary);
 }
 
-.wl-details-more {
-  position: absolute;
-  inset-inline-end: 16px;
-  /* Same row as the chips: the bar's 3px focus-ring padding is cancelled by its negative margin. */
-  top: 3px;
-  justify-content: center;
-  min-width: var(--wl-chip-height);
-  padding: 0 6px;
-  border: 1px solid var(--wl-chip-border);
-  border-radius: var(--wl-chip-radius);
-  background-color: var(--wl-chip-bg);
-  color: var(--wl-text-secondary);
-  cursor: pointer;
-}
-
-.wl-details-more:hover {
-  background-color: var(--wl-chip-bg-hover);
-  border-color: var(--wl-chip-border-hover);
-}
-
-.wl-details-add:focus-visible,
-.wl-details-more:focus-visible {
+.wl-details-add:focus-visible {
   outline: var(--wl-focus-ring-width) solid var(--wl-focus-ring);
   outline-offset: var(--wl-focus-ring-offset);
-}
-
-@media (max-width: 360px) {
-  .wl-details-more {
-    inset-inline-end: 12px;
-  }
 }
 
 /* ── Field wrappers ─────────────────────────────────────────────────────── */
@@ -144,34 +135,26 @@
 }
 
 /* ── Bar container ──────────────────────────────────────────────────────── */
-/* 3px padding + negative margin keep the 2px + 1px focus ring inside the clip box. */
+/* 3px padding + negative margin give the focus ring the same room as the chip box. */
 .wl-task-details--summary {
   box-sizing: content-box;
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-start;
   gap: var(--wl-chip-gap);
-  height: var(--wl-chip-height);
   min-width: 0;
-  margin: -3px -3px 6px;
+  margin: -3px;
   padding: 3px;
-  overflow: hidden;
 }
 
-.wl-details-body[data-overflow='true'] .wl-task-details--summary {
-  /* Room for the trailing `+N` chip. */
-  padding-inline-end: calc(var(--wl-chip-height) + var(--wl-chip-gap) + 16px);
-}
-
-/* Chips never shrink: their natural width is what useChipBarFit measures, so a bar that is too
-   narrow compacts (or hides chips behind `+N`) instead of letting chip content overlap. */
+/* Chips keep their natural width: a chip that does not fit moves to the next line. */
 .wl-task-details--summary .wl-details-field {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
   min-width: 0;
-  max-width: var(--wl-chip-max-width);
+  max-width: min(var(--wl-chip-max-width), 100%);
   order: 50;
 }
 
@@ -181,8 +164,7 @@
 .wl-task-details--summary
   .wl-details-field[data-details-set='false']:not(
     :has(.is-keep-visible, [aria-expanded='true'], .ant-select-open, .ant-picker-focused, .ant-input-number-focused)
-  ),
-.wl-task-details--summary .wl-details-field[data-overflow-hidden='true'] {
+  ) {
   display: none;
 }
 
@@ -290,7 +272,7 @@
   background-color: var(--wl-chip-bg-open) !important;
 }
 
-/* Keyboard focus ring (never clipped: see the bar's 3px padding). */
+/* Keyboard focus ring. */
 .wl-task-details--summary .wl-prop:focus-visible,
 .wl-task-details--summary .wl-prop.ant-select-focused:has(:focus-visible),
 .wl-task-details--summary .wl-prop.ant-picker:has(:focus-visible),
@@ -382,9 +364,7 @@
 }
 
 .wl-task-details--summary .ant-select.wl-prop-select .ant-select-selector {
-  /* antd animates the selector (`transition: all .2s`): stepping the compaction level changed the
-     padding gradually, so the fit measured a chip that was still growing, accepted a level that
-     stopped fitting 200ms later and flipped back and forth (TAS-34). Chip geometry is never animated. */
+  /* antd animates the selector (`transition: all .2s`); chip geometry is never animated (TAS-34). */
   transition: none;
   height: calc(var(--wl-chip-height) - 2px);
   /* Same leading / trailing inset as every other chip (TAS-31): the glyph used to touch the border. */
@@ -520,166 +500,6 @@
   display: none;
 }
 
-/* ── Compaction levels (set by useChipBarFit on .wl-details-body[data-compact]) ───────────
-   1: recurring, billable, time estimation, due time   2: labels, phase   3: due date
-   4: assignees (first avatar), priority.  Icon-only chips are 24x24 and never shrink. */
-.wl-details-body:is([data-compact='1'], [data-compact='2'], [data-compact='3'], [data-compact='4'])
-  .wl-details-field:is([data-details-field='recurring'], [data-details-field='billable'])
-  .wl-chip__text,
-.wl-details-body:is([data-compact='1'], [data-compact='2'], [data-compact='3'], [data-compact='4'])
-  .wl-details-field[data-details-field='estimation']
-  .wl-estimation-unit {
-  display: none;
-}
-
-/* Icon-only pickers (due time from level 1, due date from level 3) keep their real (read-only)
-   input: it stretches over the 24x24 chip, transparent, so it stays in the Tab order and the
-   chip's focus ring (`:has(:focus-visible)`) and click-to-open keep working. */
-.wl-details-body:is([data-compact='1'], [data-compact='2'], [data-compact='3'], [data-compact='4'])
-  .wl-details-field[data-details-field='dueTime']
-  .ant-picker-input,
-.wl-details-body:is([data-compact='3'], [data-compact='4'])
-  .wl-details-field[data-details-field='dueDate']
-  .ant-picker-input {
-  position: absolute;
-  inset: 0;
-}
-
-.wl-details-body:is([data-compact='1'], [data-compact='2'], [data-compact='3'], [data-compact='4'])
-  .wl-details-field[data-details-field='dueTime']
-  .ant-picker-input
-  input,
-.wl-details-body:is([data-compact='3'], [data-compact='4'])
-  .wl-details-field[data-details-field='dueDate']
-  .ant-picker-input
-  input {
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  opacity: 0;
-}
-
-.wl-details-body:is([data-compact='2'], [data-compact='3'], [data-compact='4'])
-  .wl-details-field:is([data-details-field='labels'], [data-details-field='phase'])
-  :is(.wl-chip__text, .wl-chip__more, .ant-select-selection-item) {
-  display: none;
-}
-
-.wl-details-body[data-compact='4']
-  .wl-details-field[data-details-field='priority']
-  :is(.wl-chip__text, .ant-select-selection-item .wl-prop-value__text) {
-  display: none;
-}
-
-.wl-details-body[data-compact='4']
-  .wl-details-field[data-details-field='assignees']
-  :is(.wl-chip__text, .ant-avatar-group > :not(:first-child)) {
-  display: none;
-}
-
-/* Collapsed time-estimation chip: a real button that fills the 24x24 chip so it is reachable by
-   keyboard (Tab, Enter / Space) once the hours / minutes inputs are hidden. It does not exist for
-   assistive tech at level 0 (display: none), where the inputs themselves are focusable. */
-.wl-task-details--summary .wl-estimation-group__expand {
-  display: none;
-}
-
-.wl-details-body:is([data-compact='1'], [data-compact='2'], [data-compact='3'], [data-compact='4'])
-  .wl-details-field[data-details-field='estimation'] .wl-estimation-group {
-  position: relative;
-}
-
-.wl-details-body:is([data-compact='1'], [data-compact='2'], [data-compact='3'], [data-compact='4'])
-  .wl-details-field[data-details-field='estimation'] .wl-estimation-group__expand {
-  position: absolute;
-  inset: 0;
-  display: block;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: inherit;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-/* Keyboard focus ring of the real expand button: same tokens as every other chip. */
-.wl-task-details--summary .wl-estimation-group__expand:focus-visible {
-  outline: var(--wl-focus-ring-width) solid var(--wl-focus-ring);
-  outline-offset: var(--wl-focus-ring-offset);
-}
-
-/* Icon-only chips: a 24x24 square. */
-.wl-details-body:is([data-compact='1'], [data-compact='2'], [data-compact='3'], [data-compact='4'])
-  .wl-details-field:is([data-details-field='recurring'], [data-details-field='billable'])
-  .wl-prop,
-.wl-details-body:is([data-compact='1'], [data-compact='2'], [data-compact='3'], [data-compact='4'])
-  .wl-details-field[data-details-field='dueTime'] .wl-prop,
-.wl-details-body:is([data-compact='1'], [data-compact='2'], [data-compact='3'], [data-compact='4'])
-  .wl-details-field[data-details-field='estimation'] .wl-estimation-group {
-  flex: none;
-  justify-content: center;
-  width: var(--wl-chip-height);
-  padding: 0;
-}
-
-.wl-details-body:is([data-compact='2'], [data-compact='3'], [data-compact='4'])
-  .wl-details-field:is([data-details-field='labels'], [data-details-field='phase'])
-  .wl-prop {
-  flex: none;
-  justify-content: center;
-  width: var(--wl-chip-height);
-  padding: 0;
-}
-
-/* Icon-only phase chip: the (focusable, transparent) search input overlays the chip instead of
-   sitting in a 10px wrap that spills past the 24px box. */
-.wl-details-body:is([data-compact='2'], [data-compact='3'], [data-compact='4'])
-  .wl-details-field[data-details-field='phase']
-  .ant-select-selection-wrap {
-  position: absolute;
-  inset: 0;
-}
-
-.wl-details-body:is([data-compact='2'], [data-compact='3'], [data-compact='4'])
-  .wl-details-field[data-details-field='phase']
-  .ant-select-selection-search {
-  inset: 0;
-  width: 100%;
-}
-
-.wl-details-body:is([data-compact='3'], [data-compact='4'])
-  .wl-details-field[data-details-field='dueDate'] .wl-prop {
-  flex: none;
-  justify-content: center;
-  width: var(--wl-chip-height);
-  padding: 0;
-}
-
-.wl-details-body[data-compact='4']
-  .wl-details-field:is([data-details-field='priority'], [data-details-field='assignees'])
-  .wl-prop {
-  flex: none;
-  justify-content: center;
-  width: var(--wl-chip-height);
-  padding: 0;
-}
-
-.wl-details-body:is([data-compact='2'], [data-compact='3'], [data-compact='4'])
-  .wl-details-field[data-details-field='phase']
-  .ant-select-prefix {
-  margin-inline-end: 0;
-}
-
-.wl-details-body:is([data-compact='3'], [data-compact='4'])
-  .wl-details-field[data-details-field='dueDate']
-  .ant-picker-prefix,
-.wl-details-body:is([data-compact='1'], [data-compact='2'], [data-compact='3'], [data-compact='4'])
-  .wl-details-field[data-details-field='dueTime']
-  .ant-picker-prefix {
-  margin-inline-end: 0;
-}
-
 /* ── Glyph centering (TAS-28) ─────────────────────────────────────────────
    Every glyph sits in a box of its own size (`line-height: 0`, no baseline drop) and every host
    centres that box on both axes, so an icon-only chip has the glyph at the centre of its 24x24
@@ -719,39 +539,6 @@
 .wl-task-details--summary .wl-chip__avatars .ant-avatar-group,
 .wl-task-details--summary .wl-chip__avatars .ant-avatar {
   line-height: 0;
-}
-
-/* Icon-only selects (phase from level 2, priority at level 4): the selector, its value wrapper and
-   the value all centre the glyph; the hidden search input overlays the chip. */
-.wl-details-body:is([data-compact='2'], [data-compact='3'], [data-compact='4'])
-  .wl-details-field[data-details-field='phase']
-  .ant-select-selector,
-.wl-details-body[data-compact='4']
-  .wl-details-field[data-details-field='priority']
-  .ant-select-selector {
-  justify-content: center;
-  /* Icon-only: no chip inset, the glyph is centred in the 24px box (TAS-31 inset applies to text chips). */
-  padding: 0;
-}
-
-.wl-details-body[data-compact='4']
-  .wl-details-field[data-details-field='priority']
-  .ant-select-selection-wrap {
-  flex: none;
-  justify-content: center;
-}
-
-.wl-details-body[data-compact='4']
-  .wl-details-field[data-details-field='priority']
-  .ant-select-selection-item {
-  justify-content: center;
-  padding: 0;
-}
-
-.wl-details-body[data-compact='4']
-  .wl-details-field[data-details-field='priority']
-  .wl-prop-value {
-  gap: 0;
 }
 
 /* ── Reduced motion ─────────────────────────────────────────────────────── */

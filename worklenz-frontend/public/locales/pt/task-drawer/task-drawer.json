@@ -95,8 +95,7 @@
       "due-time": "Hora de vencimento",
       "add-details": "Adicionar detalhes",
       "no-details": "Nenhum detalhe definido",
-      "summary-label": "Resumo dos detalhes",
-      "more-details": "mais {{count}} detalhes"
+      "summary-label": "Resumo dos detalhes"
     },
     "customFields": {
       "title": "Campos personalizados",

@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const formProps = vi.hoisted(() => ({ current: null as null | Record<string, any> }));
@@ -44,9 +44,6 @@ vi.mock('./task-details-form', () => ({
     formProps.current = props;
     return (
       <form data-testid="details-form" data-mode={props.mode} className="wl-task-details">
-        <button type="button" onClick={() => props.onRequestExpand?.('estimation')}>
-          icon-only chip
-        </button>
       </form>
     );
   },
@@ -211,14 +208,6 @@ describe('TaskDetailsSection', () => {
     expect(screen.getByRole('button', { name: 'Add details' })).toBeInTheDocument();
   });
 
-  it('lets an icon-only chip expand Details', () => {
-    render(<TaskDetailsSection taskFormViewModel={viewModel({ priority_id: 'high' })} canCreateTask />);
-    act(() => {
-      fireEvent.click(screen.getByRole('button', { name: 'icon-only chip' }));
-    });
-    expect(toggleButton()).toHaveAttribute('aria-expanded', 'true');
-  });
-
   describe('Priority chip on first render (TAS-118)', () => {
     const noValuePriorities = [
       { id: 'medium', name: 'Medium' },
@@ -285,7 +274,6 @@ describe('TaskDetailsSection', () => {
       render(<TaskDetailsSection taskFormViewModel={viewModel(task)} canCreateTask />);
 
       expect(document.querySelector('.wl-details-body')).toHaveAttribute('data-has-chips', 'false');
-      expect(screen.queryByRole('button', { name: /more details/ })).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Add details' })).toBeInTheDocument();
     });
 

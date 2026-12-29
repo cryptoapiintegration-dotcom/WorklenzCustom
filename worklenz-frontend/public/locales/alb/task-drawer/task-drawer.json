@@ -95,8 +95,7 @@
       "due-time": "Ora e afatit",
       "add-details": "Shto detaje",
       "no-details": "Nuk ka detaje të vendosura",
-      "summary-label": "Përmbledhja e detajeve",
-      "more-details": "edhe {{count}} detaje"
+      "summary-label": "Përmbledhja e detajeve"
     },
     "customFields": {
       "title": "Fusha të personalizuara",

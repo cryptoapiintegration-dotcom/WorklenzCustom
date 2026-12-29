@@ -95,12 +95,7 @@
       "due-time": "Время срока",
       "add-details": "Добавить детали",
       "no-details": "Детали не указаны",
-      "summary-label": "Сводка деталей",
-      "more-details": "Ещё {{count}} деталей",
-      "more-details_one": "Ещё {{count}} деталь",
-      "more-details_few": "Ещё {{count}} детали",
-      "more-details_many": "Ещё {{count}} деталей",
-      "more-details_other": "Ещё {{count}} детали"
+      "summary-label": "Сводка деталей"
     },
     "customFields": {
       "title": "Пользовательские поля",

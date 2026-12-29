@@ -170,7 +170,7 @@ test('a viewport narrower than 480px gets a full-width drawer without a handle',
 });
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`${theme} theme: the Details chip bar re-fits while the drawer is resized`, async ({ workspace, openAs }) => {
+  test(`${theme} theme: the Details chips stay beside the heading while the drawer is resized`, async ({ workspace, openAs }) => {
     const { owner, member } = workspace;
     const projectId = owner.seedProjectId;
     const taskName = `Drawer resize chips ${theme}`;
@@ -189,37 +189,30 @@ for (const theme of ['light', 'dark'] as const) {
     await page.reload(); // Details is collapsed again on every task open
     await expect(drawerOf(page).getByRole('heading', { name: taskName })).toBeVisible();
 
-    const body = drawerOf(page).locator('.wl-details-body');
+    const toggle = drawerOf(page).locator('.wl-details-toggle');
     const bar = drawerOf(page).locator('.wl-task-details--summary');
+    const chips = drawerOf(page).locator('.wl-details-field[data-details-set="true"]');
     await expect(bar).toBeVisible();
-    await expect(drawerOf(page).locator('.wl-details-field[data-details-set="true"]').first()).toBeVisible();
+    await expect(chips.first()).toBeVisible();
 
-    const compactLevel = async (): Promise<number> => Number((await body.getAttribute('data-compact')) ?? '0');
-    const expectNoOverflow = async (label: string): Promise<void> => {
+    const expectChipsBesideHeading = async (label: string): Promise<void> => {
+      const heading = (await toggle.boundingBox())!;
+      const first = (await chips.first().boundingBox())!;
+      expect(Math.abs(first.y + first.height / 2 - (heading.y + heading.height / 2)), `${label}: first chip is not on the heading row`).toBeLessThanOrEqual(1);
+      expect(first.x, `${label}: first chip is not to the right of the heading`).toBeGreaterThanOrEqual(heading.x + heading.width - 1);
       const metrics = await bar.evaluate((element) => ({ scrollWidth: element.scrollWidth, clientWidth: element.clientWidth }));
-      expect(metrics.scrollWidth, `${label}: chip bar overflows horizontally`).toBeLessThanOrEqual(metrics.clientWidth + 1);
+      expect(metrics.scrollWidth, `${label}: chips overflow horizontally`).toBeLessThanOrEqual(metrics.clientWidth + 1);
       const drawerMetrics = await panelOf(page).evaluate((element) => ({ scrollWidth: element.scrollWidth, clientWidth: element.clientWidth }));
       expect(drawerMetrics.scrollWidth, `${label}: drawer overflows horizontally`).toBeLessThanOrEqual(drawerMetrics.clientWidth + 1);
     };
 
     await dragTo(page, MAX_WIDTH);
     await expectPanelWidth(page, MAX_WIDTH);
-    await expectNoOverflow('maximum width');
-    const wideLevel = await compactLevel();
+    await expectChipsBesideHeading('maximum width');
 
     await dragTo(page, MIN_WIDTH);
     await expectPanelWidth(page, MIN_WIDTH);
-    // The fit runs on the next animation frame after the resize: wait until it has settled.
-    await expect.poll(compactLevel).toBeGreaterThanOrEqual(wideLevel);
-    await expectNoOverflow('420px');
-    const narrowLevel = await compactLevel();
-    expect(narrowLevel).toBeGreaterThanOrEqual(wideLevel);
-
-    // Widening again expands the chips back (never deeper than at 420px).
-    await dragTo(page, MAX_WIDTH);
-    await expectPanelWidth(page, MAX_WIDTH);
-    await expect.poll(compactLevel).toBeLessThanOrEqual(narrowLevel);
-    await expectNoOverflow('maximum width again');
+    await expectChipsBesideHeading('420px');
 
     // The hover highlight comes from the antd primary token (works in Light and Dark).
     await handleOf(page).hover();

@@ -1,5 +1,5 @@
 // Real-browser checks for the compact Task Drawer Activity Log (TAS-119 spec, TAS-121), Light and Dark.
-//   1. Geometry: single-line rows are 26px (the long-value row grows to at most 3 lines), rows are flush, the
+//   1. Geometry: single-line rows are 28px (the long-value row grows to at most 3 lines), rows are flush, the
 //      avatar is 18px, nothing scrolls horizontally, the connector is a continuous 1px line.
 //   2. Content: every attribute type is present, the trailing period is gone, dots follow the theme, the time is a
 //      <time> element, the 90-day footer shows on the free plan only.
@@ -20,7 +20,7 @@ import path from 'node:path';
 const BASE_URL = process.env.HARNESS_URL ?? 'http://127.0.0.1:5199/e2e/activity-log-harness.html';
 const THEMES = ['light', 'dark'];
 const WIDTHS = [520, 720];
-const ROW_HEIGHT = 26;
+const ROW_HEIGHT = 28;
 const TOLERANCE = 0.75;
 const failures = [];
 const report = process.argv.includes('--report');
@@ -143,14 +143,14 @@ try {
       m.rows.forEach((row, index) => {
         const long = row.text.includes('Customer onboarding');
         if (long) {
-          check(row.height <= 18 * 3 + 8 + TOLERANCE, `${tag}: long row too tall (${row.height})`);
+          check(row.height <= 18 * 3 + 10 + TOLERANCE, `${tag}: long row too tall (${row.height})`);
           check(row.lineCount <= 3, `${tag}: long row has ${row.lineCount} lines`);
         } else if (width >= 720) {
           check(Math.abs(row.height - ROW_HEIGHT) <= TOLERANCE, `${tag}: row ${index} (${row.text}) is ${row.height}px, expected ${ROW_HEIGHT}`);
         }
         if (width < 720) {
-          // Narrow stress width: a row is one line, or wraps to two lines (44px) and never more.
-          check(Math.abs(row.height - ROW_HEIGHT) <= TOLERANCE || Math.abs(row.height - 44) <= TOLERANCE, `${tag}: row ${index} is ${row.height}px, expected 26 or 44`);
+          // Narrow stress width: a row is one line, or wraps to two lines (46px) and never more.
+          check(Math.abs(row.height - ROW_HEIGHT) <= TOLERANCE || Math.abs(row.height - 46) <= TOLERANCE, `${tag}: row ${index} is ${row.height}px, expected 28 or 46`);
         }
         check(!row.overflowX, `${tag}: row ${index} scrolls horizontally`);
         check(row.avatar === 18, `${tag}: row ${index} avatar is ${row.avatar}px`);

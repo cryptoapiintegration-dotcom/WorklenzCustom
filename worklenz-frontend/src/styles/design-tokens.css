@@ -64,8 +64,8 @@
   --wl-touch-min-height: 40px;
 
   /* Task Drawer Activity Log (TAS-119) */
-  --wl-activity-row-height: 26px;
-  --wl-activity-row-pad-y: 4px;
+  --wl-activity-row-height: 28px;
+  --wl-activity-row-pad-y: 5px;
   --wl-activity-rail-width: 20px;
   --wl-activity-avatar-size: 18px;
   --wl-activity-avatar-size-inline: 14px;
