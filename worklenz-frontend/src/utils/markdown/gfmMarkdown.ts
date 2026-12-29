@@ -420,6 +420,27 @@ const createTurndownService = (mentionOptions?: MarkdownMentionOption[]): Turndo
     },
   });
 
+  // Collapsible blocks stay raw HTML; the blank lines let GFM parse the body as Markdown.
+  turndown.addRule('details', {
+    filter: node => node.nodeName === 'DETAILS',
+    replacement: (content, node) => {
+      const el = node as HTMLElement;
+      const summary = Array.from(el.children).find(child => child.tagName === 'SUMMARY');
+      // A blank line would end the raw HTML block of the summary.
+      const summaryHtml = (summary?.innerHTML ?? '').replace(/\s*\n\s*/g, ' ').trim();
+      const open = el.hasAttribute('open') ? ' open' : '';
+      const body = content.replace(/^\n+|\n+$/g, '');
+
+      return `\n\n<details${open}>\n<summary>${summaryHtml}</summary>\n\n${body}\n\n</details>\n\n`;
+    },
+  });
+
+  // The summary is written by the details rule above.
+  turndown.addRule('summary', {
+    filter: node => node.nodeName === 'SUMMARY' && node.parentNode?.nodeName === 'DETAILS',
+    replacement: () => '',
+  });
+
   return turndown;
 };
 
@@ -446,6 +467,9 @@ export const looksLikeMarkdown = (text: string): boolean => {
   if (!text) return false;
   const trimmed = text.trim();
   if (!trimmed) return false;
+
+  // Collapsible block
+  if (/^<details[\s>]/i.test(trimmed)) return true;
 
   // Fenced code block
   if (/^```[\s\S]*```$/m.test(trimmed) || /^```[a-z0-9_-]*\n/im.test(trimmed)) return true;

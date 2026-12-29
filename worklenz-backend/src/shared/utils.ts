@@ -182,6 +182,7 @@ const GFM_ALLOWED_TAGS = [
   "a",
   "table", "thead", "tbody", "tr", "th", "td",
   "span", "label", "input", "div",
+  "details", "summary",
 ];
 
 const GFM_BASE_ALLOWED_ATTRIBUTES: sanitizeHtml.IOptions["allowedAttributes"] = {
@@ -217,6 +218,7 @@ const GFM_BASE_ALLOWED_ATTRIBUTES: sanitizeHtml.IOptions["allowedAttributes"] = 
   pre: ["class"],
   blockquote: ["class"],
   div: ["class"],
+  details: ["open"],
 };
 
 const GFM_ALLOWED_CLASSES: sanitizeHtml.IOptions["allowedClasses"] = {

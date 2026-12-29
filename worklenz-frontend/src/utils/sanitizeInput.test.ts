@@ -163,3 +163,41 @@ describe('stripHtmlTags', () => {
   });
 });
 
+describe.each([
+  ['sanitizeCommentContent', sanitizeCommentContent],
+  ['sanitizeRichTextDescription', sanitizeRichTextDescription],
+])('%s with collapsible blocks', (_name, sanitize) => {
+  it.each([
+    ['<details open>', true],
+    ['<details open="">', true],
+    ['<details open="open">', true],
+    ['<details open="true">', true],
+    ['<details>', false],
+  ])('keeps the block and the state of %s', (openingTag, isOpen) => {
+    const out = sanitize(`${openingTag}<summary>Title</summary><p>Body</p></details>`);
+    const template = document.createElement('template');
+    template.innerHTML = out;
+    const block = template.content.querySelector('details');
+
+    expect(block?.querySelector('summary')?.textContent).toBe('Title');
+    expect(block?.querySelector('p')?.textContent).toBe('Body');
+    expect(block?.hasAttribute('open')).toBe(isOpen);
+  });
+
+  it('strips XSS vectors inside details and summary', () => {
+    const out = sanitize(
+      '<details ontoggle="alert(1)" onclick="alert(2)" style="x:y">' +
+        '<summary onclick="alert(3)">S<img src="x" onerror="alert(4)"><a href="javascript:alert(5)">a</a></summary>' +
+        '<script>alert(6)</script><img src="x" onerror="alert(7)"><a href="javascript:alert(8)">b</a>' +
+        '</details>'
+    );
+
+    expect(out).toContain('<details>');
+    expect(out).toContain('<summary>');
+    expect(out).not.toMatch(/alert|ontoggle|onclick|onerror|javascript:|<script|<img/i);
+  });
+
+  it('allows open on details only', () => {
+    expect(sanitize('<div open="open"><p open>x</p></div>')).toBe('<div><p>x</p></div>');
+  });
+});

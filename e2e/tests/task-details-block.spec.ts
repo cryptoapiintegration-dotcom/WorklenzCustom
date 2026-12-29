@@ -1,0 +1,175 @@
+import { request as playwrightRequest } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import { test, expect } from '../support/fixtures';
+import { API_URL } from '../support/env';
+import { drawerOf, projectUrl } from '../support/ui';
+
+/**
+ * Collapsible <details>/<summary> blocks created through the REST API with a service token:
+ * they toggle by click and keyboard in the drawer, survive editing in the UI and a reload.
+ */
+const DESCRIPTION = [
+  '<details>',
+  '<summary>Build log</summary>',
+  '',
+  '**bold line**',
+  '',
+  '- first item',
+  '',
+  '```js',
+  'const a = 1;',
+  '',
+  'const b = 2;',
+  '```',
+  '',
+  '</details>',
+  '',
+  '<details open>',
+  '<summary>See <a href="https://example.com/notes">notes</a></summary>',
+  '',
+  'Always visible at first',
+  '',
+  '</details>',
+  '',
+  // Long enough for the description view to be truncated.
+  ...Array.from({ length: 14 }, (_, index) => `Filler paragraph ${index + 1}\n`),
+  'Last paragraph',
+].join('\n');
+
+const COMMENT = ['<details>', '<summary>Comment log</summary>', '', '- **hidden** item', '', '</details>'].join('\n');
+
+const block = (scope: Locator, summary: string) =>
+  scope.locator('details').filter({ has: scope.page().locator('summary', { hasText: summary }) });
+
+/** Click and keyboard (Enter and Space on the focused summary) both toggle the block. */
+async function expectToggles(details: Locator, page: Page) {
+  const summary = details.locator('summary');
+  await expect(details).not.toHaveAttribute('open');
+  await summary.click();
+  await expect(details).toHaveAttribute('open');
+  await summary.click();
+  await expect(details).not.toHaveAttribute('open');
+  await summary.focus();
+  await page.keyboard.press('Enter');
+  await expect(details).toHaveAttribute('open');
+  await page.keyboard.press('Space');
+  await expect(details).not.toHaveAttribute('open');
+}
+
+test('collapsible blocks from the API toggle, survive UI edits and a reload', async ({ workspace, openAs }) => {
+  const { owner } = workspace;
+  const projectId = owner.seedProjectId;
+  const taskName = 'Collapsible blocks task';
+  const taskId = await owner.api.createTask(projectId, taskName, { status: 'To Do' });
+
+  // --- Write through the REST API with a service token -----------------------------------------
+  const { token } = await owner.api.must<{ token: string }>('POST', '/api/v1/webhooks/tokens', {
+    name: 'e2e details',
+    scopes: ['read', 'write'],
+  });
+  const api = await playwrightRequest.newContext({
+    baseURL: API_URL,
+    extraHTTPHeaders: { authorization: `Bearer ${token}` },
+  });
+  const current = await owner.api.getTask(taskId, projectId);
+  const priorities = await owner.api.priorityIds();
+  const updated = await api.put(`/api/v1/tasks/${taskId}?inline=true`, {
+    data: {
+      id: taskId,
+      project_id: projectId,
+      name: taskName,
+      description: DESCRIPTION,
+      format: 'markdown',
+      status_id: current.status_id,
+      priority_id: priorities.Low,
+      assignees: [],
+    },
+  });
+  expect(updated.ok(), await updated.text()).toBe(true);
+  const commented = await api.post('/api/v1/task-comments', {
+    data: { task_id: taskId, content: COMMENT, format: 'markdown', mentions: [], attachments: [] },
+  });
+  expect(commented.ok(), await commented.text()).toBe(true);
+
+  const storedDescription = async () => (await owner.api.getTask(taskId, projectId)).description ?? '';
+  const storedComment = async () => {
+    const response = await api.get(`/api/v1/task-comments/${taskId}`);
+    return (await response.json()).body[0].content as string;
+  };
+  expect(await storedDescription()).toContain('<details open>');
+  expect(await storedDescription()).toContain('<strong>bold line</strong>');
+  expect(await storedComment()).toContain('<summary>Comment log</summary>');
+  expect(await storedComment()).not.toContain('</br>');
+
+  // --- Read views -------------------------------------------------------------------------------
+  const page = await openAs(owner);
+  await page.goto(projectUrl(projectId, taskId));
+  const drawer = drawerOf(page);
+  await expect(drawer.getByRole('heading', { name: taskName })).toBeVisible();
+
+  const description = drawer.locator('.description-content');
+  const editorSave = drawer.locator('.description-editor-save-btn');
+  const buildLog = block(description, 'Build log');
+  await expect(drawer.locator('.description-read-more-btn')).toBeVisible();
+  await expect(buildLog.getByText('bold line')).toBeHidden();
+  await buildLog.locator('summary').click();
+  await expect(buildLog.getByText('bold line')).toBeVisible();
+  await expect(editorSave).toHaveCount(0);
+  await buildLog.locator('summary').click();
+  await expectToggles(buildLog, page);
+  await expect(editorSave).toHaveCount(0);
+  await expect(block(description, 'See notes')).toHaveAttribute('open');
+
+  const comment = drawer.locator('.rich-comment-rendered');
+  await expectToggles(block(comment, 'Comment log'), page);
+
+  // --- Edit the description in the visual editor ------------------------------------------------
+  const saveDescription = async (edit?: () => Promise<void>) => {
+    await description.getByText('Last paragraph').click();
+    await expect(editorSave).toBeVisible();
+    await edit?.();
+    await editorSave.click();
+    await expect(editorSave).toHaveCount(0);
+  };
+  await saveDescription(async () => {
+    const editor = drawer.locator('.description-editor-surface .ProseMirror');
+    await expect(editor.locator('div[data-type="details"]')).toHaveCount(2);
+    await editor.getByText('Last paragraph').click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' edited');
+  });
+  await expect.poll(storedDescription).toContain('Last paragraph edited');
+  const saved = await storedDescription();
+  expect(saved).toMatch(/<details>\s*<summary>Build log<\/summary>/);
+  expect(saved).toMatch(/<details open(="open"|="")?>\s*<summary>See <a [^>]*>notes<\/a><\/summary>/);
+  expect(saved).toContain('const a = 1;\n\nconst b = 2;');
+  expect(saved).not.toContain('<p></p>');
+
+  await page.reload();
+  await expect(drawer.getByRole('heading', { name: taskName })).toBeVisible();
+  await expectToggles(block(description, 'Build log'), page);
+  await expect(block(description, 'See notes')).toHaveAttribute('open');
+
+  // A second save without changes leaves the stored HTML as it is.
+  await saveDescription();
+  await page.reload();
+  await expect(description).toContainText('Last paragraph edited');
+  expect(await storedDescription()).toBe(saved);
+
+  // --- Edit the comment -------------------------------------------------------------------------
+  const bubble = drawer.locator('.comment-wrapper').filter({ hasText: 'Comment log' });
+  await bubble.hover();
+  await bubble.getByRole('img', { name: 'edit' }).click();
+  const commentEditor = drawer.locator('.comment-edit-input .ProseMirror[contenteditable="true"]');
+  await commentEditor.locator('div[data-type="details"] summary').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' edited');
+  await drawer.locator('.comment-edit-actions').getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(storedComment).toContain('Comment log edited');
+  expect(await storedComment()).toContain('<strong>hidden</strong>');
+
+  await page.reload();
+  await expectToggles(block(comment, 'Comment log edited'), page);
+
+  await api.dispose();
+});

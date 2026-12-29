@@ -186,6 +186,8 @@
   "edit": "Bearbeiten",
   "table": "Tabelle",
   "editorMode": "Editormodus",
+  "expandDetails": "Details ausklappen",
+  "collapseDetails": "Details einklappen",
   "markdownPlaceholder": "Mit GFM Markdown schreiben...",
   "emptyPreview": "Keine Vorschau verfügbar",
   "heading2": "Überschrift 2",

@@ -37,6 +37,7 @@ import { Placeholder } from '@tiptap/extensions';
 import { Button, Input, Popover, Tooltip, theme } from '@/shared/antd-imports';
 import { TaskList, TaskItem } from './extensions/task-list';
 import { ColorMark } from './extensions/color';
+import { createDetailsExtensions, pastedContentOptions } from './extensions/details';
 import { htmlToMarkdown, looksLikeMarkdown, markdownToHtml } from '@/utils/markdown';
 import './rich-comment-editor.css';
 
@@ -164,7 +165,7 @@ export const MarkdownLink = Link.extend({
  * plain wrapper tags (div/span/p/br) emitted by code editors like VS Code or GitHub.
  */
 const hasRichHtmlFormatting = (text: string): boolean =>
-  /<\/?(?:h[1-6]|strong|b|em|i|u|s|del|strike|ul|ol|li|a|blockquote|code|pre|table|thead|tbody|tr|th|td|hr|img)\b[^>]*>/i.test(
+  /<\/?(?:h[1-6]|strong|b|em|i|u|s|del|strike|ul|ol|li|a|blockquote|code|pre|table|thead|tbody|tr|th|td|hr|img|details|summary)\b[^>]*>/i.test(
     text
   );
 
@@ -232,7 +233,7 @@ const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '
  * @returns True if a recognized tag is present
  */
 const isHtml = (text: string): boolean =>
-  /<\/?(?:p|br|hr|h[1-6]|strong|b|em|i|u|s|del|strike|ul|ol|li|a|blockquote|code|pre|table|thead|tbody|tr|th|td|span|div)\b[^>]*>/i.test(
+  /<\/?(?:p|br|hr|h[1-6]|strong|b|em|i|u|s|del|strike|ul|ol|li|a|blockquote|code|pre|table|thead|tbody|tr|th|td|span|div|details|summary)\b[^>]*>/i.test(
     text
   );
 
@@ -372,6 +373,8 @@ export const RichCommentEditor = ({
   collapsed = false,
 }: RichCommentEditorProps) => {
   const { t } = useTranslation('common');
+  const tRef = useRef(t);
+  tRef.current = t;
   const { token } = theme.useToken();
   const [suggestion, setSuggestion] = useState<SuggestionState | null>(null);
   const [charCount, setCharCount] = useState<number>(value.length);
@@ -429,6 +432,10 @@ export const RichCommentEditor = ({
       TaskList,
       TaskItem,
       ColorMark,
+      ...createDetailsExtensions(() => ({
+        expand: tRef.current('expandDetails', { defaultValue: 'Expand details' }),
+        collapse: tRef.current('collapseDetails', { defaultValue: 'Collapse details' }),
+      })),
       Placeholder.configure({
         placeholder: placeholder || t('addComment', { defaultValue: 'Add a comment...' }),
       }),
@@ -574,7 +581,11 @@ export const RichCommentEditor = ({
         if (!convertedHtml) return false;
 
         event.preventDefault();
-        currentEditor.chain().focus().insertContent(convertedHtml).run();
+        currentEditor
+          .chain()
+          .focus()
+          .insertContent(convertedHtml, pastedContentOptions(convertedHtml))
+          .run();
         return true;
       },
     },

@@ -190,6 +190,8 @@
   "edit": "Edytuj",
   "table": "Tabela",
   "editorMode": "Tryb edytora",
+  "expandDetails": "Rozwiń szczegóły",
+  "collapseDetails": "Zwiń szczegóły",
   "markdownPlaceholder": "Pisz w GFM Markdown...",
   "emptyPreview": "Brak treści do podglądu",
   "heading2": "Nagłówek 2",

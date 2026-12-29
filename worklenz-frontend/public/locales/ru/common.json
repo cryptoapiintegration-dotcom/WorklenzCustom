@@ -206,6 +206,8 @@
   "edit": "Изменить",
   "table": "Таблица",
   "editorMode": "Режим редактора",
+  "expandDetails": "Развернуть подробности",
+  "collapseDetails": "Свернуть подробности",
   "markdownPlaceholder": "Пишите в формате GFM Markdown...",
   "emptyPreview": "Нечего просматривать",
   "heading2": "Заголовок 2",

@@ -197,3 +197,21 @@ describe('gfmMarkdown', () => {
     expect(html).toContain('<label contenteditable="false">Ok</label>');
   });
 });
+
+describe('collapsible blocks', () => {
+  it('treats pasted text starting with <details as Markdown', () => {
+    expect(looksLikeMarkdown('<details>\n<summary>S</summary>\n\nbody\n\n</details>')).toBe(true);
+    expect(looksLikeMarkdown('  <details open><summary>S</summary></details>')).toBe(true);
+    expect(looksLikeMarkdown('the <details> element')).toBe(false);
+  });
+
+  it('keeps the block as raw HTML and converts the body to Markdown', () => {
+    const markdown = htmlToMarkdown(
+      '<details open=""><summary><strong>S</strong></summary><div><p><em>body</em></p></div></details><p>after</p>'
+    );
+
+    expect(markdown).toBe(
+      '<details open>\n<summary><strong>S</strong></summary>\n\n*body*\n\n</details>\n\nafter'
+    );
+  });
+});

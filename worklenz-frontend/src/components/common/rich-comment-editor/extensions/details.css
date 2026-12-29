@@ -1,0 +1,99 @@
+/* Collapsible blocks. The --de-* variables come from the description, --rce-* from comments. */
+
+/* Read views */
+.description-content details,
+.rich-comment-rendered details {
+  margin: 0 0 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--de-border, var(--rce-border, rgba(128, 128, 128, 0.3)));
+  border-radius: 6px;
+}
+
+.description-content summary,
+.rich-comment-rendered summary {
+  display: list-item;
+  cursor: pointer;
+  font-weight: 600;
+  /* A truncated description disables pointer events on its body. */
+  pointer-events: auto;
+}
+
+.description-content summary::marker,
+.rich-comment-rendered summary::marker {
+  color: var(--de-text-secondary, var(--rce-text-secondary, currentColor));
+}
+
+.description-content summary:focus-visible,
+.rich-comment-rendered summary:focus-visible {
+  outline: 2px solid var(--de-focus-outline, var(--rce-focus-outline, #1677ff));
+  outline-offset: 2px;
+}
+
+.description-content details[open] > summary,
+.rich-comment-rendered details[open] > summary {
+  margin-bottom: 6px;
+}
+
+.description-content details > :last-child,
+.description-content details > div > :last-child,
+.rich-comment-rendered details > :last-child,
+.rich-comment-rendered details > div > :last-child {
+  margin-bottom: 0;
+}
+
+/* Visual editor node view: div[data-type='details'] > button + div > summary + content */
+.ProseMirror div[data-type='details'] {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0 0 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--de-border, var(--rce-border, rgba(128, 128, 128, 0.3)));
+  border-radius: 6px;
+}
+
+.ProseMirror div[data-type='details'] > button {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--de-text-secondary, var(--rce-text-secondary, currentColor));
+  cursor: pointer;
+}
+
+.ProseMirror div[data-type='details'] > button::before {
+  content: '▸';
+}
+
+.ProseMirror div[data-type='details'].is-open > button::before {
+  content: '▾';
+}
+
+.ProseMirror div[data-type='details'] > button:hover {
+  background: var(--de-hover-bg, var(--rce-hover-bg, rgba(128, 128, 128, 0.15)));
+}
+
+.ProseMirror div[data-type='details'] > button:focus-visible {
+  outline: 2px solid var(--de-focus-outline, var(--rce-focus-outline, #1677ff));
+}
+
+.ProseMirror div[data-type='details'] > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ProseMirror div[data-type='details'] summary {
+  display: block;
+  font-weight: 600;
+  list-style: none;
+}
+
+.ProseMirror div[data-type='detailsContent'] > :last-child {
+  margin-bottom: 0;
+}

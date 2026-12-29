@@ -31,6 +31,7 @@ import { Button, Input, Popover, Tooltip, message, theme } from '@/shared/antd-i
 import logger from '@/utils/errorLogger';
 import { projectCommentsApiService } from '@/api/projects/comments/project-comments.api.service';
 import { TaskList, TaskItem } from '@/components/common/rich-comment-editor/extensions/task-list';
+import { createDetailsExtensions, pastedContentOptions } from '@/components/common/rich-comment-editor/extensions/details';
 import { htmlToMarkdown, looksLikeMarkdown, markdownToHtml, normalizeTaskListsInDom } from '@/utils/markdown';
 import { sanitizeRichTextDescription } from '@/utils/sanitizeInput';
 import { normalizeMentionText } from './mention-matching';
@@ -68,12 +69,12 @@ interface DescriptionEditorProps {
 }
 
 const hasNonBrHtml = (text: string): boolean =>
-  /<\/?(?:p|hr|h[1-6]|strong|b|em|i|u|s|del|strike|ul|ol|li|a|blockquote|code|pre|table|thead|tbody|tr|th|td|span|div)\b[^>]*>/i.test(
+  /<\/?(?:p|hr|h[1-6]|strong|b|em|i|u|s|del|strike|ul|ol|li|a|blockquote|code|pre|table|thead|tbody|tr|th|td|span|div|details|summary)\b[^>]*>/i.test(
     text
   );
 
 const hasRichHtmlFormatting = (text: string): boolean =>
-  /<\/?(?:h[1-6]|strong|b|em|i|u|s|del|strike|ul|ol|li|a|blockquote|code|pre|table|thead|tbody|tr|th|td|hr|img|input)\b[^>]*>/i.test(
+  /<\/?(?:h[1-6]|strong|b|em|i|u|s|del|strike|ul|ol|li|a|blockquote|code|pre|table|thead|tbody|tr|th|td|hr|img|input|details|summary)\b[^>]*>/i.test(
     text
   );
 
@@ -91,7 +92,7 @@ const isEmptyDescription = (html: string): boolean => {
   if (typeof document === 'undefined') return false;
   const tpl = document.createElement('template');
   tpl.innerHTML = trimmed;
-  const hasContentElements = Boolean(tpl.content.querySelector('hr, table, input, pre, blockquote'));
+  const hasContentElements = Boolean(tpl.content.querySelector('hr, table, input, pre, blockquote, details'));
   return !hasContentElements && (tpl.content.textContent ?? '').trim().length === 0;
 };
 
@@ -315,6 +316,8 @@ const DescriptionEditor = ({
 }: DescriptionEditorProps) => {
   const { t } = useTranslation('task-drawer/task-drawer');
   const { t: tCommon } = useTranslation('common');
+  const tCommonRef = useRef(tCommon);
+  tCommonRef.current = tCommon;
   const { token } = theme.useToken();
   const { socket, connected } = useSocket();
   const themeMode = useAppSelector(state => state.themeReducer.mode);
@@ -354,12 +357,14 @@ const DescriptionEditor = ({
   const markdownBaselineRef = useRef('');
   const preMarkdownContentRef = useRef(content);
   const socketRef = useRef(socket);
+  const editorModeRef = useRef(editorMode);
 
   mentionMembersRef.current = mentionMembers;
   isEditorOpenRef.current = isEditorOpen;
   contentRef.current = content;
   activeTaskIdRef.current = taskId;
   socketRef.current = socket;
+  editorModeRef.current = editorMode;
 
   const updateMentionSuggestion = useCallback((next: MentionSuggestionState | null) => {
     mentionSuggestionRef.current = next;
@@ -462,6 +467,10 @@ const DescriptionEditor = ({
       }),
       TaskList,
       TaskItem,
+      ...createDetailsExtensions(() => ({
+        expand: tCommonRef.current('expandDetails', { defaultValue: 'Expand details' }),
+        collapse: tCommonRef.current('collapseDetails', { defaultValue: 'Collapse details' }),
+      })),
       Placeholder.configure({
         placeholder: t('taskInfoTab.description.placeholder', {
           defaultValue: 'Add a more detailed description...',
@@ -594,11 +603,18 @@ const DescriptionEditor = ({
         if (!convertedHtml) return false;
 
         event.preventDefault();
-        currentEditor.chain().focus().insertContent(convertedHtml).run();
+        currentEditor
+          .chain()
+          .focus()
+          .insertContent(convertedHtml, pastedContentOptions(convertedHtml))
+          .run();
         return true;
       },
     },
     onUpdate: ({ editor: current }) => {
+      // In Markdown mode the textarea owns the content: toggling `editable` while saving also
+      // fires an update, which would replace the draft with the hidden editor's content.
+      if (editorModeRef.current === 'markdown') return;
       const html = current.isEmpty ? '' : current.getHTML();
       const sanitized = sanitizeRichTextDescription(html);
       setContent(sanitized);
@@ -943,6 +959,13 @@ const DescriptionEditor = ({
 
   const closeIfCaughtUp = useCallback((ok: boolean) => {
     if (ok && contentRef.current === baselineRef.current) {
+      // Closing leaves Markdown mode, after which the hidden visual editor may update the content
+      // again (it becomes editable), so it must hold what was saved.
+      if (editorModeRef.current === 'markdown') {
+        editorRef.current?.commands.setContent(toEditorHtml(contentRef.current), {
+          emitUpdate: false,
+        });
+      }
       setIsEditorOpen(false);
       setEditorMode('visual');
       setIsMarkdownPreview(false);
@@ -1274,6 +1297,13 @@ const DescriptionEditor = ({
                 const href = (link as HTMLAnchorElement).href;
                 if (href) window.open(href, '_blank', 'noopener,noreferrer');
               }
+              return;
+            }
+            // The native <summary> click toggles its block and must not open the editor.
+            const summary = target.closest('summary');
+            if (summary) {
+              // A truncated description would keep the opened body out of sight.
+              if (isLongContent && !summary.closest('details')?.open) setIsExpanded(true);
               return;
             }
             handleOpenEditor();

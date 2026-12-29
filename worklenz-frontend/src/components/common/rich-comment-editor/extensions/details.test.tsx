@@ -1,0 +1,136 @@
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import type { Editor } from '@tiptap/core';
+
+import { RichCommentEditor } from '../RichCommentEditor';
+import { htmlToMarkdown, markdownToHtml } from '@/utils/markdown';
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (_key: string, options?: Record<string, unknown>) => String(options?.defaultValue ?? _key),
+    i18n: { language: 'en' },
+  }),
+}));
+
+const emptyRects = Object.assign([], { item: () => null }) as unknown as DOMRectList;
+Range.prototype.getClientRects = () => emptyRects;
+Range.prototype.getBoundingClientRect = () => new DOMRect();
+
+const MENTION =
+  '<span class="mention" data-type="mention" data-id="u-1" data-label="Alice Smith">@Alice Smith</span>';
+
+/** The shape the API stores for a Markdown two-layer report. */
+const REPORT = `<details open="">
+<summary>Report by ${MENTION} with <a href="https://example.com">link</a></summary>
+<p><strong>bold</strong></p>
+<ul>
+<li>one</li>
+<li>two</li>
+</ul>
+<pre><code class="language-js">const a = 1;
+
+const b = 2;
+</code></pre>
+</details>`;
+
+const loadEditor = async (value: string): Promise<Editor> => {
+  const { unmount } = render(<RichCommentEditor value={value} ariaLabel="Comment" />);
+  const textbox = await screen.findByRole('textbox', { name: 'Comment' });
+  const { editor } = textbox as HTMLElement & { editor: Editor };
+  // Detach the React tree but keep the document readable for assertions.
+  const html = editor.getHTML();
+  unmount();
+  return { getHTML: () => html } as Editor;
+};
+
+const parse = (html: string) => {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  return template.content;
+};
+
+const expectReportKept = (html: string) => {
+  const root = parse(html);
+  const blocks = root.querySelectorAll('details');
+  expect(blocks).toHaveLength(1);
+  expect(blocks[0].hasAttribute('open')).toBe(true);
+  const summary = blocks[0].querySelector(':scope > summary');
+  expect(summary?.querySelector('[data-type="mention"]')?.getAttribute('data-id')).toBe('u-1');
+  expect(summary?.querySelector('a')?.getAttribute('href')).toBe('https://example.com');
+  expect(blocks[0].querySelector('strong')?.textContent).toBe('bold');
+  expect(blocks[0].querySelectorAll('li')).toHaveLength(2);
+  expect(blocks[0].querySelector('pre code')?.textContent).toMatch(/const a = 1;\n\nconst b = 2;/);
+  const emptyParagraphs = Array.from(blocks[0].querySelectorAll('p')).filter(
+    p => !p.textContent?.trim()
+  );
+  expect(emptyParagraphs).toHaveLength(0);
+};
+
+describe('collapsible blocks in the visual editor', () => {
+  it('keeps the block, open state, summary content and code, and a second save changes nothing', async () => {
+    const first = (await loadEditor(REPORT)).getHTML();
+    expectReportKept(first);
+
+    const second = (await loadEditor(first)).getHTML();
+    expect(second).toBe(first);
+  });
+
+  it('keeps a closed block closed', async () => {
+    const html = (await loadEditor('<details><summary>More</summary><p>body</p></details>')).getHTML();
+    expect(parse(html).querySelector('details')?.hasAttribute('open')).toBe(false);
+    expect(parse(html).querySelector('details p')?.textContent).toBe('body');
+  });
+
+  it('keeps the body inside a block that has no summary', async () => {
+    const html = (await loadEditor('<details><p>first</p><p>second</p></details>')).getHTML();
+    const block = parse(html).querySelector('details');
+    expect(block?.querySelector(':scope > summary')?.textContent).toBe('');
+    expect(Array.from(block!.querySelectorAll('p'), p => p.textContent)).toEqual(['first', 'second']);
+  });
+
+  it('keeps nested blocks and plain text bodies', async () => {
+    const html = (
+      await loadEditor(
+        '<details><summary>outer</summary><details><summary>inner</summary>deep</details></details>'
+      )
+    ).getHTML();
+    const inner = parse(html).querySelector('details details');
+    expect(inner?.querySelector('summary')?.textContent).toBe('inner');
+    expect(inner?.textContent).toBe('innerdeep');
+  });
+
+  it('localises the toggle button of the block', async () => {
+    render(<RichCommentEditor value={REPORT} ariaLabel="Comment" />);
+    expect(await screen.findByRole('button', { name: /details$/ })).toHaveAttribute('aria-label');
+  });
+});
+
+describe('collapsible blocks in Markdown mode', () => {
+  it('survives Visual -> Markdown -> Visual', async () => {
+    const saved = (await loadEditor(REPORT)).getHTML();
+    const markdown = htmlToMarkdown(saved, {
+      mentionOptions: [{ id: 'u-1', name: 'Alice Smith' }],
+    });
+
+    expect(markdown).toMatch(/^<details open>\n<summary>Report by .*<\/summary>\n\n/);
+    expect(markdown).toContain('**bold**');
+    expect(markdown).toContain('```js\nconst a = 1;\n\nconst b = 2;\n```');
+    expect(markdown.endsWith('</details>')).toBe(true);
+
+    const restored = markdownToHtml(markdown, {
+      mentionOptions: [{ id: 'u-1', name: 'Alice Smith' }],
+    });
+    expectReportKept((await loadEditor(restored)).getHTML());
+  });
+
+  it('turns a block typed in Markdown into HTML with formatted body', () => {
+    const html = markdownToHtml(
+      '<details>\n<summary>Steps</summary>\n\n**bold**\n\n- item\n\n```\nx\n\ny\n```\n\n</details>'
+    );
+    const block = parse(html).querySelector('details');
+    expect(block?.querySelector('summary')?.textContent).toBe('Steps');
+    expect(block?.querySelector('strong')?.textContent).toBe('bold');
+    expect(block?.querySelector('li')?.textContent).toBe('item');
+    expect(block?.querySelector('pre code')?.textContent).toBe('x\n\ny\n');
+  });
+});
