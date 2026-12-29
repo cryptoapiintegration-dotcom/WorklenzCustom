@@ -45,6 +45,7 @@ import {
   pasteHtmlIntoTitle,
   pastedContentOptions,
 } from './extensions/details';
+import EmojiPickerButton from '@/components/common/emoji-picker/emoji-picker-button';
 import { htmlToMarkdown, looksLikeMarkdown, markdownToHtml } from '@/utils/markdown';
 import './rich-comment-editor.css';
 
@@ -107,8 +108,11 @@ const MAX_SUGGESTIONS = 8;
 /** The character counter appears from this share of maxLength. */
 const COUNTER_THRESHOLD = 0.8;
 /** Card widths below which formatting actions move from the bar into the More menu. */
-const NARROW_BAR_WIDTH = 440;
-const PHONE_BAR_WIDTH = 360;
+const NARROW_BAR_WIDTH = 470;
+const PHONE_BAR_WIDTH = 400;
+const TINY_BAR_WIDTH = 340;
+/** Below this width the character counter moves from the bar to a row under the card. */
+const COUNTER_IN_BAR_WIDTH = 540;
 /** Parts of the card that keep their own mouse behaviour; everything else focuses the writing area. */
 const INTERACTIVE_SURFACE_SELECTOR = [
   'button',
@@ -740,6 +744,19 @@ export const RichCommentEditor = ({
     }
   };
 
+  /** Puts the emoji at the cursor and returns the focus to the writing area. */
+  const insertEmoji = (emoji: string) => {
+    if (!editor || disabled) return;
+    if (editorMode === 'markdown') {
+      // The textarea keeps its selection while the picker has the focus.
+      const from = textareaRef.current?.selectionStart ?? markdownText.length;
+      const to = textareaRef.current?.selectionEnd ?? markdownText.length;
+      replaceMarkdown(emoji, from, to);
+      return;
+    }
+    editor.chain().focus().insertContent(emoji).run();
+  };
+
   useImperativeHandle(ref, () => ({
     insertQuote: (html: string) => {
       if (!editor || disabled) return;
@@ -819,7 +836,14 @@ export const RichCommentEditor = ({
     </Tooltip>
   ) : null;
 
-  return (
+  const counter = showCounter ? (
+    <span className={`rich-comment-counter${isOverLimit ? ' is-over' : ''}`}>
+      {charCount}/{maxLength}
+    </span>
+  ) : null;
+  const isCounterBelow = width > 0 && width < COUNTER_IN_BAR_WIDTH;
+
+  const card = (
     <div
       ref={wrapperRef}
       className={`rich-comment-editor-wrapper ${disabled ? 'is-disabled' : ''} ${
@@ -883,13 +907,16 @@ export const RichCommentEditor = ({
               onModeChange={handleModeSwitch}
               onTogglePreview={() => setIsMarkdownPreview(prev => !prev)}
               attachButton={attachButton}
-              counter={
-                showCounter ? (
-                  <span className={`rich-comment-counter${isOverLimit ? ' is-over' : ''}`}>
-                    {charCount}/{maxLength}
-                  </span>
-                ) : null
+              emojiButton={
+                <EmojiPickerButton
+                  className="rich-comment-bar-btn"
+                  label={t('emoji.insert', { defaultValue: 'Insert emoji' })}
+                  disabled={disabled}
+                  onSelect={insertEmoji}
+                  restoreFocusOnSelect={false}
+                />
               }
+              counter={isCounterBelow ? null : counter}
             />
           )}
 
@@ -930,6 +957,17 @@ export const RichCommentEditor = ({
           document.body
         )}
     </div>
+  );
+
+  return (
+    <>
+      {card}
+      {!collapsed && isCounterBelow && counter && (
+        <div className="rich-comment-counter-row" style={cssVars}>
+          {counter}
+        </div>
+      )}
+    </>
   );
 };
 
@@ -983,6 +1021,7 @@ const Toolbar = ({
   onModeChange,
   onTogglePreview,
   attachButton,
+  emojiButton,
   counter,
 }: {
   editor: Editor;
@@ -993,6 +1032,7 @@ const Toolbar = ({
   onModeChange: (mode: 'visual' | 'markdown') => void;
   onTogglePreview: () => void;
   attachButton: ReactNode;
+  emojiButton: ReactNode;
   counter: ReactNode;
 }) => {
   const { t } = useTranslation('common');
@@ -1016,6 +1056,7 @@ const Toolbar = ({
 
   const isNarrow = width > 0 && width < NARROW_BAR_WIDTH;
   const isPhone = width > 0 && width < PHONE_BAR_WIDTH;
+  const isTiny = width > 0 && width < TINY_BAR_WIDTH;
 
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
@@ -1090,6 +1131,7 @@ const Toolbar = ({
 
   const overflowActions = [
     ...(isPhone ? [strike] : []),
+    ...(isTiny ? [bulletList] : []),
     ...(isNarrow ? [orderedList, taskList] : []),
     codeBlock,
     quote,
@@ -1163,6 +1205,7 @@ const Toolbar = ({
           {isPhone && (
             <LinkControl editor={editor} isActive={active.link} disabled={disabled} onDone={closeMore} />
           )}
+          {isTiny && btn(bulletList, closeMore)}
           {isNarrow && btn(orderedList, closeMore)}
           {isNarrow && btn(taskList, closeMore)}
           {btn(codeBlock, closeMore)}
@@ -1198,7 +1241,8 @@ const Toolbar = ({
   return (
     <div className="rich-comment-toolbar" role="toolbar" aria-label={t('formatting', { defaultValue: 'Formatting' })}>
       {attachButton}
-      {attachButton && <div className="rich-comment-toolbar-divider" />}
+      {emojiButton}
+      <div className="rich-comment-toolbar-divider" />
       {editorMode === 'visual' ? (
         <>
           {btn(bold)}
@@ -1206,7 +1250,7 @@ const Toolbar = ({
           {!isPhone && btn(strike)}
           {!isPhone && <LinkControl editor={editor} isActive={active.link} disabled={disabled} />}
           <div className="rich-comment-toolbar-divider" />
-          {btn(bulletList)}
+          {!isTiny && btn(bulletList)}
           {!isNarrow && btn(orderedList)}
           {!isNarrow && btn(taskList)}
           {moreButton}

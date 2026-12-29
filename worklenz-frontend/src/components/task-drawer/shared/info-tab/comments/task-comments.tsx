@@ -66,7 +66,8 @@ import {
   readReplyTarget,
   writeReplyTarget,
 } from './comment-drafts';
-import { REACTION_CONFIGS } from '@/shared/reaction-config';
+import { REACTION_CONFIGS, getReactionEmoji, toReactionType } from '@/shared/reaction-config';
+import EmojiPickerButton from '@/components/common/emoji-picker/emoji-picker-button';
 import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
 import { hasBusinessFeatureAccess } from '@/utils/subscription-utils';
 import { teamMembersApiService } from '@/api/team-members/teamMembers.api.service';
@@ -135,6 +136,8 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
   const { targetCommentId } = useAppSelector(state => state.taskDrawerReducer);
   const dispatch = useAppDispatch();
   const [highlightedCommentId, setHighlightedCommentId] = useState<string | null>(null);
+  // The action bar stays visible while its emoji picker is open.
+  const [pickerCommentId, setPickerCommentId] = useState<string | null>(null);
   const { socket } = useSocket();
 
 
@@ -491,20 +494,37 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     return item.reactions[reactionType]?.reacted_member_ids?.includes(teamMemberId) || false;
   };
 
+  /** The emoji of the current user's own reaction, to mark it in the picker. */
+  const getOwnReactionEmoji = (item: ITaskCommentViewModel): string | undefined => {
+    const own = Object.keys(item.reactions ?? {}).find(type => hasUserReacted(item, type));
+    return own === undefined ? undefined : getReactionEmoji(own);
+  };
+
+  const renderReactionPicker = (
+    item: ITaskCommentViewModel,
+    className: string,
+    onOpenChange?: (open: boolean) => void
+  ) => (
+    <EmojiPickerButton
+      className={className}
+      label={t('common:emoji.addReaction', { defaultValue: 'Add reaction' })}
+      selected={getOwnReactionEmoji(item)}
+      onOpenChange={onOpenChange}
+      onSelect={emoji => handleReactionClick(item, toReactionType(emoji))}
+    />
+  );
+
   const getExistingReactions = (item: ITaskCommentViewModel) => {
     if (!item.reactions) return [];
     return Object.entries(item.reactions)
       .filter(([_, details]) => details.count > 0)
-      .map(([type, details]) => {
-        const config = REACTION_CONFIGS.find(c => c.type === type);
-        return {
-          type: type as ReactionType,
-          emoji: config?.emoji || '👍',
-          count: details.count,
-          members: details.reacted_members || [],
-          isUserReacted: hasUserReacted(item, type as ReactionType),
-        };
-      });
+      .map(([type, details]) => ({
+        type,
+        emoji: getReactionEmoji(type),
+        count: details.count,
+        members: details.reacted_members || [],
+        isUserReacted: hasUserReacted(item, type),
+      }));
   };
 
   // ─── Delete ───────────────────────────────────────────────────────────────
@@ -886,7 +906,9 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
 
     return (
       <div
-        className={`comment-hover-bar theme-${themeMode}${isConfirmingDelete ? ' is-pinned' : ''}`}
+        className={`comment-hover-bar theme-${themeMode}${isConfirmingDelete ? ' is-pinned' : ''}${
+          pickerCommentId === item.id ? ' is-picker-open' : ''
+        }`}
         // A mouse click must not leave focus in the bar, or :focus-within would hold it open.
         onMouseDown={event => event.preventDefault()}
       >
@@ -899,15 +921,22 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
                 defaultValue: config.label,
               })}
             >
-              <span
+              <button
+                type="button"
                 className={`quick-emoji${hasUserReacted(item, config.type) ? ' reacted-emoji' : ''}`}
+                aria-label={t(`reactions.${config.type}`, { defaultValue: config.label })}
+                aria-pressed={hasUserReacted(item, config.type)}
                 onClick={() => handleReactionClick(item, config.type)}
               >
                 {config.emoji}
-              </span>
+              </button>
             </Tooltip>
           ))}
         </div>
+
+        {renderReactionPicker(item, 'hover-action-btn comment-add-reaction', open =>
+          setPickerCommentId(open ? (item.id ?? null) : null)
+        )}
 
         {/* Copy Link Button */}
         <div className={`hover-divider theme-${themeMode}`} />
@@ -1128,14 +1157,17 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
                   ) : null
                 }
               >
-                <span
-                  className={`reaction ${reaction.isUserReacted ? 'reacted' : ''} theme-${themeMode}`}
+                <button
+                  type="button"
+                  className={`reaction${reaction.isUserReacted ? ' reacted' : ''}`}
+                  aria-pressed={reaction.isUserReacted}
                   onClick={() => handleReactionClick(item, reaction.type)}
                 >
-                  {reaction.emoji} {reaction.count}
-                </span>
+                  <span className="reaction-emoji">{reaction.emoji}</span> {reaction.count}
+                </button>
               </Tooltip>
             ))}
+            {renderReactionPicker(item, 'reaction-add')}
           </div>
         )}
       </div>

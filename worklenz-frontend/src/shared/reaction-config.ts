@@ -1,7 +1,8 @@
-import { ReactionType } from '@/types/tasks/task-comments.types';
+import { stripVariation } from '@/components/common/emoji-picker/emoji-data';
+import { ReactionKey, ReactionType } from '@/types/tasks/task-comments.types';
 
 export interface IReactionConfig {
-  type: ReactionType;
+  type: ReactionKey;
   emoji: string;
   label: string;
   color: string;
@@ -49,3 +50,11 @@ export const REACTION_CONFIGS: IReactionConfig[] = [
 export const getReactionConfig = (type: ReactionType): IReactionConfig | undefined => {
   return REACTION_CONFIGS.find(config => config.type === type);
 };
+
+export const getReactionEmoji = (type: ReactionType): string =>
+  getReactionConfig(type)?.emoji ?? type;
+
+/** The value sent for a picked emoji: the named key where there is one. */
+export const toReactionType = (emoji: string): ReactionType =>
+  REACTION_CONFIGS.find(config => stripVariation(config.emoji) === stripVariation(emoji))?.type ??
+  emoji;

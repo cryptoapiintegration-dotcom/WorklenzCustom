@@ -481,6 +481,12 @@ li[data-checked="true"] > div {
   color: var(--wl-text-meta);
 }
 
+.rich-comment-counter-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 2px;
+}
+
 .rich-comment-counter.is-over {
   color: var(--wl-danger-text);
 }
