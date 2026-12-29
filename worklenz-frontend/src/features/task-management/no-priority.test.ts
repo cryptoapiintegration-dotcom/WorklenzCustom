@@ -21,7 +21,7 @@ const listGroups = () => [
   { id: NO_PRIORITY_GROUP_ID, name: 'No priority', color_code: '', color_code_dark: '', tasks: [] },
 ];
 
-const cleared = { id: 't1', priority_id: null as unknown as string, color_code: '' };
+const cleared = { id: 't1', priority_id: null as unknown as string, color_code: '', color_code_dark: '' };
 const tasksByGroup = (groups: Array<{ id: string; tasks: Array<{ id?: string }> }>) =>
   Object.fromEntries(groups.map(group => [group.id, group.tasks.map(task => task.id)]));
 
