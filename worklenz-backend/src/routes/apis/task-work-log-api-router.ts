@@ -8,12 +8,13 @@ import timeEntriesPreferenceValidator from "../../middlewares/validators/time-en
 import timeEntryUpdateValidator from "../../middlewares/validators/time-entry-update-validator";
 import timeEntrySplitValidator from "../../middlewares/validators/time-entry-split-validator";
 import safeControllerFunction from "../../shared/safe-controller-function";
-import verifyTaskAccess, {verifyTaskAccessViaWorkLog} from "../../middlewares/verify-task-access";
+import verifyTaskAccess, {verifyTaskAccessViaWorkLog, verifyTimeLogEntriesAccess} from "../../middlewares/verify-task-access";
 import verifyNonGuestTimeEntriesAccess from "../../middlewares/verify-non-guest-time-entries-access";
 
 const taskWorkLogApiRouter = express.Router();
 
-taskWorkLogApiRouter.post("/", taskTimeLogValidator, verifyTaskAccess('body', 'id'), safeControllerFunction(TaskWorklogController.create));
+// Access first: the validator reads every task the body names.
+taskWorkLogApiRouter.post("/", verifyTaskAccess('body', 'id'), verifyTimeLogEntriesAccess(), taskTimeLogValidator, safeControllerFunction(TaskWorklogController.create));
 taskWorkLogApiRouter.get("/task/:id", idParamValidator, verifyTaskAccess('params', 'id'), safeControllerFunction(TaskWorklogController.getByTask));
 taskWorkLogApiRouter.get("/export/:id", idParamValidator, verifyTaskAccess('params', 'id'), safeControllerFunction(TaskWorklogController.exportLog));
 // Must stay ABOVE the parametric `PUT /:id` below: Express matches in declaration order,

@@ -822,6 +822,90 @@ integration("service tokens issued for Member accounts", () => {
       expect([accepted.status, accepted.body.done]).toEqual([200, true]);
     });
 
+    const logEntry = (taskId: string) => ({ id: taskId, seconds_spent: 60, formatted_start: new Date().toISOString() });
+    const logCount = async (taskId: string) =>
+      (await db.query("SELECT count(*)::int AS n FROM task_work_log WHERE task_id = $1", [taskId])).rows[0].n as number;
+
+    it("logs time only on tasks of the caller's workspace, whichever field names them", async () => {
+      // A validator that reads a task of B would answer with this date instead of the refusal.
+      await db.query("UPDATE projects SET start_date = NOW() + INTERVAL '1 year' WHERE id = $1", [b.projectId]);
+      const before = await rowsOfB();
+      const ownLogs = await logCount(a.task);
+      for (const caller of ["token", "session"] as const) {
+        for (const body of [
+          { id: b.task, seconds_spent: 60, formatted_start: new Date().toISOString() },
+          { id: a.task, entries: [logEntry(b.task)] },
+          { id: a.task, entries: [logEntry(a.task), logEntry(b.task)] },
+          { id: a.task, entries: [logEntry(randomUUID())] },
+        ]) {
+          const refused = await send(caller, "POST", "/task-time-log", body);
+          expect([caller, refused.status, refused.body.done]).toEqual([caller, 403, false]);
+        }
+        const empty = await send(caller, "POST", "/task-time-log", { id: a.task, entries: [null] });
+        expect([caller, empty.status]).toEqual([caller, 400]);
+      }
+      expect(await rowsOfB()).toEqual(before);
+      // A refused request writes none of its entries.
+      expect(await logCount(a.task)).toBe(ownLogs);
+
+      // Creating a log does not move it, so `new_task_id` is not looked at.
+      const ignored = await send("token", "POST", "/task-time-log", { ...logEntry(a.task), new_task_id: b.task });
+      expect([ignored.status, ignored.body.done]).toEqual([200, true]);
+
+      const otherLogs = await logCount(a.otherTask);
+      const accepted = await send("token", "POST", "/task-time-log",
+        { id: a.task, entries: [logEntry(a.task), logEntry(a.otherTask)] });
+      expect([accepted.status, accepted.body.done]).toEqual([200, true]);
+      expect(await logCount(a.otherTask)).toBe(otherLogs + 1);
+      await db.query("UPDATE projects SET start_date = NULL WHERE id = $1", [b.projectId]);
+    });
+
+    it("asks for the same access to every time log entry as to the task of the request", async () => {
+      const assigned = await send("token", "PUT", `/tasks/${a.task}`, taskBody({ assignees: [a.member] }));
+      expect(assigned.body.done).toBe(true);
+      await db.query("DELETE FROM tasks_assignees WHERE task_id = $1", [a.otherTask]);
+      const memberToken = (await mint(a, a.ownerId, { user_id: a.memberId })).secret;
+      const log = () => requestJson(server, "POST", "/api/v1/task-time-log", {
+        headers: bearer(memberToken),
+        body: { id: a.task, entries: [logEntry(a.otherTask)] },
+      });
+
+      await db.query("UPDATE projects SET restrict_tasks_to_assignee = TRUE WHERE id = $1", [a.projectId]);
+      expect((await log()).status).toBe(403);
+      await db.query("UPDATE projects SET restrict_tasks_to_assignee = FALSE WHERE id = $1", [a.projectId]);
+      expect((await log()).body.done).toBe(true);
+    });
+
+    it("refuses assignees of a quick task that are not a list", async () => {
+      const before = await rowsOfB();
+      for (const caller of ["token", "session"] as const) {
+        // The database function would parse such a string back into a list.
+        const refused = await send(caller, "POST", "/tasks/quick-task",
+          { name: "n", project_id: a.projectId, assignees: JSON.stringify([b.member]) });
+        expect([caller, refused.status, refused.body.done]).toEqual([caller, 400, false]);
+      }
+      expect(await rowsOfB()).toEqual(before);
+    });
+
+    it("updates a project only with the permission for that project", async () => {
+      const before = await rowsOfB();
+      for (const caller of ["token", "session"] as const) {
+        const refused = await send(caller, "PUT", `/projects/${b.projectId}?current_project_id=${a.projectId}`,
+          await projectBody({ name: "renamed" }));
+        expect([caller, refused.status, refused.body.done]).toEqual([caller, 403, false]);
+      }
+      expect(await rowsOfB()).toEqual(before);
+    });
+
+    it("confirms an uploaded file only through its own task", async () => {
+      const fileId = (await db.query("SELECT id FROM task_attachments WHERE task_id = $1 LIMIT 1", [a.task])).rows[0].id;
+      for (const caller of ["token", "session"] as const) {
+        const refused = await send(caller, "POST", "/attachments/tasks/confirm", { file_id: fileId, task_id: a.otherTask });
+        expect([caller, refused.status, refused.body.done]).toEqual([caller, 404, false]);
+      }
+      expect((await db.query("SELECT 1 FROM task_attachments WHERE id = $1", [fileId])).rows).toHaveLength(1);
+    });
+
     // Only the refusal: `updateTaskGroup` fails for a status of the own project too, with or without this check.
     it("refuses a status of workspace B in the group of a task", async () => {
       const before = await rowsOfB();
@@ -878,6 +962,10 @@ integration("service tokens issued for Member accounts", () => {
       expect(created.body.done).toBe(true);
       const newTask = (await db.query("SELECT id FROM tasks WHERE project_id = $1 AND name = 'with file'", [a.projectId])).rows[0].id;
       expect(await projectsOf("task_attachments", newTask)).toEqual([a.projectId]);
+
+      // With no new file to store, nothing else replaces the ids of the request.
+      const linked = await send("token", "POST", "/tasks", taskBody({ name: "with id", attachments: [b.attachment] }));
+      expect(linked.body.done).toBe(true);
 
       const quick = await send("token", "POST", "/tasks/quick-task",
         { name: "scheduled", project_id: a.projectId, schedule_id: b.task });

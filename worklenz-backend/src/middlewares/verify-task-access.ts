@@ -343,6 +343,57 @@ export default function verifyTaskAccess(
   };
 }
 
+/**
+ * `POST /task-time-log` writes a log for every `entries[].id`, so each of them needs
+ * to be a task of the caller's team with the same access as `body.id`.
+ * Runs after `verifyTaskAccess("body", "id")` and before the time log validator.
+ */
+export function verifyTimeLogEntriesAccess() {
+  const verifyEntryTask = verifyTaskAccess("body", "entry_task_id");
+
+  return async (req: IWorkLenzRequest, res: IWorkLenzResponse, next: NextFunction) => {
+    // Creating a log does not use it, while the validator would report on its project.
+    delete req.body.new_task_id;
+
+    const {id, entries} = req.body;
+    if (!Array.isArray(entries)) return next();
+
+    const otherTaskIds = new Set<unknown>(entries.map(entry => entry?.id || id));
+    otherTaskIds.delete(id);
+
+    for (const taskId of otherTaskIds) {
+      // Checked first: `verifyTaskAccess` would switch the session to the task's team.
+      if (!(await isTaskOfTeam(taskId, req.user?.team_id))) {
+        return res.status(403).send(new ServerResponse(false, null, "You do not have permission to access this task"));
+      }
+
+      let allowed = false;
+      req.body.entry_task_id = taskId;
+      await verifyEntryTask(req, res, () => {
+        allowed = true;
+      });
+      if (!allowed) return;
+    }
+
+    return next();
+  };
+}
+
+async function isTaskOfTeam(taskId: unknown, teamId: string | undefined): Promise<boolean> {
+  if (typeof taskId !== "string" || !teamId) return false;
+
+  try {
+    const result = await db.query(
+      `SELECT 1 FROM tasks t INNER JOIN projects p ON p.id = t.project_id WHERE t.id = $1 AND p.team_id = $2;`,
+      [taskId, teamId]
+    );
+    return !!result.rowCount;
+  } catch (error) {
+    log_error(error);
+    return false;
+  }
+}
+
 export function verifyNonGuestTaskAccess(
   location: 'params' | 'body' | 'query' = 'params',
   fieldName: string = 'id',

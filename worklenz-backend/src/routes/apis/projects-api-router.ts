@@ -114,8 +114,9 @@ projectsApiRouter.put(
 );
 projectsApiRouter.put(
   "/:id",
+  // The path id first: it names the project that is updated.
   requireProjectPermission("settings", {
-    sources: ["query.current_project_id", "params.id"],
+    sources: ["params.id", "query.current_project_id"],
   }),
   idParamValidator,
   projectsBodyValidator,

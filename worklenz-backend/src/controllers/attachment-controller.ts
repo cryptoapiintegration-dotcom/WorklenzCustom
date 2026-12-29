@@ -337,8 +337,8 @@ export default class AttachmentController extends WorklenzControllerBase {
     const attachmentResult = await db.query(
       `SELECT id, name, size, type, task_id, project_id, team_id
        FROM task_attachments
-       WHERE id = $1 AND team_id = $2`,
-      [file_id, teamId],
+       WHERE id = $1 AND team_id = $2 AND task_id = $3`,
+      [file_id, teamId, task_id],
     );
 
     if (!attachmentResult.rowCount) {
