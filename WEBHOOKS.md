@@ -100,6 +100,39 @@ Each logical mutation of a task, subtask, status, assignee, comment or dependenc
 
 A subtask is a task. Creation, update, status change, assignment and deletion use the regular `task.*` events, and `data.parent_task_id` holds the parent task id (`null` for top-level tasks). There is no separate subtask event type.
 
+### Cross-project moves
+
+Moving tasks to another project emits `task.updated` for **every moved task**: the selected ones and the subtasks that follow their parent. `data` is `{ task_id, source_project_id, destination_project_id, parent_task_id }` and `changes.project_id` is `{ old: <source>, new: <destination> }`. Each moved task produces two events with the same `actor`, `data` and `changes`, but different `event_id`s:
+
+| Envelope `project_id` | Delivered to |
+| --- | --- |
+| destination project | subscriptions scoped to the destination project, and workspace-wide subscriptions |
+| source project | subscriptions scoped to the source project only |
+
+So a subscription scoped to either project, or to the whole workspace, receives exactly one delivery per moved task. A rejected or rolled-back move emits nothing.
+
+### Archive and unarchive
+
+`task.updated` is emitted for every task whose archived state actually changes:
+
+- archiving or unarchiving through `PUT /api/v1/tasks/bulk/archive?type=archive|unarchive`, which also covers all descendants of the selected tasks;
+- auto-archiving on sprint completion, whether requested by a user or performed by the sprint scheduler (`actor` is `null` for the scheduler).
+
+The envelope `project_id` is the task's own project, so the event reaches subscriptions scoped to that project and workspace-wide subscriptions.
+
+```json
+"data": { "task_id": "uuid", "project_id": "uuid", "archived": true, "parent_task_id": null },
+"changes": { "archived": { "old": false, "new": true } }
+```
+
+A task that is already in the requested state emits nothing and keeps its `updated_at`.
+
+### Receiver rules for moves and archiving
+
+- An event alone never means "remove the task". The source project of a move receives an ordinary `task.updated`: read `changes.project_id.new` to learn where the task went.
+- Delivery order is not guaranteed.
+- When in doubt, re-read the task with `GET /api/v1/tasks/info?task_id=<uuid>`. It returns the current `project_id`, but not the archived flag, and is subject to the token owner's access.
+
 ### Dependency events
 
 `task.dependency_created` and `task.dependency_deleted` are emitted after the database write succeeds. Nothing is emitted when the request is a no-op (duplicate dependency, or a delete that matched no row).
@@ -178,6 +211,7 @@ GET /api/v1/tasks/quick-search?search=&updated_after=...&size=100&index=1
 - **Overlap window.** `updated_at` is the transaction start time (`CURRENT_TIMESTAMP`). A long transaction can commit after a later one, so a cursor read can pass a row that commits a moment later. Re-read a small window (for example the last 1-2 minutes) behind the last seen value and de-duplicate by `id`.
 - **Default visibility filters still apply.** The list hides subtasks, archived tasks and Closed/Cancelled tasks unless asked. A reconciling client should add `isSubtasksInclude=true&include_archived=true&include_closed=true`.
 - **Deleted tasks.** Hard-deleted tasks no longer exist, so they never appear in the cursor. They are reported only by the `task.deleted` webhook.
+- **Moved tasks.** A project-scoped poll (`list/v2`, `list/v3`) does not report tasks that moved out of the project. A workspace-wide `quick-search?updated_after=...` shows their new `project_id`, but omits archived tasks and projects the token owner cannot access.
 - **Child-only changes.** The cursor only sees changes that bump `tasks.updated_at`:
 
   | Change | Bumps `tasks.updated_at` |

@@ -128,7 +128,7 @@ describe("completeSprintRecord end_date handling", () => {
       release,
     });
 
-    const result = await completeSprintRecord("project-1", "sprint-1", null);
+    const result = await completeSprintRecord("project-1", "sprint-1", null, null);
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.data.phase.sprint_status).toBe("completed");

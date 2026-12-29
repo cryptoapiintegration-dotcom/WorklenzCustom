@@ -20,6 +20,15 @@ export interface IDomainEventInput {
   actor?: IWebhookActor | null;
   data: Record<string, unknown>;
   changes?: Record<string, { old: unknown; new: unknown }> | null;
+  /** Deliver only to subscriptions scoped to `projectId`, skipping workspace-wide ones. */
+  projectScopedOnly?: boolean;
+}
+
+/** A task row whose `archived` value has just changed. */
+export interface IArchivedTaskRow {
+  id: string;
+  project_id: string;
+  parent_task_id: string | null;
 }
 
 export interface ITaskContext {
@@ -211,10 +220,35 @@ export class DomainEventEmitter {
         actor: input.actor ?? null,
         data,
         changes: input.changes ?? null,
+        projectScopedOnly: input.projectScopedOnly,
       });
     } catch (error) {
       log_error(error);
       return [];
+    }
+  }
+
+  /** Emit one `task.updated` per task that was archived or unarchived. */
+  public static async emitTaskArchiveChanges(input: {
+    teamId: string;
+    actor: IWebhookActor | null;
+    tasks: IArchivedTaskRow[];
+    archived: boolean;
+  }): Promise<void> {
+    for (const task of input.tasks) {
+      await DomainEventEmitter.emit({
+        teamId: input.teamId,
+        projectId: task.project_id,
+        eventType: WEBHOOK_EVENTS.TASK_UPDATED,
+        actor: input.actor,
+        data: {
+          task_id: task.id,
+          project_id: task.project_id,
+          archived: input.archived,
+          parent_task_id: task.parent_task_id,
+        },
+        changes: { archived: { old: !input.archived, new: input.archived } },
+      });
     }
   }
 }

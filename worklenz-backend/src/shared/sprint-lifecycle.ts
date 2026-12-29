@@ -1,6 +1,8 @@
 import {PoolClient} from "pg";
 
 import db from "../config/db";
+import { DomainEventEmitter, IArchivedTaskRow } from "../services/webhooks/domain-event-emitter";
+import { IWebhookActor } from "../services/webhooks/webhook-events";
 import { scheduleVelocityUpsert } from "../services/reporting-analytics/velocity-aggregator.service";
 import { log_error } from "./utils";
 
@@ -298,7 +300,9 @@ const DEFAULT_SPRINT_LENGTH_DAYS = 14;
 export async function completeSprintRecord(
   projectId: string,
   phaseId: string,
-  destinationPhaseId: string | null
+  destinationPhaseId: string | null,
+  /** Author of the auto-archive events; `null` for system actions. */
+  actor: IWebhookActor | null
 ): Promise<SprintLifecycleResult<ICompletedSprint>> {
   if (destinationPhaseId) {
     const destCheck = await db.query(
@@ -310,6 +314,10 @@ export async function completeSprintRecord(
       return { ok: false, error: "Destination must be a planned sprint or backlog" };
     }
   }
+
+  let completed: ICompletedSprint;
+  let teamId: string;
+  let archivedTasks: IArchivedTaskRow[] = [];
 
   const client = await db.connect();
   try {
@@ -375,12 +383,11 @@ export async function completeSprintRecord(
         );
 
     const settings = await client.query(
-      `SELECT auto_archive_on_sprint_complete, project_type
+      `SELECT auto_archive_on_sprint_complete, project_type, team_id
        FROM projects WHERE id = $1`,
       [projectId]
     );
     const projectSettings = settings.rows[0];
-    let archivedCount = 0;
     if (
       projectSettings?.project_type === "software" &&
       projectSettings?.auto_archive_on_sprint_complete !== false
@@ -400,10 +407,10 @@ export async function completeSprintRecord(
              INNER JOIN sys_task_status_categories cat ON ts.category_id = cat.id
              WHERE ts.id = t.status_id AND cat.is_done IS TRUE
            )
-         RETURNING t.id`,
+         RETURNING t.id, t.project_id, t.parent_task_id`,
         [phaseId, projectId]
       );
-      archivedCount = archiveResult.rowCount || 0;
+      archivedTasks = archiveResult.rows;
     }
 
     await client.query("COMMIT");
@@ -411,15 +418,13 @@ export async function completeSprintRecord(
     // Phase 2: refresh velocity cache after sprint outcome is committed.
     scheduleVelocityUpsert(projectId, phaseId);
 
-    return {
-      ok: true,
-      data: {
-        phase,
-        archivedCount,
-        movedCount: movedResult.rowCount || 0,
-        destinationPhaseId,
-        plannedLengthDays,
-      },
+    teamId = projectSettings.team_id;
+    completed = {
+      phase,
+      archivedCount: archivedTasks.length,
+      movedCount: movedResult.rowCount || 0,
+      destinationPhaseId,
+      plannedLengthDays,
     };
   } catch (error) {
     await client.query("ROLLBACK");
@@ -427,4 +432,9 @@ export async function completeSprintRecord(
   } finally {
     client.release();
   }
+
+  // Emitted after the commit, so a rolled-back completion sends nothing.
+  await DomainEventEmitter.emitTaskArchiveChanges({ teamId, actor, tasks: archivedTasks, archived: true });
+
+  return { ok: true, data: completed };
 }
