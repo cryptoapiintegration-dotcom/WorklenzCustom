@@ -5,7 +5,7 @@ import { getCsrfToken, refreshCsrfToken } from '@/api/api-client';
 import config from '@/config/env';
 import { GanttTask, GanttPhase, GanttGroupingMode, PhaseSortMode } from '../types/gantt-types';
 import i18n from '@/i18n';
-import { getNoPriorityColor } from '@/utils/priority';
+import { getNoPriorityTextColor } from '@/utils/priority';
 
 const rootUrl = '/roadmap';
 
@@ -550,7 +550,7 @@ export const transformToGanttTasksByPriority = (
     );
     const isNoPriority = priority.value === noPriorityValue;
     const priorityColor = isNoPriority
-      ? getNoPriorityColor(themeMode === 'dark')
+      ? getNoPriorityTextColor(themeMode === 'dark')
       : (themeMode === 'dark' ? matchedPriority?.color_code_dark : undefined) ||
       matchedPriority?.color_code ||
       undefined;

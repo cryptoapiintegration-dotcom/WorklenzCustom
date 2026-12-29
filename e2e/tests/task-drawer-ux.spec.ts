@@ -6,6 +6,30 @@ import { detailsToggleOf, drawerOf, projectUrl, setDrawerPriority } from '../sup
  * Task drawer UX (TAS-118): one-step close at any subtask depth, a separate Back to parent,
  * and the Priority chip in the collapsed Details bar on the very first render.
  */
+/** WCAG contrast of an element's text against the nearest opaque background. */
+function contrastRatio(element: Element): number {
+  const channels = (color: string) => color.match(/[\d.]+/g)!.map(Number);
+  const luminance = (rgb: number[]) => {
+    const [r, g, b] = rgb.slice(0, 3).map((value) => {
+      const c = value / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  let node: Element | null = element;
+  let background = [255, 255, 255];
+  while (node) {
+    const color = channels(getComputedStyle(node).backgroundColor);
+    if (color[3] !== 0) {
+      background = color;
+      break;
+    }
+    node = node.parentElement;
+  }
+  const [light, dark] = [luminance(channels(getComputedStyle(element).color)), luminance(background)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+}
+
 test.describe('task drawer UX', () => {
   async function seedNestedTasks(owner: { api: any; seedProjectId: string }) {
     const projectId = owner.seedProjectId;
@@ -135,7 +159,7 @@ test.describe('task drawer UX', () => {
     const { y } = (await moveTo.boundingBox())!;
     await page.setViewportSize({ width: 1280, height: Math.ceil(y) + 80 });
     await moveTo.hover();
-    await expect(page.getByRole('listitem').getByRole('button', { name: 'No priority' })).toBeInViewport({ ratio: 1 });
+    await expect.soft(page.getByRole('listitem').getByRole('button', { name: 'No priority' })).toBeInViewport({ ratio: 1 });
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto(projectUrl(projectId, taskId));
 
@@ -144,5 +168,40 @@ test.describe('task drawer UX', () => {
     await expect(drawer.getByRole('heading', { name: 'Triage me' })).toBeVisible();
     await detailsToggleOf(page).click();
     await expect(drawer.locator('.wl-details-body').getByTitle('No priority')).toBeVisible();
+
+    // UI regressions of "No priority". Soft assertions: one run reports every broken place.
+    await test.step('Board filter offers "No priority" and "Select all" keeps such tasks', async () => {
+      await page.goto(`/worklenz/projects/${projectId}?tab=board&pinned_tab=tasks-list`);
+      await expect(page.getByText('Triage me')).toBeVisible();
+      await page.getByRole('button', { name: 'Filters', exact: true }).click();
+      await page.locator('button[aria-expanded]', { hasText: /^Priority/ }).click();
+      const options = page.getByRole('group', { name: 'Priority' });
+      await expect(options).toBeVisible();
+      await expect.soft(options.getByText('No priority')).toBeVisible({ timeout: 2_000 });
+      const filtered = page.waitForResponse((response) => /\/tasks\/list\/v3\/.*priorities=[^&]/.test(response.url()));
+      await page.getByRole('button', { name: 'Select all' }).click();
+      expect.soft(await (await filtered).text()).toContain(taskId);
+    });
+
+    await test.step('Roadmap "No priority" group is readable in the light theme', async () => {
+      await page.goto(`/worklenz/projects/${projectId}?tab=roadmap&pinned_tab=tasks-list`);
+      await page.getByText('View by').locator('..').getByText('Priority', { exact: true }).click();
+      const label = page.locator('.gantt-phase-row span[title="No priority"]');
+      await expect(label).toBeVisible();
+      expect.soft(await label.evaluate(contrastRatio)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    await test.step('the list dropdown marks "No priority" as current and shows it in full', async () => {
+      // Russian has one of the longest labels, English would fit even a too narrow menu.
+      await owner.api.must('PUT', '/api/v1/timezones', { language: 'ru' });
+      await page.goto(projectUrl(projectId));
+      await page
+        .locator(`[data-task-id='${taskId}'] button[aria-haspopup='listbox']`, { hasText: 'Без приоритета' })
+        .click();
+      const current = page.locator('button[aria-current="true"]');
+      await expect.soft(current).toContainText('Current');
+      const clipped = await current.getByText('Без приоритета').evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect.soft(clipped).toBeLessThanOrEqual(0);
+    });
   });
 });

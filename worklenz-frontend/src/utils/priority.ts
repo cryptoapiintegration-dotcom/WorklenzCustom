@@ -33,3 +33,7 @@ export const toPriorityId = (value: string | null | undefined): string | null =>
 
 export const getNoPriorityColor = (isDarkMode: boolean): string =>
   isDarkMode ? NO_PRIORITY_COLOR_DARK : NO_PRIORITY_COLOR;
+
+/** Neutral colour for text and line marks: the light swatch colour is unreadable on white. */
+export const getNoPriorityTextColor = (isDarkMode: boolean): string =>
+  isDarkMode ? NO_PRIORITY_COLOR_DARK : '#595959';

@@ -189,6 +189,21 @@ const useFilterData = (position: 'board' | 'list'): FilterSection[] => {
   );
 
   const sections = useMemo<FilterSection[]>(() => {
+    const priorityOptions = [
+      ...filterData.priorities.map((p: any) => ({
+        id: p.id,
+        value: p.id,
+        label: p.name,
+        color: p.color_code,
+      })),
+      {
+        id: NO_PRIORITY_FILTER,
+        value: NO_PRIORITY_FILTER,
+        label: t('noPriority', { ns: 'common', defaultValue: 'No priority' }),
+        color: NO_PRIORITY_COLOR,
+      },
+    ];
+
     if (isBoard) {
       const currentPriorities = kanbanState.priorities || [];
       const currentLabels = kanbanState.labels || [];
@@ -199,12 +214,7 @@ const useFilterData = (position: 'board' | 'list'): FilterSection[] => {
         {
           id: 'priority',
           label: t('priorityText', { defaultValue: 'Priority' }),
-          options: filterData.priorities.map((p: any) => ({
-            id: p.id,
-            value: p.id,
-            label: p.name,
-            color: p.color_code,
-          })),
+          options: priorityOptions,
           selectedValues: currentPriorities,
           multiSelect: true,
           searchable: false,
@@ -294,20 +304,7 @@ const useFilterData = (position: 'board' | 'list'): FilterSection[] => {
       {
         id: 'priority',
         label: t('priorityText', { defaultValue: 'Priority' }),
-        options: [
-          ...filterData.priorities.map((p: any) => ({
-            id: p.id,
-            value: p.id,
-            label: p.name,
-            color: p.color_code,
-          })),
-          {
-            id: NO_PRIORITY_FILTER,
-            value: NO_PRIORITY_FILTER,
-            label: t('noPriority', { ns: 'common', defaultValue: 'No priority' }),
-            color: NO_PRIORITY_COLOR,
-          },
-        ],
+        options: priorityOptions,
         selectedValues: filterData.selectedPriorities,
         multiSelect: true,
         searchable: false,
