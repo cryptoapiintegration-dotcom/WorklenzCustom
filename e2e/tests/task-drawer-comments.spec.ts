@@ -118,4 +118,40 @@ test('drawer accordion, mention comment lifecycle and activity log', async ({ wo
   await expect(drawer.getByRole('heading', { name: taskName })).toBeVisible();
   await expect(drawer.getByText('This message was deleted')).toBeVisible();
   await expect(drawer.getByText('please review')).toHaveCount(0);
+
+  // --- Daily time limit: stopping a timer that would exceed 24 hours a day asks what to do ------
+  // Manual entries count in full on their start date. Tomorrow is filled too, so that a run which
+  // crosses midnight still hits the limit.
+  await owner.api.must('POST', '/api/v1/task-time-log', {
+    id: taskId,
+    entries: [0, 1].map((days) => ({
+      id: taskId,
+      seconds_spent: 86_400,
+      formatted_start: new Date(Date.now() + days * 86_400_000).toISOString(),
+    })),
+  });
+  await drawer.getByRole('tab', { name: 'Time Log' }).click();
+  const timeLog = drawer.getByRole('tabpanel', { name: 'Time Log' });
+  const startTimer = timeLog.getByRole('button', { name: 'play-circle' });
+  const stopTimer = timeLog.locator('button:has(span.nz-icon)');
+  // The list row behind the drawer listens to the same timer, yet one dialog must be shown.
+  const limitDialog = page.locator('.ant-modal-confirm').filter({ hasText: 'Daily Time Limit Exceeded' });
+
+  await startTimer.click();
+  // A timer stopped within its first second is dropped without a limit check.
+  await expect(timeLog.getByText(/^\d+m \d+s$/)).toHaveText(/^0m ([2-9]|[1-5]\d)s$/);
+  await stopTimer.click();
+  await expect(limitDialog).toHaveCount(1);
+  await limitDialog.getByRole('button', { name: 'Keep Running' }).click();
+  await expect(limitDialog).toHaveCount(0);
+  await expect(stopTimer).toBeVisible();
+  const readRunningTimers = () =>
+    owner.api.must<Array<{ task_id: string }>>('GET', '/api/v1/task-time-log/running-timers');
+  expect((await readRunningTimers()).map((timer) => timer.task_id)).toEqual([taskId]);
+
+  await stopTimer.click();
+  await limitDialog.getByRole('button', { name: 'Discard Timer' }).click();
+  await expect(limitDialog).toHaveCount(0);
+  await expect(startTimer).toBeVisible();
+  await expect.poll(async () => (await readRunningTimers()).length).toBe(0);
 });

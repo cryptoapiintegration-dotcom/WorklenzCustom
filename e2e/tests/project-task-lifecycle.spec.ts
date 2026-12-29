@@ -4,6 +4,7 @@ import {
   assignInDrawer,
   drawerOf,
   expandDetails,
+  projectUrl,
   renameInDrawer,
   setDescriptionInDrawer,
   setDrawerPriority,
@@ -121,5 +122,54 @@ test('create a project and a task, edit it, move it To Do -> Doing -> Done, and 
     const task = await owner.api.getTask(taskId, projectId);
     expect(task.statusName).toBe('Done');
     expect(task.parent_task_id).toBeNull();
+  });
+
+  await test.step('editing a formula column shows its stored operands and saves new ones', async () => {
+    // A formula column cannot be created in the UI, only edited, so it is seeded through the API.
+    const createColumn = (key: string, name: string, fieldType: string, configuration: Record<string, string> = {}) =>
+      owner.api.must('POST', '/api/v1/custom-columns', {
+        project_id: projectId,
+        name,
+        key,
+        field_type: fieldType,
+        width: 150,
+        is_visible: true,
+        configuration: { field_title: name, field_type: fieldType, ...configuration },
+      });
+    for (const name of ['Hours', 'Rate', 'Extra']) {
+      await createColumn(`e2e-${name.toLowerCase()}`, name, 'number', { number_type: 'unformatted' });
+    }
+    await createColumn('e2e-total', 'Total', 'formula', {
+      expression: 'multiply',
+      first_numeric_column_key: 'e2e-hours',
+      second_numeric_column_key: 'e2e-rate',
+    });
+
+    await page.goto(projectUrl(projectId));
+    const modal = page.locator('.ant-modal').filter({ hasText: 'Edit field' });
+    const operand = (label: string) => modal.locator('.ant-form-item').filter({ hasText: label });
+    const openColumnSettings = () =>
+      page.getByTitle('Total', { exact: true }).locator('..').getByRole('img', { name: 'setting' }).click();
+
+    await openColumnSettings();
+    await expect(operand('First Column').locator('.ant-select-selection-item')).toHaveText('Hours');
+    await expect(operand('Second Column').locator('.ant-select-selection-item')).toHaveText('Rate');
+    await operand('Second Column').locator('.ant-select').click();
+    await page.locator('.ant-select-dropdown:visible .ant-select-item-option[title="Extra"]').click();
+    await modal.getByRole('button', { name: 'Update', exact: true }).click();
+    await expect(modal).toBeHidden();
+
+    type ApiColumn = { key: string; custom_column_obj: { firstNumericColumnKey?: string; secondNumericColumnKey?: string } };
+    await expect
+      .poll(async () => {
+        const columns = await owner.api.must<ApiColumn[]>('GET', `/api/v1/custom-columns/project/${projectId}/columns`);
+        const total = columns.find((column) => column.key === 'e2e-total')!.custom_column_obj;
+        return [total.firstNumericColumnKey, total.secondNumericColumnKey];
+      })
+      .toEqual(['e2e-hours', 'e2e-extra']);
+
+    await openColumnSettings();
+    await expect(operand('First Column').locator('.ant-select-selection-item')).toHaveText('Hours');
+    await expect(operand('Second Column').locator('.ant-select-selection-item')).toHaveText('Extra');
   });
 });
