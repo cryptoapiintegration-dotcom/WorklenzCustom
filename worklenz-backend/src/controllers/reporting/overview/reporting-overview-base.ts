@@ -4,6 +4,10 @@ import ReportingControllerBase from "../reporting-controller-base";
 import { buildTimezoneDateRangeClause, parseCalendarDate, resolveReportingDateRange } from "../reporting-date-range";
 import { SqlParams, uuidLiteral } from "../reporting-rules";
 import {
+  NO_PRIORITY_COLOR_DARK,
+  NO_PRIORITY_GROUP_NAME,
+} from "../../../shared/priority-filter";
+import {
   DATE_RANGES,
   TASK_DUE_COMPLETED_COLOR,
   TASK_DUE_NO_DUE_COLOR,
@@ -223,7 +227,11 @@ export default class ReportingOverviewBase extends ReportingControllerBase {
                'critical', (SELECT COUNT(*)
                             FROM tasks
                             WHERE project_id = $1
-                              AND priority_id = (SELECT id FROM task_priorities WHERE value = 3))
+                              AND priority_id = (SELECT id FROM task_priorities WHERE value = 3)),
+               'no_priority', (SELECT COUNT(*)
+                               FROM tasks
+                               WHERE project_id = $1
+                                 AND priority_id IS NULL)
                ) AS counts;
     `;
 
@@ -234,6 +242,7 @@ export default class ReportingOverviewBase extends ReportingControllerBase {
     const medium = int(data?.counts.medium);
     const high = int(data?.counts.high);
     const critical = int(data?.counts.critical);
+    const no_priority = int(data?.counts.no_priority);
 
     const chart: IChartPoint[] = [];
 
@@ -243,6 +252,7 @@ export default class ReportingOverviewBase extends ReportingControllerBase {
       medium,
       high,
       critical,
+      no_priority,
       chart
     };
   }
@@ -294,6 +304,7 @@ export default class ReportingOverviewBase extends ReportingControllerBase {
       new PointOptionsObject("Medium", TASK_PRIORITY_MEDIUM_COLOR, body.medium),
       new PointOptionsObject("High", TASK_PRIORITY_HIGH_COLOR, body.high),
       new PointOptionsObject("Critical", TASK_PRIORITY_CRITICAL_COLOR, body.critical),
+      new PointOptionsObject(NO_PRIORITY_GROUP_NAME, NO_PRIORITY_COLOR_DARK, body.no_priority),
     ];
   }
 
@@ -603,7 +614,8 @@ export default class ReportingOverviewBase extends ReportingControllerBase {
       SELECT COUNT(CASE WHEN tp.value = 0 THEN 1 END) AS low,
              COUNT(CASE WHEN tp.value = 1 THEN 1 END) AS medium,
              COUNT(CASE WHEN tp.value = 2 THEN 1 END) AS high,
-             COUNT(CASE WHEN tp.value = 3 THEN 1 END) AS critical
+             COUNT(CASE WHEN tp.value = 3 THEN 1 END) AS critical,
+             COUNT(CASE WHEN t.priority_id IS NULL THEN 1 END) AS no_priority
       FROM tasks t
              LEFT JOIN task_priorities tp ON t.priority_id = tp.id
              JOIN tasks_assignees ta ON t.id = ta.task_id
@@ -615,13 +627,14 @@ export default class ReportingOverviewBase extends ReportingControllerBase {
     const result = await db.query(q, [teamMemberId]);
     const [d] = result.rows;
 
-    const total = int(d.low) + int(d.medium) + int(d.high) + int(d.critical);
+    const total = int(d.low) + int(d.medium) + int(d.high) + int(d.critical) + int(d.no_priority);
 
     const chart: IChartPoint[] = [
       new PointOptionsObject("Low", TASK_PRIORITY_LOW_COLOR, d.low),
       new PointOptionsObject("Medium", TASK_PRIORITY_MEDIUM_COLOR, d.medium),
       new PointOptionsObject("High", TASK_PRIORITY_HIGH_COLOR, d.high),
       new PointOptionsObject("Critical", TASK_PRIORITY_CRITICAL_COLOR, d.critical),
+      new PointOptionsObject(NO_PRIORITY_GROUP_NAME, NO_PRIORITY_COLOR_DARK, d.no_priority),
     ];
 
     const data = [
@@ -629,6 +642,7 @@ export default class ReportingOverviewBase extends ReportingControllerBase {
       { label: "Medium", color: TASK_PRIORITY_MEDIUM_COLOR, count: d.medium },
       { label: "High", color: TASK_PRIORITY_HIGH_COLOR, count: d.high },
       { label: "Critical", color: TASK_PRIORITY_CRITICAL_COLOR, count: d.critical },
+      { label: NO_PRIORITY_GROUP_NAME, color: NO_PRIORITY_COLOR_DARK, count: d.no_priority },
     ];
 
     return { chart, total, data };
@@ -649,7 +663,8 @@ export default class ReportingOverviewBase extends ReportingControllerBase {
       SELECT COUNT(CASE WHEN tp.value = 0 THEN 1 END) AS low,
              COUNT(CASE WHEN tp.value = 1 THEN 1 END) AS medium,
              COUNT(CASE WHEN tp.value = 2 THEN 1 END) AS high,
-             COUNT(CASE WHEN tp.value = 3 THEN 1 END) AS critical
+             COUNT(CASE WHEN tp.value = 3 THEN 1 END) AS critical,
+             COUNT(CASE WHEN t.priority_id IS NULL THEN 1 END) AS no_priority
       FROM tasks t
              LEFT JOIN task_priorities tp ON t.priority_id = tp.id
              JOIN tasks_assignees ta ON t.id = ta.task_id
@@ -675,13 +690,14 @@ export default class ReportingOverviewBase extends ReportingControllerBase {
     const result = await db.query(q, [teamMemberId]);
     const [d] = result.rows;
 
-    const total = int(d.low) + int(d.medium) + int(d.high) + int(d.critical);
+    const total = int(d.low) + int(d.medium) + int(d.high) + int(d.critical) + int(d.no_priority);
 
     const chart: IChartPoint[] = [
       new PointOptionsObject("Low", TASK_PRIORITY_LOW_COLOR, d.low),
       new PointOptionsObject("Medium", TASK_PRIORITY_MEDIUM_COLOR, d.medium),
       new PointOptionsObject("High", TASK_PRIORITY_HIGH_COLOR, d.high),
       new PointOptionsObject("Critical", TASK_PRIORITY_CRITICAL_COLOR, d.critical),
+      new PointOptionsObject(NO_PRIORITY_GROUP_NAME, NO_PRIORITY_COLOR_DARK, d.no_priority),
     ];
 
     const data = [
@@ -689,6 +705,7 @@ export default class ReportingOverviewBase extends ReportingControllerBase {
       { label: "Medium", color: TASK_PRIORITY_MEDIUM_COLOR, count: d.medium },
       { label: "High", color: TASK_PRIORITY_HIGH_COLOR, count: d.high },
       { label: "Critical", color: TASK_PRIORITY_CRITICAL_COLOR, count: d.critical },
+      { label: NO_PRIORITY_GROUP_NAME, color: NO_PRIORITY_COLOR_DARK, count: d.no_priority },
     ];
 
     return { chart, total, data };

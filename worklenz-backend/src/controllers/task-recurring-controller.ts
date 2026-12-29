@@ -6,6 +6,7 @@ import { IWorkLenzRequest } from "../interfaces/worklenz-request";
 import { IWorkLenzResponse } from "../interfaces/worklenz-response";
 import { ServerResponse } from "../models/server-response";
 import { SqlHelper } from "../shared/sql-helpers";
+import { buildPriorityCondition, splitPriorityFilter } from "../shared/priority-filter";
 
 const VALID_SCHEDULE_TYPES = ["daily", "weekly", "monthly", "yearly", "every_x_days", "every_x_weeks", "every_x_months"];
 
@@ -77,10 +78,13 @@ export default class TaskRecurringController extends WorklenzControllerBase {
     let priorityFilter = "";
     const priorityIds = parseCsvParam(req.query.priority_id);
     if (priorityIds.length) {
-      const { clause } = SqlHelper.buildInClause(priorityIds, paramOffset);
-      priorityFilter = ` AND tasks.priority_id IN (${clause}) `;
-      queryParams.push(...priorityIds);
-      paramOffset += priorityIds.length;
+      const { ids, includesNone } = splitPriorityFilter(priorityIds);
+      const idCondition = ids.length
+        ? `tasks.priority_id IN (${SqlHelper.buildInClause(ids, paramOffset).clause})`
+        : null;
+      priorityFilter = ` AND ${buildPriorityCondition("tasks.priority_id", idCondition, includesNone)} `;
+      queryParams.push(...ids);
+      paramOffset += ids.length;
     }
 
     const {searchQuery, searchParams, sortField, sortOrder, size, offset} = this.toPaginationOptions(req.query, ["tasks.name"], false, paramOffset);
@@ -128,7 +132,7 @@ export default class TaskRecurringController extends WorklenzControllerBase {
                           FROM tasks
                                  INNER JOIN task_recurring_schedules trs ON tasks.schedule_id = trs.id
                                  INNER JOIN projects p ON tasks.project_id = p.id
-                                 INNER JOIN task_priorities tp ON tasks.priority_id = tp.id
+                                 LEFT JOIN task_priorities tp ON tasks.priority_id = tp.id
                           WHERE tasks.archived IS FALSE
                             AND p.team_id = $1
                             ${filterByMember} ${projectFilter} ${assigneeFilter} ${recurringModeFilter} ${scheduleTypeFilter} ${priorityFilter} ${searchQuery}

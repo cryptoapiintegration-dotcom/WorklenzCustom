@@ -129,7 +129,9 @@ export const createTask = defineTool({
     status_id: z.string().uuid().optional().describe(
       "Status UUID to assign (alternative to status). Defaults to the project's first 'todo' status."
     ),
-    priority: z.string().max(50).optional().describe("Priority name, e.g. 'Low', 'Medium', 'High', 'Urgent'."),
+    priority: z.string().max(50).nullable().optional().describe(
+      "Priority name, e.g. 'Low', 'Medium', 'High', 'Urgent'. Omit or pass null for no priority."
+    ),
     phase_id: z.string().uuid().optional().describe(
       "Optional phase or sprint UUID (from list_phases) to place the task into."
     ),

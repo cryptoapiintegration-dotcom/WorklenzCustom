@@ -72,6 +72,7 @@
   "lowText": "Faible",
   "mediumText": "Moyen",
   "highText": "Élevé",
+  "criticalText": "Critique",
   "showingText": "Affichage",
   "ofText": "de",
   "overdueText": "En retard",

@@ -37,6 +37,7 @@ import {
 import { ITaskLabel } from '@/types/tasks/taskLabel.types';
 import { ITeamMemberViewModel } from '@/types/teamMembers/teamMembersGetResponse.types';
 import { ITaskAssignee } from '@/types/tasks/task.types';
+import { toPriorityId } from '@/utils/priority';
 
 export const useBulkActions = () => {
   const dispatch = useAppDispatch();
@@ -164,7 +165,7 @@ export const useBulkActions = () => {
 
         const body: IBulkTasksPriorityChangeRequest = {
           tasks: selectedTaskIds,
-          priority_id: priorityId,
+          priority_id: toPriorityId(priorityId),
         };
 
         const res = await taskListBulkActionsApiService.changePriority(body, projectId);

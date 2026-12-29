@@ -64,7 +64,7 @@ const TaskRow: React.FC<TaskRowProps> = memo(
           title: '',
           name: '',
           status: 'todo',
-          priority: 'medium',
+          priority: null,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
           sub_tasks: [],

@@ -34,6 +34,7 @@ import {
 import { EpicColumn } from './EpicColumn';
 import { PointsColumn } from './PointsColumn';
 import { DatePickerColumn } from './DatePickerColumn';
+import { toPriorityId } from '@/utils/priority';
 
 interface ExampleTaskRowsProps {
   visibleColumns: ColumnConfig[];
@@ -68,8 +69,6 @@ export const ExampleTaskRows = ({
   const { t } = useTranslation('task-list-table');
   const { socket, connected } = useSocket();
   const currentSession = useAuthService().getCurrentSession();
-  const priorities = useAppSelector(state => state.priorityReducer?.priorities || []);
-  const mediumPriority = priorities.find(p => String(p.value) === '1') || priorities[0];
 
   const [showPlaceholders, setShowPlaceholders] = React.useState(false);
   const [activeRowIndex, setActiveRowIndex] = React.useState<number | null>(null);
@@ -137,7 +136,7 @@ export const ExampleTaskRows = ({
           body.status_id = groupValue;
           break;
         case 'priority':
-          body.priority_id = groupValue;
+          body.priority_id = toPriorityId(groupValue);
           break;
         case 'phase':
           body.phase_id = groupValue;
@@ -243,15 +242,11 @@ export const ExampleTaskRows = ({
           status_id: groupType === 'status' ? groupValue : undefined,
           status: groupType === 'status' ? groupName : '',
           color_code: groupType === 'status' ? groupColor : undefined,
-          // Priority — use group data when grouped by priority, otherwise default to Medium
-          priority_id: groupType === 'priority' ? groupValue : mediumPriority?.id,
-          priority: groupType === 'priority' ? groupName : mediumPriority?.name || '',
-          priority_color: groupType === 'priority' ? groupColor : mediumPriority?.color_code,
-          priority_color_dark:
-            groupType === 'priority'
-              ? groupColor
-              : mediumPriority?.color_code_dark || mediumPriority?.color_code,
-          priority_value: groupType === 'priority' ? undefined : mediumPriority?.value,
+          // Priority — use group data when grouped by priority, otherwise "No priority"
+          priority_id: groupType === 'priority' ? (toPriorityId(groupValue) ?? undefined) : undefined,
+          priority: groupType === 'priority' ? groupName : '',
+          priority_color: groupType === 'priority' ? groupColor : undefined,
+          priority_color_dark: groupType === 'priority' ? groupColor : undefined,
           // Phase
           phase_id: groupType === 'phase' ? groupValue : undefined,
           phase:

@@ -8,6 +8,7 @@ import { formatDuration, getColor, int } from "../../shared/utils";
 import ReportingControllerBase from "./reporting-controller-base";
 import SqlHelper from "../../shared/sql-helpers";
 import Excel from "exceljs";
+import { buildPriorityCondition, splitPriorityFilter } from "../../shared/priority-filter";
 
 interface IAllTasksRequest {
   index: number;
@@ -92,9 +93,10 @@ export default class ReportingAllTasksController extends ReportingControllerBase
 
     // Priority filter
     if (body.priorities && body.priorities.length > 0) {
-      const { clause, params } = SqlHelper.buildInClause(body.priorities, values.length + 1);
-      clauses.push(`t.priority_id IN (${clause})`);
-      values.push(...params);
+      const { ids, includesNone } = splitPriorityFilter(body.priorities);
+      const inClause = ids.length ? SqlHelper.buildInClause(ids, values.length + 1) : null;
+      clauses.push(buildPriorityCondition("t.priority_id", inClause && `t.priority_id IN (${inClause.clause})`, includesNone));
+      values.push(...(inClause?.params ?? []));
     }
 
     // Assignee filter

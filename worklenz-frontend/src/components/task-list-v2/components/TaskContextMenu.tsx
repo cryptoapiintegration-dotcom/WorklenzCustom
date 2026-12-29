@@ -1,6 +1,6 @@
 import MoveTaskProjectModal from '@/components/task-list-common/move-task-project-modal/MoveTaskProjectModal';
 import { IProjectTask } from '@/types/project/projectTasksViewModel.types';
-import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useOrderedStatuses } from '@/hooks/useOrderedStatuses';
@@ -52,6 +52,7 @@ import {
   RocketOutlined,
 } from '@/shared/antd-imports';
 import { isSoftwareProjectType } from '@/lib/project/software-project';
+import { NO_PRIORITY_COLOR, NO_PRIORITY_GROUP_ID } from '@/utils/priority';
 
 interface TaskContextMenuProps {
   task: Task;
@@ -355,8 +356,8 @@ const TaskContextMenu: React.FC<TaskContextMenuProps> = ({
   );
 
   const handlePriorityMoveTo = useCallback(
-    async (targetId: string) => {
-      if (!projectId || !task.id || !targetId) return;
+    async (targetId: string | null) => {
+      if (!projectId || !task.id) return;
 
       try {
         socket?.emit(
@@ -432,6 +433,16 @@ const TaskContextMenu: React.FC<TaskContextMenuProps> = ({
           ),
           onClick: () => handlePriorityMoveTo(priority.id!),
         }));
+      options.push({
+        key: NO_PRIORITY_GROUP_ID,
+        label: (
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: NO_PRIORITY_COLOR }}></span>
+            <span>{t('noPriority', { ns: 'common', defaultValue: 'No priority' })}</span>
+          </div>
+        ),
+        onClick: () => handlePriorityMoveTo(null),
+      });
     } else if (currentGrouping === IGroupBy.PHASE) {
       options = phaseList
         .filter(phase => phase.id)
@@ -458,6 +469,7 @@ const TaskContextMenu: React.FC<TaskContextMenuProps> = ({
     handleStatusMoveTo,
     handlePriorityMoveTo,
     handlePhaseMoveTo,
+    t,
   ]);
 
   const sprintMoveOptions = useMemo(() => {
@@ -924,10 +936,24 @@ interface ContextSubmenuProps {
   options: ContextSubmenuOption[];
 }
 
+const SUBMENU_VIEWPORT_MARGIN = 8;
+
 const ContextSubmenu: React.FC<ContextSubmenuProps> = ({ icon, label, options }) => {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-  const rect = containerRef.current?.getBoundingClientRect();
+  const submenuRef = useRef<HTMLUListElement>(null);
+  const [placement, setPlacement] = useState({ left: 0, top: 0 });
+
+  // Open next to the trigger, moved up as far as needed to stay inside the window.
+  useLayoutEffect(() => {
+    if (!isOpen || !containerRef.current || !submenuRef.current) return;
+    const trigger = containerRef.current.getBoundingClientRect();
+    const maxTop = window.innerHeight - submenuRef.current.offsetHeight - SUBMENU_VIEWPORT_MARGIN;
+    setPlacement({
+      left: trigger.right,
+      top: Math.max(SUBMENU_VIEWPORT_MARGIN, Math.min(trigger.top, maxTop)),
+    });
+  }, [isOpen, options.length]);
 
   return (
     <div
@@ -958,8 +984,9 @@ const ContextSubmenu: React.FC<ContextSubmenuProps> = ({ icon, label, options })
       </button>
       {isOpen && (
         <ul
-          className="fixed w-48 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md shadow-lg z-[10000]"
-          style={{ left: rect ? rect.right : 0, top: rect ? rect.top : 0 }}
+          ref={submenuRef}
+          className="fixed w-48 overflow-y-auto bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md shadow-lg z-[10000]"
+          style={{ ...placement, maxHeight: `calc(100vh - ${2 * SUBMENU_VIEWPORT_MARGIN}px)` }}
         >
           {options.map(option => (
             <li key={option.key}>

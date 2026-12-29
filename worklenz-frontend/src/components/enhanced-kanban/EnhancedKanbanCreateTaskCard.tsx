@@ -13,6 +13,7 @@ import { addTaskToGroup } from '@/features/enhanced-kanban/enhanced-kanban.slice
 import { ITaskCreateRequest } from '@/types/tasks/task-create-request.types';
 import { isSoftwareProjectType } from '@/lib/project/software-project';
 import { assignTaskToMember } from '@/utils/assign-task-to-member';
+import { toPriorityId } from '@/utils/priority';
 
 interface EnhancedKanbanCreateTaskCardProps {
   sectionId: string;
@@ -77,7 +78,7 @@ const EnhancedKanbanCreateTaskCard: React.FC<EnhancedKanbanCreateTaskCardProps> 
       team_id: currentSession.team_id,
     };
     if (groupBy === 'status') body.status_id = sectionId;
-    else if (groupBy === 'priority') body.priority_id = sectionId;
+    else if (groupBy === 'priority') body.priority_id = toPriorityId(sectionId);
     else if (groupBy === 'phase') body.phase_id = sectionId;
 
     // Software board filtered to one sprint: new issues join that sprint so they stay visible

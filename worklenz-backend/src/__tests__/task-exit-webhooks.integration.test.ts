@@ -188,6 +188,7 @@ integration("webhooks for tasks leaving a project or being archived (database)",
         project_id: ids.source,
         archived: true,
         parent_task_id: null,
+        priority_id: priorityId,
       });
       expect(row.payload.changes).toEqual({ archived: { old: false, new: true } });
     }
@@ -297,6 +298,7 @@ integration("webhooks for tasks leaving a project or being archived (database)",
           source_project_id: ids.source,
           destination_project_id: ids.destination,
           parent_task_id: parents[row.payload.data.task_id],
+          priority_id: priorityId,
         });
         expect(row.payload.changes).toEqual({ project_id: { old: ids.source, new: ids.destination } });
       }
@@ -366,6 +368,7 @@ integration("webhooks for tasks leaving a project or being archived (database)",
           project_id: ids.source,
           archived,
           parent_task_id: parents[row.payload.data.task_id],
+          priority_id: priorityId,
         });
         expect(row.payload.changes).toEqual({ archived: { old: !archived, new: archived } });
       }

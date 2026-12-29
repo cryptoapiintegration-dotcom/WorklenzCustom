@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { Modal } from '@/shared/antd-imports';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { Modal, message } from '@/shared/antd-imports';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DefaultStatusesSettings } from './default-statuses-settings';
 
@@ -66,6 +66,9 @@ vi.mock('@/shared/antd-imports', async () => {
   const actual = await vi.importActual<typeof import('@/shared/antd-imports')>('@/shared/antd-imports');
   return {
     ...actual,
+    // Static message and Modal.confirm render into their own React roots, which testing-library
+    // does not unmount: work left there ran after jsdom teardown ("window is not defined").
+    message: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
     ColorPicker: (props: any) => (
       <div>
         {props.children}
@@ -117,7 +120,6 @@ const DEFAULT_STATUSES = [
 
 describe('DefaultStatusesSettings', () => {
   beforeEach(() => {
-    Modal.destroyAll();
     vi.clearAllMocks();
     mocks.pinButtonProps.length = 0;
     mocks.dragEndHandlers.length = 0;
@@ -339,14 +341,24 @@ describe('DefaultStatusesSettings', () => {
       expect(screen.getByText('Reset to defaults')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByText('Reset to defaults'));
-    const modalTitles = await screen.findAllByText('Reset to default statuses?');
-    const modal = modalTitles[modalTitles.length - 1].closest('.ant-modal-confirm') as HTMLElement;
-    fireEvent.click(within(modal).getByRole('button', { name: 'Reset to defaults' }));
+    const confirmSpy = vi
+      .spyOn(Modal, 'confirm')
+      .mockImplementation((() => ({ destroy: vi.fn(), update: vi.fn() })) as any);
+    try {
+      fireEvent.click(screen.getByRole('button', { name: /Reset to defaults/i }));
+      expect(confirmSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Reset to default statuses?', okText: 'Reset to defaults' })
+      );
+      expect(mocks.resetDefaultStatuses).not.toHaveBeenCalled();
 
-    await waitFor(() => {
+      await act(async () => {
+        await confirmSpy.mock.calls[0][0].onOk?.();
+      });
       expect(mocks.resetDefaultStatuses).toHaveBeenCalledTimes(1);
-    });
+      expect(message.success).toHaveBeenCalledWith('Workspace default statuses reset.');
+    } finally {
+      confirmSpy.mockRestore();
+    }
   });
 
   it('renders all 7 WorklenzCustom default statuses and shows updated reset confirmation text', async () => {

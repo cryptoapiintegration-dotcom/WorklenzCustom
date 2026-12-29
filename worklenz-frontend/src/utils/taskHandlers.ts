@@ -12,6 +12,7 @@ import {
 } from '@/features/enhanced-kanban/enhanced-kanban.slice';
 import { decodeHtmlEntities } from '@/utils/html-entities';
 import { UNASSIGNED_GROUP_ID } from '@/utils/assign-task-to-member';
+import { priorityKeyFromValue } from '@/utils/priority';
 
 interface HandleNewTaskReceivedOptions {
   dispatch: Dispatch;
@@ -73,13 +74,7 @@ export const handleNewTaskReceived = (response: any, options: HandleNewTaskRecei
             : data.status_category?.is_done
               ? 'done'
               : 'todo')) as string,
-      priority: (data.priority_value === 3
-        ? 'critical'
-        : data.priority_value === 2
-          ? 'high'
-          : data.priority_value === 1
-            ? 'medium'
-            : 'low') as 'critical' | 'high' | 'medium' | 'low',
+      priority: priorityKeyFromValue(data.priority_value),
       phase: data.phase_name || 'Development',
       progress: data.complete_ratio || 0,
       assignees: data.assignees?.map((a: any) => a.team_member_id) || [],
@@ -166,13 +161,7 @@ export const handleNewTaskReceived = (response: any, options: HandleNewTaskRecei
             : data.status_category?.is_done
               ? 'done'
               : 'todo')) as any,
-      priority: (data.priority_value === 3
-        ? 'critical'
-        : data.priority_value === 2
-          ? 'high'
-          : data.priority_value === 1
-            ? 'medium'
-            : 'low') as 'critical' | 'high' | 'medium' | 'low',
+      priority: priorityKeyFromValue(data.priority_value),
       phase: data.phase_name || 'Development',
       progress: data.complete_ratio || 0,
       assignees: data.assignees?.map((a: any) => a.team_member_id) || [],

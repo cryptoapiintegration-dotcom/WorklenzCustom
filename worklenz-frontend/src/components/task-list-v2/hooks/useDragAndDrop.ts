@@ -24,12 +24,13 @@ import { useAuthService } from '@/hooks/useAuth';
 import logger from '@/utils/errorLogger';
 import type { TFunction } from 'i18next';
 import { moveSubtaskToParent as performMoveSubtaskToParent } from './move-subtask-to-parent';
+import { toPriorityId } from '@/utils/priority';
 
 interface TaskSortUpdate {
   task_id: string;
   sort_order: number;
   status_id?: string;
-  priority_id?: string;
+  priority_id?: string | null;
   phase_id?: string;
 }
 
@@ -223,7 +224,7 @@ export const useDragAndDrop = (
         dispatch(
           setTaskPriority({
             id: taskId,
-            priority_id: targetGroupId,
+            priority_id: toPriorityId(targetGroupId),
             color_code: priority?.color_code || '',
             color_code_dark: priority?.color_code_dark || '',
           })
@@ -279,7 +280,7 @@ export const useDragAndDrop = (
           if (currentGrouping === 'status') {
             update.status_id = grp.id;
           } else if (currentGrouping === 'priority') {
-            update.priority_id = grp.id;
+            update.priority_id = toPriorityId(grp.id);
           } else if (currentGrouping === 'phase' && grp.id !== UNMAPPED) {
             update.phase_id = grp.id;
           }

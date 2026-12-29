@@ -140,7 +140,7 @@ export class ApiClient {
       name: string;
       description: string | null;
       status_id: string;
-      priority_id: string;
+      priority_id: string | null;
       statusName?: string;
       priorityName?: string;
       assignees: string[];

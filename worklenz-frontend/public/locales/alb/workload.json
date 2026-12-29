@@ -85,7 +85,6 @@
     "unknownMember": "I panjohur",
     "currentProject": "Projekti aktual",
     "unknownInitial": "P",
-    "defaultPriority": "Mesatar",
     "defaultStatus": "Në progres"
   },
   "table": {
@@ -109,7 +108,6 @@
     "noEnd": "Pa mbarim",
     "currentProject": "Projekti aktual",
     "unknown": "I panjohur",
-    "defaultPriority": "Mesatar",
     "defaultStatus": "Për të bërë",
     "hours": "orë",
     "currentCapacityLabel": "Kapaciteti aktual:",
@@ -124,7 +122,6 @@
     "endDateHeader": "Data e mbarimit",
     "progressHeader": "Përparimi (%)",
     "taskFallback": "Detyra {{id}}",
-    "defaultPriority": "Normale",
     "memberLabel": "Anëtar: {{name}}",
     "emailLabel": "Email: {{email}}",
     "capacityLabel": "Kapaciteti: {{value}}",

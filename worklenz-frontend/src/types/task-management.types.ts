@@ -10,7 +10,8 @@ export interface Task {
   task_key?: string; // Task key field
   description?: string;
   status: string;
-  priority: string;
+  priority: string | null;
+  priority_id?: string | null;
   phase?: string;
   epic_id?: string | null;
   story_points?: number | null;

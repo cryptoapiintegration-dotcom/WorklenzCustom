@@ -2,6 +2,7 @@ import { createSlice, PayloadAction, createSelector } from '@reduxjs/toolkit';
 import { TaskGroup } from '@/types/task-management.types';
 import type { AppDispatch, RootState } from '@/app/store';
 import { selectAllTasksArray } from './task-management.selectors';
+import { NO_PRIORITY_GROUP_ID } from '@/utils/priority';
 
 export type GroupingType = 'status' | 'priority' | 'phase' | 'assignee';
 
@@ -276,7 +277,7 @@ export const selectTasksByCurrentGrouping = createSelector(
       if (currentGrouping === 'status') {
         key = task.status;
       } else if (currentGrouping === 'priority') {
-        key = task.priority;
+        key = task.priority || NO_PRIORITY_GROUP_ID;
       } else if (currentGrouping === 'phase') {
         // For phase grouping, use 'Unmapped' for tasks without a phase
         if (!task.phase || task.phase.trim() === '') {

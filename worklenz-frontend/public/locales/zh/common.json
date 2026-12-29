@@ -192,5 +192,6 @@
   "heading3": "三级标题",
   "horizontalRule": "分隔线",
   "clearFormatting": "清除格式",
-  "remove": "移除"
+  "remove": "移除",
+  "noPriority": "无优先级"
 }

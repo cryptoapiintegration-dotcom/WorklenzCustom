@@ -163,7 +163,7 @@ describe('TaskDetailsSection', () => {
   });
 
   it('shows "+ Add details" when nothing is set and expands on click', () => {
-    render(<TaskDetailsSection taskFormViewModel={viewModel({ priority_id: 'medium' })} canCreateTask />);
+    render(<TaskDetailsSection taskFormViewModel={viewModel({ priority_id: null })} canCreateTask />);
     const add = screen.getByRole('button', { name: 'Add details' });
     fireEvent.click(add);
     expect(toggleButton()).toHaveAttribute('aria-expanded', 'true');
@@ -173,7 +173,7 @@ describe('TaskDetailsSection', () => {
   it('shows static "No details set" text for read-only users with nothing set', () => {
     render(
       <TaskDetailsSection
-        taskFormViewModel={viewModel({ priority_id: 'medium' })}
+        taskFormViewModel={viewModel({ priority_id: null })}
         canCreateTask={false}
         isGuest
       />
@@ -230,8 +230,8 @@ describe('TaskDetailsSection', () => {
       expect(formProps.current?.summaryState.priority).toBe(true);
     });
 
-    it('keeps the chip hidden for the default Medium priority', () => {
-      render(<TaskDetailsSection taskFormViewModel={viewModel({ priority_id: 'medium' })} canCreateTask />);
+    it('keeps the chip hidden for a task with no priority', () => {
+      render(<TaskDetailsSection taskFormViewModel={viewModel({ priority_id: null })} canCreateTask />);
       expect(formProps.current?.summaryState.priority).toBe(false);
     });
   });

@@ -72,6 +72,7 @@
   "lowText": "Низкий",
   "mediumText": "Средний",
   "highText": "Высокий",
+  "criticalText": "Критический",
   "showingText": "Показано",
   "ofText": "из",
   "overdueText": "Просрочено",

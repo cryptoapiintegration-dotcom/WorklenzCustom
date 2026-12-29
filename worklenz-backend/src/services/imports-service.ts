@@ -751,8 +751,6 @@ class ImportsService {
         throw new Error("Target project has no statuses configured");
       }
 
-      const defaultPriorityId = priorityRows[0]?.id || null;
-
       const priorityMap = new Map<string, string>();
       priorityRows.forEach((row: any) => {
         if (row.name)
@@ -1224,9 +1222,6 @@ class ImportsService {
         );
       };
 
-      // Worklenz only has Low / Medium / High / Critical — there is no "Urgent"
-      // priority, so aliases must resolve to one of those four names or the
-      // value silently falls back to the default (Low) priority.
       const assigneeContext: AssigneeResolutionContext = {
         shouldImportMembers,
         assigneeMap,
@@ -1327,11 +1322,7 @@ class ImportsService {
           total_minutes: 0,
           reporter_id: job.created_by,
           status_id: statusId,
-          priority_id: resolvePriorityId(
-            taskWithMappings.priority_label,
-            priorityMap,
-            defaultPriorityId,
-          ),
+          priority_id: resolvePriorityId(taskWithMappings.priority_label, priorityMap),
           parent_task_id: parentId || null,
           assignees: resolveAssignees(
             taskWithMappings.assignee_source_id,

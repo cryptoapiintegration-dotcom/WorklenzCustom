@@ -126,7 +126,9 @@ export function buildRecurringInheritedFields(
       source?.description !== undefined
         ? source.description
         : template.description ?? null,
-    priority_id: source?.priority_id || template.priority_id,
+    // A live task with no priority stays that way; only a missing source uses the snapshot
+    priority_id:
+      source?.priority_id !== undefined ? source.priority_id : template.priority_id ?? null,
     project_id: source?.project_id || template.project_id,
     reporter_id:
       source?.reporter_id !== undefined

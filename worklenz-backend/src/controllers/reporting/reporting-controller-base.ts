@@ -6,6 +6,7 @@ import moment from "moment";
 import { DATE_RANGES, TASK_PRIORITY_COLOR_ALPHA } from "../../shared/constants";
 import { formatDuration, formatLogText, getColor, int } from "../../shared/utils";
 import { isTeamLead } from "../../shared/team-permissions";
+import { NO_PRIORITY_FILTER } from "../../shared/priority-filter";
 
 /**
  * Workspace reporting base.
@@ -221,7 +222,9 @@ export default abstract class ReportingControllerBase extends ReportingControlle
       }
     }
 
-    if (priorityFilter && priorityFilter !== "all") {
+    if (priorityFilter === NO_PRIORITY_FILTER) {
+      whereClause += ` AND priority_id IS NULL`;
+    } else if (priorityFilter && priorityFilter !== "all") {
       whereClause += ` AND priority_id = (SELECT id FROM task_priorities WHERE LOWER(name) = LOWER($${paramIndex}))`;
       params.push(priorityFilter);
       paramIndex++;

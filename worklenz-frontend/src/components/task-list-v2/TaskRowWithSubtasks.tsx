@@ -18,6 +18,7 @@ import { SocketEvents } from '@/shared/socket-events';
 import { useTranslation } from 'react-i18next';
 import { useAuthService } from '@/hooks/useAuth';
 import { MAX_TASK_LEVELS } from './constants/hierarchy';
+import { NO_PRIORITY_FILTER } from '@/utils/priority';
 
 interface TaskRowWithSubtasksProps {
   taskId: string;
@@ -353,10 +354,10 @@ const TaskRowWithSubtasks: React.FC<TaskRowWithSubtasksProps> = memo(
         }
 
         if (matchesFilters && activeFilters.priorities.length > 0) {
-          const filterPriorityNames = activeFilters.priorities
-            .map(id => priorityIdToName[id])
-            .filter(Boolean);
-          if (!filterPriorityNames.includes(subtask.priority)) {
+          const filterPriorityNames = activeFilters.priorities.map(id =>
+            id === NO_PRIORITY_FILTER ? null : priorityIdToName[id]
+          );
+          if (!filterPriorityNames.includes(subtask.priority ?? null)) {
             matchesFilters = false;
           }
         }

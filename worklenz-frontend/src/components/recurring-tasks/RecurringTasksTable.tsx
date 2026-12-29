@@ -31,6 +31,7 @@ import { IRecurringTaskRow } from '@/api/tasks/recurring-tasks-list.api.service'
 import CustomTableTitle from '@/components/CustomTableTitle';
 import TablePagination from '@/components/TablePagination';
 import './recurring-tasks.css';
+import { NO_PRIORITY_FILTER } from '@/utils/priority';
 
 export type RecurringTasksSortField =
   | 'name'
@@ -115,12 +116,14 @@ export const RecurringTasksTable: React.FC<RecurringTasksTableProps> = ({
   );
 
   const priorityFilterOptions = useMemo(
-    () =>
-      priorities.map(p => ({
+    () => [
+      ...priorities.map(p => ({
         text: decodeHtmlEntities(p.name || ''),
         value: p.id || '',
       })),
-    [priorities]
+      { text: t('noPriority', { ns: 'common', defaultValue: 'No priority' }), value: NO_PRIORITY_FILTER },
+    ],
+    [priorities, t]
   );
 
   const handleOpenTask = useCallback(

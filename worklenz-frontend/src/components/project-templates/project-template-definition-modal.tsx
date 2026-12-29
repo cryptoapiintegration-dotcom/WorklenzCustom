@@ -178,7 +178,6 @@ export const ProjectTemplateDefinitionModal: React.FC<ProjectTemplateDefinitionM
   }, [visible, loadDefinition]);
 
   const defaultCategoryId = categories[0]?.id || '';
-  const defaultPriorityName = priorities[0]?.name || '';
   const defaultStatusName = state.statuses[0]?.name || '';
   const defaultPhaseName = state.phases[0]?.name || '';
 
@@ -1024,7 +1023,6 @@ export const ProjectTemplateDefinitionModal: React.FC<ProjectTemplateDefinitionM
                             ...prev.tasks,
                             createEmptyTask({
                               status_name: defaultStatusName,
-                              priority_name: defaultPriorityName,
                               phase_name: defaultPhaseName,
                             }),
                           ],

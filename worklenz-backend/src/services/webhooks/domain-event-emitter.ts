@@ -38,6 +38,7 @@ export interface ITaskContext {
   name: string | null;
   status_id: string | null;
   parent_task_id: string | null;
+  priority_id: string | null;
 }
 
 /**
@@ -97,7 +98,8 @@ export class DomainEventEmitter {
                 p.team_id,
                 t.name,
                 t.status_id,
-                t.parent_task_id
+                t.parent_task_id,
+                t.priority_id
          FROM tasks t
          INNER JOIN projects p ON p.id = t.project_id
          WHERE t.id = $1::UUID
@@ -164,22 +166,38 @@ export class DomainEventEmitter {
   }
 
   /**
-   * Subtasks are tasks: their events reuse the `task.*` types and are told apart by
-   * `data.parent_task_id`. Emitters that already know the parent set it explicitly;
-   * for the rest it is looked up here so the key is always present on task events.
+   * Adds the task fields consumers rely on to be present on every event.
+   *
+   * `parent_task_id`: subtasks are tasks, their events reuse the `task.*` types and are told apart
+   * by it. Emitters that already know the parent set it explicitly; for the rest it is looked up.
+   *
+   * `priority_id`: always the current value on `task.created` and `task.updated`, null meaning
+   * "No priority".
    */
-  private static async withParentTaskId(
+  private static async withTaskFields(
     eventType: string,
     data: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
-    if (!TASK_ENTITY_EVENTS.has(eventType) || "parent_task_id" in data) return data;
-    const nested = data.task as { id?: unknown } | null | undefined;
+    const needsParent = TASK_ENTITY_EVENTS.has(eventType) && !("parent_task_id" in data);
+    const needsPriority =
+      eventType === WEBHOOK_EVENTS.TASK_CREATED || eventType === WEBHOOK_EVENTS.TASK_UPDATED;
+    if (!needsParent && !needsPriority) return data;
+
+    const nested = data.task as { id?: unknown; priority_id?: unknown } | null | undefined;
     const taskId = typeof data.task_id === "string"
       ? data.task_id
       : typeof nested?.id === "string" ? nested.id : null;
     if (!taskId) return data;
+
     const ctx = await DomainEventEmitter.resolveTaskContext(taskId);
-    return { ...data, parent_task_id: ctx?.parent_task_id ?? null };
+    const enriched = { ...data };
+    if (needsParent) enriched.parent_task_id = ctx?.parent_task_id ?? null;
+    // If the lookup fails, keep what the emitter knows rather than reporting "No priority".
+    if (needsPriority) {
+      const priorityId = ctx ? ctx.priority_id : data.priority_id ?? nested?.priority_id;
+      if (priorityId !== undefined) enriched.priority_id = priorityId;
+    }
+    return enriched;
   }
 
   public static async emit(input: IDomainEventInput): Promise<string[]> {
@@ -212,7 +230,7 @@ export class DomainEventEmitter {
           };
         }
       }
-      data = await DomainEventEmitter.withParentTaskId(input.eventType, data);
+      data = await DomainEventEmitter.withTaskFields(input.eventType, data);
       return await WebhookService.enqueueEvent({
         teamId: input.teamId,
         projectId: input.projectId ?? null,

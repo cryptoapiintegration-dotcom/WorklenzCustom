@@ -150,7 +150,7 @@ const exportWorkloadAsCSV = (
     task.taskName || t('export.taskFallback', { id: task.taskId || '' }),
     task.startDate || '',
     task.endDate || '',
-    task.priority || t('export.defaultPriority'),
+    task.priority || t('noPriority', { ns: 'common', defaultValue: 'No priority' }),
     task.status || '',
     task.completionPercentage || 0,
   ]);
@@ -523,7 +523,7 @@ const WorkloadTable = ({ data }: WorkloadTableProps) => {
         key: 'priority',
         render: (_, task) => (
           <Tag color={task.priorityColor || 'default'}>
-            {task.priority || t('table.defaultPriority')}
+            {task.priority || t('noPriority', { ns: 'common', defaultValue: 'No priority' })}
           </Tag>
         ),
       },

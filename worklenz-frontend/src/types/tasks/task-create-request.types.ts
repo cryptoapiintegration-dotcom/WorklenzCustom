@@ -10,7 +10,7 @@ export type ITaskCreateRequest = Omit<Partial<ITask>, 'labels'> & {
   parent_task_id?: string | null;
   reporter_id?: string;
   team_id?: string;
-  priority_id?: string;
+  priority_id?: string | null;
   phase_id?: string;
   chart_start?: string;
   offset?: number;

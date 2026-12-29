@@ -192,5 +192,6 @@
   "heading3": "Título 3",
   "horizontalRule": "Divisor",
   "clearFormatting": "Limpar formatação",
-  "remove": "Remover"
+  "remove": "Remover",
+  "noPriority": "Sem prioridade"
 }

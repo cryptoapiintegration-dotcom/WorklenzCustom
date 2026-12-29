@@ -26,6 +26,7 @@ export default class SubTasksController extends WorklenzControllerBase {
               t.description,
               t.project_id,
               t.parent_task_id,
+              t.priority_id,
               t.priority_id AS priority,
               tp.name AS priority_name,
               t.end_date,
@@ -66,7 +67,7 @@ export default class SubTasksController extends WorklenzControllerBase {
               (SELECT COUNT(*)::INTEGER FROM task_checklist_items tci WHERE tci.task_id = t.id AND tci.resolved IS TRUE) AS checklist_resolved_count
         FROM tasks t
                 INNER JOIN task_statuses ts ON ts.id = t.status_id
-                INNER JOIN task_priorities tp ON tp.id = t.priority_id
+                LEFT JOIN task_priorities tp ON tp.id = t.priority_id
                 LEFT JOIN sys_task_status_categories tsc ON ts.category_id = tsc.id
         WHERE parent_task_id = $1
         ORDER BY t.sort_order ASC, t.created_at ASC;
@@ -74,7 +75,9 @@ export default class SubTasksController extends WorklenzControllerBase {
     const result = await db.query(q, [req.params.id]);
 
     for (const task of result.rows) {
-      task.priority_color = PriorityColorCodes[task.priority_value] || null;
+      task.priority_color = PriorityColorCodes[task.priority_value]
+        ? PriorityColorCodes[task.priority_value] + TASK_PRIORITY_COLOR_ALPHA
+        : null;
       task.priority_color_dark = PriorityColorCodesDark[task.priority_value] || null;
 
       task.time_spent = {hours: Math.floor(task.total_minutes_spent / 60), minutes: task.total_minutes_spent % 60};
@@ -87,7 +90,6 @@ export default class SubTasksController extends WorklenzControllerBase {
 
       task.status_color = task.status_color + TASK_STATUS_COLOR_ALPHA;
       task.status_color_dark = task.status_color_dark + TASK_STATUS_COLOR_ALPHA;
-      task.priority_color = task.priority_color + TASK_PRIORITY_COLOR_ALPHA;
     }
 
     return res.status(200).send(new ServerResponse(true, result.rows));
@@ -101,6 +103,7 @@ export default class SubTasksController extends WorklenzControllerBase {
               tasks.name,
               tasks.start_date,
               tasks.end_date,
+              tasks.priority_id,
               tp.name AS priority,
               tasks.end_date,
               (SELECT name FROM task_statuses WHERE id = tasks.status_id) AS status,
@@ -111,7 +114,7 @@ export default class SubTasksController extends WorklenzControllerBase {
               (SELECT get_task_assignees(tasks.id)) AS assignees
         FROM tasks
                 INNER JOIN task_statuses ts ON ts.task_id = tasks.id
-                INNER JOIN task_priorities tp ON tp.id = tasks.priority_id
+                LEFT JOIN task_priorities tp ON tp.id = tasks.priority_id
         WHERE archived IS FALSE AND parent_task_id = $1
         ORDER BY created_at DESC;
       `;

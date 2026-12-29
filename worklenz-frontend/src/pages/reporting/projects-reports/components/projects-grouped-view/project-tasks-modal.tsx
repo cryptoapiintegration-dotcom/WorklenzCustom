@@ -30,6 +30,7 @@ import { IRPTProject } from '@/types/reporting/reporting.types';
 import { IProjectTask } from '@/types/project/projectTasksViewModel.types';
 import { reportingProjectsApiService } from '@/api/reporting/reporting-projects.api.service';
 import logger from '@/utils/errorLogger';
+import { NO_PRIORITY_FILTER } from '@/utils/priority';
 import './project-tasks-modal.css';
 
 interface ProjectTasksModalProps {
@@ -39,7 +40,7 @@ interface ProjectTasksModalProps {
 }
 
 type StatusFilter = 'all' | 'todo' | 'doing' | 'done';
-type PriorityFilter = 'all' | 'low' | 'medium' | 'high';
+type PriorityFilter = 'all' | 'low' | 'medium' | 'high' | 'critical' | typeof NO_PRIORITY_FILTER;
 
 interface TaskStats {
   total: number;
@@ -476,6 +477,11 @@ const ProjectTasksModal = ({ open, project, onClose }: ProjectTasksModalProps) =
             { value: 'low', label: t('lowText') },
             { value: 'medium', label: t('mediumText') },
             { value: 'high', label: t('highText') },
+            { value: 'critical', label: t('criticalText') },
+            {
+              value: NO_PRIORITY_FILTER,
+              label: t('noPriority', { ns: 'common', defaultValue: 'No priority' }),
+            },
           ]}
         />
         <Select

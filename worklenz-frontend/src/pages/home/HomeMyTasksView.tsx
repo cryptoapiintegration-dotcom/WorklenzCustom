@@ -45,6 +45,7 @@ import { MyTasksCompletedByMe } from './completed-by-me/MyTasksCompletedByMe';
 import { MyTasksPagination } from './my-tasks/MyTasksPagination';
 import { MyTasksTableSkeleton, type SkeletonColumn } from './my-tasks/MyTasksTableSkeleton';
 import './HomeMyTasksView.css';
+import { NO_PRIORITY_FILTER } from '@/utils/priority';
 
 type SideFilter = 'everything' | 'assigned-me' | 'assigned-by-me' | 'overdue' | 'unassigned' | 'no-due';
 type SortField = 'name' | 'project_name' | 'end_date' | 'priority' | 'status' | null;
@@ -274,8 +275,11 @@ const HomeMyTasksView: React.FC = () => {
   );
 
   const priorityFilterOptions = useMemo(
-    () => priorities.map(p => ({ value: p.id || '', label: p.name || '' })),
-    [priorities]
+    () => [
+      ...priorities.map(p => ({ value: p.id || '', label: p.name || '' })),
+      { value: NO_PRIORITY_FILTER, label: t('noPriority', { ns: 'common', defaultValue: 'No priority' }) },
+    ],
+    [priorities, t]
   );
 
   // Task status is project-scoped (each project has its own status_id set),

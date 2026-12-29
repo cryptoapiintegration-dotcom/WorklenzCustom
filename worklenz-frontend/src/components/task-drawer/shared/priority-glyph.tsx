@@ -4,7 +4,11 @@ import {
   ExclamationOutlined,
   MinusOutlined,
   PauseOutlined,
+  StopOutlined,
 } from '@/shared/antd-imports';
+
+/** Glyph name of a task without a priority. */
+export const NO_PRIORITY_GLYPH_NAME = 'None';
 
 interface PriorityGlyphProps {
   /** Priority name as stored (Low / Medium / High / Critical). */
@@ -29,6 +33,8 @@ export const PriorityGlyph: React.FC<PriorityGlyphProps> = ({ name, color, class
       return <DoubleLeftOutlined className={cls} style={rotated} />;
     case 'Critical':
       return <ExclamationOutlined className={cls} style={style} />;
+    case NO_PRIORITY_GLYPH_NAME:
+      return <StopOutlined className={cls} style={style} />;
     default:
       return null;
   }

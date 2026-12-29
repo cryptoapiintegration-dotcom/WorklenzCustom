@@ -5,6 +5,8 @@ import { useSocket } from '@/socket/socketContext';
 import { SocketEvents } from '@/shared/socket-events';
 import { Task } from '@/types/task-management.types';
 import { ExclamationOutlined, MinusOutlined, PauseOutlined, DoubleRightOutlined } from '@/shared/antd-imports';
+import { useTranslation } from 'react-i18next';
+import { getNoPriorityColor } from '@/utils/priority';
 
 interface TaskPriorityDropdownProps {
   task: Task;
@@ -28,7 +30,10 @@ const TaskPriorityDropdown: React.FC<TaskPriorityDropdownProps> = ({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
+  const { t } = useTranslation('common');
   const priorityList = useAppSelector(state => state.priorityReducer.priorities);
+  const noPriorityLabel = t('noPriority', { defaultValue: 'No priority' });
+  const noPriorityColor = getNoPriorityColor(isDarkMode);
 
   // Find current priority details
   const currentPriority = useMemo(() => {
@@ -41,10 +46,8 @@ const TaskPriorityDropdown: React.FC<TaskPriorityDropdownProps> = ({
 
   // Handle priority change
   const handlePriorityChange = useCallback(
-    (priorityId: string, priorityName: string) => {
-      if (!task.id || !priorityId || !connected) return;
-
-      console.log('🎯 Priority change initiated:', { taskId: task.id, priorityId, priorityName });
+    (priorityId: string | null) => {
+      if (!task.id || !connected) return;
 
       socket?.emit(
         SocketEvents.TASK_PRIORITY_CHANGE.toString(),
@@ -74,7 +77,7 @@ const TaskPriorityDropdown: React.FC<TaskPriorityDropdownProps> = ({
       // Calculate position with better handling of scrollable containers
       const rect = buttonRef.current.getBoundingClientRect();
       const viewportHeight = window.innerHeight;
-      const dropdownHeight = 200; // Estimated dropdown height
+      const dropdownHeight = 240; // Estimated dropdown height
 
       // Check if dropdown would go below viewport
       const spaceBelow = viewportHeight - rect.bottom;
@@ -127,14 +130,26 @@ const TaskPriorityDropdown: React.FC<TaskPriorityDropdownProps> = ({
     return name.charAt(0).toUpperCase() + name.slice(1).toLowerCase();
   }, []);
 
-  if (!task.priority) return null;
-
+  const hasNoPriority = !task.priority;
   const priorityColor = currentPriority
     ? getPriorityColor(currentPriority)
-    : isDarkMode
-      ? '#4b5563'
-      : '#9ca3af';
+    : hasNoPriority
+      ? noPriorityColor
+      : isDarkMode
+        ? '#4b5563'
+        : '#9ca3af';
   const isInline = variant === 'inline';
+  const currentBadge = (
+    <div className="flex items-center gap-1">
+      <div className={`w-1.5 h-1.5 rounded-full ${isDarkMode ? 'bg-blue-400' : 'bg-blue-500'}`} />
+      <span className={`text-xs font-medium ${isDarkMode ? 'text-blue-300' : 'text-blue-600'}`}>
+        Current
+      </span>
+    </div>
+  );
+  // The neutral "No priority" colour is too light for the white text of the other pills.
+  const pillTextColor = hasNoPriority ? '#1f1f1f' : 'white';
+  const inlineTextColor = hasNoPriority ? '#8c8c8c' : priorityColor;
 
   return (
     <>
@@ -165,8 +180,8 @@ const TaskPriorityDropdown: React.FC<TaskPriorityDropdownProps> = ({
         }
         style={
           isInline
-            ? { color: priorityColor }
-            : { backgroundColor: priorityColor, color: 'white' }
+            ? { color: inlineTextColor }
+            : { backgroundColor: priorityColor, color: pillTextColor }
         }
       >
         {isInline && (
@@ -179,7 +194,9 @@ const TaskPriorityDropdown: React.FC<TaskPriorityDropdownProps> = ({
         <span className="truncate">
           {currentPriority
             ? formatPriorityName(currentPriority.name || '')
-            : formatPriorityName(task.priority)}
+            : task.priority
+              ? formatPriorityName(task.priority)
+              : noPriorityLabel}
         </span>
         {!isInline && (
           <svg
@@ -199,7 +216,7 @@ const TaskPriorityDropdown: React.FC<TaskPriorityDropdownProps> = ({
           <div
             ref={dropdownRef}
             className={`
-            fixed min-w-[160px] max-w-[220px] 
+            fixed min-w-[160px] max-w-[260px] 
             rounded border backdrop-blur-xs z-9999
             ${
               isDarkMode
@@ -224,7 +241,7 @@ const TaskPriorityDropdown: React.FC<TaskPriorityDropdownProps> = ({
                 return (
                   <button
                     key={priority.id}
-                    onClick={() => handlePriorityChange(priority.id!, priority.name!)}
+                    onClick={() => handlePriorityChange(priority.id!)}
                     className={`
                     w-full px-3 py-2.5 text-left text-xs font-medium flex items-center gap-3
                     transition-all duration-150 hover:scale-[1.02] active:scale-[0.98]
@@ -264,22 +281,38 @@ const TaskPriorityDropdown: React.FC<TaskPriorityDropdownProps> = ({
                       {formatPriorityName(priority.name || '')}
                     </span>
 
-                    {/* Current Priority Badge */}
-                    {isSelected && (
-                      <div className="flex items-center gap-1">
-                        <div
-                          className={`w-1.5 h-1.5 rounded-full ${isDarkMode ? 'bg-blue-400' : 'bg-blue-500'}`}
-                        />
-                        <span
-                          className={`text-xs font-medium ${isDarkMode ? 'text-blue-300' : 'text-blue-600'}`}
-                        >
-                          Current
-                        </span>
-                      </div>
-                    )}
+                    {isSelected && currentBadge}
                   </button>
                 );
               })}
+              <button
+                type="button"
+                onClick={() => handlePriorityChange(null)}
+                aria-current={hasNoPriority}
+                className={`w-full px-3 py-2.5 text-left text-xs font-medium flex items-center gap-3 ${
+                  isDarkMode
+                    ? 'hover:bg-gray-700/80 text-gray-100'
+                    : 'hover:bg-gray-50/70 text-gray-900'
+                } ${
+                  hasNoPriority
+                    ? isDarkMode
+                      ? 'bg-gray-700/60 ring-1 ring-blue-400/40'
+                      : 'bg-blue-50/50 ring-1 ring-blue-200'
+                    : ''
+                }`}
+              >
+                <div className="flex items-center justify-center w-4 h-4">
+                  <MinusOutlined className="w-3 h-3" />
+                </div>
+                <div
+                  className={`w-3 h-3 rounded-full shadow-sm border-2 ${
+                    isDarkMode ? 'border-gray-800/30' : 'border-white/20'
+                  }`}
+                  style={{ backgroundColor: noPriorityColor }}
+                />
+                <span className="flex-1 truncate">{noPriorityLabel}</span>
+                {hasNoPriority && currentBadge}
+              </button>
             </div>
           </div>,
           document.body

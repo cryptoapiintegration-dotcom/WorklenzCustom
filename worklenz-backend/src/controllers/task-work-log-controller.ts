@@ -28,6 +28,7 @@ import { logTimeLogActivity } from "../services/activity-logs/activity-logs.serv
 import { IActivityLogChangeType } from "../services/activity-logs/interfaces";
 import { checkProjectRolePermission } from "../shared/project-role-permissions";
 import { PROJECT_ROLE_PERMISSIONS } from "../shared/organization-permissions";
+import { buildPriorityCondition, splitPriorityFilter } from "../shared/priority-filter";
 
 type GroupByDimension = "member" | "client" | "project";
 
@@ -1658,11 +1659,14 @@ export default class TaskWorklogController extends WorklenzControllerBase {
     }
 
     if (priority_id) {
-      const priorityIds = priority_id.split(",").filter(Boolean);
-      if (priorityIds.length) {
-        conditions.push(`t1.priority_id = ANY($${idx}::uuid[])`);
-        params.push(priorityIds);
+      const { ids, includesNone } = splitPriorityFilter(priority_id.split(",").filter(Boolean));
+      const idCondition = ids.length ? `t1.priority_id = ANY($${idx}::uuid[])` : null;
+      if (ids.length) {
+        params.push(ids);
         idx++;
+      }
+      if (ids.length || includesNone) {
+        conditions.push(buildPriorityCondition("t1.priority_id", idCondition, includesNone));
       }
     }
 
@@ -2210,11 +2214,14 @@ export default class TaskWorklogController extends WorklenzControllerBase {
       }
 
       if (priority_id) {
-        const priorityIds = priority_id.split(",").filter(Boolean);
-        if (priorityIds.length) {
-          conditions.push(`t1.priority_id = ANY($${idx}::uuid[])`);
-          params.push(priorityIds);
+        const { ids, includesNone } = splitPriorityFilter(priority_id.split(",").filter(Boolean));
+        const idCondition = ids.length ? `t1.priority_id = ANY($${idx}::uuid[])` : null;
+        if (ids.length) {
+          params.push(ids);
           idx++;
+        }
+        if (ids.length || includesNone) {
+          conditions.push(buildPriorityCondition("t1.priority_id", idCondition, includesNone));
         }
       }
 

@@ -6,6 +6,7 @@ import { IWorkLenzRequest } from "../../interfaces/worklenz-request";
 import { IWorkLenzResponse } from "../../interfaces/worklenz-response";
 import { ServerResponse } from "../../models/server-response";
 import { TASK_PRIORITY_COLOR_ALPHA, TASK_STATUS_COLOR_ALPHA, UNMAPPED } from "../../shared/constants";
+import { NO_PRIORITY_COLOR, NO_PRIORITY_GROUP_NAME } from "../../shared/priority-filter";
 import { getColor } from "../../shared/utils";
 import {
   AssigneeTaskScope,
@@ -368,7 +369,7 @@ export default class RoadmapTasksControllerV2 extends RoadmapTasksControllerV2Ba
       RoadmapTasksControllerV2.updateTaskViewModel(task, moment(this.GLOBAL_START_DATE), this.GLOBAL_DATE_WIDTH, timeZone);
       if (groupBy === GroupBy.STATUS) {
         map[task.status]?.tasks.push(task);
-      } else if (groupBy === GroupBy.PRIORITY) {
+      } else if (groupBy === GroupBy.PRIORITY && task.priority) {
         map[task.priority]?.tasks.push(task);
       } else if (groupBy === GroupBy.PHASE && task.phase_id) {
         map[task.phase_id]?.tasks.push(task);
@@ -379,9 +380,9 @@ export default class RoadmapTasksControllerV2 extends RoadmapTasksControllerV2Ba
 
     if (unmapped.length) {
       map[UNMAPPED] = {
-        name: UNMAPPED,
+        name: groupBy === GroupBy.PRIORITY ? NO_PRIORITY_GROUP_NAME : UNMAPPED,
         category_id: null,
-        color_code: "#f0f0f0",
+        color_code: groupBy === GroupBy.PRIORITY ? NO_PRIORITY_COLOR : "#f0f0f0",
         tasks: unmapped,
         is_expanded: false
       };

@@ -8,6 +8,7 @@ import {
 } from '@/types/workload/workload.types';
 import { getCsrfToken, ensureCsrfToken } from '../api-client';
 import config from '@/config/env';
+import { NO_PRIORITY_COLOR } from '@/utils/priority';
 
 // Helper function to calculate working days per week from organization settings
 const calculateWorkingDaysPerWeek = (workingDays: any): number => {
@@ -67,8 +68,8 @@ export const normalizeMemberTasks = (rawTasks: any, member: any): ITaskAllocatio
       actualHours,
       startDate: base.start_date ? String(base.start_date).split('T')[0] : '',
       endDate: base.end_date ? String(base.end_date).split('T')[0] : '',
-      priority: base.priority_name || 'Medium',
-      priorityColor: base.priority_color || '#1890ff',
+      priority: base.priority_name || '',
+      priorityColor: base.priority_color || NO_PRIORITY_COLOR,
       status: base.status_name || 'In Progress',
       statusColor: base.status_color || '#52c41a',
       completionPercentage: 0,
@@ -169,8 +170,8 @@ const transformToWorkloadData = (data: any): IWorkloadData => {
             actualHours: task.entry_type === 'time_log' ? hours : 0,
             startDate: startDateStr,
             endDate: endDateStr,
-            priority: task.priority_name || 'Medium',
-            priorityColor: task.priority_color || '#1890ff',
+            priority: task.priority_name || '',
+            priorityColor: task.priority_color || NO_PRIORITY_COLOR,
             status: task.status_name || 'In Progress',
             statusColor: task.status_color || '#52c41a',
             completionPercentage: 0,

@@ -8,6 +8,7 @@ import { getColor } from "../../shared/utils";
 import { SocketEvents } from "../../socket.io/events";
 import { IO } from "../../shared/io";
 import { buildPrivilegedWorkspaceRoleExemptSql } from "../../shared/assignee-task-scope";
+import { buildPriorityCondition, splitPriorityFilter } from "../../shared/priority-filter";
 
 // Subtasks (no longer excluded — see getTasksForTimeline) roughly double the row
 // count a given filter window returns compared to top-level tasks alone, so this is
@@ -101,11 +102,13 @@ export default class TaskTimelineController extends WorklenzControllerBase {
 
         // Parse comma-separated priority IDs
         if (priorityId) {
-            const priorityIds = priorityId.split(',').filter(id => id.trim());
-            if (priorityIds.length > 0) {
-                const placeholders = priorityIds.map(() => `$${paramIndex++}`).join(',');
-                whereClause += ` AND t.priority_id IN (${placeholders})`;
-                params.push(...priorityIds);
+            const { ids, includesNone } = splitPriorityFilter(priorityId.split(',').filter(id => id.trim()));
+            const idCondition = ids.length
+                ? `t.priority_id IN (${ids.map(() => `$${paramIndex++}`).join(',')})`
+                : null;
+            if (ids.length || includesNone) {
+                whereClause += ` AND ${buildPriorityCondition("t.priority_id", idCondition, includesNone)}`;
+                params.push(...ids);
             }
         }
 
@@ -170,7 +173,7 @@ export default class TaskTimelineController extends WorklenzControllerBase {
             JOIN projects p ON t.project_id = p.id
             JOIN task_statuses ts ON t.status_id = ts.id
             LEFT JOIN sys_task_status_categories stsc ON ts.category_id = stsc.id
-            JOIN task_priorities tp ON t.priority_id = tp.id
+            LEFT JOIN task_priorities tp ON t.priority_id = tp.id
             LEFT JOIN tasks_assignees ta ON t.id = ta.task_id
             ${whereClause}
             GROUP BY t.id, p.id, p.name, p.color_code, ts.id, ts.name, ts.color_code, stsc.is_done, tp.id, tp.name, tp.color_code

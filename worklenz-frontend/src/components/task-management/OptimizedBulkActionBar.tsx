@@ -49,6 +49,7 @@ import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
 import { CrownOutlined } from '@/shared/antd-imports';
 import { Calendar1 } from 'lucide-react';
 import type { Dayjs } from 'dayjs';
+import { NO_PRIORITY_COLOR, NO_PRIORITY_GROUP_ID } from '@/utils/priority';
 
 const { Text } = Typography;
 
@@ -280,12 +281,22 @@ const OptimizedBulkActionBarContent: React.FC<OptimizedBulkActionBarProps> = Rea
     );
 
     const priorityMenuItems = useMemo(
-      () =>
-        priorityList.map(priority => ({
+      () => [
+        ...priorityList.map(priority => ({
           key: priority.id || '',
           label: <Badge color={priority.color_code} text={priority.name} />,
         })),
-      [priorityList]
+        {
+          key: NO_PRIORITY_GROUP_ID,
+          label: (
+            <Badge
+              color={NO_PRIORITY_COLOR}
+              text={tCommon('noPriority', { defaultValue: 'No priority' })}
+            />
+          ),
+        },
+      ],
+      [priorityList, tCommon]
     );
 
     const phaseMenuItems = useMemo(

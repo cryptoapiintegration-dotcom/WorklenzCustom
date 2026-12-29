@@ -196,5 +196,6 @@
   "heading3": "Nagłówek 3",
   "horizontalRule": "Linia pozioma",
   "clearFormatting": "Wyczyść formatowanie",
-  "remove": "Usuń"
+  "remove": "Usuń",
+  "noPriority": "Brak priorytetu"
 }

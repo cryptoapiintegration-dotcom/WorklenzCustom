@@ -83,7 +83,7 @@ export const BASE_COLUMNS: ColumnConfig[] = [
     maxWidth: '400px',
   },
   { id: 'phase', label: 'phaseColumn', width: '120px', key: COLUMN_KEYS.PHASE },
-  { id: 'priority', label: 'priorityColumn', width: '120px', key: COLUMN_KEYS.PRIORITY },
+  { id: 'priority', label: 'priorityColumn', width: '150px', key: COLUMN_KEYS.PRIORITY },
   { id: 'points', label: 'pointsColumn', width: '90px', key: 'POINTS' },
   {
     id: 'timeTracking',

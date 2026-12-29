@@ -21,6 +21,7 @@ import { ILabelsChangeResponse } from '@/types/tasks/taskList.types';
 import { RootState } from '@/app/store';
 import { Task } from '@/types/task-management.types';
 import { toQuickFiltersParam } from '@/features/projects/singleProject/quick-filters/software-quick-filters.slice';
+import { NO_PRIORITY_GROUP_ID, priorityValueFromKey } from '@/utils/priority';
 
 export enum IGroupBy {
   STATUS = 'status',
@@ -265,13 +266,7 @@ const transformV3TaskToProjectTask = (task: V3ApiTask, projectId: string): IProj
     ? undefined
     : task.priority_value !== undefined
       ? task.priority_value
-      : task.priority === 'critical'
-        ? 3
-        : task.priority === 'high'
-          ? 2
-          : task.priority === 'medium'
-            ? 1
-            : 0,
+      : priorityValueFromKey(task.priority),
   phase_id: task.phase_id || null,
   phase_name: task.phase || '',
   end_date: task.dueDate || task.end_date,
@@ -520,8 +515,7 @@ export const fetchBoardSubTasks = createAsyncThunk(
         status_id: task.originalStatusId || task.status,
         priority_id: task.originalPriorityId || task.priority,
         priority_color: task.priorityColor,
-        priority_value:
-          task.priority === 'critical' ? 3 : task.priority === 'high' ? 2 : task.priority === 'medium' ? 1 : 0,
+        priority_value: priorityValueFromKey(task.priority),
         end_date: task.dueDate || task.end_date,
         start_date: task.startDate || task.start_date,
         complete_ratio: task.complete_ratio || task.progress || 0,
@@ -989,29 +983,28 @@ const enhancedKanbanSlice = createSlice({
       const { id, priority_id, color_code, color_code_dark, priority_value } = action.payload;
       // Find the task in any group
       const taskInfo = findTaskInAllGroups(state.taskGroups, id);
-      if (!taskInfo || !priority_id) return;
+      if (!taskInfo || priority_id === undefined) return;
 
       const { task, groupId } = taskInfo;
+      const targetGroupId = priority_id ?? NO_PRIORITY_GROUP_ID;
 
       // Update the task properties
-      task.priority = priority_id;
-      task.priority_color = color_code;
-      task.priority_color_dark = color_code_dark;
+      task.priority = priority_id ?? undefined;
+      task.priority_color = color_code ?? undefined;
+      task.priority_color_dark = color_code_dark ?? undefined;
       // Update priority_value to ensure icon updates correctly
       if (priority_value !== undefined) {
         task.priority_value = priority_value;
       }
 
       // If grouped by priority and not a subtask, move the task to the new priority group
-      if (state.groupBy === IGroupBy.PRIORITY && !task.is_sub_task && groupId !== priority_id) {
-        // Remove from current group
-        deleteTaskFromGroup(state.taskGroups, task, groupId);
-
-        // Add to new priority group
-        const newGroup = state.taskGroups.find(g => g.id === priority_id);
+      if (state.groupBy === IGroupBy.PRIORITY && !task.is_sub_task && groupId !== targetGroupId) {
+        const newGroup = state.taskGroups.find(g => g.id === targetGroupId);
+        // Keep the card where it is rather than lose it when the target column is not loaded.
         if (newGroup) {
+          deleteTaskFromGroup(state.taskGroups, task, groupId);
           newGroup.tasks.unshift(task);
-          state.groupCache[priority_id] = newGroup;
+          state.groupCache[targetGroupId] = newGroup;
         }
       }
 
@@ -1150,7 +1143,7 @@ const enhancedKanbanSlice = createSlice({
       state.taskGroups.forEach(group => {
         group.tasks.forEach(task => {
           if (task.id === task_id) {
-            task.priority = priority_id;
+            task.priority = priority_id ?? undefined;
             // Update cache
             state.taskCache[task_id] = task;
           }

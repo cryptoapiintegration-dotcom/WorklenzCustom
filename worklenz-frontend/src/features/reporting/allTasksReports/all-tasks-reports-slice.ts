@@ -458,7 +458,7 @@ const allTasksReportsSlice = createSlice({
       state,
       action: PayloadAction<{
         id: string;
-        priority_id?: string;
+        priority_id?: string | null;
         priority_name?: string;
         color_code?: string;
         color_code_dark?: string;
@@ -471,8 +471,8 @@ const allTasksReportsSlice = createSlice({
       state.taskEditVersion += 1;
       const applyPriority = (task: IProjectTask) => {
         if (priority_id !== undefined) {
-          task.priority_id = priority_id;
-          task.priority = priority_id;
+          task.priority_id = priority_id ?? undefined;
+          task.priority = priority_id ?? undefined;
         }
         if (priority_name !== undefined) task.priority_name = priority_name;
         // Same alpha-strip as status — Critical (#8B1A1A69) otherwise looks pale

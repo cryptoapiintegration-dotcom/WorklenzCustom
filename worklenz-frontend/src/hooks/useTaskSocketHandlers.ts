@@ -99,6 +99,7 @@ import {
   evt_project_task_create,
   evt_project_task_list_create_subtask,
 } from '@/shared/worklenz-analytics-events';
+import { NO_PRIORITY_GROUP_ID, priorityKeyFromValue } from '@/utils/priority';
 
 interface ICustomColumnUpdateEvent {
   task_id: string;
@@ -539,26 +540,19 @@ export const useTaskSocketHandlers = () => {
       if (currentTask) {
         // Get priority list to map priority_id to priority name
         const priorityList = state.priorityReducer?.priorities || [];
-        let newPriorityValue: 'critical' | 'high' | 'medium' | 'low' = 'medium';
-
-        if (response.priority_id) {
-          const priority = priorityList.find(p => p.id === response.priority_id);
-          if (priority?.name) {
-            const priorityName = priority.name.toLowerCase();
-            if (['critical', 'high', 'medium', 'low'].includes(priorityName)) {
-              newPriorityValue = priorityName as 'critical' | 'high' | 'medium' | 'low';
-            }
-          }
-        } else {
-          // No priority selected (cleared) - default to medium or find unmapped
-          newPriorityValue = 'medium';
-        }
+        const priority = priorityList.find(p => p.id === response.priority_id);
+        const newPriorityValue = response.priority_id
+          ? (priorityKeyFromValue(response.priority_value) ??
+            priority?.name?.toLowerCase() ??
+            response.priority_id)
+          : null;
 
         // Update the task entity first
         dispatch(
           updateTask({
             ...currentTask,
             priority: newPriorityValue,
+            priority_id: response.priority_id ?? null,
             updatedAt: new Date().toISOString(),
           })
         );
@@ -570,27 +564,14 @@ export const useTaskSocketHandlers = () => {
           // Find current group containing the task
           const currentGroup = groups.find(group => group.taskIds.includes(response.id));
 
-          // Find target group based on new priority value
-          let targetGroup: any = null;
-
-          if (response.priority_id) {
-            // Find group by priority name (groupValue should match the priority name)
-            targetGroup = groups.find(
-              group =>
-                group.groupValue?.toLowerCase() === newPriorityValue.toLowerCase() ||
-                group.title?.toLowerCase() === newPriorityValue.toLowerCase()
-            );
-          } else {
-            // Find "Unmapped" group for tasks without a priority
-            targetGroup = groups.find(
-              group =>
-                group.groupValue === 'Unmapped' ||
-                group.title === 'Unmapped' ||
-                group.groupValue === '' ||
-                group.title?.toLowerCase().includes('unmapped') ||
-                group.groupValue?.toLowerCase().includes('unmapped')
-            );
-          }
+          const targetGroup = newPriorityValue
+            ? groups.find(
+                group =>
+                  group.id === response.priority_id ||
+                  group.groupValue?.toLowerCase() === newPriorityValue ||
+                  group.title?.toLowerCase() === newPriorityValue
+              )
+            : groups.find(group => group.id === NO_PRIORITY_GROUP_ID);
 
           if (currentGroup && targetGroup && currentGroup.id !== targetGroup.id) {
             dispatch(
@@ -600,10 +581,6 @@ export const useTaskSocketHandlers = () => {
                 targetGroupId: targetGroup.id,
               })
             );
-          } else if (!targetGroup && response.priority_id) {
-            // Target priority group not found
-          } else {
-            // No group movement needed for priority change
           }
         } else {
           // Not grouped by priority, skipping group movement

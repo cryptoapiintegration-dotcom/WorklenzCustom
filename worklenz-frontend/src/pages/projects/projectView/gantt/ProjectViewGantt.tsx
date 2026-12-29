@@ -57,6 +57,7 @@ import { useResizablePanel } from './hooks/useResizablePanel';
 import { GanttProvider } from './context/gantt-context';
 import './gantt-styles.css';
 import './components/gantt-task-list/gantt-task-list-resize.css';
+import { NO_PRIORITY_GROUP_ID } from '@/utils/priority';
 
 const ProjectViewGantt: React.FC = React.memo(() => {
   const { projectId } = useParams<{ projectId: string }>();
@@ -1017,7 +1018,6 @@ const newlyCollapsed = new Set(Array.from(previousExpanded).filter(id => !curren
       // Check if this is a status ID (format: status-{id}), a priority ID (format:
       // priority-{value}), or a phase ID
       let statusAssignedFromSection = false;
-      let priorityAssignedFromSection = false;
 
       if (phaseId && phaseId.startsWith('status-')) {
         const statusId = phaseId.replace('status-', '');
@@ -1046,16 +1046,15 @@ const newlyCollapsed = new Set(Array.from(previousExpanded).filter(id => !curren
 
         if (matchedPriority?.id) {
           taskData.priority_id = matchedPriority.id;
-          priorityAssignedFromSection = true;
         }
       } else if (phaseId) {
         // Regular phase ID
         taskData.phase_id = phaseId;
       }
 
-      // Default status "To Do" and priority "Medium" so tasks quick-created from a
-      // Phase (or any section that doesn't already imply a status/priority) show up
-      // consistently elsewhere in the app instead of with a blank status/priority.
+      // Default status "To Do" so tasks quick-created from a Phase (or any section that
+      // doesn't already imply a status) show up consistently elsewhere in the app. The
+      // priority is left unset unless the section implies one.
       if (!statusAssignedFromSection) {
         const defaultStatus =
           statuses.find(s => s.default_status) ||
@@ -1065,13 +1064,6 @@ const newlyCollapsed = new Set(Array.from(previousExpanded).filter(id => !curren
           });
         if (defaultStatus?.id) {
           taskData.status_id = defaultStatus.id;
-        }
-      }
-
-      if (!priorityAssignedFromSection) {
-        const defaultPriority = priorities.find(p => p.name?.toLowerCase() === 'medium');
-        if (defaultPriority?.id) {
-          taskData.priority_id = defaultPriority.id;
         }
       }
 
@@ -1195,6 +1187,9 @@ const newlyCollapsed = new Set(Array.from(previousExpanded).filter(id => !curren
         if (movedUpdate) movedUpdate[fieldKey] = targetBackendId;
       }
 
+      // The server maps the `Unmapped` key back to a null priority.
+      const emptyGroupKey = groupingMode === 'priority' ? NO_PRIORITY_GROUP_ID : 'unmapped';
+
       // Optimistic reorder for the common same-group case — moves the task in
       // both panels instantly, since GanttTaskList and GanttChart both derive
       // from this same query cache entry. Cross-group moves fall back to the
@@ -1224,8 +1219,8 @@ const newlyCollapsed = new Set(Array.from(previousExpanded).filter(id => !curren
         project_id: projectId,
         group_by: groupingMode,
         task_updates: taskUpdates,
-        from_group: sourceBackendId || 'unmapped',
-        to_group: targetBackendId || 'unmapped',
+        from_group: sourceBackendId || emptyGroupKey,
+        to_group: targetBackendId || emptyGroupKey,
         task: { id: taskId, project_id: projectId, status: '', priority: '' },
         team_id: getUserSession()?.team_id || '',
       });

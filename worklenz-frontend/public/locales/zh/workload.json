@@ -85,7 +85,6 @@
     "unknownMember": "未知",
     "currentProject": "当前项目",
     "unknownInitial": "未",
-    "defaultPriority": "中等",
     "defaultStatus": "进行中"
   },
   "table": {
@@ -109,7 +108,6 @@
     "noEnd": "无结束日期",
     "currentProject": "当前项目",
     "unknown": "未知",
-    "defaultPriority": "中等",
     "defaultStatus": "待办",
     "hours": "小时",
     "currentCapacityLabel": "当前容量：",
@@ -124,7 +122,6 @@
     "endDateHeader": "结束日期",
     "progressHeader": "进度 (%)",
     "taskFallback": "任务 {{id}}",
-    "defaultPriority": "普通",
     "memberLabel": "成员：{{name}}",
     "emailLabel": "邮箱：{{email}}",
     "capacityLabel": "容量：{{value}}",

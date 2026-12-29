@@ -47,6 +47,7 @@ import { getContrastColor } from '@/utils/colorUtils';
 import useTaskCreationPermission from '@/hooks/useTaskCreationPermission';
 import { UNASSIGNED_GROUP_ID } from '@/utils/assign-task-to-member';
 import { openCreateIssueModal } from '@/features/projects/singleProject/create-issue/create-issue-modal.slice';
+import { NO_PRIORITY_GROUP_ID } from '@/utils/priority';
 
 // Simple Portal component - removed as it's no longer used
 
@@ -239,7 +240,8 @@ const KanbanGroup: React.FC<KanbanGroupProps> = memo(
       } else if (
         (isProjectManager || isOwnerOrAdmin) &&
         group.name !== t('unmapped') &&
-        groupBy !== IGroupBy.ASSIGNEE
+        groupBy !== IGroupBy.ASSIGNEE &&
+        !(groupBy === IGroupBy.PRIORITY && group.id === NO_PRIORITY_GROUP_ID)
       ) {
         setIsEditable(true);
       }
@@ -556,6 +558,9 @@ const KanbanGroup: React.FC<KanbanGroupProps> = memo(
       }
       if (isUnassignedGroup) {
         return t('unassignedGroupName', { defaultValue: 'Unassigned' });
+      }
+      if (groupBy === IGroupBy.PRIORITY && group.id === NO_PRIORITY_GROUP_ID) {
+        return t('noPriority', { ns: 'common', defaultValue: 'No priority' });
       }
       return name;
     })();

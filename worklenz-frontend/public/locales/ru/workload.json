@@ -88,7 +88,6 @@
     "unknownMember": "Неизвестно",
     "currentProject": "Текущий проект",
     "unknownInitial": "Н",
-    "defaultPriority": "Средний",
     "defaultStatus": "В работе"
   },
 
@@ -113,7 +112,6 @@
     "noEnd": "Нет окончания",
     "currentProject": "Текущий проект",
     "unknown": "Неизвестно",
-    "defaultPriority": "Средний",
     "defaultStatus": "К выполнению",
     "hours": "ч",
     "currentCapacityLabel": "Текущая ёмкость:",
@@ -158,7 +156,6 @@
     "endDateHeader": "Дата окончания",
     "progressHeader": "Прогресс (%)",
     "taskFallback": "Задача {{id}}",
-    "defaultPriority": "Обычный",
     "memberLabel": "Участник: {{name}}",
     "emailLabel": "Эл. почта: {{email}}",
     "capacityLabel": "Ёмкость: {{value}}",

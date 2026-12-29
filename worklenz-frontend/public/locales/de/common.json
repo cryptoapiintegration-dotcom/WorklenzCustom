@@ -192,5 +192,6 @@
   "heading3": "Überschrift 3",
   "horizontalRule": "Trennlinie",
   "clearFormatting": "Formatierung löschen",
-  "remove": "Entfernen"
+  "remove": "Entfernen",
+  "noPriority": "Keine Priorität"
 }

@@ -54,6 +54,7 @@ export interface ITasksByPriority extends IChartData {
   medium: number;
   high: number;
   critical: number;
+  no_priority: number;
 }
 
 export interface ITasksByDue extends IChartData {

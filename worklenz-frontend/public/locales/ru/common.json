@@ -212,5 +212,6 @@
   "heading3": "Заголовок 3",
   "horizontalRule": "Разделитель",
   "clearFormatting": "Очистить форматирование",
-  "remove": "Удалить"
+  "remove": "Удалить",
+  "noPriority": "Без приоритета"
 }

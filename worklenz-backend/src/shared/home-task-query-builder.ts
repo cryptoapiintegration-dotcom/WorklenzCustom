@@ -5,6 +5,7 @@
 // imports only pure helpers from shared code, avoiding module-scope side effects.
 import { isValidUuid } from "./validation-helpers";
 import { escapeHtmlEntities, getHtmlTextSearchVariants } from "./html-entity-utils";
+import { buildPriorityCondition, NO_PRIORITY_FILTER } from "./priority-filter";
 
 export const TASK_SORT_FIELDS: Record<string, string> = {
   name: "t.name",
@@ -87,10 +88,15 @@ export function buildTaskFilterClauses(
     clauses.push(`LOWER(ts.name) = ANY($${nextParam()})`);
   }
 
+  const includesNone = toArray(query.priority_ids).includes(NO_PRIORITY_FILTER);
   const priorityIds = toUuidArray(query.priority_ids);
+  let priorityIdCondition: string | null = null;
   if (priorityIds.length) {
     values.push(priorityIds);
-    clauses.push(`t.priority_id = ANY($${nextParam()})`);
+    priorityIdCondition = `t.priority_id = ANY($${nextParam()})`;
+  }
+  if (priorityIds.length || includesNone) {
+    clauses.push(buildPriorityCondition("t.priority_id", priorityIdCondition, includesNone));
   }
 
   const projectIds = toUuidArray(query.project_ids);

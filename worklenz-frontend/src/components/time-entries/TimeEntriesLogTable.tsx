@@ -43,6 +43,7 @@ import { TimeEntryMemberAvatars } from './TimeEntryMemberAvatars';
 import { useCanEditTimeEntry } from './useCanEditTimeEntry';
 import { EditTimeEntryModal } from './EditTimeEntryModal';
 import '@/pages/time-entries/time-entries.css';
+import { NO_PRIORITY_FILTER } from '@/utils/priority';
 
 export type LogSortField =
   | 'project_name'
@@ -236,8 +237,11 @@ export const TimeEntriesLogTable: React.FC<TimeEntriesLogTableProps> = ({
     [statusOptions]
   );
   const priorityFilterOptions = useMemo(
-    () => priorities.map(p => ({ text: p.name || '', value: p.id || '' })),
-    [priorities]
+    () => [
+      ...priorities.map(p => ({ text: p.name || '', value: p.id || '' })),
+      { text: t('noPriority', { ns: 'common', defaultValue: 'No priority' }), value: NO_PRIORITY_FILTER },
+    ],
+    [priorities, t]
   );
   const billableFilterOptions = useMemo(
     () => [

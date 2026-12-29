@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { ITaskViewModel } from '@/types/tasks/task.types';
 import type { ITaskPriority } from '@/types/tasks/taskPriority.types';
 import {
-  DEFAULT_PRIORITY_VALUE,
   DETAILS_CHIP_ORDER,
   getDetailsSummaryState,
   hasDetailsSummary,
@@ -19,7 +18,7 @@ const baseTask = (overrides: Partial<ITaskViewModel> = {}): ITaskViewModel =>
   ({
     id: 'task-1',
     name: 'Task',
-    priority_id: 'medium',
+    priority_id: null,
     assignee_names: [],
     labels: [],
     total_hours: 0,
@@ -40,9 +39,8 @@ describe('getDetailsSummaryState', () => {
     expect(hasDetailsSummary(getDetailsSummaryState(undefined))).toBe(false);
   });
 
-  it('keeps Medium (the default priority) chip-less and shows Low and High', () => {
-    expect(DEFAULT_PRIORITY_VALUE).toBe(1);
-    expect(getDetailsSummaryState(baseTask({ priority_id: 'medium' }), { priorities }).priority).toBe(false);
+  it('shows a chip for every chosen priority, Medium included, and none for "No priority"', () => {
+    expect(getDetailsSummaryState(baseTask({ priority_id: 'medium' }), { priorities }).priority).toBe(true);
     expect(getDetailsSummaryState(baseTask({ priority_id: 'low' }), { priorities }).priority).toBe(true);
     expect(getDetailsSummaryState(baseTask({ priority_id: 'high' }), { priorities }).priority).toBe(true);
   });
@@ -56,7 +54,7 @@ describe('getDetailsSummaryState', () => {
     const task = baseTask({ priority_id: 'unknown' }) as ITaskViewModel & { priority_value?: number };
     task.priority_value = 2;
     expect(getDetailsSummaryState(task).priority).toBe(true);
-    task.priority_value = 1;
+    task.priority_value = undefined;
     expect(getDetailsSummaryState(task).priority).toBe(false);
   });
 

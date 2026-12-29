@@ -2,12 +2,6 @@ import dayjs from 'dayjs';
 import type { ITaskViewModel } from '@/types/tasks/task.types';
 import type { ITaskPriority } from '@/types/tasks/taskPriority.types';
 
-/**
- * Priority value (`task_priorities.value`) that counts as "default" and therefore never gets a
- * chip in the collapsed Details bar. Medium = 1. Flip this constant if product wants Medium shown.
- */
-export const DEFAULT_PRIORITY_VALUE = 1;
-
 /** Fields that can appear as a chip in the collapsed Details bar. */
 export type DetailsChipField =
   | 'status'
@@ -130,7 +124,7 @@ export const getDetailsSummaryState = (
 
   return {
     status: isSoftwareProject,
-    priority: priorityValue !== null && priorityValue !== DEFAULT_PRIORITY_VALUE,
+    priority: priorityValue !== null,
     assignees: (task.assignee_names?.length ?? 0) > 0,
     labels: (task.labels?.length ?? 0) > 0,
     phase: !!task.phase_id,

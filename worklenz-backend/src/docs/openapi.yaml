@@ -3612,7 +3612,7 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: Task priority UUID
+          description: Task priority UUID; null means no priority
         assignees:
           type: array
           items:
@@ -3686,7 +3686,7 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: Priority UUID
+          description: Priority UUID; omit or null for no priority
         assignees:
           type: array
           items:

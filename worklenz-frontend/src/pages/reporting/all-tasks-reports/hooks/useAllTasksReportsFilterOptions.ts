@@ -6,6 +6,7 @@ import { reportingApiService } from '@/api/reporting/reporting.api.service';
 import { fetchPriorities } from '@/features/taskAttributes/taskPrioritySlice';
 import { getTeamMembers } from '@/features/team-members/team-members.slice';
 import { ITeamMemberViewModel } from '@/types/teamMembers/teamMembersGetResponse.types';
+import { NO_PRIORITY_FILTER } from '@/utils/priority';
 
 export interface IColumnFilterItem {
   text: string;
@@ -126,10 +127,13 @@ export const useAllTasksReportsFilterOptions = (): IAllTasksFilterOptions => {
       value: status.key,
     }));
 
-    const priorityOptions: IColumnFilterItem[] = priorities.map(priority => ({
-      text: priority.name || '',
-      value: priority.id || '',
-    }));
+    const priorityOptions: IColumnFilterItem[] = [
+      ...priorities.map(priority => ({
+        text: priority.name || '',
+        value: priority.id || '',
+      })),
+      { text: t('noPriority', { ns: 'common', defaultValue: 'No priority' }), value: NO_PRIORITY_FILTER },
+    ];
 
     const membersList: ITeamMemberViewModel[] = teamMembers?.data || [];
     const assigneeOptions: IColumnFilterItem[] = [

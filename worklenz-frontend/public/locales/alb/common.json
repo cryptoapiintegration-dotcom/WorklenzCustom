@@ -192,5 +192,6 @@
   "heading3": "Titulli 3",
   "horizontalRule": "Ndarës",
   "clearFormatting": "Pastro formatimin",
-  "remove": "Hiq"
+  "remove": "Hiq",
+  "noPriority": "Pa prioritet"
 }

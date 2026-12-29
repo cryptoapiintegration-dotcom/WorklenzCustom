@@ -168,6 +168,24 @@ describe("update_task", () => {
     }));
   });
 
+  it.each([
+    ["priority: null clears the priority", PRIO_HIGH, { priority: null }],
+    ["a task without a priority stays without one when the field is omitted", null, { name: "Renamed" }],
+  ])("%s", async (_label, current, change) => {
+    const { api, ctx } = makeCtx();
+    api.get.mockResolvedValue({
+      task: {
+        id: T1, name: "Task", description: null, project_id: P1, status_id: S1, priority_id: current,
+        start_date: null, end_date: null, total_minutes: 0, assignees: [],
+      },
+    });
+    api.put.mockResolvedValue({});
+
+    await updateTask.run(ctx, { task_id: T1, project_id: P1, ...change } as never);
+
+    expect(api.put).toHaveBeenCalledWith(`/api/v1/tasks/${T1}?inline=true`, expect.objectContaining({ priority_id: null }));
+  });
+
   it("updates task fields and moves phase/sprint cleanly", async () => {
     const { api, ctx } = makeCtx();
     api.get.mockImplementation(async (path: string) => {

@@ -72,6 +72,7 @@
   "lowText": "Niski",
   "mediumText": "Średni",
   "highText": "Wysoka",
+  "criticalText": "Krytyczny",
   "showingText": "Pokaz",
   "ofText": "z",
   "overdueText": "Zaległe",

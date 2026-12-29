@@ -85,7 +85,6 @@
     "unknownMember": "Unbekannt",
     "currentProject": "Aktuelles Projekt",
     "unknownInitial": "U",
-    "defaultPriority": "Mittel",
     "defaultStatus": "In Bearbeitung"
   },
   "table": {
@@ -109,7 +108,6 @@
     "noEnd": "Kein Ende",
     "currentProject": "Aktuelles Projekt",
     "unknown": "Unbekannt",
-    "defaultPriority": "Mittel",
     "defaultStatus": "Zu erledigen",
     "hours": "Stunden",
     "currentCapacityLabel": "Aktuelle Kapazität:",
@@ -124,7 +122,6 @@
     "endDateHeader": "Enddatum",
     "progressHeader": "Fortschritt (%)",
     "taskFallback": "Aufgabe {{id}}",
-    "defaultPriority": "Normal",
     "memberLabel": "Mitglied: {{name}}",
     "emailLabel": "E-Mail: {{email}}",
     "capacityLabel": "Kapazität: {{value}}",

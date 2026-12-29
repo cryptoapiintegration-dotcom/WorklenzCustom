@@ -1880,13 +1880,6 @@ export default abstract class ProjectTemplatesControllerBase extends WorklenzCon
         );
         priority_id = priorityResult.rows[0]?.id;
       }
-      if (!priority_id) {
-        const fallbackPriority = await db.query(
-          `SELECT id FROM task_priorities WHERE value = 1 LIMIT 1;`
-        );
-        priority_id = fallbackPriority.rows[0]?.id;
-      }
-
       const status_id = await this.resolveCptStatusId(template_id, status_name);
       if (!status_id) {
         throw new Error(

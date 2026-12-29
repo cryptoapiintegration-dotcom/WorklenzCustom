@@ -5,7 +5,12 @@ import db from "../config/db";
 import { ServerResponse } from "../models/server-response";
 import WorklenzControllerBase from "./worklenz-controller-base";
 import HandleExceptions from "../decorators/handle-exceptions";
-import { TASK_STATUS_COLOR_ALPHA } from "../shared/constants";
+import { TASK_STATUS_COLOR_ALPHA, UNMAPPED } from "../shared/constants";
+import {
+  NO_PRIORITY_COLOR,
+  NO_PRIORITY_COLOR_DARK,
+  NO_PRIORITY_GROUP_NAME,
+} from "../shared/priority-filter";
 import { getColor } from "../shared/utils";
 import { resolveProjectCategoryOrder } from "../shared/status-category-order";
 import { captureProjectSettings, logProjectSettingChanges } from "../services/project-settings-audit.service";
@@ -43,6 +48,20 @@ const parseTimeToSeconds = (timeString: string): number => {
 
   return totalSeconds;
 };
+
+// Tasks without a priority get their own group so they stay visible when grouping by priority
+const withNoPriorityGroup = (groups: any[], tasks: any[]): any[] =>
+  tasks.some(task => !task.priority_id)
+    ? [
+        ...groups,
+        {
+          id: UNMAPPED,
+          group_name: NO_PRIORITY_GROUP_NAME,
+          color_code: NO_PRIORITY_COLOR,
+          color_code_dark: NO_PRIORITY_COLOR_DARK,
+        },
+      ]
+    : groups;
 
 export default class ProjectfinanceController extends WorklenzControllerBase {
   @HandleExceptions()
@@ -430,10 +449,10 @@ export default class ProjectfinanceController extends WorklenzControllerBase {
           name as group_name,
           color_code::text,
           color_code_dark::text
-        FROM task_priorities 
+        FROM task_priorities
         ORDER BY value;
       `;
-      groups = (await db.query(q)).rows;
+      groups = withNoPriorityGroup((await db.query(q)).rows, tasks);
     } else if (groupBy === "phases") {
       const q = `
         SELECT 
@@ -458,7 +477,7 @@ export default class ProjectfinanceController extends WorklenzControllerBase {
     const groupedTasks = groups.map((group) => {
       const groupTasks = tasks.filter((task) => {
         if (groupBy === "status") return task.status_id === group.id;
-        if (groupBy === "priority") return task.priority_id === group.id;
+        if (groupBy === "priority") return (task.priority_id || UNMAPPED) === group.id;
         if (groupBy === "phases") return task.phase_id === group.id;
         return false;
       });
@@ -1481,10 +1500,10 @@ export default class ProjectfinanceController extends WorklenzControllerBase {
           name as group_name,
           color_code::text,
           color_code_dark::text
-        FROM task_priorities 
+        FROM task_priorities
         ORDER BY value;
       `;
-      groups = (await db.query(q)).rows;
+      groups = withNoPriorityGroup((await db.query(q)).rows, tasks);
     } else if (groupBy === "phases") {
       const q = `
         SELECT 
@@ -1509,7 +1528,7 @@ export default class ProjectfinanceController extends WorklenzControllerBase {
     const groupedTasks = groups.map((group) => {
       const groupTasks = tasks.filter((task) => {
         if (groupBy === "status") return task.status_id === group.id;
-        if (groupBy === "priority") return task.priority_id === group.id;
+        if (groupBy === "priority") return (task.priority_id || UNMAPPED) === group.id;
         if (groupBy === "phases") return task.phase_id === group.id;
         return false;
       });
