@@ -100,12 +100,30 @@ test.describe('task drawer UX', () => {
     const drawer = drawerOf(page);
     const storedPriority = async () => (await owner.api.getTask(taskId, projectId)).priority_id;
 
+    // Group the list by priority: the header behind the drawer shows each group's task count.
+    const header = (name: string) =>
+      page.locator('div.flex.items-center', { hasText: new RegExp(`^${name}\\(\\d+\\)$`) }).first();
+    const countOf = async (name: string) => Number(/\((\d+)\)/.exec((await header(name).textContent()) ?? '')?.[1]);
+
+    await page.goto(projectUrl(projectId));
+    await page.getByRole('button', { name: /Group by/ }).click();
+    await page.locator('button.w-full', { hasText: 'Priority' }).click();
+    await expect(header('No priority')).toBeVisible();
     await page.goto(projectUrl(projectId, taskId));
     await expect(drawer.getByRole('heading', { name: 'Triage me' })).toBeVisible();
+    await expect(header('No priority')).toBeVisible();
+    const unprioritised = await countOf('No priority');
+    const high = await countOf('High');
+
     await setDrawerPriority(page, 'High');
     await expect.poll(storedPriority).not.toBeNull();
+    await expect.poll(() => countOf('High')).toBe(high + 1);
+    await expect.poll(() => countOf('No priority')).toBe(unprioritised - 1);
+
     await setDrawerPriority(page, 'No priority');
     await expect.poll(storedPriority).toBeNull();
+    await expect.poll(() => countOf('High')).toBe(high);
+    await expect.poll(() => countOf('No priority')).toBe(unprioritised);
 
     // Both survive a reload: the drawer says "No priority", not a default.
     await page.reload();
