@@ -1,14 +1,16 @@
 import {
   useEffect,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
   type CSSProperties,
   type MouseEvent,
   type ReactNode,
+  type Ref,
   type RefObject,
 } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import {
   BoldOutlined,
@@ -58,7 +60,13 @@ export interface RichCommentChange {
   mentions: MentionMemberOption[];
 }
 
+export interface RichCommentEditorHandle {
+  /** Appends a quote at the end of the draft and leaves the cursor on an empty line below it. */
+  insertQuote: (html: string) => void;
+}
+
 export interface RichCommentEditorProps {
+  ref?: Ref<RichCommentEditorHandle>;
   value?: string;
   controlled?: boolean;
   onChange?: (change: RichCommentChange) => void;
@@ -353,6 +361,7 @@ const toPlainTextFromHtml = (html: string): string => {
 };
 
 export const RichCommentEditor = ({
+  ref,
   value = '',
   controlled = false,
   onChange,
@@ -718,6 +727,41 @@ export const RichCommentEditor = ({
     });
   };
 
+  /** Replaces a range of the Markdown source, keeping the textarea's native undo history. */
+  const replaceMarkdown = (text: string, from: number, to: number) => {
+    // The textarea is not mounted while the preview is shown.
+    flushSync(() => setIsMarkdownPreview(false));
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.focus();
+    textarea.setSelectionRange(from, to);
+    if (!document.execCommand?.('insertText', false, text)) {
+      handleMarkdownChange(markdownText.slice(0, from) + text + markdownText.slice(to));
+    }
+  };
+
+  useImperativeHandle(ref, () => ({
+    insertQuote: (html: string) => {
+      if (!editor || disabled) return;
+      if (editorMode === 'markdown') {
+        // One paragraph, so that every line of the quote is a plain "> " line.
+        const quote = htmlToMarkdown(html.replace('</p><p>', '<br>')).replace(/ {2}\n/g, '\n');
+        const draft = markdownText.trimEnd();
+        replaceMarkdown(`${draft ? '\n\n' : ''}${quote}\n\n`, draft.length, markdownText.length);
+        return;
+      }
+      const { doc } = editor.state;
+      const last = doc.lastChild;
+      const isEmptyLine = last?.type.name === 'paragraph' && last.content.size === 0;
+      const end = doc.content.size;
+      editor
+        .chain()
+        .insertContentAt({ from: isEmptyLine ? end - last.nodeSize : end, to: end }, `${html}<p></p>`)
+        .focus('end')
+        .run();
+    },
+  }));
+
   const previewHtml = useMemo(() => {
     if (editorMode !== 'markdown' || !isMarkdownPreview) return '';
     const mergedOptions = mergeMentionOptions(mentionOptions, sourceMentionsRef.current);
@@ -890,11 +934,11 @@ export const RichCommentEditor = ({
 };
 
 /**
- * Renders the inline SVG quote icon for the blockquote formatting action.
+ * Renders the inline SVG quote icon.
  *
  * @returns The SVG icon element
  */
-const QuoteGlyph = () => (
+export const QuoteGlyph = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <path d="M14.017 21v-7.391c0-5.704 3.731-9.57 8.983-10.609l.995 2.151c-2.432.917-3.995 3.638-3.995 5.849h4v10h-9.983zm-14.017 0v-7.391c0-5.704 3.748-9.57 9-10.609l.996 2.151c-2.433.917-3.996 3.638-3.996 5.849h3.983v10h-9.983z" />
   </svg>

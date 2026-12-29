@@ -40,6 +40,11 @@ import SingleAvatar from '@/components/common/single-avatar/single-avatar';
 import { sanitizeCommentContent } from '@/utils/sanitizeInput';
 import { formatCommentContent } from './commentContentUtils';
 import { keepCardBarReachable } from './keep-card-bar-reachable';
+import {
+  QUOTE_AUTHOR_SELECTOR,
+  markDeletedQuotes,
+  quotedCommentId,
+} from '../quote/quote-utils';
 import { buildCommentThreads, ICommentThread } from './comment-threads';
 import {
   AssigneeChip,
@@ -975,6 +980,21 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     );
   };
 
+  const deletedCommentIds = useMemo(
+    () => new Set(comments.filter(c => c.is_deleted).map(c => c.id as string)),
+    [comments]
+  );
+
+  /** A click on the author of a quote scrolls to the quoted comment when it is in the list. */
+  const openQuotedComment = (event: React.MouseEvent) => {
+    const link = (event.target as Element).closest(QUOTE_AUTHOR_SELECTOR);
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    const commentId = quotedCommentId(link);
+    if (!visibleComments.some(c => c.id === commentId)) return;
+    event.preventDefault();
+    dispatch(setTargetCommentId(commentId));
+  };
+
   const renderBody = (item: ITaskCommentViewModel) => {
     const existingReactions = getExistingReactions(item);
     const isEditing = editingCommentId === item.id;
@@ -1057,7 +1077,23 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
           </div>
         ) : (
           <>
-            <div className="rich-comment-rendered" style={renderedCssVars} dangerouslySetInnerHTML={{ __html: sanitizeCommentContent(item.content || '') }} />
+            <div
+              className="rich-comment-rendered"
+              style={renderedCssVars}
+              data-quote-source="comment"
+              data-comment-id={item.id}
+              data-author={item.member_name}
+              onClick={openQuotedComment}
+              dangerouslySetInnerHTML={{
+                __html: markDeletedQuotes(
+                  sanitizeCommentContent(item.content || ''),
+                  deletedCommentIds,
+                  t('taskInfoTab.comments.messageDeleted', {
+                    defaultValue: 'This message was deleted',
+                  })
+                ),
+              }}
+            />
             {item.attachments && item.attachments.length > 0 && (
               <div className="ant-upload-list ant-upload-list-picture-card">
                 <AttachmentsGrid

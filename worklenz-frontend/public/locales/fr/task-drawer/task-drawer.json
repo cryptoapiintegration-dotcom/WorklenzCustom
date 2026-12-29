@@ -153,6 +153,8 @@
       "deleteFailed": "Échec de la suppression de la pièce jointe"
     },
     "comments": {
+      "quote": "Citer",
+      "quoteDescription": "Description de la tâche",
       "title": "Commentaires",
       "addComment": "+ Ajouter un nouveau commentaire",
       "noComments": "Pas encore de commentaires. Soyez le premier à commenter !",

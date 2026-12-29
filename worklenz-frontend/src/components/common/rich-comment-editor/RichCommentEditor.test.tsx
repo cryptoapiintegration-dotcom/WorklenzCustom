@@ -13,7 +13,9 @@ vi.mock('react-i18next', () => ({
 }));
 
 import { AlignedTableCell, AlignedTableHeader, getRichCommentCssVars, MarkdownLink, RichCommentEditor, SAFE_URL_REGEX } from './RichCommentEditor';
-import type { RichCommentEditorProps } from './RichCommentEditor';
+import type { RichCommentEditorHandle, RichCommentEditorProps } from './RichCommentEditor';
+import { createRef } from 'react';
+import { act } from '@testing-library/react';
 import { Table, TableRow } from '@tiptap/extension-table';
 import { Drawer, theme } from 'antd';
 
@@ -729,6 +731,45 @@ describe('RichCommentEditor', () => {
 
       pressEscape();
       expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('insertQuote', () => {
+    const quote =
+      '<blockquote><p><a href="/worklenz/c/c-1">Bob</a></p><p>first<br>second</p></blockquote>';
+
+    const renderWithHandle = async (value: string) => {
+      const ref = createRef<RichCommentEditorHandle>();
+      const onChange = vi.fn();
+      render(<RichCommentEditor ref={ref} value={value} onChange={onChange} />);
+      const editor = await screen.findByRole('textbox');
+      return { ref, onChange, editor };
+    };
+
+    it.each([
+      ['an empty draft', '', /^<blockquote/],
+      ['a draft', '<p>draft</p>', /^<p>draft<\/p><blockquote/],
+      ['a draft ending in an empty line', '<p>draft</p><p></p>', /^<p>draft<\/p><blockquote/],
+    ])('appends the quote and an empty line to %s', async (_case, value, start) => {
+      const { ref, onChange } = await renderWithHandle(value);
+      act(() => ref.current!.insertQuote(quote));
+
+      const { html } = onChange.mock.lastCall![0];
+      expect(html).toMatch(start);
+      expect(html).toContain('href="/worklenz/c/c-1"');
+      expect(html).toContain('first<br>second</p></blockquote><p></p>');
+      expect(html.endsWith('</blockquote><p></p>')).toBe(true);
+    });
+
+    it('appends "> " lines in Markdown mode and keeps the relative link', async () => {
+      const { ref, onChange } = await renderWithHandle('<p>draft</p>');
+      await userEvent.click(screen.getByRole('button', { name: 'Markdown' }));
+      act(() => ref.current!.insertQuote(quote));
+
+      const textarea = screen.getByRole<HTMLTextAreaElement>('textbox');
+      expect(textarea.value).toBe('draft\n\n> [Bob](/worklenz/c/c-1)\n> first\n> second\n\n');
+      expect(textarea).toHaveFocus();
+      expect(onChange.mock.lastCall![0].html).toContain('href="/worklenz/c/c-1"');
     });
   });
 });

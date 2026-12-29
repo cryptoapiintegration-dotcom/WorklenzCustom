@@ -1,0 +1,108 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  buildQuoteHtml,
+  getExcerpt,
+  markDeletedQuotes,
+  readQuoteSelection,
+} from './quote-utils';
+
+const mount = (html: string) => {
+  document.body.innerHTML = html;
+  return document.body;
+};
+
+const select = (start: Node, startOffset: number, end: Node, endOffset: number) => {
+  const range = document.createRange();
+  range.setStart(start, startOffset);
+  range.setEnd(end, endOffset);
+  const selection = window.getSelection()!;
+  selection.removeAllRanges();
+  selection.addRange(range);
+  return selection;
+};
+
+const excerptOf = (html: string) => {
+  const root = mount(`<div id="s">${html}</div>`).firstElementChild!;
+  const range = document.createRange();
+  range.selectNodeContents(root);
+  return getExcerpt(range);
+};
+
+// The shared test setup stubs window.getSelection; these tests need the real one.
+beforeEach(() => {
+  vi.mocked(window.getSelection).mockImplementation(() => document.getSelection());
+});
+
+afterEach(() => {
+  window.getSelection()?.removeAllRanges();
+  document.body.innerHTML = '';
+});
+
+describe('getExcerpt', () => {
+  it.each([
+    ['blocks and line breaks', '<p>one<br>two</p>\n<ul><li>three</li></ul>', 'one\ntwo\nthree'],
+    ['nested quotes', '<blockquote><p>old</p></blockquote><p>new</p>', 'new'],
+    ['mentions', '<p>ask <span class="mentions">@Bob</span></p>', 'ask @Bob'],
+    ['long text', `<p>${'a'.repeat(499)}😀tail</p>`, `${'a'.repeat(499)}😀…`],
+  ])('handles %s', (_case, html, expected) => {
+    expect(excerptOf(html)).toBe(expected);
+  });
+});
+
+describe('readQuoteSelection', () => {
+  const page = () =>
+    mount(
+      '<div data-quote-source="comment"><p>inside</p></div><p id="next">outside</p><div id="x">plain</div>'
+    );
+
+  it('accepts a triple click that ends at the start of the next element', () => {
+    const root = page();
+    const inside = root.querySelector('[data-quote-source] p')!.firstChild!;
+    const found = readQuoteSelection(select(inside, 0, root.querySelector('#next')!, 0));
+    expect(found && getExcerpt(found.range)).toBe('inside');
+  });
+
+  it.each([
+    ['runs past the quotable text', '[data-quote-source] p', '#next'],
+    ['is outside any quotable text', '#x', '#x'],
+  ])('rejects a selection that %s', (_case, from, to) => {
+    const root = page();
+    const start = root.querySelector(from)!.firstChild!;
+    const end = root.querySelector(to)!.firstChild!;
+    expect(readQuoteSelection(select(start, 0, end, 3))).toBeNull();
+  });
+});
+
+describe('buildQuoteHtml', () => {
+  it('escapes the author and the excerpt and links to the comment', () => {
+    expect(buildQuoteHtml({ commentId: 'c-1', author: 'A <B>' }, '<img>\n"x"')).toBe(
+      '<blockquote><p><a href="/worklenz/c/c-1">A &lt;B&gt;</a></p><p>&lt;img&gt;<br>&quot;x&quot;</p></blockquote>'
+    );
+  });
+
+  it('titles a description quote without a link', () => {
+    expect(buildQuoteHtml({ descriptionLabel: 'Task description' }, 'text')).toBe(
+      '<blockquote><p><strong>Task description</strong></p><p>text</p></blockquote>'
+    );
+  });
+});
+
+describe('markDeletedQuotes', () => {
+  it.each([
+    ['separate paragraphs', '</p><p>'],
+    ['one paragraph (Markdown draft)', '<br>'],
+  ])('hides the excerpt of a deleted comment: %s', (_case, separator) => {
+    const quote = (id: string) =>
+      `<blockquote><p><a href="/worklenz/c/${id}">Bob</a>${separator}secret-${id}</p></blockquote>`;
+    const result = markDeletedQuotes(
+      `${quote('gone')}${quote('kept')}<p>reply</p>`,
+      new Set(['gone']),
+      'This message was deleted'
+    );
+    expect(result).not.toContain('secret-gone');
+    expect(result).toContain(
+      '<blockquote><p><a href="/worklenz/c/gone">Bob</a></p><p><em>This message was deleted</em></p></blockquote>'
+    );
+    expect(result).toContain('secret-kept');
+  });
+});

@@ -153,6 +153,8 @@
       "deleteFailed": "无法删除附件"
     },
     "comments": {
+      "quote": "引用",
+      "quoteDescription": "任务描述",
       "title": "评论",
       "addComment": "+ 添加新评论",
       "noComments": "还没有评论。成为第一个评论者！",

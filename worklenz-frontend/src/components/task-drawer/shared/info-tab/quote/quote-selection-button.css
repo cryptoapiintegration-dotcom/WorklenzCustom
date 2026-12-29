@@ -1,0 +1,60 @@
+/* Zero-height anchor right after the quoted text: the button scrolls with the content. */
+.comment-quote-host {
+  position: relative;
+  z-index: 10;
+  height: 0;
+  user-select: none;
+}
+
+.comment-quote-button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border: 1px solid;
+  border-radius: 8px;
+  box-shadow: var(--wl-elevation);
+  color: var(--wl-text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  animation: comment-quote-fade 120ms ease-out;
+}
+
+.comment-quote-button:hover {
+  background-image: linear-gradient(var(--wl-fill-hover), var(--wl-fill-hover));
+}
+
+.comment-quote-button:focus-visible {
+  outline: 2px solid var(--wl-focus-ring);
+  outline-offset: 1px;
+}
+
+/* The comment's own action bar would sit under the button. */
+.comment-wrapper.has-quote-button .comment-hover-bar {
+  display: none;
+}
+
+@keyframes comment-quote-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .comment-quote-button {
+    height: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comment-quote-button {
+    animation: none;
+  }
+}

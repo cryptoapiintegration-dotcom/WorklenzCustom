@@ -614,6 +614,50 @@
 }
 
 
+/* Quotes look the same in posted comments and in the composer. */
+.task-view-comments .rich-comment-rendered blockquote,
+.task-view-comments .rich-comment-content blockquote,
+.task-comment-composer .rich-comment-rendered blockquote,
+.task-comment-composer .rich-comment-content blockquote {
+  margin: 0 0 6px;
+  padding: 4px 10px;
+  border-left: 3px solid var(--wl-field-border);
+  border-radius: 0 6px 6px 0;
+  background-color: var(--wl-fill-hover);
+  color: var(--wl-text-secondary);
+  font-size: 13px;
+  font-style: normal;
+}
+
+.task-view-comments blockquote p,
+.task-comment-composer blockquote p {
+  margin: 0;
+}
+
+/* The author line of a quoted comment. */
+.task-view-comments blockquote > p:first-child > a:first-child[href^='/worklenz/c/'],
+.task-comment-composer blockquote > p:first-child > a:first-child[href^='/worklenz/c/'] {
+  display: block;
+  overflow: hidden;
+  color: var(--wl-selected-text);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-view-comments blockquote > p:first-child > a:first-child[href^='/worklenz/c/']:hover,
+.task-comment-composer blockquote > p:first-child > a:first-child[href^='/worklenz/c/']:hover {
+  text-decoration: underline;
+}
+
+/* Markdown drafts keep the author and the text in one paragraph. */
+.task-view-comments blockquote > p:first-child > a:first-child[href^='/worklenz/c/'] + br,
+.task-comment-composer blockquote > p:first-child > a:first-child[href^='/worklenz/c/'] + br {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* No fading, but the show and hide delays stay: they are not motion */
   .comment-hover-bar {

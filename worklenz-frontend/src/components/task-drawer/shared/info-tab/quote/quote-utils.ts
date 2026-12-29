@@ -1,0 +1,114 @@
+export const QUOTE_EVENT = 'task-comment-quote';
+export interface QuoteEventDetail {
+  taskId: string;
+  html: string;
+}
+
+export const COMMENT_LINK_PREFIX = '/worklenz/c/';
+/** The author line of a quote taken from a comment: the link that opens the quoted comment. */
+export const QUOTE_AUTHOR_SELECTOR = `blockquote > p:first-child > a:first-child[href^="${COMMENT_LINK_PREFIX}"]`;
+export const MAX_EXCERPT_LENGTH = 500;
+
+const BLOCK_SELECTOR = 'address,article,div,h1,h2,h3,h4,h5,h6,li,ol,p,pre,section,table,tr,ul';
+
+const escapeHtml = (value: string): string =>
+  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+const toElement = (node: Node): Element | null =>
+  node instanceof Element ? node : node.parentElement;
+
+/**
+ * Returns the selection when it lies inside one quotable text: an element marked with
+ * `data-quote-source`.
+ */
+export const readQuoteSelection = (
+  selection: Selection | null
+): { source: HTMLElement; range: Range } | null => {
+  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
+  const range = selection.getRangeAt(0).cloneRange();
+  const source = toElement(range.startContainer)?.closest<HTMLElement>('[data-quote-source]');
+  if (!source) return null;
+  if (!source.contains(range.endContainer)) {
+    // A triple click ends the range at the start of the next element.
+    const overflow = range.cloneRange();
+    overflow.setStart(source, source.childNodes.length);
+    if (overflow.toString().trim()) return null;
+    range.setEnd(source, source.childNodes.length);
+  }
+  return { source, range };
+};
+
+/** Selected text as plain lines: nested quotes are dropped, long text is cut. */
+export const getExcerpt = (range: Range): string => {
+  const fragment = range.cloneContents();
+  fragment.querySelectorAll('blockquote').forEach(quote => quote.remove());
+
+  let text = '';
+  const walk = (node: Node, isPreformatted: boolean) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const value = node.textContent ?? '';
+      text += isPreformatted ? value : value.replace(/\s+/g, ' ');
+      return;
+    }
+    if (!(node instanceof Element)) return;
+    if (node.tagName === 'BR') {
+      text += '\n';
+      return;
+    }
+    const isBlock = node.matches(BLOCK_SELECTOR);
+    if (isBlock) text += '\n';
+    else if (node.tagName === 'TD' || node.tagName === 'TH') text += ' ';
+    node.childNodes.forEach(child => walk(child, isPreformatted || node.tagName === 'PRE'));
+    if (isBlock) text += '\n';
+  };
+  const isPreformatted = Boolean(toElement(range.commonAncestorContainer)?.closest('pre'));
+  fragment.childNodes.forEach(node => walk(node, isPreformatted));
+
+  const lines = text
+    .split('\n')
+    .map(line => line.trim())
+    .filter(Boolean)
+    .join('\n');
+  // Array.from keeps surrogate pairs (emoji) whole.
+  const characters = Array.from(lines);
+  return characters.length > MAX_EXCERPT_LENGTH
+    ? `${characters.slice(0, MAX_EXCERPT_LENGTH).join('')}…`
+    : lines;
+};
+
+export type QuoteOrigin = { commentId: string; author: string } | { descriptionLabel: string };
+
+export const buildQuoteHtml = (origin: QuoteOrigin, excerpt: string): string => {
+  const title =
+    'commentId' in origin
+      ? `<a href="${COMMENT_LINK_PREFIX}${escapeHtml(origin.commentId)}">${escapeHtml(origin.author)}</a>`
+      : `<strong>${escapeHtml(origin.descriptionLabel)}</strong>`;
+  const body = excerpt.split('\n').map(escapeHtml).join('<br>');
+  return `<blockquote><p>${title}</p><p>${body}</p></blockquote>`;
+};
+
+export const quotedCommentId = (link: Element): string =>
+  (link.getAttribute('href') ?? '').slice(COMMENT_LINK_PREFIX.length);
+
+/** Replaces the excerpt of quotes whose comment has been deleted. Display only. */
+export const markDeletedQuotes = (
+  html: string,
+  deletedIds: ReadonlySet<string>,
+  deletedLabel: string
+): string => {
+  if (deletedIds.size === 0 || !html.includes(COMMENT_LINK_PREFIX)) return html;
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  template.content.querySelectorAll(QUOTE_AUTHOR_SELECTOR).forEach(link => {
+    if (!deletedIds.has(quotedCommentId(link))) return;
+    const title = link.parentElement!;
+    const quote = title.parentElement!;
+    const notice = document.createElement('p');
+    const emphasis = document.createElement('em');
+    emphasis.textContent = deletedLabel;
+    notice.appendChild(emphasis);
+    title.replaceChildren(link);
+    quote.replaceChildren(title, notice);
+  });
+  return template.innerHTML;
+};

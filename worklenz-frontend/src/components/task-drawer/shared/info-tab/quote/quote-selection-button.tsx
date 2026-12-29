@@ -1,0 +1,186 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
+import { theme } from '@/shared/antd-imports';
+import { QuoteGlyph } from '@/components/common/rich-comment-editor';
+import { getTextRects, placeQuoteButton } from './quote-position';
+import {
+  QUOTE_EVENT,
+  QuoteEventDetail,
+  buildQuoteHtml,
+  getExcerpt,
+  readQuoteSelection,
+} from './quote-utils';
+import './quote-selection-button.css';
+
+/** Keyboard and touch selections are still changing: wait until they settle. */
+export const SELECTION_SETTLE_MS = 250;
+
+interface QuoteTarget {
+  source: HTMLElement;
+  range: Range;
+  host: HTMLDivElement;
+}
+
+/**
+ * Floating "Quote" button for text selected in a comment or in the task description. It hands the
+ * quote to the main comment composer through a document event.
+ */
+const QuoteSelectionButton = ({ taskId }: { taskId: string | null }) => {
+  const { t } = useTranslation('task-drawer/task-drawer');
+  const { token } = theme.useToken();
+  const [target, setTarget] = useState<QuoteTarget | null>(null);
+  const targetRef = useRef<QuoteTarget | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  // A tap on the button may collapse the selection before the click arrives.
+  const isPressedRef = useRef(false);
+
+  const update = useCallback((next: QuoteTarget | null) => {
+    const previous = targetRef.current;
+    if (previous && previous.host !== next?.host) {
+      previous.host.remove();
+      previous.source.closest('.comment-wrapper')?.classList.remove('has-quote-button');
+    }
+    next?.source.closest('.comment-wrapper')?.classList.add('has-quote-button');
+    targetRef.current = next;
+    setTarget(next);
+  }, []);
+
+  const showForSelection = useCallback(() => {
+    const found = readQuoteSelection(window.getSelection());
+    if (!found || !getExcerpt(found.range)) {
+      update(null);
+      return;
+    }
+    let host = targetRef.current?.source === found.source ? targetRef.current.host : undefined;
+    if (!host) {
+      host = document.createElement('div');
+      host.className = 'comment-quote-host';
+      // Right after the quoted text, so that Tab reaches the button.
+      found.source.after(host);
+    }
+    update({ ...found, host });
+  }, [update]);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let isPointerDown = false;
+    const isOwnEvent = (event: Event) => Boolean(buttonRef.current?.contains(event.target as Node));
+    const schedule = (delay: number) => {
+      clearTimeout(timer);
+      timer = setTimeout(showForSelection, delay);
+    };
+    const handleSelectionChange = () => {
+      if (window.getSelection()?.isCollapsed !== false) {
+        clearTimeout(timer);
+        if (!isPressedRef.current) update(null);
+        return;
+      }
+      if (!isPointerDown) schedule(SELECTION_SETTLE_MS);
+    };
+    const handlePointerDown = (event: Event) => {
+      isPressedRef.current = isOwnEvent(event);
+      if (isPressedRef.current) return;
+      isPointerDown = true;
+      clearTimeout(timer);
+      update(null);
+    };
+    const handlePointerUp = () => {
+      if (!isPointerDown) return;
+      isPointerDown = false;
+      schedule(0);
+    };
+    // A touch long press hands the pointer over to the browser's selection handles.
+    const handlePointerCancel = () => {
+      isPointerDown = false;
+      isPressedRef.current = false;
+      schedule(SELECTION_SETTLE_MS);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !targetRef.current) return;
+      // Only the button closes; the task drawer stays open.
+      event.preventDefault();
+      event.stopPropagation();
+      clearTimeout(timer);
+      update(null);
+    };
+
+    document.addEventListener('selectionchange', handleSelectionChange);
+    document.addEventListener('pointerdown', handlePointerDown, true);
+    document.addEventListener('pointerup', handlePointerUp, true);
+    document.addEventListener('pointercancel', handlePointerCancel, true);
+    document.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('selectionchange', handleSelectionChange);
+      document.removeEventListener('pointerdown', handlePointerDown, true);
+      document.removeEventListener('pointerup', handlePointerUp, true);
+      document.removeEventListener('pointercancel', handlePointerCancel, true);
+      document.removeEventListener('keydown', handleKeyDown, true);
+      update(null);
+    };
+  }, [taskId, showForSelection, update]);
+
+  useLayoutEffect(() => {
+    const button = buttonRef.current;
+    if (!target || !button) return;
+    const rects = getTextRects(target.range);
+    if (rects.length === 0) return;
+    const host = target.host.getBoundingClientRect();
+    const bounds =
+      target.source.closest('.ant-drawer-body')?.getBoundingClientRect() ??
+      new DOMRect(0, 0, window.innerWidth, window.innerHeight);
+    const { top, left } = placeQuoteButton({
+      rects,
+      bounds,
+      size: { width: button.offsetWidth, height: button.offsetHeight },
+      isTouch: window.matchMedia?.('(pointer: coarse)').matches ?? false,
+    });
+    button.style.top = `${top - host.top}px`;
+    button.style.left = `${left - host.left}px`;
+  }, [target]);
+
+  const quoteSelection = () => {
+    const current = targetRef.current;
+    isPressedRef.current = false;
+    if (!current || !taskId) return;
+    const { source, range } = current;
+    const html = buildQuoteHtml(
+      source.dataset.quoteSource === 'comment'
+        ? { commentId: source.dataset.commentId ?? '', author: source.dataset.author ?? '' }
+        : {
+            descriptionLabel: t('taskInfoTab.comments.quoteDescription', {
+              defaultValue: 'Task description',
+            }),
+          },
+      getExcerpt(range)
+    );
+    update(null);
+    window.getSelection()?.removeAllRanges();
+    document.dispatchEvent(
+      new CustomEvent<QuoteEventDetail>(QUOTE_EVENT, { detail: { taskId, html } })
+    );
+  };
+
+  if (!target) return null;
+
+  return createPortal(
+    <button
+      ref={buttonRef}
+      type="button"
+      className="comment-quote-button"
+      style={{
+        backgroundColor: token.colorBgContainer,
+        borderColor: token.colorBorderSecondary,
+      }}
+      onMouseDown={event => event.preventDefault()}
+      onClick={quoteSelection}
+    >
+      <QuoteGlyph />
+      {t('taskInfoTab.comments.quote', { defaultValue: 'Quote' })}
+    </button>,
+    target.host
+  );
+};
+
+export default QuoteSelectionButton;

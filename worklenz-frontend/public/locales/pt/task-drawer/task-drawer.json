@@ -153,6 +153,8 @@
       "deleteFailed": "Não foi possível excluir o anexo"
     },
     "comments": {
+      "quote": "Citar",
+      "quoteDescription": "Descrição da tarefa",
       "title": "Comentários",
       "addComment": "+ Adicionar novo comentário",
       "noComments": "Ainda não há comentários. Seja o primeiro a comentar!",
