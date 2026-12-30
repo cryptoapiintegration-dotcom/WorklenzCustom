@@ -71,10 +71,6 @@
 }
 
 @media (max-width: 360px) {
-  .wl-details-toggle {
-    padding-inline: 12px;
-  }
-
   .wl-details-body {
     padding-inline: 12px;
   }

@@ -110,15 +110,14 @@ test('drawer accordion, mention comment lifecycle and activity log', async ({ wo
   await expect(detailsToggle).toHaveAttribute('aria-expanded', 'false');
   await expect(priorityLabel).toBeHidden();
 
-  // --- The Details chevron matches the other sections, in both themes --------------------------
+  // --- The Details chevron matches the other sections (light here, dark after the next reload) --
   await expectDetailsChevronLikeOtherSections(drawer, 'light');
-  for (const theme of ['dark', 'light'] as const) {
-    await page.evaluate((value) => window.localStorage.setItem('theme', value), theme);
-    await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(drawer.getByRole('heading', { name: taskName })).toBeVisible();
-    if (theme === 'dark') await expectDetailsChevronLikeOtherSections(drawer, theme);
-  }
+  // The narrowest phones must keep the same chevron column.
+  await page.setViewportSize({ width: 360, height: 800 });
+  const chevronLeft = async (header: Locator) => (await chevronOf(header)).left;
+  const sectionLeft = await chevronLeft(drawer.locator('.ant-collapse-header').filter({ hasText: 'Checklists' }));
+  await softly.poll(() => chevronLeft(detailsToggle), { message: 'Details chevron column at 360px', timeout: 3_000 }).toBe(sectionLeft);
+  await page.setViewportSize({ width: 1280, height: 800 });
 
   // --- Post a comment mentioning the other team member ----------------------------------------
   const composer = drawer.locator('.rich-comment-editor-wrapper .ProseMirror[contenteditable="true"]').last();
@@ -148,10 +147,15 @@ test('drawer accordion, mention comment lifecycle and activity log', async ({ wo
   expect(stored.content).toContain('please review');
   expect(stored.mentions?.map((m) => m.user_email)).toEqual([member.email]);
 
-  // Survives a reload.
+  // Survives a reload. The reload also switches to the dark theme for the second chevron check.
+  await page.evaluate(() => window.localStorage.setItem('theme', 'dark'));
   await page.reload();
   await expect(drawer.getByRole('heading', { name: taskName })).toBeVisible();
   await expect(bubble.locator('.mentions')).toContainText(`@${member.name}`);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expectDetailsChevronLikeOtherSections(drawer, 'dark');
+  // The rest of the scenario runs in the light theme again after the next reload.
+  await page.evaluate(() => window.localStorage.setItem('theme', 'light'));
 
   // --- Edit the comment ------------------------------------------------------------------------
   await bubble.hover();
