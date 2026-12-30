@@ -34,14 +34,15 @@ jest.mock("../services/webhooks/domain-event-emitter", () => ({
   },
 }));
 jest.mock("../shared/io", () => ({ __esModule: true, IO: { getInstance: jest.fn(() => null) } }));
-jest.mock("../shared/s3", () => ({
+jest.mock("../shared/storage", () => ({
   __esModule: true,
   getRootDir: jest.fn(),
   uploadBase64: jest.fn(),
   deleteObject: jest.fn(),
   getKey: jest.fn(),
   getTaskAttachmentKey: jest.fn(),
-  createPresignedUrlWithClient: jest.fn(),
+  getPublicUrl: jest.fn(),
+  createDownloadUrl: jest.fn(),
 }));
 jest.mock("../shared/paddle-utils", () => ({
   __esModule: true,

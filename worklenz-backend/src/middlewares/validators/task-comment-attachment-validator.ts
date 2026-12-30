@@ -19,7 +19,7 @@ const SANITIZE_REQUIRED = ['svg', 'xml', 'html', 'htm'];
  * Rejects dangerous file types and sanitizes markup files in place.
  * Returns the rejection to send, or null when every file is acceptable.
  */
-export function checkAttachmentFiles(attachments: any[]): ServerResponse | null {
+export function checkAttachmentFiles(attachments: any[]): ServerResponse<null> | null {
   for (const attachment of attachments) {
     if (!attachment?.file_name) {
       return new ServerResponse(false, null, "Attachment file name is required!");
