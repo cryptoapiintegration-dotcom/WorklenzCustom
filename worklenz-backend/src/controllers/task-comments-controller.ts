@@ -1294,11 +1294,7 @@ export default class TaskCommentsController extends WorklenzControllerBase {
       if (mentions.length > 0) {
         const names = mentions.map((mention: { user_name: string }) => mention.user_name);
         comment.content = substituteMentionPlaceholders(comment.content, names);
-        comment.rawContent = comment.rawContent.replace(
-          /{(\d+)}/g,
-          (placeholder: string, index: string) =>
-            names[Number(index)] === undefined ? placeholder : `@${names[Number(index)]}`
-        );
+        comment.rawContent = substituteMentionPlaceholders(comment.rawContent, names, name => `@${name}`);
       }
 
       for (const attachment of comment.attachments) {
