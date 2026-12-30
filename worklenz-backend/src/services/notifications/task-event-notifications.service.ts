@@ -68,17 +68,35 @@ async function getAssigneeMembers(queryable: Queryable, taskId: string): Promise
   return result.rows;
 }
 
-/** Those who assigned somebody to the task (tasks_assignees.assigned_by) and are still in its team. */
-async function getAssigners(queryable: Queryable, taskId: string, teamId: string): Promise<IMember[]> {
+/**
+ * The recipients of a status change for each of the tasks: the assignees and, where asked for,
+ * those who assigned somebody to the task (tasks_assignees.assigned_by) and are still in its team.
+ */
+async function getTransitionRecipients(
+  queryable: Queryable,
+  taskIds: string[],
+  withAssignerTaskIds: string[]
+): Promise<Map<string, IMember[]>> {
   const result = await queryable.query(
-    `SELECT DISTINCT tm.user_id, tm.team_id
+    `SELECT ta.task_id, tm.user_id, tm.team_id
      FROM tasks_assignees ta
-     INNER JOIN team_members tm ON tm.user_id = ta.assigned_by AND tm.team_id = $2
+     INNER JOIN team_members tm ON tm.id = ta.team_member_id
+     WHERE ta.task_id = ANY($1::uuid[]) AND tm.user_id IS NOT NULL
+     UNION
+     SELECT ta.task_id, tm.user_id, tm.team_id
+     FROM tasks_assignees ta
+     INNER JOIN tasks t ON t.id = ta.task_id
+     INNER JOIN projects p ON p.id = t.project_id
+     INNER JOIN team_members tm ON tm.user_id = ta.assigned_by AND tm.team_id = p.team_id
      INNER JOIN users u ON u.id = tm.user_id
-     WHERE ta.task_id = $1 AND tm.active IS NOT FALSE AND u.is_deleted IS NOT TRUE;`,
-    [taskId, teamId]
+     WHERE ta.task_id = ANY($2::uuid[]) AND tm.active IS NOT FALSE AND u.is_deleted IS NOT TRUE;`,
+    [taskIds, withAssignerTaskIds]
   );
-  return result.rows;
+  const recipients = new Map<string, IMember[]>();
+  for (const row of result.rows) {
+    recipients.set(row.task_id, [...(recipients.get(row.task_id) ?? []), row]);
+  }
+  return recipients;
 }
 
 /** The given users that are active members of the team. */
@@ -185,17 +203,16 @@ async function lockBlockedTasks(client: Queryable, taskIds: string[]): Promise<v
   }
 }
 
-async function hasOpenBlocker(queryable: Queryable, taskId: string): Promise<boolean> {
+/** Those of the tasks that have at least one open blocker. */
+async function getBlockedTaskIds(queryable: Queryable, taskIds: string[]): Promise<Set<string>> {
   const result = await queryable.query(
-    `SELECT EXISTS (
-       SELECT 1
-       FROM task_dependencies td
-       INNER JOIN tasks b ON b.id = td.related_task_id
-       WHERE td.task_id = $1 AND ${isOpenSql("b")}
-     ) AS blocked;`,
-    [taskId]
+    `SELECT DISTINCT td.task_id
+     FROM task_dependencies td
+     INNER JOIN tasks b ON b.id = td.related_task_id
+     WHERE td.task_id = ANY($1::uuid[]) AND ${isOpenSql("b")};`,
+    [taskIds]
   );
-  return Boolean(result.rows[0]?.blocked);
+  return new Set(result.rows.map(row => row.task_id as string));
 }
 
 async function insertBlocked(
@@ -274,17 +291,18 @@ export async function recordStatusChanges(
     if (!changes.rows.length) return [];
 
     const actorName = await getUserName(client, actorId);
+    const recipients = await getTransitionRecipients(
+      client,
+      changes.rows.map(change => change.task_id),
+      changes.rows.filter(change => change.notifies_assigners).map(change => change.task_id)
+    );
     const pushes: Push[] = [];
 
     for (const change of changes.rows) {
-      const assignees = await getAssigneeMembers(client, change.task_id);
-      const assigners = change.notifies_assigners
-        ? await getAssigners(client, change.task_id, change.team_id)
-        : [];
       const task = sanitizePlainText(change.task_name);
       const from = sanitizePlainText(change.from_name || "");
       const to = sanitizePlainText(change.to_name || "");
-      pushes.push(...await insertRows(client, actorId, [...assignees, ...assigners], {
+      pushes.push(...await insertRows(client, actorId, recipients.get(change.task_id) ?? [], {
         taskId: change.task_id,
         projectId: change.project_id,
         message: `<b>${actorName}</b> moved <b>${task}</b> from <b>${from}</b> to <b>${to}</b>`,
@@ -306,6 +324,7 @@ export async function recordStatusChanges(
     );
     const dependentIds = unique<string>(dependencies.rows.map(row => row.task_id));
     await lockBlockedTasks(client, dependentIds);
+    const stillBlocked = await getBlockedTaskIds(client, dependentIds);
 
     for (const dependentId of dependentIds) {
       const blockerIds = dependencies.rows
@@ -314,7 +333,7 @@ export async function recordStatusChanges(
       const reopenedBlocker = reopened.find(change => blockerIds.includes(change.task_id));
       if (reopenedBlocker) {
         pushes.push(...await insertBlocked(client, actorId, dependentId, reopenedBlocker.task_name));
-      } else if (!(await hasOpenBlocker(client, dependentId))) {
+      } else if (!stillBlocked.has(dependentId)) {
         pushes.push(...await insertUnblocked(client, actorId, dependentId));
       }
     }
@@ -394,9 +413,10 @@ export async function withBlockersRemoved<T>(
     await lockBlockedTasks(client, dependentIds);
     const written = await write(client);
     const notified = await inSavepoint(client, async () => {
+      const stillBlocked = await getBlockedTaskIds(client, dependentIds);
       const unblocked: Push[] = [];
       for (const dependentId of dependentIds) {
-        if (await hasOpenBlocker(client, dependentId)) continue;
+        if (stillBlocked.has(dependentId)) continue;
         unblocked.push(...await insertUnblocked(client, actorId, dependentId));
       }
       return unblocked;
