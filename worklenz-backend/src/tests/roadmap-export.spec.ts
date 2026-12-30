@@ -46,7 +46,10 @@ describe("roadmap export", () => {
       const file = path.join(dir, "roadmap.pdf");
       writeFileSync(file, pdf);
       const text = execFileSync("pdftotext", [file, "-"], { encoding: "utf8" });
-      expect(text.split(name)).toHaveLength(3);
+      // Roadmap, Task details and Dependencies are each headed by the project name; the last two also list the task.
+      // The timeline label of the first page is truncated.
+      const pages = text.split("\f").filter(Boolean);
+      expect(pages.map(page => page.split(name).length - 1)).toEqual([1, 2, 2]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

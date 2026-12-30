@@ -193,9 +193,9 @@ describe("starting a discussion with chosen recipients", () => {
     });
 
   const startStub = (sql: string, params: unknown[]) => {
-    if (/portal_enabled/.test(sql)) return [{ portal_enabled: true }];
+    if (/SELECT portal_enabled FROM project_client_settings/.test(sql)) return [{ portal_enabled: true }];
     if (/INSERT INTO client_portal_threads/.test(sql)) return [{ id: "thread-1" }];
-    if (/FROM projects/.test(sql) && !/client_portal_threads/.test(sql)) return [projectRow];
+    if (/FROM projects p\s+LEFT JOIN clients/.test(sql)) return [projectRow];
     return baseStub(sql, params);
   };
 

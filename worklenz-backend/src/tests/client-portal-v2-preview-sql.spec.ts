@@ -1,12 +1,31 @@
 import dotenv from "dotenv";
-import { Pool } from "pg";
+import { Pool, PoolClient } from "pg";
 import { listPreviewUsers } from "../services/client-portal-v2/preview.service";
 import { subjectProjectsSql } from "../services/client-portal-v2/scope";
+import { createProjectFixture, createWorkspaceFixture } from "./utils/db-fixtures";
 
 dotenv.config();
 
 const hasDatabase = Boolean(process.env.DB_HOST && process.env.DB_NAME && process.env.DB_USER);
 const integration = hasDatabase ? describe : describe.skip;
+
+/** A project with the Client Portal on and an admin contact of its client. */
+async function createPortalProject(client: PoolClient) {
+  const query = (text: string, params?: unknown[]) => client.query(text, params);
+  const workspace = await createWorkspaceFixture(query, "Portal preview");
+  const { projectId, clientId } = await createProjectFixture(query, workspace, { clientName: "Preview client" });
+  await query("INSERT INTO project_client_settings (project_id, team_id, portal_enabled) VALUES ($1, $2, TRUE)", [
+    projectId,
+    workspace.teamId,
+  ]);
+  const contact = await query(
+    `INSERT INTO client_contacts (team_id, client_id, name, email, role)
+     VALUES ($1, $2, 'Preview contact', 'preview@fixture.test', 'admin')
+     RETURNING id`,
+    [workspace.teamId, clientId]
+  );
+  return { id: projectId, client_id: clientId, team_id: workspace.teamId, contact_id: contact.rows[0].id };
+}
 
 /**
  * listPreviewUsers binds only the team id. subjectProjectsSql must keep the caller's
@@ -43,15 +62,7 @@ integration("preview user query against PostgreSQL", () => {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      const project = await client.query(
-        `SELECT p.id, p.client_id, p.team_id, cc.id AS contact_id
-           FROM projects p
-           JOIN project_client_settings pcs ON pcs.project_id = p.id AND pcs.portal_enabled IS TRUE
-           JOIN client_contacts cc ON cc.client_id = p.client_id AND cc.team_id = p.team_id AND cc.role = 'admin'
-          LIMIT 1`
-      );
-      const row = project.rows[0];
-      expect(row).toBeTruthy();
+      const row = await createPortalProject(client);
 
       const visible = subjectProjectsSql("$1", "$2", "$3");
       const params = [row.contact_id, row.client_id, row.team_id, row.id];

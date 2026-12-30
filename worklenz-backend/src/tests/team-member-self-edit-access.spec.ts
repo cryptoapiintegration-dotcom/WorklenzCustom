@@ -187,11 +187,27 @@ describe("teamMemberSelfOrManagementValidator", () => {
         },
       ])
     );
-    // 3) scheme grants for Member role (Manage members)
+    // 3) project role context
+    mockedQuery.mockResolvedValueOnce(
+      createQueryResult([
+        {
+          team_id: "t-1",
+          project_id: projectId,
+          role_name: "Member",
+          owner: false,
+          is_team_guest: false,
+          is_project_member: true,
+          is_project_guest: false,
+          assigned_roles: [],
+          assigned_scheme_id: null,
+        },
+      ])
+    );
+    // 4) scheme grants for Member role (Manage members)
     mockedQuery.mockResolvedValueOnce(
       createQueryResult([{ permission: "Manage members", granted: true }])
     );
-    // 4) target is on the project
+    // 5) target is on the project
     mockedQuery.mockResolvedValueOnce(createQueryResult([{ "?column?": 1 }]));
 
     const req = createMockRequest({
@@ -240,6 +256,10 @@ describe("TeamMembersController self-service operations", () => {
   it("getById rejects Member attempting to read another member", async () => {
     // 1. getTeamMemberRoleName for target
     mockedQuery.mockResolvedValueOnce(createQueryResult([{ name: "Member" }]));
+    // 2. isSelfMemberInTeam
+    mockedQuery.mockResolvedValueOnce(createQueryResult([{ is_self: false }]));
+    // 3. Manage users grant — not granted
+    mockedQuery.mockResolvedValueOnce(createQueryResult([]));
 
     const req = createMockRequest({
       user: { id: "u-1", team_id: teamId, team_member_id: memberId, role_name: "Member" },

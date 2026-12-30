@@ -17,9 +17,13 @@ export default function (req: IWorkLenzRequest, res: IWorkLenzResponse, next: Ne
 
   if (format !== undefined && format !== "html" && format !== "markdown")
     return res.status(200).send(new ServerResponse(false, null, "Invalid format"));
-  
+
   const hasAttachments = Array.isArray(req.body.attachments) && req.body.attachments.length > 0;
   const isCreate = req.method === "POST";
+
+  // Omitted and null mean "no attachments". Any other non-array would lose the file on create.
+  if (isCreate && !Array.isArray(req.body.attachments ?? []))
+    return res.status(200).send(new ServerResponse(false, null, "Invalid attachments"));
 
   if (content !== undefined && content !== null) {
     if (typeof content !== "string") {

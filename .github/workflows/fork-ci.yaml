@@ -87,6 +87,8 @@ jobs:
             psql -v ON_ERROR_STOP=1 -d worklenz_db -f "database/sql/${file}"
           done
           npm run migrate:up
+          # A copy of the migrated database for the tracker flow test: its delivery worker claims every pending delivery.
+          psql -v ON_ERROR_STOP=1 -d postgres -c 'CREATE DATABASE tracker_flow_test_ci TEMPLATE worklenz_db;'
 
       - name: Run Backend Tests
         env:
@@ -113,28 +115,16 @@ jobs:
           TEST_HOME_FEED_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_db
           TEST_PROVISIONING_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_db
           TEST_SEAT_LIMITS_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_db
+          TEST_TRACKER_FLOW_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/tracker_flow_test_ci
         run: |
           # --testPathIgnorePatterns overrides jest.config.js defaults, so node_modules, build/, and src/private/ are repeated.
-          # Pre-existing failures on upstream main (c5a6371a) are explicitly excluded below.
+          # Two suites stay excluded: the scheduled-reports add-on and the reporting reconciliation.
           npx jest --coverage=false --ci --maxWorkers=$(( $(nproc) - 1 )) --testPathIgnorePatterns \
             '/node_modules/' \
             '<rootDir>/build/' \
             '<rootDir>/src/private/' \
             'src/tests/reporting-reconciliation\.spec\.ts$' \
-            'src/tests/client-portal-v2-client-read\.spec\.ts$' \
-            'src/tests/client-portal-v2-discussion-recipients\.spec\.ts$' \
-            'src/tests/team-member-self-edit-access\.spec\.ts$' \
-            'src/tests/scheduled-reports-addon\.spec\.ts$' \
-            'src/tests/client-lookup-migrations\.spec\.ts$' \
-            'src/tests/roadmap-router-gating\.spec\.ts$' \
-            'src/__tests__/sql-injection-prevention\.test\.ts$' \
-            'src/__tests__/custom-column-permissions\.test\.ts$' \
-            'src/__tests__/import-entitlement\.test\.ts$' \
-            'src/__tests__/planner-aggregate-scope\.test\.ts$' \
-            'src/tests/audit-log-acceptance\.spec\.ts$' \
-            'src/tests/audit-log-retention-job\.spec\.ts$' \
-            'src/tests/client-portal-v2-preview-sql\.spec\.ts$' \
-            'src/tests/roadmap-export\.spec\.ts$'
+            'src/tests/scheduled-reports-addon\.spec\.ts$'
 
   frontend-tests:
     name: Frontend Tests

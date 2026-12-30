@@ -39,6 +39,7 @@ import * as AuditLogExportService from "../services/audit-log-export/audit-log-e
 import { runAuditLogRetentionPurge } from "../cron_jobs/audit-log-retention-job";
 import { IPassportSession } from "../interfaces/passport-session";
 import { createMockRequest, createMockResponse } from "./utils/express-mock";
+import { createProjectFixture, createTaskWithActivityFixture, createWorkspaceFixture } from "./utils/db-fixtures";
 
 const mockTx: { client: Client | null; chain: Promise<unknown> } = {
   client: null,
@@ -290,39 +291,18 @@ describeWithDb("audit log acceptance against Postgres (task 8)", () => {
     await query(collectMigrationSql(FK_SET_NULL_MIGRATION));
     await query(collectMigrationSql("1792051800000_restrict_audit_retention_execution.js"));
 
-    const orgs = await query(
-      `SELECT o.id AS org_id, o.user_id AS owner_id, t.id AS team_id
-       FROM organizations o
-       JOIN users u ON u.id = o.user_id
-       JOIN teams t ON t.id = u.active_team AND t.user_id = o.user_id
-       WHERE EXISTS (SELECT 1 FROM task_activity_logs tal WHERE tal.team_id = t.id)
-       ORDER BY o.created_at
-       LIMIT 1`
-    );
-    if (!orgs.rows.length) throw new Error("Need an organization whose owner's team has task activity logs");
-    const otherOrg = await query("SELECT id FROM organizations WHERE id <> $1 ORDER BY created_at LIMIT 1", [
-      orgs.rows[0].org_id,
-    ]);
+    // The suite's own workspace, with a task Activity Log, and a second organization to compare against.
+    const workspace = await createWorkspaceFixture(query, "Audit acceptance");
+    const { projectId } = await createProjectFixture(query, workspace);
+    await createTaskWithActivityFixture(query, workspace, projectId);
+    const otherWorkspace = await createWorkspaceFixture(query, "Audit acceptance other");
     fixture = {
-      orgId: orgs.rows[0].org_id,
-      ownerId: orgs.rows[0].owner_id,
-      teamId: orgs.rows[0].team_id,
-      otherOrgId: otherOrg.rows[0].id,
+      orgId: workspace.organizationId,
+      ownerId: workspace.userId,
+      teamId: workspace.teamId,
+      otherOrgId: otherWorkspace.organizationId,
     };
 
-    await query(
-      `INSERT INTO roles (name, team_id, admin_role, default_role, owner)
-       SELECT 'Team Lead', $1, TRUE, FALSE, FALSE
-       WHERE NOT EXISTS (SELECT 1 FROM roles WHERE team_id = $1 AND name = 'Team Lead')`,
-      [fixture.teamId]
-    );
-    // Some older workspaces have no team_members row for their owner; project creation needs one.
-    await query(
-      `INSERT INTO team_members (user_id, team_id, role_id, active)
-       SELECT $1, $2, (SELECT id FROM roles WHERE team_id = $2 AND owner IS TRUE LIMIT 1), TRUE
-       WHERE NOT EXISTS (SELECT 1 FROM team_members WHERE user_id = $1 AND team_id = $2)`,
-      [fixture.ownerId, fixture.teamId]
-    );
     await query("UPDATE organizations SET audit_log_retention_months = 12 WHERE id IN ($1, $2)", [
       fixture.orgId,
       fixture.otherOrgId,

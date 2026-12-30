@@ -663,6 +663,27 @@ describe("REST validators format=markdown support", () => {
     expect((req as { body: { content: string } }).body.content).toContain(expected);
   });
 
+  it.each([
+    { attachments: undefined, accepted: true },
+    { attachments: null, accepted: true },
+    { attachments: { file_name: "a.png" }, accepted: false },
+    { attachments: '[{"file_name":"a.png"}]', accepted: false },
+  ])("taskCommentBodyValidator checks the attachments shape on POST: $attachments", ({ attachments, accepted }) => {
+    const next = jest.fn();
+    const res = makeRes();
+    taskCommentBodyValidator(
+      { method: "POST", body: { task_id: "t-1", content: "hi", attachments } } as never,
+      res as never,
+      next
+    );
+    expect(next).toHaveBeenCalledTimes(accepted ? 1 : 0);
+    if (!accepted) {
+      expect(res.send).toHaveBeenCalledWith(
+        expect.objectContaining({ done: false, message: "Invalid attachments" })
+      );
+    }
+  });
+
   it("taskCommentBodyValidator rejects empty content on POST without attachments, but allows it on PUT for DB attachment/soft-delete check", () => {
     const nextPost = jest.fn();
     const resPost = makeRes();

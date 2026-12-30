@@ -52,6 +52,30 @@ const membershipRow = (overrides: IMembershipOverrides = {}) => ({
 
 const rows = (data: unknown[]) => ({ rows: data, rowCount: data.length });
 
+/** Queues the queries behind one project access check: membership, role context, scheme grants. */
+const mockProjectAccess = (overrides: IMembershipOverrides = {}) => {
+  const membership = membershipRow(overrides);
+  mockedQuery
+    .mockResolvedValueOnce(rows([membership]))
+    .mockResolvedValueOnce(
+      rows([
+        {
+          team_id: TEAM_ID,
+          project_id: PROJECT_ID,
+          role_name: membership.team_role,
+          owner: false,
+          is_team_guest: membership.is_guest,
+          is_project_member: membership.is_project_member,
+          is_project_guest: false,
+          assigned_roles: [],
+          assigned_scheme_id: null,
+        },
+      ])
+    )
+    // No saved grants: the built-in defaults of the role apply.
+    .mockResolvedValueOnce(rows([]));
+};
+
 const createReqRes = (init: {
   params?: Record<string, string>;
   body?: Record<string, unknown>;
@@ -80,7 +104,7 @@ describe("POST /custom-columns authorization (requireProjectPermission)", () => 
 
   it("allows a Member who is PROJECT_MANAGER on the project to create", async () => {
     const { req, res, next } = createReqRes({ body: { project_id: PROJECT_ID } });
-    mockedQuery.mockResolvedValueOnce(rows([membershipRow()]));
+    mockProjectAccess();
 
     await middleware(req, res, next);
 
@@ -91,7 +115,7 @@ describe("POST /custom-columns authorization (requireProjectPermission)", () => 
 
   it("allows a Team Lead who is PROJECT_MANAGER on the project to create", async () => {
     const { req, res, next } = createReqRes({ body: { project_id: PROJECT_ID } });
-    mockedQuery.mockResolvedValueOnce(rows([membershipRow({ team_role: "Team Lead" })]));
+    mockProjectAccess({ team_role: "Team Lead" });
 
     await middleware(req, res, next);
 
@@ -101,7 +125,7 @@ describe("POST /custom-columns authorization (requireProjectPermission)", () => 
 
   it("denies a guest even when their access level is PROJECT_MANAGER", async () => {
     const { req, res, next } = createReqRes({ body: { project_id: PROJECT_ID } });
-    mockedQuery.mockResolvedValueOnce(rows([membershipRow({ is_guest: true })]));
+    mockProjectAccess({ is_guest: true });
 
     await middleware(req, res, next);
 
@@ -141,9 +165,8 @@ describe("PUT/DELETE /custom-columns/:id authorization (requireCustomColumnPermi
 
   it("looks up a UUID id by primary key and authorizes a project manager", async () => {
     const { req, res, next } = createReqRes({ params: { id: COLUMN_UUID } });
-    mockedQuery
-      .mockResolvedValueOnce(rows([{ id: COLUMN_UUID, project_id: PROJECT_ID }]))
-      .mockResolvedValueOnce(rows([membershipRow()]));
+    mockedQuery.mockResolvedValueOnce(rows([{ id: COLUMN_UUID, project_id: PROJECT_ID }]));
+    mockProjectAccess();
 
     await middleware(req, res, next);
 
@@ -156,9 +179,8 @@ describe("PUT/DELETE /custom-columns/:id authorization (requireCustomColumnPermi
 
   it("looks up a nanoid key without casting to UUID and rewrites params.id to the column UUID", async () => {
     const { req, res, next } = createReqRes({ params: { id: COLUMN_KEY } });
-    mockedQuery
-      .mockResolvedValueOnce(rows([{ id: COLUMN_UUID, project_id: PROJECT_ID }]))
-      .mockResolvedValueOnce(rows([membershipRow()]));
+    mockedQuery.mockResolvedValueOnce(rows([{ id: COLUMN_UUID, project_id: PROJECT_ID }]));
+    mockProjectAccess();
 
     await middleware(req, res, next);
 
@@ -175,9 +197,8 @@ describe("PUT/DELETE /custom-columns/:id authorization (requireCustomColumnPermi
       params: { id: COLUMN_KEY },
       query: { current_project_id: PROJECT_ID },
     });
-    mockedQuery
-      .mockResolvedValueOnce(rows([{ id: COLUMN_UUID, project_id: PROJECT_ID }]))
-      .mockResolvedValueOnce(rows([membershipRow()]));
+    mockedQuery.mockResolvedValueOnce(rows([{ id: COLUMN_UUID, project_id: PROJECT_ID }]));
+    mockProjectAccess();
 
     await middleware(req, res, next);
 
@@ -227,9 +248,8 @@ describe("PUT/DELETE /custom-columns/:id authorization (requireCustomColumnPermi
 
   it("denies a guest on the column's project", async () => {
     const { req, res, next } = createReqRes({ params: { id: COLUMN_KEY } });
-    mockedQuery
-      .mockResolvedValueOnce(rows([{ id: COLUMN_UUID, project_id: PROJECT_ID }]))
-      .mockResolvedValueOnce(rows([membershipRow({ is_guest: true })]));
+    mockedQuery.mockResolvedValueOnce(rows([{ id: COLUMN_UUID, project_id: PROJECT_ID }]));
+    mockProjectAccess({ is_guest: true });
 
     await middleware(req, res, next);
 

@@ -49,22 +49,25 @@ describe("template status names", () => {
 
 describe("reporting filters", () => {
   it.each([
-    { dateRange: ["2026-10-01", "2026-10-01"], dateCount: 1 },
-    { dateRange: ["2026-10-01", "2026-10-02"], dateCount: 2 },
-  ])("keeps allocation placeholder indices numeric for $dateRange", async ({ dateRange, dateCount }) => {
+    { dateRange: ["2026-10-01", "2026-10-01"] },
+    { dateRange: ["2026-10-01", "2026-10-02"] },
+  ])("keeps allocation placeholder indices numeric for $dateRange", async ({ dateRange }) => {
     queryMock
       .mockResolvedValueOnce({ rows: [{ id: "user" }] } as Awaited<ReturnType<typeof db.query>>)
+      .mockResolvedValueOnce({ rows: [{ timezone: "Europe/Berlin" }] } as Awaited<ReturnType<typeof db.query>>)
       .mockResolvedValueOnce({ rows: [] } as unknown as Awaited<ReturnType<typeof db.query>>)
       .mockResolvedValueOnce({ rows: [{ time_logged: "0" }] } as Awaited<ReturnType<typeof db.query>>);
-    await ReportingAllocationController.getAllocation(createMockRequest({ body: {
+    await ReportingAllocationController.getAllocation(createMockRequest({ query: { archived: "false" }, body: {
       teams: [injected], projects: [injected, "project"], duration: "CUSTOM", date_range: dateRange,
       billable: { billable: true, nonBillable: true },
     } }), createMockResponse());
-    expect(queryMock).toHaveBeenCalledTimes(3);
-    const [sql, params] = queryMock.mock.calls[1];
+    expect(queryMock).toHaveBeenCalledTimes(4);
+    const [sql, params] = queryMock.mock.calls[2];
     expect(sql).not.toContain(injected);
-    expect(sql).toContain(`user_id = $${5 + dateCount}`);
-    expect(params).toEqual([false, injected, "project", ...dateRange.slice(0, dateCount), "user", "user-123"]);
+    expect(sql).not.toContain("Europe/Berlin");
+    expect(sql).toContain("WHERE id IN ($7)");
+    expect(sql).toContain("user_id = $8");
+    expect(params).toEqual([false, injected, "project", ...dateRange, "Europe/Berlin", "user", "user-123"]);
   });
 
   it("passes request filter arrays as bound values", async () => {
