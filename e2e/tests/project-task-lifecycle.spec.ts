@@ -159,6 +159,8 @@ test('create a project and a task, edit it, move it To Do -> Doing -> Done, and 
     for (const [label, name] of [['First Column', 'Rate'], ['Second Column', 'Hours']]) {
       await operand(label).locator('.ant-select').click();
       await page.locator(`.ant-select-dropdown:visible .ant-select-item-option[title="${name}"]`).click();
+      // Both selects offer the same names: a dropdown that is still closing would take the next click.
+      await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
     }
     await modal.getByRole('button', { name: 'Update', exact: true }).click();
     await expect(modal).toBeHidden();
