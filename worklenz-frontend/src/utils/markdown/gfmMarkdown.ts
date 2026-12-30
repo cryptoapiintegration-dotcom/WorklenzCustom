@@ -271,6 +271,10 @@ const toSingleLineHtml = (element: HTMLElement): string => {
   return copy.outerHTML.replace(/\uE000(\d+)\uE001/g, '&#$1;').replace(/\n/g, ' ');
 };
 
+/** Private-use marks around a block in a table cell, so the cell cleanup cannot touch text. */
+const CELL_BLOCK_START = '\uE002';
+const CELL_BLOCK_END = '\uE003';
+
 const createTurndownService = (mentionOptions?: MarkdownMentionOption[]): TurndownService => {
   const turndown = new TurndownService({
     headingStyle: 'atx',
@@ -404,8 +408,9 @@ const createTurndownService = (mentionOptions?: MarkdownMentionOption[]): Turndo
               .replace(/\n+/g, '<br>')
               .replace(/\|/g, '\\|')
               // A collapsible block is a block already; a break next to it would add up on every switch.
-              .replace(/(?:\s*<br>)+\s*(?=<details[ >])/g, '')
-              .replace(/<\/details>(?:\s*<br>)+\s*/g, '</details>')
+              .replace(/(?:\s*<br>)+\s*(?=\uE002)/g, '')
+              .replace(/\uE003(?:\s*<br>)+\s*/g, '')
+              .replace(/[\uE002\uE003]/g, '')
               .trim();
             return cellMd || ' ';
           })
@@ -446,7 +451,9 @@ const createTurndownService = (mentionOptions?: MarkdownMentionOption[]): Turndo
     replacement: (content, node) => {
       const el = node as HTMLElement;
       // A table row is a single line, so there the whole block stays HTML.
-      if (el.closest('td, th')) return `\n\n${toSingleLineHtml(el)}\n\n`;
+      if (el.closest('td, th')) {
+        return `\n\n${CELL_BLOCK_START}${toSingleLineHtml(el)}${CELL_BLOCK_END}\n\n`;
+      }
       const summary = Array.from(el.children).find(child => child.tagName === 'SUMMARY');
       // A blank line would end the raw HTML block of the summary.
       const summaryHtml = (summary?.innerHTML ?? '').replace(/\s*\n\s*/g, ' ').trim();

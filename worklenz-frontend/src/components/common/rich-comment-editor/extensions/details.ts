@@ -1,4 +1,6 @@
 import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details';
+import { Plugin } from '@tiptap/pm/state';
+import type { ResolvedPos } from '@tiptap/pm/model';
 import './details.css';
 
 export interface DetailsToggleLabels {
@@ -23,7 +25,32 @@ const withLeadingSummary = (element: HTMLElement): HTMLElement => {
 const lastGraphemeLength = (text: string) =>
   Array.from(new Intl.Segmenter().segment(text)).pop()?.segment.length ?? 0;
 
+/** Whether the position is in the body of a closed block, by the document rather than the DOM. */
+const isInClosedBody = ($pos: ResolvedPos) => {
+  for (let depth = $pos.depth; depth > 0; depth--) {
+    if ($pos.node(depth).type.name === 'detailsContent' && !$pos.node(depth - 1).attrs.open) {
+      return true;
+    }
+  }
+  return false;
+};
+
 const CollapsibleBlock = Details.extend({
+  addProseMirrorPlugins() {
+    // The stock plugin moves the caret out of hidden text, but asks the view, which does not show
+    // the new document yet: after a paste into a closed title the caret looks hidden and jumps.
+    return (this.parent?.() ?? []).map(plugin => {
+      const { appendTransaction } = plugin.spec;
+      if (!appendTransaction) return plugin;
+      return new Plugin({
+        ...plugin.spec,
+        appendTransaction: (transactions, oldState, newState) =>
+          isInClosedBody(newState.selection.$from)
+            ? appendTransaction.call(plugin, transactions, oldState, newState)
+            : null,
+      });
+    });
+  },
   addKeyboardShortcuts() {
     const shortcuts = this.parent?.() ?? {};
     return {

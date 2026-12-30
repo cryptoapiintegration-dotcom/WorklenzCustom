@@ -164,6 +164,30 @@ test('collapsible blocks from the API toggle, survive UI edits and a reload', as
   await expect(description).toContainText('Last paragraph edited');
   expect(await storedDescription()).toBe(saved);
 
+  // Text pasted into the title of a closed block leaves the caret after it.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await drawer.locator('.description-read-more-btn').click();
+  await saveDescription(async () => {
+    const editor = drawer.locator('.description-editor-surface .ProseMirror');
+    const title = editor.locator('summary', { hasText: 'Build log' });
+    await title.click();
+    await page.keyboard.press('End');
+    await page.evaluate(() => navigator.clipboard.writeText(' from the nightly run'));
+    await page.keyboard.press('ControlOrMeta+V');
+    await page.keyboard.type(' today');
+    await expect(title).toHaveText('Build log from the nightly run today');
+    const toggle = editor.locator('div[data-type="details"] > button').first();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    // Closing a block around the caret still takes the caret out of the hidden text.
+    await toggle.click();
+    await editor.getByText('bold line').click();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.type('!');
+    await expect(title).toHaveText('Build log from the nightly run today!');
+  });
+  await expect.poll(storedDescription).toContain('<summary>Build log from the nightly run today!</summary>');
+
   // --- Edit the comment -------------------------------------------------------------------------
   const bubble = drawer.locator('.comment-wrapper').filter({ hasText: 'Comment log' });
   await bubble.hover();

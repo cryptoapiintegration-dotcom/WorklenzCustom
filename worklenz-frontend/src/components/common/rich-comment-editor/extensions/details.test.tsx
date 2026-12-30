@@ -165,6 +165,16 @@ describe('collapsible blocks in Markdown mode', () => {
     expect(twice).toBe(original);
   });
 
+  it('keeps a line break written as code next to a block tag in a table cell', () => {
+    const table = markdownToHtml('| H |\n| --- |\n| `<br><details>` and `</details><br>` |');
+
+    expect(markdownToHtml(htmlToMarkdown(table))).toBe(table);
+    expect(Array.from(parse(table).querySelectorAll('code'), code => code.textContent)).toEqual([
+      '<br><details>',
+      '</details><br>',
+    ]);
+  });
+
   it('turns a block typed in Markdown into HTML with formatted body', () => {
     const html = markdownToHtml(
       '<details>\n<summary>Steps</summary>\n\n**bold**\n\n- item\n\n```\nx\n\ny\n```\n\n</details>'
