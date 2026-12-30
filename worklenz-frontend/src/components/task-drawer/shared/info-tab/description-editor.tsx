@@ -31,7 +31,11 @@ import { Button, Input, Popover, Tooltip, message, theme } from '@/shared/antd-i
 import logger from '@/utils/errorLogger';
 import { projectCommentsApiService } from '@/api/projects/comments/project-comments.api.service';
 import { TaskList, TaskItem } from '@/components/common/rich-comment-editor/extensions/task-list';
-import { createDetailsExtensions, pastedContentOptions } from '@/components/common/rich-comment-editor/extensions/details';
+import {
+  createDetailsExtensions,
+  pasteHtmlIntoTitle,
+  pastedContentOptions,
+} from '@/components/common/rich-comment-editor/extensions/details';
 import { htmlToMarkdown, looksLikeMarkdown, markdownToHtml, normalizeTaskListsInDom } from '@/utils/markdown';
 import { sanitizeRichTextDescription } from '@/utils/sanitizeInput';
 import { normalizeMentionText } from './mention-matching';
@@ -581,7 +585,7 @@ const DescriptionEditor = ({
         'aria-multiline': 'true',
         'aria-label': t('taskInfoTab.description.title', { defaultValue: 'Description' }),
       },
-      handlePaste: (_view, event) => {
+      handlePaste: (view, event) => {
         const currentEditor = editorRef.current;
         if (!currentEditor || !currentEditor.isEditable) return false;
         if (currentEditor.isActive('codeBlock') || currentEditor.isActive('code')) {
@@ -603,6 +607,7 @@ const DescriptionEditor = ({
         if (!convertedHtml) return false;
 
         event.preventDefault();
+        if (pasteHtmlIntoTitle(view, convertedHtml)) return true;
         currentEditor
           .chain()
           .focus()

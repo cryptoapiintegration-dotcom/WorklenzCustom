@@ -185,8 +185,26 @@ test('collapsible blocks from the API toggle, survive UI edits and a reload', as
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await page.keyboard.type('!');
     await expect(title).toHaveText('Build log from the nightly run today!');
+
+    // Pasted lines stay in the title instead of splitting the block.
+    await page.evaluate(() => navigator.clipboard.writeText(' first\nsecond\n'));
+    await page.keyboard.press('ControlOrMeta+V');
+    await expect(title).toHaveText('Build log from the nightly run today! first second');
+    await expect(editor.locator('div[data-type="details"]')).toHaveCount(2);
+
+    // Backspace after a block selects it as a whole, and the selection is visible.
+    const notes = editor.locator('div[data-type="details"]').nth(1);
+    await expect(notes).toHaveCSS('outline-style', 'none');
+    await editor.getByText('Filler paragraph 1', { exact: true }).click();
+    await page.keyboard.press('Home');
+    await page.keyboard.press('Backspace');
+    await expect(notes).toHaveCSS('outline-style', 'solid');
+    await page.keyboard.press('ArrowRight');
+    await expect(notes).toHaveCSS('outline-style', 'none');
   });
-  await expect.poll(storedDescription).toContain('<summary>Build log from the nightly run today!</summary>');
+  await expect
+    .poll(storedDescription)
+    .toContain('<summary>Build log from the nightly run today! first second</summary>');
 
   // --- Edit the comment -------------------------------------------------------------------------
   const bubble = drawer.locator('.comment-wrapper').filter({ hasText: 'Comment log' });
@@ -196,8 +214,10 @@ test('collapsible blocks from the API toggle, survive UI edits and a reload', as
   await commentEditor.locator('div[data-type="details"] summary').click();
   await page.keyboard.press('End');
   await page.keyboard.type(' edited');
+  await page.evaluate(() => navigator.clipboard.writeText(' and\nchecked\n'));
+  await page.keyboard.press('ControlOrMeta+V');
   await drawer.locator('.comment-edit-actions').getByRole('button', { name: 'Save', exact: true }).click();
-  await expect.poll(storedComment).toContain('Comment log edited');
+  await expect.poll(storedComment).toContain('<summary>Comment log edited and checked</summary>');
   expect(await storedComment()).toContain('<strong>hidden</strong>');
 
   await page.reload();

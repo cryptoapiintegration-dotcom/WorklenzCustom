@@ -1,6 +1,7 @@
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import userEvent from '@testing-library/user-event';
+import type { Editor } from '@tiptap/core';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import DescriptionEditor, { normalizeLegacyQuillHtml } from './description-editor';
 import { projectCommentsApiService } from '@/api/projects/comments/project-comments.api.service';
@@ -815,6 +816,26 @@ describe('DescriptionEditor', () => {
       const paragraphs = Array.from(saved.querySelectorAll('details p'));
       expect(paragraphs.filter(p => !p.textContent?.trim())).toHaveLength(0);
       expect(saved.querySelector('details pre')?.textContent).toContain('a\n\nb');
+    });
+
+    it('keeps pasted Markdown lines in a block title', async () => {
+      acceptSaves();
+      render(<DescriptionEditor description={BLOCK} taskId="task-123" parentTaskId={null} />);
+      fireEvent.click(screen.getByText('Hidden body'));
+      const textbox = await screen.findByRole('textbox', { name: 'Description' });
+      const { editor } = textbox as HTMLElement & { editor: Editor };
+      editor.commands.setTextSelection(editor.state.doc.child(0).child(0).nodeSize);
+
+      fireEvent.paste(textbox, {
+        clipboardData: {
+          getData: (type: string) => (type === 'text/plain' ? '\n\n- one\n- two\n' : ''),
+        },
+      });
+
+      const saved = await savedDescription();
+      expect(saved.querySelectorAll('details')).toHaveLength(1);
+      expect(saved.querySelector('details > summary')?.textContent).toBe('Reportone two');
+      expect(saved.querySelector('details')?.textContent).toContain('Hidden body');
     });
   });
 });

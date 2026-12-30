@@ -1,6 +1,9 @@
+import { Extension } from '@tiptap/core';
 import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details';
 import { Plugin } from '@tiptap/pm/state';
-import type { ResolvedPos } from '@tiptap/pm/model';
+import { DOMParser as SchemaParser, Fragment, Slice } from '@tiptap/pm/model';
+import type { Node, ResolvedPos, Schema } from '@tiptap/pm/model';
+import type { EditorView } from '@tiptap/pm/view';
 import './details.css';
 
 export interface DetailsToggleLabels {
@@ -34,6 +37,86 @@ const isInClosedBody = ($pos: ResolvedPos) => {
   }
   return false;
 };
+
+const isInTitle = ($pos: ResolvedPos) => $pos.parent.type.name === 'detailsSummary';
+
+/** Whether the pasted content goes into a line of text without splitting the block around it. */
+const isOneLine = ({ content }: Slice) =>
+  content.childCount === 0 ||
+  content.child(0).isInline ||
+  (content.childCount === 1 && ['paragraph', 'heading'].includes(content.child(0).type.name));
+
+/** Pasted content as one line: blocks and line breaks are joined with spaces. */
+const toLine = (content: Fragment, schema: Schema) => {
+  const line: Node[] = [];
+  let needsSpace = false;
+  content.descendants(node => {
+    if (node.isBlock || node.type.name === 'hardBreak') {
+      needsSpace = line.length > 0;
+      return true;
+    }
+    if (needsSpace) line.push(schema.text(' '));
+    needsSpace = false;
+    line.push(node.isText ? schema.text(node.text!.replace(/[\r\n]+/g, ' '), node.marks) : node);
+    return false;
+  });
+  return new Slice(Fragment.fromArray(line), 0, 0);
+};
+
+const pasteLine = (view: EditorView, slice: Slice) => {
+  const line = toLine(slice.content, view.state.schema);
+  // Content without text, such as a divider, must not delete the selected words.
+  if (!line.size) return;
+  const tr = view.state.tr.replaceSelection(line).scrollIntoView();
+  view.dispatch(tr.setMeta('paste', true).setMeta('uiEvent', 'paste'));
+};
+
+/**
+ * For the editors' own paste handlers: inserts HTML into a block title as one line. Returns false
+ * when the caret is not in a title.
+ */
+export const pasteHtmlIntoTitle = (view: EditorView, html: string) => {
+  if (!isInTitle(view.state.selection.$from)) return false;
+  const { body } = new window.DOMParser().parseFromString(html, 'text/html');
+  pasteLine(view, SchemaParser.fromSchema(view.state.schema).parseSlice(body));
+  return true;
+};
+
+/** A title is one line: pasting or dropping several lines into it would split the block. */
+const TitlePaste = Extension.create({
+  name: 'detailsTitlePaste',
+  // Before the other paste handlers: the code block one turns a copy from VS Code into a block.
+  priority: 1001,
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        props: {
+          handlePaste: (view, event, slice) => {
+            if (!isInTitle(view.state.selection.$from)) return false;
+            const isFromVsCode = Boolean(event.clipboardData?.getData('vscode-editor-data'));
+            if (isOneLine(slice) && !isFromVsCode) return false;
+            pasteLine(view, slice);
+            return true;
+          },
+          handleDrop: (view, event, slice, moved) => {
+            const target = view.posAtCoords({ left: event.clientX, top: event.clientY });
+            if (!target || !isInTitle(view.state.doc.resolve(target.pos)) || isOneLine(slice)) {
+              return false;
+            }
+            const line = toLine(slice.content, view.state.schema);
+            if (!line.size) return true;
+            const tr = view.state.tr;
+            if (moved) tr.deleteSelection();
+            const pos = tr.mapping.map(target.pos);
+            view.dispatch(tr.replace(pos, pos, line).setMeta('uiEvent', 'drop'));
+            view.focus();
+            return true;
+          },
+        },
+      }),
+    ];
+  },
+});
 
 const CollapsibleBlock = Details.extend({
   addProseMirrorPlugins() {
@@ -117,4 +200,5 @@ export const createDetailsExtensions = (getLabels: () => DetailsToggleLabels) =>
   }),
   CollapsibleSummary,
   DetailsContent,
+  TitlePaste,
 ];

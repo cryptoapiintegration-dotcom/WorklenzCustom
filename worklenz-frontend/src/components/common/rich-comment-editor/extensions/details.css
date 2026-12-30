@@ -44,7 +44,7 @@
 }
 
 /* Visual editor node view: div[data-type='details'] > button + div > summary + content */
-.ProseMirror div[data-type='details'] {
+.ProseMirror div[data-type="details"] {
   display: flex;
   align-items: flex-start;
   gap: 4px;
@@ -54,7 +54,13 @@
   border-radius: 6px;
 }
 
-.ProseMirror div[data-type='details'] > button {
+/* The whole block is selected, for example by Backspace after it: the next key replaces it. */
+.ProseMirror div[data-type="details"].ProseMirror-selectednode {
+  outline: 2px solid var(--de-focus-outline, var(--rce-focus-outline));
+  outline-offset: 1px;
+}
+
+.ProseMirror div[data-type="details"] > button {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -69,37 +75,37 @@
   cursor: pointer;
 }
 
-.ProseMirror div[data-type='details'] > button::before {
-  content: '▸';
+.ProseMirror div[data-type="details"] > button::before {
+  content: "▸";
 }
 
-.ProseMirror div[data-type='details'].is-open > button::before {
-  content: '▾';
+.ProseMirror div[data-type="details"].is-open > button::before {
+  content: "▾";
 }
 
-.ProseMirror div[data-type='details'] > button:hover {
+.ProseMirror div[data-type="details"] > button:hover {
   background: var(--de-hover-bg, var(--rce-hover-bg));
 }
 
-.ProseMirror div[data-type='details'] > button:active {
+.ProseMirror div[data-type="details"] > button:active {
   background: var(--de-active-bg, var(--rce-active-bg));
 }
 
-.ProseMirror div[data-type='details'] > button:focus-visible {
+.ProseMirror div[data-type="details"] > button:focus-visible {
   outline: 2px solid var(--de-focus-outline, var(--rce-focus-outline));
 }
 
-.ProseMirror div[data-type='details'] > div {
+.ProseMirror div[data-type="details"] > div {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-.ProseMirror div[data-type='details'] summary {
+.ProseMirror div[data-type="details"] summary {
   display: block;
   font-weight: 600;
   list-style: none;
 }
 
-.ProseMirror div[data-type='detailsContent'] > :last-child {
+.ProseMirror div[data-type="detailsContent"] > :last-child {
   margin-bottom: 0;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { Editor } from '@tiptap/core';
 
 import { RichCommentEditor } from '../RichCommentEditor';
@@ -76,7 +76,9 @@ describe('collapsible blocks in the visual editor', () => {
   });
 
   it('keeps a closed block closed', async () => {
-    const html = (await loadEditor('<details><summary>More</summary><p>body</p></details>')).getHTML();
+    const html = (
+      await loadEditor('<details><summary>More</summary><p>body</p></details>')
+    ).getHTML();
     expect(parse(html).querySelector('details')?.hasAttribute('open')).toBe(false);
     expect(parse(html).querySelector('details p')?.textContent).toBe('body');
   });
@@ -85,7 +87,10 @@ describe('collapsible blocks in the visual editor', () => {
     const html = (await loadEditor('<details><p>first</p><p>second</p></details>')).getHTML();
     const block = parse(html).querySelector('details');
     expect(block?.querySelector(':scope > summary')?.textContent).toBe('');
-    expect(Array.from(block!.querySelectorAll('p'), p => p.textContent)).toEqual(['first', 'second']);
+    expect(Array.from(block!.querySelectorAll('p'), p => p.textContent)).toEqual([
+      'first',
+      'second',
+    ]);
   });
 
   it('keeps nested blocks and plain text bodies', async () => {
@@ -127,6 +132,114 @@ describe('collapsible blocks in the visual editor', () => {
   it('localises the toggle button of the block', async () => {
     render(<RichCommentEditor value={REPORT} ariaLabel="Comment" />);
     expect(await screen.findByRole('button', { name: /details$/ })).toHaveAttribute('aria-label');
+  });
+});
+
+describe('pasting and dropping into a block title', () => {
+  const BLOCK =
+    '<details><summary>Title</summary><div data-type="detailsContent"><p>Body</p></div></details>';
+
+  const openEditor = async () => {
+    const view = render(<RichCommentEditor value={BLOCK} ariaLabel="Comment" />);
+    const textbox = await screen.findByRole('textbox', { name: 'Comment' });
+    const { editor } = textbox as HTMLElement & { editor: Editor };
+    let titleEnd = 0;
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'detailsSummary') titleEnd = pos + node.nodeSize - 1;
+    });
+    return { editor, titleEnd, unmount: view.unmount };
+  };
+
+  const clipboard = (data: Record<string, string>) => ({
+    getData: (type: string) => data[type] ?? '',
+  });
+
+  /** The block stays whole: one title, the body in it and nothing after it. */
+  const expectTitle = (editor: Editor, title: string) => {
+    const root = parse(editor.getHTML());
+    expect(root.querySelectorAll('details')).toHaveLength(1);
+    expect(root.querySelector('summary')?.textContent).toBe(title);
+    expect(root.querySelector('details > div')?.innerHTML).toBe('<p>Body</p>');
+    expect(Array.from(root.children, child => child.tagName + child.textContent).slice(1)).toEqual(
+      editor.state.doc.childCount > 1 ? ['P'] : []
+    );
+  };
+
+  it.each([
+    ['a line with a newline', { 'text/plain': 'one\n' }, 'Titleone'],
+    ['a line with a CRLF', { 'text/plain': 'one\r\n' }, 'Titleone'],
+    ['two lines', { 'text/plain': 'one\ntwo' }, 'Titleone two'],
+    ['paragraphs', { 'text/html': '<p>one</p><p>two</p>' }, 'Titleone two'],
+    ['a list', { 'text/html': '<ul><li>one</li><li>two</li></ul>' }, 'Titleone two'],
+    ['a code block', { 'text/html': '<pre><code>one\ntwo\n</code></pre>' }, 'Titleone two '],
+    [
+      'a whole block',
+      { 'text/html': '<details><summary>one</summary><p>two<br>three</p></details>' },
+      'Titleone two three',
+    ],
+    ['a Markdown list', { 'text/plain': '- one\n- two\n' }, 'Titleone two'],
+    ['a Markdown heading', { 'text/plain': '# one\n' }, 'Titleone'],
+    ['two Markdown paragraphs', { 'text/plain': '**one**\n\ntwo' }, 'Titleone two'],
+    [
+      'one line from VS Code',
+      { 'text/plain': 'one', 'vscode-editor-data': '{"mode":"javascript"}' },
+      'Titleone',
+    ],
+  ])('keeps %s in the title', async (_name, data, title) => {
+    const { editor, titleEnd, unmount } = await openEditor();
+    editor.commands.setTextSelection(titleEnd);
+
+    fireEvent.paste(editor.view.dom, { clipboardData: clipboard(data) });
+
+    expectTitle(editor, title);
+    unmount();
+  });
+
+  it('keeps the formatting of pasted Markdown in the title', async () => {
+    const { editor, titleEnd, unmount } = await openEditor();
+    editor.commands.setTextSelection(titleEnd);
+
+    fireEvent.paste(editor.view.dom, { clipboardData: clipboard({ 'text/plain': ' **one**\n' }) });
+
+    expect(parse(editor.getHTML()).querySelector('summary strong')?.textContent).toBe('one');
+    unmount();
+  });
+
+  it('keeps the selected words when the pasted content has no text', async () => {
+    const { editor, titleEnd, unmount } = await openEditor();
+    editor.commands.setTextSelection({ from: titleEnd - 5, to: titleEnd });
+
+    fireEvent.paste(editor.view.dom, { clipboardData: clipboard({ 'text/html': '<hr><hr>' }) });
+
+    expectTitle(editor, 'Title');
+    unmount();
+  });
+
+  it('keeps dropped paragraphs in the title', async () => {
+    const { editor, titleEnd, unmount } = await openEditor();
+    vi.spyOn(editor.view, 'posAtCoords').mockReturnValue({ pos: titleEnd, inside: -1 });
+
+    fireEvent.drop(editor.view.dom, {
+      dataTransfer: clipboard({ 'text/html': '<p>one</p><p>two</p>' }),
+    });
+
+    expectTitle(editor, 'Titleone two');
+    unmount();
+  });
+
+  it('moves dragged paragraphs into the title as one line', async () => {
+    const { editor, titleEnd, unmount } = await openEditor();
+    const end = editor.state.doc.content.size;
+    editor.commands.insertContentAt(end, '<p>one</p><p>two</p>');
+    editor.commands.setTextSelection({ from: end + 1, to: end + 9 });
+    editor.view.dragging = { slice: editor.state.selection.content(), move: true };
+    vi.spyOn(editor.view, 'posAtCoords').mockReturnValue({ pos: titleEnd, inside: -1 });
+
+    fireEvent.drop(editor.view.dom, { dataTransfer: clipboard({}) });
+
+    expect(parse(editor.getHTML()).querySelector('summary')?.textContent).toBe('Titleone two');
+    expect(editor.getText()).not.toMatch(/two[\s\S]*two/);
+    unmount();
   });
 });
 

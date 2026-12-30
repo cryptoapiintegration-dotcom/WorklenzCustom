@@ -37,7 +37,11 @@ import { Placeholder } from '@tiptap/extensions';
 import { Button, Input, Popover, Tooltip, theme } from '@/shared/antd-imports';
 import { TaskList, TaskItem } from './extensions/task-list';
 import { ColorMark } from './extensions/color';
-import { createDetailsExtensions, pastedContentOptions } from './extensions/details';
+import {
+  createDetailsExtensions,
+  pasteHtmlIntoTitle,
+  pastedContentOptions,
+} from './extensions/details';
 import { htmlToMarkdown, looksLikeMarkdown, markdownToHtml } from '@/utils/markdown';
 import './rich-comment-editor.css';
 
@@ -559,7 +563,7 @@ export const RichCommentEditor = ({
         }
         return false;
       },
-      handlePaste: (_view, event) => {
+      handlePaste: (view, event) => {
         const currentEditor = editorRef.current;
         if (!currentEditor || !currentEditor.isEditable) return false;
         if (currentEditor.isActive('codeBlock') || currentEditor.isActive('code')) {
@@ -581,6 +585,7 @@ export const RichCommentEditor = ({
         if (!convertedHtml) return false;
 
         event.preventDefault();
+        if (pasteHtmlIntoTitle(view, convertedHtml)) return true;
         currentEditor
           .chain()
           .focus()
