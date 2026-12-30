@@ -46,6 +46,9 @@ services:
       WORKLENZ_PROVISIONING_API_KEY: ${WORKLENZ_PROVISIONING_API_KEY:-}
       WORKLENZ_PROVISIONING_RATE_LIMIT_PER_MINUTE: ${WORKLENZ_PROVISIONING_RATE_LIMIT_PER_MINUTE:-30}
       WORKLENZ_PROVISIONING_SERVICE_TOKEN_ACCESS: ${WORKLENZ_PROVISIONING_SERVICE_TOKEN_ACCESS:-false}
+    volumes:
+      # Uploaded files when STORAGE_PROVIDER=local.
+      - worklenz_app_storage:/app/storage
     networks:
       - worklenz
 
@@ -225,6 +228,7 @@ services:
 
 volumes:
   worklenz_postgres_data:
+  worklenz_app_storage:
   worklenz_seaweedfs_data:
     name: worklenz_seaweedfs_data
   pgdata:

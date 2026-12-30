@@ -51,6 +51,15 @@ sed \
 ```
 <!-- /local-dev:env -->
 
+Uploaded files go to SeaweedFS by default (`STORAGE_PROVIDER=s3`). To keep task comment attachments on the backend's disk instead, set the following in `.env`:
+
+```bash
+STORAGE_PROVIDER=local
+STORAGE_LOCAL_URL=https://localhost   # public origin of the app
+```
+
+The files are written to `/app/storage` in the backend container, which is mounted on the `worklenz_app_storage` volume so that they survive container re-creation, and nginx proxies `/storage/` to the backend. Task files, project files, exports and the client portal still need S3. Run the stack from source as described below: the published 3.4.4 backend image does not support comment uploads on local storage.
+
 Optional provisioning settings stay as in `.env.example`: the API is disabled while `WORKLENZ_PROVISIONING_API_KEY` is empty, and `WORKLENZ_PROVISIONING_SERVICE_TOKEN_ACCESS` (default `false`) matters only with `WORKLENZ_DEPLOYMENT_MODE=cloud` (see [`provisioning-api.md`](worklenz-backend/docs/provisioning-api.md)).
 
 ## 3. Generate a Self-Signed TLS Certificate
@@ -149,7 +158,7 @@ docker compose -f docker-compose.yml -f docker-compose.local.yml down
 ```
 <!-- /local-dev:stop -->
 
-- **Full reset (WARNING — permanent data loss):** deletes all Docker volumes (`worklenz_postgres_data`, `worklenz_seaweedfs_data`) and wipes every local account, project, task, and uploaded file:
+- **Full reset (WARNING — permanent data loss):** deletes all Docker volumes (`worklenz_postgres_data`, `worklenz_app_storage`, `worklenz_seaweedfs_data`) and wipes every local account, project, task, and uploaded file:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.local.yml down -v

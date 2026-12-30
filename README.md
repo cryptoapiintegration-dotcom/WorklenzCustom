@@ -518,7 +518,8 @@ openssl rand -hex 32  # Use for SESSION_SECRET, COOKIE_SECRET, JWT_SECRET
 
 - `DOMAIN`: Your domain (localhost for local testing)
 - `WORKLENZ_DEPLOYMENT_MODE`: self_hosted (OSS default; do not change)
-- `STORAGE_PROVIDER`: s3 (SeaweedFS/AWS) or azure
+- `STORAGE_PROVIDER`: s3 (SeaweedFS/AWS), azure, or local (comment attachments on the backend's disk)
+- `STORAGE_LOCAL_URL`: public origin of the app, used in file links with `STORAGE_PROVIDER=local`
 - `S3_PUBLIC_URL`: externally reachable bucket URL used in attachment links
 
 For a complete list of variables with detailed documentation, see the root `.env.example` (Docker) or `worklenz-backend/.env.template` (manual).

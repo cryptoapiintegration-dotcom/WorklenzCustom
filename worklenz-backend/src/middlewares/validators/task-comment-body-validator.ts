@@ -5,6 +5,7 @@ import {IWorkLenzResponse} from "../../interfaces/worklenz-response";
 import {ServerResponse} from "../../models/server-response";
 import {markdownToSafeHtml} from "../../shared/markdown";
 import {hasVisibleCommentContent, sanitizeCommentContent} from "../../shared/utils";
+import {checkAttachmentFiles} from "./task-comment-attachment-validator";
 
 /**
  * Validates and sanitizes task comment input to prevent XSS attacks
@@ -24,6 +25,12 @@ export default function (req: IWorkLenzRequest, res: IWorkLenzResponse, next: Ne
   // Omitted and null mean "no attachments". Any other non-array would lose the file on create.
   if (isCreate && !Array.isArray(req.body.attachments ?? []))
     return res.status(200).send(new ServerResponse(false, null, "Invalid attachments"));
+
+  if (isCreate) {
+    const rejection = checkAttachmentFiles(req.body.attachments ?? []);
+    if (rejection)
+      return res.status(200).send(rejection);
+  }
 
   if (content !== undefined && content !== null) {
     if (typeof content !== "string") {

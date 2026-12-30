@@ -13,11 +13,11 @@ import {
   notifyNewComment,
 } from "../services/notifications/task-event-notifications.service";
 import { decodeHtmlEntities, escapeRegExp, htmlToPlainText, humanFileSize, log_error, megabytesToBytes, sanitizeCommentContent, sanitizePlainText, toActivityLogPlainText } from "../shared/utils";
-import { HTML_TAG_REGEXP, S3_URL } from "../shared/constants";
+import { HTML_TAG_REGEXP } from "../shared/constants";
 import { getBaseUrl } from "../cron_jobs/helpers";
 import { ICommentEmailNotification } from "../interfaces/comment-email-notification";
 import { sendTaskComment } from "../shared/email-notifications";
-import { getRootDir, uploadBase64, deleteObject, getKey, getTaskAttachmentKey, createPresignedUrlWithClient } from "../shared/s3";
+import { getRootDir, getPublicUrl, uploadBase64, deleteObject, getTaskAttachmentKey, createDownloadUrl } from "../shared/storage";
 import { getFreePlanSettings, getUsedStorage } from "../shared/paddle-utils";
 import { ExternalNotificationsService } from "../services/external-notifications.service";
 import { syncCommentLinks, deleteCommentLinks } from "../shared/url-extractor";
@@ -480,8 +480,8 @@ export default class TaskCommentsController extends WorklenzControllerBase {
           attachmentRow.type
         );
         uploadedStorageKeys.push(storageKey);
-        const s3Url = await uploadBase64(attachment.file, storageKey);
-        if (!s3Url) {
+        const fileUrl = await uploadBase64(attachment.file, storageKey);
+        if (!fileUrl) {
           attachmentUploadFailed = true;
           throw new Error("Attachment upload failed");
         }
@@ -506,7 +506,7 @@ export default class TaskCommentsController extends WorklenzControllerBase {
         await cleanupUploadedCommentAttachments(uploadedStorageKeys);
       }
       if (attachmentUploadFailed) {
-        return res.status(200).send(new ServerResponse(false, null, "Attachment upload failed"));
+        return res.status(500).send(new ServerResponse(false, null, "Attachment upload failed"));
       }
       throw error;
     } finally {
@@ -1171,7 +1171,7 @@ export default class TaskCommentsController extends WorklenzControllerBase {
    * falls back to the root feed watermark, and nothing older than the viewer's baseline is unread.
    */
   private static async getTaskComments(taskId: string, commentId?: string, viewerId?: string) {
-    const url = `${S3_URL}/${getRootDir()}`;
+    const url = getPublicUrl(getRootDir());
     const params = [taskId];
     const commentFilter = commentId ? `AND task_comments.id = $${params.push(commentId)}` : "";
     let unreadColumn = "";
@@ -1688,8 +1688,8 @@ export default class TaskCommentsController extends WorklenzControllerBase {
           attachmentRow.type
         );
         uploadedStorageKeys.push(storageKey);
-        const s3Url = await uploadBase64(attachment.file, storageKey);
-        if (!s3Url) {
+        const fileUrl = await uploadBase64(attachment.file, storageKey);
+        if (!fileUrl) {
           attachmentUploadFailed = true;
           throw new Error("Attachment upload failed");
         }
@@ -1707,7 +1707,7 @@ export default class TaskCommentsController extends WorklenzControllerBase {
         await cleanupUploadedCommentAttachments(uploadedStorageKeys);
       }
       if (attachmentUploadFailed) {
-        return res.status(200).send(new ServerResponse(false, null, "Attachment upload failed"));
+        return res.status(500).send(new ServerResponse(false, null, "Attachment upload failed"));
       }
       throw error;
     } finally {
@@ -1834,7 +1834,7 @@ export default class TaskCommentsController extends WorklenzControllerBase {
       data.id,
       data.type
     );
-    const url = await createPresignedUrlWithClient(key, filename);
+    const url = await createDownloadUrl(key, filename);
     return res.status(200).send(new ServerResponse(true, { url, expires_in: 3600 }));
   }
 

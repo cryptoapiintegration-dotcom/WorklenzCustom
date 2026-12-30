@@ -714,6 +714,15 @@ export async function createPresignedUrlWithClient(key: string, file: string, ex
   return createPresignedUrlWithS3Client(key, file, expiresInSeconds);
 }
 
+/**
+ * A download URL that works with every provider. Local storage cannot presign, so it returns the
+ * public URL of the file.
+ */
+export async function createDownloadUrl(key: string, file: string) {
+  if (STORAGE_PROVIDER === "local") return getPublicUrl(key);
+  return createPresignedUrlWithClient(key, file);
+}
+
 // ---------------------------------------------------------------------------
 // Presigned upload URL — browser uploads directly to storage (no Node proxy)
 // ---------------------------------------------------------------------------
