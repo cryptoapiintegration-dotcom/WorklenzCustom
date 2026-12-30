@@ -102,5 +102,12 @@
     "readFullChangelog": "Shiko regjistrin e plotë të ndryshimeve →",
     "releaseUnavailable": "Ky përditësim nuk është më i disponueshëm."
   },
-  "guestRole": "Mysafirit"
+  "guestRole": "Mysafirit",
+  "attendance": "Prezenca",
+  "workdayRun": "Fillo",
+  "workdayStop": "Ndalo",
+  "workdayRunTooltip": "Fillo ditën e punës",
+  "workdayStopTooltip": "Përfundo ditën e punës",
+  "workdayActionFailed": "Dita e punës nuk u përditësua. Provoni përsëri.",
+  "workdayLoadFailed": "Gjendja e ditës së punës nuk u ngarkua. Klikoni për të provuar përsëri."
 }

@@ -102,5 +102,12 @@
     "readFullChangelog": "Ver registro de cambios completo →",
     "releaseUnavailable": "Esta actualización ya no está disponible."
   },
-  "guestRole": "Invitado"
+  "guestRole": "Invitado",
+  "attendance": "Asistencia",
+  "workdayRun": "Iniciar",
+  "workdayStop": "Detener",
+  "workdayRunTooltip": "Iniciar jornada",
+  "workdayStopTooltip": "Finalizar jornada",
+  "workdayActionFailed": "No se pudo actualizar su jornada. Inténtelo de nuevo.",
+  "workdayLoadFailed": "No se pudo cargar el estado de la jornada. Haga clic para reintentar."
 }

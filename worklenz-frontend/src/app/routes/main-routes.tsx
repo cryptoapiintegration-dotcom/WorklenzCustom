@@ -53,6 +53,12 @@ const HomeMyTeam = lazy(
 const HomeAddClient = lazy(
   ChunkErrorHandler.wrapLazyImport(() => import('@/pages/home/home-add-client/HomeAddClient'), 'HomeAddClient')
 );
+const AttendancePage = lazy(
+  ChunkErrorHandler.wrapLazyImport(
+    () => import('@/pages/attendance/AttendancePage'),
+    'AttendancePage'
+  )
+);
 const ProjectList = lazy(
   ChunkErrorHandler.wrapLazyImport(() => import('@/pages/projects/project-list'), 'ProjectList')
 );
@@ -559,6 +565,14 @@ const mainRoutes: RouteObject[] = [
         element: (
           <Suspense fallback={<SuspenseFallback />}>
             <ProjectView />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'attendance',
+        element: (
+          <Suspense fallback={<SuspenseFallback />}>
+            <AttendancePage />
           </Suspense>
         ),
       },

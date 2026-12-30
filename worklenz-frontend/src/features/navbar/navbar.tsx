@@ -26,6 +26,7 @@ import { authApiService } from '@/api/auth/auth.api.service';
 import { ISUBSCRIPTION_TYPE } from '@/shared/constants';
 import logger from '@/utils/errorLogger';
 import TimerButton from './timers/TimerButton';
+import WorkdayControl from './workday/WorkdayControl';
 import QuickActionButton from './quick-actions/QuickActionButton';
 import GlobalSearchButton from './global-search/GlobalSearchButton';
 import WhatsNewTag from '@/components/whats-new/WhatsNewTag';
@@ -130,7 +131,9 @@ const Navbar = () => {
       // If user has customizations, show only pinned routes + custom routes
       // Otherwise show all defaults
       if (pinnedRouteNames.length > 0) {
-        routes = routes.filter(route => pinnedRouteNames.includes(route.name));
+        routes = routes.filter(
+          route => route.alwaysVisible || pinnedRouteNames.includes(route.name)
+        );
       }
 
       setNavRoutesList(routes);
@@ -369,6 +372,7 @@ const Navbar = () => {
                         isInviteRestricted={isLicenseExpired(currentSession)}
                         isGuest={isGuest}
                       />
+                      <WorkdayControl />
                       {!isGuest && !isSimplifiedUi && <TimerButton />}
                       <NotificationButton />
                       <GlobalSearchButton />
@@ -383,6 +387,7 @@ const Navbar = () => {
                 <Flex gap={12} align="center">
                   {!isSelfHostedDeployment && <TrialDaysBadge />}
                   <SwitchTeamButton />
+                  <WorkdayControl />
                   <NotificationButton />
                   <ProfileButton isOwnerOrAdmin={isOwnerOrAdmin} />
                   <MobileMenuButton routes={filteredRoutes} isFreePlan={isFreePlan} />
@@ -391,6 +396,8 @@ const Navbar = () => {
               {isMobile && (
                 <Flex gap={12} align="center">
                   {!isSelfHostedDeployment && <TrialDaysBadge />}
+                  {/* Both blocks match at exactly 576px; render the control once. */}
+                  {!isTablet && <WorkdayControl />}
                   <NotificationButton />
                   <ProfileButton isOwnerOrAdmin={isOwnerOrAdmin} />
                   <MobileMenuButton routes={filteredRoutes} isFreePlan={isFreePlan} />
