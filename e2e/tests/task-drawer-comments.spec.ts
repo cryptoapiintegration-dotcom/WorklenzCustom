@@ -10,6 +10,8 @@ function chevronOf(header: Locator) {
   return header.evaluate((element) => {
     const icon = element.querySelector('.anticon svg')!;
     const box = icon.getBoundingClientRect();
+    // Measured from the drawer body: the drawer animates its width, so page coordinates from two reads can differ.
+    const drawerLeft = element.closest('.ant-drawer-body')!.getBoundingClientRect().left;
     // The title text, not its element: the element is a line box in one header and an inline box in the other.
     const range = document.createRange();
     range.selectNodeContents(element.querySelector('.ant-typography')!);
@@ -23,7 +25,7 @@ function chevronOf(header: Locator) {
       color: style.color,
       rotation: style.transform,
       transition: style.transitionDuration,
-      left: round(box.left),
+      left: round(box.left - drawerLeft),
       gapToTitle: round(title.left - box.right),
       offsetFromTitleCentre: round(box.top + box.height / 2 - (title.top + title.height / 2)),
     };
