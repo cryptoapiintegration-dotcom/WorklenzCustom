@@ -241,6 +241,8 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
 
   // Inline-edit state
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  // Comment whose delete confirmation is open: its hover bar stays visible meanwhile.
+  const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState('');
   const [editLoading, setEditLoading] = useState(false);
   const isSavingEditRef = useRef(false);
@@ -304,6 +306,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
 
   useEffect(() => {
     setEditingCommentId(null);
+    setConfirmingDeleteId(null);
     setEditContent('');
     setEditSelectedMembers([]);
     setEditingInitialMentions([]);
@@ -978,9 +981,14 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
   const renderHoverBar = (item: ITaskCommentViewModel) => {
     if (editingCommentId === item.id || item.is_deleted === true) return null;
     const isUserComment = isCurrentUser(item.user_id);
+    const isConfirmingDelete = confirmingDeleteId !== null && confirmingDeleteId === item.id;
 
     return (
-      <div className={`comment-hover-bar theme-${themeMode}`}>
+      <div
+        className={`comment-hover-bar theme-${themeMode}${isConfirmingDelete ? ' is-pinned' : ''}`}
+        // A mouse click must not leave focus in the bar, or :focus-within would hold it open.
+        onMouseDown={event => event.preventDefault()}
+      >
         {/* Quick emoji reactions */}
         <div className="quick-reactions">
           {REACTION_CONFIGS.slice(0, 6).map(config => (
@@ -1044,6 +1052,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
                 defaultValue: 'Delete this comment?',
               })}
               onConfirm={() => deleteComment(item.id)}
+              onOpenChange={open => setConfirmingDeleteId(open ? (item.id ?? null) : null)}
               okText={t('common.yes', { defaultValue: 'Yes' })}
               cancelText={t('common.no', { defaultValue: 'No' })}
               placement="topRight"
@@ -1052,6 +1061,8 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
                 title={t('taskInfoTab.comments.delete', {
                   defaultValue: 'Delete',
                 })}
+                // The tooltip would cover the confirmation buttons.
+                open={isConfirmingDelete ? false : undefined}
               >
                 <Button
                   type="text"
