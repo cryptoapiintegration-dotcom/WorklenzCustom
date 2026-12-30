@@ -7,6 +7,8 @@ import TaskCommentsController from "../controllers/task-comments-controller";
 import TaskDependenciesController from "../controllers/task-dependencies-controller";
 import TaskDuplicateController from "../controllers/task-duplicate-controller";
 import ProjectCommentsController from "../controllers/project-comments-controller";
+import SoftwareIssuesController from "../controllers/software-issues-controller";
+import { notifyRecurringTaskAssignees } from "../cron_jobs/recurring-tasks";
 import { notifyTaskDoneSubscribers } from "../pg_notify_listeners/db-task-status-changed";
 import { convertChangeRequestToWork } from "../services/client-portal-v2/change-requests.service";
 import { closeTaskForClosedIssue } from "../services/github/github-automation.service";
@@ -677,6 +679,60 @@ integration("task event notifications (PostgreSQL)", () => {
       taskNames.set(created.id, "Created");
 
       await eventually(["assignee TASK_ASSIGNMENT Created"]);
+    });
+
+    it("notifies the assignee of a new software issue", async () => {
+      await call(
+        SoftwareIssuesController.create,
+        request({ body: { project_id: projectId, name: "Issue", assignee_id: members.assignee } })
+      );
+      const [issue] = await query("SELECT id FROM tasks WHERE project_id = $1;", [projectId]);
+      taskNames.set(issue.id, "Issue");
+
+      await eventually(["assignee TASK_ASSIGNMENT Issue"]);
+    });
+
+    it("notifies the assignees of a recurring occurrence, except its reporter", async () => {
+      const task = await createTask("Recurring");
+      await assign(task, "assignee", "actor");
+      await assign(task, "actor", "actor");
+
+      await notifyRecurringTaskAssignees(
+        (["assignee", "actor"] as const).map(person => ({
+          reporterId: users.actor,
+          taskId: task,
+          userId: users[person],
+          teamId,
+        }))
+      );
+
+      await eventually(["assignee TASK_ASSIGNMENT Recurring"]);
+    });
+
+    it("notifies the next phase's assignee on a handoff, and nothing for the status reset", async () => {
+      await query("UPDATE projects SET phase_assignees_enabled = TRUE WHERE id = $1;", [projectId]);
+      const [current] = await query(
+        "INSERT INTO project_phases (name, color_code, project_id, sort_index) VALUES ('Build', '#70a6f3', $1, 1) RETURNING id;",
+        [projectId]
+      );
+      await query(
+        `INSERT INTO project_phases (name, color_code, project_id, sort_index, default_assignee_id)
+         VALUES ('Verify', '#70a6f3', $1, 0, $2);`,
+        [projectId, members.assignee]
+      );
+      try {
+        const task = await createTask("Handoff");
+        await assign(task, "other", "actor");
+        await query("INSERT INTO task_phase (task_id, phase_id) VALUES ($1, $2);", [task, current.id]);
+
+        await socketStatus(task, "done");
+
+        expect(await statusOf(task)).toBe(statuses.todo);
+        await eventually(["assignee PHASE_TASK_ASSIGNED Handoff", "other TASK_TRANSITION Handoff"]);
+      } finally {
+        await query("DELETE FROM project_phases WHERE project_id = $1;", [projectId]);
+        await query("UPDATE projects SET phase_assignees_enabled = FALSE WHERE id = $1;", [projectId]);
+      }
     });
 
     it("notifies the affected users when the assignees are replaced on the socket", async () => {
