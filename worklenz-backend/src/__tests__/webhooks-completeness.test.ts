@@ -1,3 +1,4 @@
+jest.mock("../services/notifications/task-event-notifications.service");
 jest.mock("../config/db", () => ({
   __esModule: true,
   default: {
@@ -299,8 +300,7 @@ describe("webhook completeness matrix", () => {
 
     it("status route PUT /tasks/status/:status_id/:task_id emits one task.status_changed", async () => {
       spy(TasksControllerV2, "checkForCompletedDependencies").mockResolvedValue(true as any);
-      spy(TasksController as any, "inTransaction").mockResolvedValue({ change: {}, oldStatusId: "st-1" });
-      spy(TasksController as any, "publishStatusChange").mockReturnValue(undefined);
+      spy(TasksController as any, "inTransaction").mockResolvedValue({ pushes: [], oldStatusId: "st-1" });
       mockedDb.query.mockImplementation(async (sql: string) => {
         if (sql.includes("task_statuses ts")) return { rows: [{ parent_task_id: "parent-1" }] };
         return { rows: [] };

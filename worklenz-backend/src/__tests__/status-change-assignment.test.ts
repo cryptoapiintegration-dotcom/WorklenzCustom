@@ -5,6 +5,7 @@ import { on_task_status_change } from "../socket.io/commands/on-task-status-chan
 import { on_task_sort_order_change } from "../socket.io/commands/on-task-sort-order-change";
 import { assignMemberIfNot } from "../socket.io/commands/on-quick-assign-or-remove";
 
+jest.mock("../services/notifications/task-event-notifications.service");
 jest.mock("../config/db", () => ({ __esModule: true, default: { query: jest.fn() } }));
 jest.mock("../controllers/tasks-controller-v2", () => ({ __esModule: true, default: {
   checkForCompletedDependencies: jest.fn().mockResolvedValue(true),

@@ -6,6 +6,7 @@ const mockClient = {
   release: jest.fn(),
 };
 
+jest.mock("../services/notifications/task-event-notifications.service");
 jest.mock("../config/db", () => ({
   __esModule: true,
   default: {
