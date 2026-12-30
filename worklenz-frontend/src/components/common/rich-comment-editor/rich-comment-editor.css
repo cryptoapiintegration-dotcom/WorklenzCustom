@@ -209,6 +209,17 @@
   height: 0;
 }
 
+:root {
+  --rce-inline-code-bg: rgba(0, 0, 0, 0.06);
+  --rce-inline-code-text: #eb2f96;
+  --rce-paragraph-gap: 6px;
+}
+
+:root[data-theme='dark'] {
+  --rce-inline-code-bg: rgba(255, 255, 255, 0.12);
+  --rce-inline-code-text: #ff7875;
+}
+
 /*
  * Rendered comments. This file is the only owner of their typography: the task drawer, the task list
  * tooltip and the editor preview all use `.rich-comment-rendered`.
@@ -222,7 +233,7 @@
 
 /* The doubled class outranks Ant Design's `.ant-comment .ant-comment-content-detail p`. */
 div.rich-comment-rendered.rich-comment-rendered p {
-  margin: 0 0 6px;
+  margin: 0 0 var(--rce-paragraph-gap);
   font-size: inherit;
   line-height: inherit;
   white-space: normal;
@@ -244,18 +255,8 @@ div.rich-comment-rendered.rich-comment-rendered p:last-child {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   padding: 1px 4px;
   border-radius: 4px;
-  background-color: rgba(0, 0, 0, 0.06);
-  color: #eb2f96;
-}
-
-.theme-dark .rich-comment-rendered code {
-  background-color: rgba(255, 255, 255, 0.12);
-  color: #ff7875;
-}
-
-.theme-dark .rich-comment-rendered pre code {
-  background: transparent;
-  color: inherit;
+  background-color: var(--rce-inline-code-bg);
+  color: var(--rce-inline-code-text);
 }
 
 .rich-comment-rendered :not(pre) > code {
