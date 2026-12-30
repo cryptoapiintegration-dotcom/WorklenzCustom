@@ -1,6 +1,7 @@
 import { Button, Flex, Typography, message, Tooltip } from '@/shared/antd-imports';
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import axios from 'axios';
 import { CloseOutlined, PaperClipOutlined } from '@/shared/antd-imports';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
@@ -326,7 +327,8 @@ const InfoTabFooter = () => {
         ...(selectedAssignee && canAssignComments ? { assignee_id: selectedAssignee.id } : {}),
       };
 
-      const res = await taskCommentsApiService.create(body);
+      // The composer reports failures itself, so the global toast would be a second one.
+      const res = await taskCommentsApiService.create(body, { silent: true });
       if (res.done) {
         clearCommentDraft(draftKey);
         setOpenedTaskId(current => (current === selectedTaskId ? null : current));
@@ -346,10 +348,14 @@ const InfoTabFooter = () => {
       }
     } catch (error) {
       logger.error('Failed to create comment:', error);
+      const serverMessage = axios.isAxiosError<{ message?: string }>(error)
+        ? error.response?.data?.message
+        : undefined;
       message.error(
-        t('taskInfoTab.comments.saveCommentError', {
-          defaultValue: 'Failed to save comment. Please try again.',
-        })
+        serverMessage ||
+          t('taskInfoTab.comments.saveCommentError', {
+            defaultValue: 'Failed to save comment. Please try again.',
+          })
       );
     } finally {
       setCommentSending(draftKey, false);
