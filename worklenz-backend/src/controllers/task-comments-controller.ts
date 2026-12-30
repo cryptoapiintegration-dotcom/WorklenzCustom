@@ -369,7 +369,9 @@ export default class TaskCommentsController extends WorklenzControllerBase {
   public static async create(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
     req.body.user_id = req.user?.id;
     req.body.team_id = req.user?.team_id;
-    const { mentions, attachments, task_id } = req.body;
+    const { mentions, task_id } = req.body;
+    // Optional field: API clients may send the text alone.
+    const attachments = Array.isArray(req.body.attachments) ? req.body.attachments : [];
     const parentCommentId: string | null = req.body.parent_comment_id ?? null;
     const assigneeId: string | null = req.body.assignee_id ?? null;
     let assigneeInfo: ICommentAssignee | null = null;
