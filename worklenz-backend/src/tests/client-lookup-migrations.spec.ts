@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 import fs from "fs";
 import path from "path";
 import { Pool, PoolClient } from "pg";
-import { createProjectFixture, createWorkspaceFixture, FixtureQuery } from "./utils/db-fixtures";
+import { createProjectFixture, createWorkspaceFixture, FixtureQuery, WorkspaceFixture } from "./utils/db-fixtures";
 
 dotenv.config();
 
@@ -75,31 +75,60 @@ integration("update_project against PostgreSQL", () => {
     await pool?.end();
   });
 
-  it("does not attach a soft-deleted client that has the requested name", async () => {
-    const workspace = await createWorkspaceFixture(query, "Client lookup");
-    const { projectId } = await createProjectFixture(query, workspace);
-    const deleted = await query(
-      "INSERT INTO clients (name, team_id, deleted_at) VALUES ('Removed client', $1, NOW()) RETURNING id",
-      [workspace.teamId]
-    );
+  const addDeletedClient = async (name: string, teamId: string): Promise<string> =>
+    (await query("INSERT INTO clients (name, team_id, deleted_at) VALUES ($1, $2, NOW()) RETURNING id", [name, teamId]))
+      .rows[0].id;
+
+  const saveProject = async (workspace: WorkspaceFixture, projectId: string, clientName: string) => {
     const project = (await query("SELECT name, key, color_code, status_id FROM projects WHERE id = $1", [projectId]))
       .rows[0];
-
     await query("SELECT update_project($1)", [
       JSON.stringify({
         ...project,
         id: projectId,
         team_id: workspace.teamId,
         user_id: workspace.userId,
-        client_name: "Removed client",
+        client_name: clientName,
       }),
     ]);
+  };
 
-    const attached = await query(
-      "SELECT c.id, c.name, c.deleted_at FROM projects p JOIN clients c ON c.id = p.client_id WHERE p.id = $1",
-      [projectId]
-    );
-    expect(attached.rows).toEqual([{ id: expect.any(String), name: "Removed client", deleted_at: null }]);
-    expect(attached.rows[0].id).not.toBe(deleted.rows[0].id);
+  const attachedClient = async (projectId: string) =>
+    (
+      await query(
+        "SELECT c.id, c.name, c.deleted_at FROM projects p JOIN clients c ON c.id = p.client_id WHERE p.id = $1",
+        [projectId]
+      )
+    ).rows[0];
+
+  it("keeps the project's own soft-deleted client when the name is unchanged", async () => {
+    const workspace = await createWorkspaceFixture(query, "Client lookup");
+    const { projectId, clientId } = await createProjectFixture(query, workspace, { clientName: "Own client" });
+    await query("UPDATE clients SET deleted_at = NOW() WHERE id = $1", [clientId]);
+
+    await saveProject(workspace, projectId, "own client");
+
+    expect((await attachedClient(projectId)).id).toBe(clientId);
+    const clients = await query("SELECT id FROM clients WHERE team_id = $1", [workspace.teamId]);
+    expect(clients.rows).toEqual([{ id: clientId }]);
   });
+
+  it.each([
+    { current: "no client", clientName: undefined },
+    { current: "a soft-deleted client", clientName: "Previous client" },
+  ])(
+    "does not attach a soft-deleted client when the name changes from $current",
+    async ({ clientName }) => {
+      const workspace = await createWorkspaceFixture(query, "Client lookup");
+      const { projectId, clientId } = await createProjectFixture(query, workspace, { clientName });
+      await query("UPDATE clients SET deleted_at = NOW() WHERE id = $1", [clientId]);
+      const deletedId = await addDeletedClient("Removed client", workspace.teamId);
+
+      await saveProject(workspace, projectId, "Removed client");
+
+      const attached = await attachedClient(projectId);
+      expect(attached).toEqual({ id: expect.any(String), name: "Removed client", deleted_at: null });
+      expect(attached.id).not.toBe(deletedId);
+    }
+  );
 });

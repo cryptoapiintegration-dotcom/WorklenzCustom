@@ -1,17 +1,31 @@
 'use strict';
 
 /**
- * Restores `AND deleted_at IS NULL` in the client lookup of `update_project`, dropped by
- * 1792750000000: a project update could attach a soft-deleted client.
- * The body is that migration's definition with only the filter added.
+ * Client lookup of `update_project`:
+ * - restores `AND deleted_at IS NULL`, dropped by 1792750000000: a project update could attach a
+ *   soft-deleted client;
+ * - a save with an unchanged client name keeps the project's own soft-deleted client, so the filter does
+ *   not move the project to a new namesake.
+ * The body is the 1792750000000 definition plus these two changes; `down` restores it without them.
  */
 
 /** @type {import('node-pg-migrate').ColumnDefinitions | undefined} */
 exports.shorthands = undefined;
 
-/** @param {import('node-pg-migrate').MigrationBuilder} pgm */
-exports.up = (pgm) => {
-  pgm.sql(`
+const KEEP_OWN_DELETED_CLIENT = `
+        -- An unchanged client name keeps the project's own client, even a soft-deleted one.
+        _client_id = COALESCE(
+            (SELECT c.id
+             FROM projects p
+                      JOIN clients c ON c.id = p.client_id
+             WHERE p.id = (_body ->> 'id')::UUID
+               AND p.team_id = _team_id
+               AND c.deleted_at IS NOT NULL
+               AND LOWER(TRIM(c.name)) = LOWER(_client_name)),
+            _client_id);
+`;
+
+const updateProject = ({ liveOnly = '', keepOwnClient = '' } = {}) => `
     CREATE OR REPLACE FUNCTION update_project(_body json) RETURNS json
         LANGUAGE plpgsql
     AS
@@ -33,8 +47,8 @@ exports.up = (pgm) => {
         _project_manager_team_member_id = (_body ->> 'team_member_id')::UUID;
         _body_jsonb = _body::JSONB;
 
-        SELECT id FROM clients WHERE LOWER(name) = LOWER(_client_name) AND team_id = _team_id AND deleted_at IS NULL INTO _client_id;
-
+        SELECT id FROM clients WHERE LOWER(name) = LOWER(_client_name) AND team_id = _team_id${liveOnly} INTO _client_id;
+${keepOwnClient}
         IF is_null_or_empty(_client_id) IS TRUE AND is_null_or_empty(_client_name) IS FALSE
         THEN
             INSERT INTO clients (name, team_id) VALUES (_client_name, _team_id) RETURNING id INTO _client_id;
@@ -100,20 +114,14 @@ exports.up = (pgm) => {
         );
     END;
     $$;
-  `);
+`;
+
+/** @param {import('node-pg-migrate').MigrationBuilder} pgm */
+exports.up = (pgm) => {
+  pgm.sql(updateProject({ liveOnly: ' AND deleted_at IS NULL', keepOwnClient: KEEP_OWN_DELETED_CLIENT }));
 };
 
 /** @param {import('node-pg-migrate').MigrationBuilder} pgm */
 exports.down = (pgm) => {
-  pgm.sql(`
-    DO $down$
-    BEGIN
-      EXECUTE replace(
-        pg_get_functiondef('update_project(json)'::regprocedure),
-        ' AND deleted_at IS NULL INTO _client_id;',
-        ' INTO _client_id;'
-      );
-    END
-    $down$;
-  `);
+  pgm.sql(updateProject());
 };
