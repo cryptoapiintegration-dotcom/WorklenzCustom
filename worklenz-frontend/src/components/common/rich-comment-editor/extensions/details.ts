@@ -1,6 +1,7 @@
 import { Extension } from '@tiptap/core';
+import type { Editor } from '@tiptap/core';
 import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details';
-import { Plugin } from '@tiptap/pm/state';
+import { NodeSelection, Plugin } from '@tiptap/pm/state';
 import { DOMParser as SchemaParser, Fragment, Slice } from '@tiptap/pm/model';
 import type { Node, ResolvedPos, Schema } from '@tiptap/pm/model';
 import type { EditorView } from '@tiptap/pm/view';
@@ -40,12 +41,6 @@ const isInClosedBody = ($pos: ResolvedPos) => {
 
 const isInTitle = ($pos: ResolvedPos) => $pos.parent.type.name === 'detailsSummary';
 
-/** Whether the pasted content goes into a line of text without splitting the block around it. */
-const isOneLine = ({ content }: Slice) =>
-  content.childCount === 0 ||
-  content.child(0).isInline ||
-  (content.childCount === 1 && ['paragraph', 'heading'].includes(content.child(0).type.name));
-
 /** Pasted content as one line: blocks and line breaks are joined with spaces. */
 const toLine = (content: Fragment, schema: Schema) => {
   const line: Node[] = [];
@@ -82,27 +77,38 @@ export const pasteHtmlIntoTitle = (view: EditorView, html: string) => {
   return true;
 };
 
-/** A title is one line: pasting or dropping several lines into it would split the block. */
-const TitlePaste = Extension.create({
-  name: 'detailsTitlePaste',
-  // Before the other paste handlers: the code block one turns a copy from VS Code into a block.
-  priority: 1001,
+/**
+ * Input rules that break a title: the divider one splits the block around it, the task list one
+ * deletes the typed text.
+ */
+const BLOCK_SHORTCUT = /^(?:---|—-|___\s|\*\*\*\s|\s*\[[ x]?\]\s)$/;
+
+/** Block commands such as a table or a divider would split the block around the title. */
+export const isCaretInTitle = (editor: Editor) => isInTitle(editor.state.selection.$from);
+
+/**
+ * A title is one line: whatever is pasted, dropped or typed into it must not split the block.
+ */
+const TitleLine = Extension.create({
+  name: 'detailsTitleLine',
+  // After the link paste (1000), which only marks selected words, and before the other handlers:
+  // they turn a numbered line, a copied paragraph or a copy from VS Code into blocks.
+  priority: 999,
   addProseMirrorPlugins() {
     return [
       new Plugin({
         props: {
-          handlePaste: (view, event, slice) => {
-            if (!isInTitle(view.state.selection.$from)) return false;
-            const isFromVsCode = Boolean(event.clipboardData?.getData('vscode-editor-data'));
-            if (isOneLine(slice) && !isFromVsCode) return false;
+          handlePaste: (view, _event, slice) => {
+            if (!isInTitle(view.state.selection.$from) || !slice.content.childCount) return false;
             pasteLine(view, slice);
             return true;
           },
           handleDrop: (view, event, slice, moved) => {
             const target = view.posAtCoords({ left: event.clientX, top: event.clientY });
-            if (!target || !isInTitle(view.state.doc.resolve(target.pos)) || isOneLine(slice)) {
-              return false;
-            }
+            if (!target || !slice.content.childCount) return false;
+            // A dragged block moves as a whole, next to the target.
+            if (moved && view.state.selection instanceof NodeSelection) return false;
+            if (!isInTitle(view.state.doc.resolve(target.pos))) return false;
             const line = toLine(slice.content, view.state.schema);
             if (!line.size) return true;
             const tr = view.state.tr;
@@ -110,6 +116,14 @@ const TitlePaste = Extension.create({
             const pos = tr.mapping.map(target.pos);
             view.dispatch(tr.replace(pos, pos, line).setMeta('uiEvent', 'drop'));
             view.focus();
+            return true;
+          },
+          handleTextInput: (view, from, to, text) => {
+            const $from = view.state.doc.resolve(from);
+            if (!isInTitle($from)) return false;
+            if (!BLOCK_SHORTCUT.test($from.parent.textBetween(0, $from.parentOffset) + text))
+              return false;
+            view.dispatch(view.state.tr.insertText(text, from, to));
             return true;
           },
         },
@@ -160,7 +174,12 @@ const CollapsibleBlock = Details.extend({
       const view = render(props);
       const toggle = (view.dom as HTMLElement).querySelector(':scope > button');
       // Without this ProseMirror takes Enter on the focused button and edits the text at the caret.
-      return Object.assign(view, { stopEvent: (event: Event) => event.target === toggle });
+      // The browser also targets copy, cut and paste at the button when a selection starts there:
+      // those must reach ProseMirror, or a native copy drops the hidden body of a closed block.
+      return Object.assign(view, {
+        stopEvent: (event: Event) =>
+          event.target === toggle && !/^(copy|cut|paste|drag|drop)/.test(event.type),
+      });
     };
   },
   parseHTML() {
@@ -200,5 +219,5 @@ export const createDetailsExtensions = (getLabels: () => DetailsToggleLabels) =>
   }),
   CollapsibleSummary,
   DetailsContent,
-  TitlePaste,
+  TitleLine,
 ];

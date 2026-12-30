@@ -818,6 +818,22 @@ describe('DescriptionEditor', () => {
       expect(saved.querySelector('details pre')?.textContent).toContain('a\n\nb');
     });
 
+    it.each(['Table', 'Divider'])(
+      'does not split a block when %s is chosen with the caret in its title',
+      async button => {
+        render(<DescriptionEditor description={BLOCK} taskId="task-123" parentTaskId={null} />);
+        fireEvent.click(screen.getByText('Hidden body'));
+        const textbox = await screen.findByRole('textbox', { name: 'Description' });
+        const { editor } = textbox as HTMLElement & { editor: Editor };
+        editor.commands.setTextSelection(editor.state.doc.child(0).child(0).nodeSize);
+        const before = editor.getHTML();
+
+        await userEvent.click(screen.getByRole('button', { name: button }));
+
+        expect(editor.getHTML()).toBe(before);
+      }
+    );
+
     it('keeps pasted Markdown lines in a block title', async () => {
       acceptSaves();
       render(<DescriptionEditor description={BLOCK} taskId="task-123" parentTaskId={null} />);

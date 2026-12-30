@@ -39,6 +39,7 @@ import { TaskList, TaskItem } from './extensions/task-list';
 import { ColorMark } from './extensions/color';
 import {
   createDetailsExtensions,
+  isCaretInTitle,
   pasteHtmlIntoTitle,
   pastedContentOptions,
 } from './extensions/details';
@@ -1038,7 +1039,9 @@ const Toolbar = ({
     label: t('table', { defaultValue: 'Table' }),
     isActive: active.table,
     icon: <TableOutlined />,
-    run: () => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+    run: () =>
+      !isCaretInTitle(editor) &&
+      editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
   };
 
   const overflowActions = [

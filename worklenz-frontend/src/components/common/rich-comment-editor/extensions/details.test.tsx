@@ -180,6 +180,18 @@ describe('pasting and dropping into a block title', () => {
     ['a Markdown list', { 'text/plain': '- one\n- two\n' }, 'Titleone two'],
     ['a Markdown heading', { 'text/plain': '# one\n' }, 'Titleone'],
     ['two Markdown paragraphs', { 'text/plain': '**one**\n\ntwo' }, 'Titleone two'],
+    ['a numbered line', { 'text/plain': '1. Prepare' }, 'Title1. Prepare'],
+    ['a line with initials', { 'text/plain': 'A. Smith' }, 'TitleA. Smith'],
+    [
+      'a paragraph copied whole',
+      { 'text/html': '<p data-pm-slice="0 0 []">one</p>', 'text/plain': 'one' },
+      'Titleone',
+    ],
+    [
+      'a heading copied whole',
+      { 'text/html': '<h2 data-pm-slice="0 0 []">one</h2>', 'text/plain': 'one' },
+      'Titleone',
+    ],
     [
       'one line from VS Code',
       { 'text/plain': 'one', 'vscode-editor-data': '{"mode":"javascript"}' },
@@ -214,6 +226,78 @@ describe('pasting and dropping into a block title', () => {
     expectTitle(editor, 'Title');
     unmount();
   });
+
+  it.each(['https://example.com', 'www.example.com'])(
+    'turns the selected words of a title into a link when %s is pasted over them',
+    async url => {
+      const { editor, titleEnd, unmount } = await openEditor();
+      editor.commands.setTextSelection({ from: titleEnd - 5, to: titleEnd });
+
+      fireEvent.paste(editor.view.dom, { clipboardData: clipboard({ 'text/plain': url }) });
+
+      expect(parse(editor.getHTML()).querySelector('summary a')?.textContent).toBe('Title');
+      unmount();
+    }
+  );
+
+  it.each(['---', '___ ', '*** ', '[ ] '])(
+    'keeps %j typed at the start of a title as text',
+    async text => {
+      const { editor, titleEnd, unmount } = await openEditor();
+      editor.commands.deleteRange({ from: titleEnd - 5, to: titleEnd });
+
+      // The way ProseMirror hands typed characters to input rules.
+      for (const char of text) {
+        const { from, to } = editor.state.selection;
+        const insert = () => editor.state.tr.insertText(char, from, to);
+        if (!editor.view.someProp('handleTextInput', f => f(editor.view, from, to, char, insert))) {
+          editor.view.dispatch(insert());
+        }
+      }
+
+      expectTitle(editor, text);
+      unmount();
+    }
+  );
+
+  it('does not insert a table into a title from the toolbar', async () => {
+    const { editor, titleEnd, unmount } = await openEditor();
+    editor.commands.setTextSelection(titleEnd);
+
+    fireEvent.click(screen.getByRole('button', { name: 'More formatting' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Table' }));
+
+    expectTitle(editor, 'Title');
+    unmount();
+  });
+
+  it('keeps a whole block that is dragged onto its own title', async () => {
+    const { editor, titleEnd, unmount } = await openEditor();
+    editor.commands.setNodeSelection(0);
+    editor.view.dragging = { slice: editor.state.selection.content(), move: true };
+    vi.spyOn(editor.view, 'posAtCoords').mockReturnValue({ pos: titleEnd, inside: -1 });
+
+    fireEvent.drop(editor.view.dom, { dataTransfer: clipboard({}) });
+
+    expectTitle(editor, 'Title');
+    unmount();
+  });
+
+  it.each(['copy', 'cut'] as const)(
+    'keeps the hidden body on %s of a selection that starts at the toggle button',
+    async type => {
+      const { editor, unmount } = await openEditor();
+      editor.commands.setNodeSelection(0);
+      const setData = vi.fn();
+      const toggle = editor.view.dom.querySelector('[data-type="details"] > button')!;
+
+      fireEvent[type](toggle, { clipboardData: { setData, clearData: vi.fn() } });
+
+      expect(setData).toHaveBeenCalledWith('text/html', expect.stringContaining('<p>Body</p>'));
+      expect(editor.getHTML().includes('Body')).toBe(type === 'copy');
+      unmount();
+    }
+  );
 
   it('keeps dropped paragraphs in the title', async () => {
     const { editor, titleEnd, unmount } = await openEditor();

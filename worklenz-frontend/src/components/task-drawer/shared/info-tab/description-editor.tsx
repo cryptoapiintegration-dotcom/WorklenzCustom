@@ -33,6 +33,7 @@ import { projectCommentsApiService } from '@/api/projects/comments/project-comme
 import { TaskList, TaskItem } from '@/components/common/rich-comment-editor/extensions/task-list';
 import {
   createDetailsExtensions,
+  isCaretInTitle,
   pasteHtmlIntoTitle,
   pastedContentOptions,
 } from '@/components/common/rich-comment-editor/extensions/details';
@@ -1479,7 +1480,7 @@ const DescriptionToolbar = ({
           {btn(
             t('horizontalRule', { defaultValue: 'Divider' }),
             false,
-            () => editor.chain().focus().setHorizontalRule().run(),
+            () => !isCaretInTitle(editor) && editor.chain().focus().setHorizontalRule().run(),
             <MinusOutlined />
           )}
 
@@ -1506,7 +1507,9 @@ const DescriptionToolbar = ({
           {btn(
             t('table', { defaultValue: 'Table' }),
             active.table,
-            () => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+            () =>
+              !isCaretInTitle(editor) &&
+              editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
             <TableOutlined />
           )}
 

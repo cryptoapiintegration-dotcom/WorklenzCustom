@@ -214,23 +214,44 @@ test('collapsible blocks from the API toggle, survive UI edits and a reload', as
     await expect(notes).toHaveCSS('outline-style', 'solid');
     await page.keyboard.press('ArrowRight');
     await expect(notes).toHaveCSS('outline-style', 'none');
+
+    // The browser targets a copy of the whole text at the first toggle button: the editor still
+    // has to write the clipboard itself, or the hidden body of the closed block is left out.
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.press('ControlOrMeta+C');
+    const copied = await page.evaluate(async () => {
+      const [item] = await navigator.clipboard.read();
+      return (await item.getType('text/html')).text();
+    });
+    expect(copied).toContain('const b = 2;');
   });
   await expect
     .poll(storedDescription)
     .toContain('<summary>Build log from the nightly run today! first second</summary>');
 
   // --- Edit the comment -------------------------------------------------------------------------
+  // A paragraph copied whole from the composer carries no line break, yet it is not inline content.
+  const composer = drawer.locator('.task-comment-composer .ProseMirror[contenteditable="true"]');
+  await composer.click();
+  await page.keyboard.type('Release notes');
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.press('ControlOrMeta+C');
+  await page.keyboard.press('Backspace');
   const bubble = drawer.locator('.comment-wrapper').filter({ hasText: 'Comment log' });
   await bubble.hover();
   await bubble.getByRole('img', { name: 'edit' }).click();
   const commentEditor = drawer.locator('.comment-edit-input .ProseMirror[contenteditable="true"]');
   await commentEditor.locator('div[data-type="details"] summary').click();
   await page.keyboard.press('End');
-  await page.keyboard.type(' edited');
+  await page.keyboard.type(' edited ');
+  await page.keyboard.press('ControlOrMeta+V');
+  // A line that starts like a numbered item must not become a list.
+  await page.evaluate(() => navigator.clipboard.writeText('1. Prepare'));
+  await page.keyboard.press('ControlOrMeta+V');
   await page.evaluate(() => navigator.clipboard.writeText(' and\nchecked\n'));
   await page.keyboard.press('ControlOrMeta+V');
   await drawer.locator('.comment-edit-actions').getByRole('button', { name: 'Save', exact: true }).click();
-  await expect.poll(storedComment).toContain('<summary>Comment log edited and checked</summary>');
+  await expect.poll(storedComment).toContain('<summary>Comment log edited Release notes1. Prepare and checked</summary>');
   expect(await storedComment()).toContain('<strong>hidden</strong>');
 
   await page.reload();
