@@ -87,6 +87,8 @@ jobs:
             psql -v ON_ERROR_STOP=1 -d worklenz_db -f "database/sql/${file}"
           done
           npm run migrate:up
+          # A copy of the migrated database for the tracker flow test: its delivery worker claims every pending delivery.
+          psql -v ON_ERROR_STOP=1 -d postgres -c 'CREATE DATABASE tracker_flow_test_ci TEMPLATE worklenz_db;'
 
       - name: Run Backend Tests
         env:
@@ -113,6 +115,7 @@ jobs:
           TEST_HOME_FEED_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_db
           TEST_PROVISIONING_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_db
           TEST_SEAT_LIMITS_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/worklenz_db
+          TEST_TRACKER_FLOW_DATABASE_URL: postgresql://postgres:password@127.0.0.1:5432/tracker_flow_test_ci
         run: |
           # --testPathIgnorePatterns overrides jest.config.js defaults, so node_modules, build/, and src/private/ are repeated.
           # Two suites stay excluded: the scheduled-reports add-on and the reporting reconciliation.

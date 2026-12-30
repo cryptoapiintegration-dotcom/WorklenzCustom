@@ -15,44 +15,21 @@ jest.mock("../config/db", () => {
 jest.mock("../mcp/audit", () => ({ recordToolCall: jest.fn().mockResolvedValue(true) }));
 
 import { randomUUID } from "crypto";
-import express, { NextFunction, Request, Response } from "express";
 import http from "http";
 import db from "../config/db";
-import { mcpBearerAuth } from "../middlewares/mcp-bearer-auth";
-import { PROVISIONING_API_KEY_ENV, createProvisioningRateLimiter } from "../middlewares/provisioning-master-key";
-import apiRouter from "../routes/apis";
-import { createProvisioningRouter } from "../routes/provisioning-router";
+import { PROVISIONING_API_KEY_ENV } from "../middlewares/provisioning-master-key";
 import { closeServer, listen, requestJson } from "../tests/utils/http-request";
-
-const KEY = "provisioning-e2e-test-key-8d2f6b1a7c3e";
-const BASE = "/api/v1/admin/provisioning";
-const master = { authorization: `Bearer ${KEY}` };
+import {
+  IProvisioned,
+  PROVISIONING_BASE as BASE,
+  PROVISIONING_TEST_KEY as KEY,
+  bearer,
+  createTokenApiApp,
+  masterAuth as master,
+  provisionWorkspace,
+} from "../tests/utils/provisioning-harness";
 
 const integration = process.env.TEST_PROVISIONING_DATABASE_URL ? describe : describe.skip;
-
-/**
- * Mirrors the order in app.ts: mcpBearerAuth, then the provisioning router (before any session middleware), then the
- * session-protected API behind a minimal isLoggedIn. There is no session middleware at all, so a request can only
- * be authenticated by a bearer token: a call without one proves that no cookie or e-mail step is involved.
- */
-const createApp = () => {
-  const app = express();
-  app.use(express.json());
-  app.use(mcpBearerAuth);
-  app.use(BASE, createProvisioningRouter(createProvisioningRateLimiter(10_000)));
-  app.use("/api/v1", (req: Request, res: Response, next: NextFunction) => {
-    if (!(req as any).user) return res.status(401).json({ done: false, message: "Unauthorized" });
-    return next();
-  }, apiRouter);
-  return app;
-};
-
-interface IProvisioned {
-  teamId: string;
-  projectId: string;
-  admin: { userId: string; pat: string };
-  member: { userId: string; pat: string };
-}
 
 integration("provisioning -> PAT end-to-end", () => {
   let server: http.Server;
@@ -65,7 +42,7 @@ integration("provisioning -> PAT end-to-end", () => {
   beforeAll(async () => {
     process.env[PROVISIONING_API_KEY_ENV] = KEY;
     process.env.ENCRYPTION_KEY ??= "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-    server = await listen(createApp());
+    server = await listen(createTokenApiApp());
   });
 
   afterAll(async () => {
@@ -79,51 +56,7 @@ integration("provisioning -> PAT end-to-end", () => {
     }
   });
 
-  const provision = async (): Promise<IProvisioned> => {
-    const suffix = randomUUID();
-    const workspace = await requestJson(server, "POST", `${BASE}/workspaces`, {
-      headers: master,
-      body: {
-        idempotency_key: `ws-${suffix}`,
-        name: `E2E ${suffix.slice(0, 8)}`,
-        owner: { email: `owner.${suffix}@example.com`, name: "Olga Owner" },
-        project: { name: "Onboarding" },
-      },
-    });
-    expect(workspace.status).toBe(201);
-    const teamId = workspace.body.body.workspace.team_id as string;
-    const projectId = workspace.body.body.project.id as string;
-
-    const addUser = async (label: string, role: string, isBot: boolean) => {
-      const res = await requestJson(server, "POST", `${BASE}/users`, {
-        headers: master,
-        body: {
-          workspace: { idempotency_key: `ws-${suffix}` },
-          idempotency_key: `user-${label}-${suffix}`,
-          email: `${label}.${suffix}@example.com`,
-          name: `${label} user`,
-          role,
-          is_bot: isBot,
-          project_ids: [projectId],
-        },
-      });
-      expect(res.status).toBe(201);
-      const userId = res.body.body.user.id as string;
-
-      const token = await requestJson(server, "POST", `${BASE}/tokens`, {
-        headers: master,
-        body: { team_id: teamId, user_id: userId, name: `${label} PAT`, idempotency_key: `token-${label}-${suffix}` },
-      });
-      expect(token.status).toBe(201);
-      const pat = token.body.body.plaintext_token as string;
-      expect(pat).toMatch(/^wlz_st_/);
-      return { userId, pat };
-    };
-
-    return { teamId, projectId, admin: await addUser("admin", "admin", false), member: await addUser("bot", "member", true) };
-  };
-
-  const bearer = (pat: string) => ({ authorization: `Bearer ${pat}` });
+  const provision = () => provisionWorkspace(server);
 
   const taskNames = (list: any): string[] =>
     (list.body.body.groups ?? []).flatMap((group: any) => (group.tasks ?? []).map((task: any) => task.name));
