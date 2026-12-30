@@ -38,7 +38,6 @@ import WorklenzControllerBase from "./worklenz-controller-base";
 import HandleExceptions from "../decorators/handle-exceptions";
 import { NotificationsService } from "../services/notifications/notifications.service";
 import {
-  lockTaskStatuses,
   publishNotifications,
   recordStatusChanges,
   withAssignmentNotifications,
@@ -455,7 +454,7 @@ export default class TasksController extends TasksControllerBase {
           const ids = current.rows.map((row: { team_member_id: string }) => row.team_member_id);
           if (ids.sort().join() !== [...expectedAssignees].sort().join()) return null;
         }
-        const before = await lockTaskStatuses(client, [req.params.id]);
+        const before = new Map([[req.params.id as string, unchanged.rows[0].status_id as string | null]]);
         await this.applyStatusChange(client, userId, req.params.id, body.status_id);
         const updated = await client.query(q, [JSON.stringify(body)]);
         const pushes = await recordStatusChanges(client, userId, before);
@@ -677,7 +676,7 @@ export default class TasksController extends TasksControllerBase {
       const locked = await client.query("SELECT status_id FROM tasks WHERE id = $1 AND project_id = $2 FOR UPDATE;", [task_id, project_id]);
       if (!locked.rows.length) return null;
       const oldStatusId: string | null = locked.rows[0].status_id ?? null;
-      const before = await lockTaskStatuses(client, [task_id]);
+      const before = new Map([[task_id as string, oldStatusId]]);
       await this.applyStatusChange(client, userId, task_id, status_id);
       const result = await client.query(q, [
         task_id,

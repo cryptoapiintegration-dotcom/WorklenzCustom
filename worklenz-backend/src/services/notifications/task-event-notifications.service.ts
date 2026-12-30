@@ -253,7 +253,7 @@ async function insertUnblocked(queryable: Queryable, actorId: string, taskId: st
  * Locks the tasks and returns their statuses, so that the change made next is seen by exactly one
  * of several concurrent writers (the board sends both a status and a sort order event).
  */
-export async function lockTaskStatuses(client: Queryable, taskIds: string[]): Promise<Map<string, string | null>> {
+async function lockTaskStatuses(client: Queryable, taskIds: string[]): Promise<Map<string, string | null>> {
   const result = await client.query(
     "SELECT id, status_id FROM tasks WHERE id = ANY($1::uuid[]) ORDER BY id FOR NO KEY UPDATE;",
     [unique(taskIds.filter(Boolean))]
