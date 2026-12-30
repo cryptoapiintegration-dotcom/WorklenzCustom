@@ -38,6 +38,9 @@ const DESCRIPTION = [
 
 const COMMENT = ['<details>', '<summary>Comment log</summary>', '', '- **hidden** item', '', '</details>'].join('\n');
 
+/** The part of the editor instance, stored on its DOM node, that says where its caret is. */
+type TiptapCaret = { state: { selection: { $from: { parentOffset: number; parent: { textContent: string } } } } };
+
 const block = (scope: Locator, summary: string) =>
   scope.locator('details').filter({ has: scope.page().locator('summary', { hasText: summary }) });
 
@@ -197,6 +200,16 @@ test('collapsible blocks from the API toggle, survive UI edits and a reload', as
     await expect(notes).toHaveCSS('outline-style', 'none');
     await editor.getByText('Filler paragraph 1', { exact: true }).click();
     await page.keyboard.press('Home');
+    // The editor learns of the new caret from `selectionchange`, which a busy browser delivers
+    // late: a Backspace sent before that would still edit the title.
+    await expect
+      .poll(() =>
+        editor.evaluate(element => {
+          const { $from } = (element as HTMLElement & { editor: TiptapCaret }).editor.state.selection;
+          return `${$from.parentOffset}:${$from.parent.textContent}`;
+        })
+      )
+      .toBe('0:Filler paragraph 1');
     await page.keyboard.press('Backspace');
     await expect(notes).toHaveCSS('outline-style', 'solid');
     await page.keyboard.press('ArrowRight');
