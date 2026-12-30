@@ -370,8 +370,8 @@ export default class TaskCommentsController extends WorklenzControllerBase {
     req.body.user_id = req.user?.id;
     req.body.team_id = req.user?.team_id;
     const { mentions, task_id } = req.body;
-    // Optional field: API clients may send the text alone.
-    const attachments = Array.isArray(req.body.attachments) ? req.body.attachments : [];
+    // Optional field: API clients may send the text alone. The validator rejects other shapes.
+    const attachments = req.body.attachments ?? [];
     const parentCommentId: string | null = req.body.parent_comment_id ?? null;
     const assigneeId: string | null = req.body.assignee_id ?? null;
     let assigneeInfo: ICommentAssignee | null = null;
