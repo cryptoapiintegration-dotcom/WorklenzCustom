@@ -152,6 +152,7 @@
   "cannotDeleteStatus": "No se puede eliminar el estado",
   "cannotDeleteStatusMessage": "No se puede eliminar este estado porque dejaría vacía la categoría '{{categoryName}}'. Cada categoría debe tener al menos un estado.",
   "showClosedCancelledText": "Mostrar cerradas y canceladas",
+  "showBlockedText": "Mostrar bloqueadas ({{total}})",
   "closedBadge": "Cerrada",
   "closedStatusTooltip": "Estado terminal cerrado (oculto por defecto en las vistas activas)",
   "markAsClosedAria": "Marcar {{name}} como cerrada",

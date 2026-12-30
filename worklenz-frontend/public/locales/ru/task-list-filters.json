@@ -152,6 +152,7 @@
   "searchBacklog": "Поиск по бэклогу...",
   "more": "Ещё",
   "showClosedCancelledText": "Показать закрытые и отменённые",
+  "showBlockedText": "Показать заблокированные ({{total}})",
   "closedBadge": "Закрыто",
   "closedStatusTooltip": "Завершающий закрытый статус (по умолчанию скрыт в активных представлениях)",
   "markAsClosedAria": "Отметить «{{name}}» как закрытый",

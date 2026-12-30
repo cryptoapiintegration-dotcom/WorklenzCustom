@@ -91,7 +91,7 @@ const resolveStatus = async (
     return formatMatch(byName);
   }
 
-  // The list starts with the "Doing" category, so the first open status is not a to-do one.
+  // A saved category order can put another category first, so look for a to-do status by name.
   const todo = list.find((s) => s.category_name?.replace(/\s+/g, "").toLowerCase() === "todo");
   if (todo) return formatMatch(todo);
   const firstOpen = list.find((s) => !s.is_done && !s.is_cancelled) ?? list.find((s) => !s.is_done);

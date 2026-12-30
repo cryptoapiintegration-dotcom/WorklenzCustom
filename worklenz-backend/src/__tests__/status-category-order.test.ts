@@ -50,7 +50,7 @@ describe('resolveProjectCategoryOrder', () => {
     expect(mockDb.query).toHaveBeenCalledTimes(1);
   });
 
-  it('returns the default [doing, todo, done] order when status_category_order is null', async () => {
+  it('returns the default [todo, doing, done] order when status_category_order is null', async () => {
     // First call: SELECT status_category_order FROM projects → null
     mockDb.query.mockResolvedValueOnce({
       rows: [{ status_category_order: null }],
@@ -70,7 +70,7 @@ describe('resolveProjectCategoryOrder', () => {
     } as any);
 
     const result = await resolveProjectCategoryOrder('proj-2');
-    expect(result).toEqual([DOING_ID, TODO_ID, DONE_ID]);
+    expect(result).toEqual([TODO_ID, DOING_ID, DONE_ID]);
     expect(mockDb.query).toHaveBeenCalledTimes(2);
   });
 
@@ -94,7 +94,7 @@ describe('resolveProjectCategoryOrder', () => {
     } as any);
 
     const result = await resolveProjectCategoryOrder('proj-3');
-    expect(result).toEqual([DOING_ID, TODO_ID, DONE_ID]);
+    expect(result).toEqual([TODO_ID, DOING_ID, DONE_ID]);
   });
 });
 
@@ -106,7 +106,7 @@ describe('getDefaultCategoryOrder', () => {
     jest.clearAllMocks();
   });
 
-  it('derives [doing, todo, done] from sys_task_status_categories', async () => {
+  it('derives [todo, doing, done] from sys_task_status_categories', async () => {
     mockDb.query.mockResolvedValueOnce({
       rows: DEFAULT_CATEGORIES,
       rowCount: 3,
@@ -116,7 +116,24 @@ describe('getDefaultCategoryOrder', () => {
     } as any);
 
     const result = await getDefaultCategoryOrder();
-    expect(result).toEqual([DOING_ID, TODO_ID, DONE_ID]);
+    expect(result).toEqual([TODO_ID, DOING_ID, DONE_ID]);
+  });
+
+  it('puts the cancelled category last', async () => {
+    const cancelledId = '44444444-4444-4444-4444-444444444444';
+    mockDb.query.mockResolvedValueOnce({
+      rows: [
+        { id: cancelledId, is_todo: false, is_doing: false, is_done: false, is_cancelled: true },
+        ...DEFAULT_CATEGORIES,
+      ],
+      rowCount: 4,
+      command: 'SELECT',
+      oid: 0,
+      fields: [],
+    } as any);
+
+    const result = await getDefaultCategoryOrder();
+    expect(result).toEqual([TODO_ID, DOING_ID, DONE_ID, cancelledId]);
   });
 });
 

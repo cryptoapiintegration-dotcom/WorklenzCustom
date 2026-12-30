@@ -70,11 +70,23 @@ export const setCurrentGroup = (groupBy: IGroupBy, projectId?: string | null): v
   }
 };
 
+const LOCALSTORAGE_SHOW_BLOCKED_KEY_PREFIX = 'worklenz.kanban.show_blocked';
+
+const getShowBlocked = (projectId: string): boolean => {
+  try {
+    return localStorage.getItem(`${LOCALSTORAGE_SHOW_BLOCKED_KEY_PREFIX}.${projectId}`) === 'true';
+  } catch {
+    return false;
+  }
+};
+
 interface EnhancedKanbanState {
   // Core state
   search: string | null;
   archived: boolean;
   includeClosed: boolean;
+  /** Blocked column visibility, remembered per project in the browser. */
+  showBlocked: boolean;
   groupBy: IGroupBy;
   projectId: string | null;
   isSubtasksInclude: boolean;
@@ -135,6 +147,7 @@ const initialState: EnhancedKanbanState = {
   search: null,
   archived: false,
   includeClosed: false,
+  showBlocked: false,
   groupBy: getCurrentGroup(),
   projectId: null,
   isSubtasksInclude: false,
@@ -1187,6 +1200,16 @@ const enhancedKanbanSlice = createSlice({
       delete state.expandedSubtasks[taskId];
     },
 
+    setShowBlocked: (state, action: PayloadAction<{ projectId: string; show: boolean }>) => {
+      const { projectId, show } = action.payload;
+      state.showBlocked = show;
+      try {
+        localStorage.setItem(`${LOCALSTORAGE_SHOW_BLOCKED_KEY_PREFIX}.${projectId}`, String(show));
+      } catch {
+        // ignore: storage is unavailable, as for the grouping preference above
+      }
+    },
+
     // Reset state
     resetState: state => {
       return { ...initialState, groupBy: state.groupBy, projectId: state.projectId };
@@ -1448,7 +1471,8 @@ const enhancedKanbanSlice = createSlice({
   },
   extraReducers: builder => {
     builder
-      .addCase(fetchEnhancedKanbanGroups.pending, state => {
+      .addCase(fetchEnhancedKanbanGroups.pending, (state, action) => {
+        state.showBlocked = getShowBlocked(action.meta.arg);
         state.loadingGroups = true;
         state.error = null;
       })
@@ -1614,6 +1638,7 @@ export const {
   setArchived,
   setIncludeClosed,
   toggleIncludeClosed,
+  setShowBlocked,
   setVirtualizedRendering,
   setDragState,
   selectTask,
