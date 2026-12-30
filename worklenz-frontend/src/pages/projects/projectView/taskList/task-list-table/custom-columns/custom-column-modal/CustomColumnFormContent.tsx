@@ -388,8 +388,12 @@ const CustomColumnFormContent = ({ projectId, onDone }: CustomColumnFormContentP
         dispatch(setLabelPosition(openedColumn.custom_column_obj?.labelPosition || 'left'));
       } else if (storedType === 'formula') {
         dispatch(setExpression(openedColumn.custom_column_obj?.expression || 'add'));
-        dispatch(setFirstNumericColumn(openedColumn.custom_column_obj?.firstNumericColumn || null));
-        dispatch(setSecondNumericColumn(openedColumn.custom_column_obj?.secondNumericColumn || null));
+        dispatch(
+          setFirstNumericColumn(openedColumn.custom_column_obj?.firstNumericColumnKey || null)
+        );
+        dispatch(
+          setSecondNumericColumn(openedColumn.custom_column_obj?.secondNumericColumnKey || null)
+        );
       } else if (storedType === 'selection') {
         if (Array.isArray(openedColumn.custom_column_obj?.selectionsList)) {
           dispatch(setSelectionsList(openedColumn.custom_column_obj.selectionsList));
@@ -412,8 +416,8 @@ const CustomColumnFormContent = ({ projectId, onDone }: CustomColumnFormContentP
         labelPosition: openedColumn.custom_column_obj?.labelPosition,
         previewValue: openedColumn.custom_column_obj?.previewValue,
         expression: openedColumn.custom_column_obj?.expression,
-        firstNumericColumn: openedColumn.custom_column_obj?.firstNumericColumn,
-        secondNumericColumn: openedColumn.custom_column_obj?.secondNumericColumn,
+        firstNumericColumn: openedColumn.custom_column_obj?.firstNumericColumnKey,
+        secondNumericColumn: openedColumn.custom_column_obj?.secondNumericColumnKey,
       });
     } else {
       resetModalData();
@@ -561,8 +565,8 @@ const CustomColumnFormContent = ({ projectId, onDone }: CustomColumnFormContentP
         label_position: value.labelPosition,
         preview_value: value.previewValue,
         expression: value.expression,
-        first_numeric_column_key: value.firstNumericColumn?.key,
-        second_numeric_column_key: value.secondNumericColumn?.key,
+        first_numeric_column_key: value.firstNumericColumn,
+        second_numeric_column_key: value.secondNumericColumn,
         parent_column_id: apiFieldType === 'selection' ? effectiveParentId : null,
         selections_list: buildSelectionsPayload(
           apiFieldType,
@@ -837,8 +841,8 @@ const CustomColumnFormContent = ({ projectId, onDone }: CustomColumnFormContentP
           label_position: value.labelPosition,
           preview_value: value.previewValue,
           expression: value.expression,
-          first_numeric_column_key: value.firstNumericColumn?.key,
-          second_numeric_column_key: value.secondNumericColumn?.key,
+          first_numeric_column_key: value.firstNumericColumn,
+          second_numeric_column_key: value.secondNumericColumn,
           parent_column_id: effectiveParentId,
           selections_list: buildSelectionsPayload(apiFieldType, effectiveParentId),
           labels_list:
@@ -962,8 +966,8 @@ const CustomColumnFormContent = ({ projectId, onDone }: CustomColumnFormContentP
               labelPosition: openedColumn?.custom_column_obj.labelPosition,
               previewValue: openedColumn?.custom_column_obj.previewValue,
               expression: openedColumn?.custom_column_obj.expression,
-              firstNumericColumn: openedColumn?.custom_column_obj.firstNumericColumn,
-              secondNumericColumn: openedColumn?.custom_column_obj.secondNumericColumn,
+              firstNumericColumn: openedColumn?.custom_column_obj.firstNumericColumnKey,
+              secondNumericColumn: openedColumn?.custom_column_obj.secondNumericColumnKey,
             }
         }
       >

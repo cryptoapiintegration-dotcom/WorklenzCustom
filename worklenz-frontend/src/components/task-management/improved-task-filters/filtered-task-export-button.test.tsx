@@ -142,7 +142,8 @@ describe('filtered task id selectors (TE-37)', () => {
   });
 
   it('selectBoardFilteredTaskIds includes top-level tasks only (aligned with List)', () => {
-    const ids = selectBoardFilteredTaskIds({
+    // A variable, so the board's extra sub_tasks field is not an excess property.
+    const state = {
       enhancedKanbanReducer: {
         taskGroups: [
           {
@@ -153,7 +154,8 @@ describe('filtered task id selectors (TE-37)', () => {
           },
         ],
       },
-    });
+    };
+    const ids = selectBoardFilteredTaskIds(state);
     expect(ids).toEqual(['t1', 't2']);
   });
 });

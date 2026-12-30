@@ -17,7 +17,7 @@ export const CategoryCell: React.FC<{
   const { requestParams } = useAppSelector(state => state.projectsReducer);
   const dispatch = useAppDispatch();
 
-  const filterByCategory = (categoryId: string | undefined) => {
+  const filterByCategory = (categoryId: string | null | undefined) => {
     if (!categoryId) return;
     const newParams: Partial<typeof requestParams> = { categories: categoryId };
     dispatch(setFilteredCategories([categoryId]));

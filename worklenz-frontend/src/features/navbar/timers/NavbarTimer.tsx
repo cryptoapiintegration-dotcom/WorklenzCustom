@@ -9,6 +9,7 @@ import { Modal } from '@/shared/antd-imports';
 import { useTranslation } from 'react-i18next';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { updateTaskTimeTracking } from '@/features/tasks/tasks.slice';
+import { confirmDailyLimit } from '@/utils/confirmDailyLimit';
 
 interface NavbarTimerProps {
   taskId: string;
@@ -140,44 +141,7 @@ const NavbarTimer: React.FC<NavbarTimerProps> = ({
               const startEpoch = new Date(parsed.start_time).getTime();
               dispatch(updateTaskTimeTracking({ taskId, timeTracking: startEpoch }));
             }
-            const remaining = Number(parsed.remaining_seconds) || 0;
-            const elapsed = Number(parsed.elapsed_seconds) || 0;
-            const day = parsed.exceeded_day || '';
-            const formatSecs = (s: number) => {
-              const h = Math.floor(s / 3600);
-              const m = Math.round((s % 3600) / 60);
-              return `${h}h ${m}m`;
-            };
-
-            Modal.confirm({
-              title: t('timerButton.dailyLimitExceededTitle', { defaultValue: 'Daily Time Limit Exceeded' }),
-              content: t('timerButton.dailyLimitExceededDesc', {
-                defaultValue: `Total logged time cannot exceed 24 hours per day. This timer ran for ${formatSecs(elapsed)}, but you only have ${formatSecs(remaining)} remaining for ${day}.`,
-                elapsed: formatSecs(elapsed),
-                remaining: formatSecs(remaining),
-                day,
-              }),
-              okText: remaining > 0
-                ? t('timerButton.logRemainingAllowance', {
-                    defaultValue: `Log Remaining (${formatSecs(remaining)})`,
-                    remaining: formatSecs(remaining),
-                  })
-                : t('timerButton.discardTimer', { defaultValue: 'Discard Timer' }),
-              cancelText: t('timerButton.keepRunning', { defaultValue: 'Keep Running' }),
-              onOk: () => {
-                if (remaining > 0) {
-                  socket?.emit(
-                    SocketEvents.TASK_TIMER_STOP.toString(),
-                    JSON.stringify({ task_id: taskId, override_seconds: remaining })
-                  );
-                } else {
-                  socket?.emit(
-                    SocketEvents.TASK_TIMER_STOP.toString(),
-                    JSON.stringify({ task_id: taskId, discard: true })
-                  );
-                }
-              },
-            });
+            confirmDailyLimit(taskId, parsed, socket, t);
             return;
           }
           setLocalRunning(false);

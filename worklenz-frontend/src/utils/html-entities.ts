@@ -9,7 +9,7 @@
  * @param text - Text that may contain HTML entities
  * @returns Decoded text with HTML entities converted back to readable characters
  */
-export function decodeHtmlEntities(text: string | undefined): string {
+export function decodeHtmlEntities(text: string | null | undefined): string {
   if (!text || typeof text !== 'string') {
     return '';
   }

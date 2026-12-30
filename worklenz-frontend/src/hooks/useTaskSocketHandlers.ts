@@ -163,7 +163,10 @@ export const useTaskSocketHandlers = () => {
         if (currentTask) {
           const updatedTask: Task = {
             ...currentTask,
-            assignees: data.assignees?.map(a => a.team_member_id) || [],
+            assignees:
+              data.assignees
+                ?.map(a => a.team_member_id)
+                .filter((id): id is string => Boolean(id)) || [],
             assignee_names: data.assignee_names || data.names || [],
             updatedAt: new Date().toISOString(),
             updated_at: new Date().toISOString(),
@@ -1201,7 +1204,8 @@ export const useTaskSocketHandlers = () => {
         const parsed = typeof data === 'string' ? JSON.parse(data) : data;
         if (!parsed) return;
         const targetId = parsed.task_id || parsed.id;
-        if (!targetId) return;
+        // A stop refused by the daily limit leaves the timer running on the server.
+        if (!targetId || parsed.over_limit) return;
 
         // Update the task-management slice to remove timer state
         const currentTask = store.getState().taskManagement.entities[targetId];

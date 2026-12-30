@@ -111,7 +111,15 @@ describe('development category ordering with virtualized groups', () => {
         isBacklogMode: true,
         isSoftwareProject: true,
         includeBacklogSection: false,
-        phaseList: [{ id: 'sprint-1', name: 'Sprint 1', sprint_status: 'active' }],
+        phaseList: [
+          {
+            id: 'sprint-1',
+            name: 'Sprint 1',
+            color_code: '#1890ff',
+            sort_index: 0,
+            sprint_status: 'active',
+          },
+        ],
       })
     );
     expect(result.current.map(group => group.id)).toEqual(['sprint-1']);

@@ -1,6 +1,10 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type { TFunction } from 'i18next';
+
+const t = ((key: string, opts?: { defaultValue?: string }) =>
+  opts?.defaultValue ?? key) as unknown as TFunction;
 
 const mockAvatars = vi.fn();
 const mockGetSubTasks = vi.fn();
@@ -124,7 +128,7 @@ describe('SubTaskTable', () => {
         subTasks={subTasks as any}
         loadingSubTasks={false}
         refreshSubTasks={vi.fn()}
-        t={(key: string, opts?: any) => opts?.defaultValue ?? key}
+        t={t}
       />
     );
 
@@ -167,7 +171,7 @@ describe('SubTaskTable', () => {
         subTasks={subTasks as any}
         loadingSubTasks={false}
         refreshSubTasks={vi.fn()}
-        t={(key: string, opts?: any) => opts?.defaultValue ?? key}
+        t={t}
       />
     );
 
@@ -192,7 +196,7 @@ describe('SubTaskTable', () => {
         loadingSubTasks={false}
         refreshSubTasks={vi.fn()}
         canCreateTask={false}
-        t={(key: string, opts?: any) => opts?.defaultValue ?? key}
+        t={t}
       />
     );
 
@@ -206,7 +210,7 @@ describe('SubTaskTable', () => {
         loadingSubTasks={false}
         refreshSubTasks={vi.fn()}
         canCreateTask={true}
-        t={(key: string, opts?: any) => opts?.defaultValue ?? key}
+        t={t}
       />
     );
 
@@ -222,7 +226,7 @@ describe('SubTaskTable', () => {
         loadingSubTasks={false}
         refreshSubTasks={vi.fn()}
         canCreateTask={true}
-        t={(key: string, opts?: any) => opts?.defaultValue ?? key}
+        t={t}
       />
     );
 
@@ -238,7 +242,7 @@ describe('SubTaskTable', () => {
         loadingSubTasks={false}
         refreshSubTasks={vi.fn()}
         canCreateTask={true}
-        t={(key: string, opts?: any) => opts?.defaultValue ?? key}
+        t={t}
       />
     );
 
@@ -282,7 +286,7 @@ describe('SubTaskTable', () => {
         loadingSubTasks={false}
         refreshSubTasks={vi.fn()}
         canCreateTask={true}
-        t={(key: string, opts?: any) => opts?.defaultValue ?? key}
+        t={t}
       />
     );
 
@@ -307,7 +311,7 @@ describe('SubTaskTable', () => {
         loadingSubTasks={false}
         refreshSubTasks={vi.fn()}
         canCreateTask={true}
-        t={(key: string, opts?: any) => opts?.defaultValue ?? key}
+        t={t}
       />
     );
 
@@ -351,7 +355,7 @@ describe('SubTaskTable', () => {
         loadingSubTasks={false}
         refreshSubTasks={vi.fn()}
         canCreateTask={true}
-        t={(key: string, opts?: any) => opts?.defaultValue ?? key}
+        t={t}
       />
     );
 
@@ -400,7 +404,7 @@ describe('SubTaskTable', () => {
         loadingSubTasks={false}
         refreshSubTasks={vi.fn()}
         canCreateTask={true}
-        t={(key: string, opts?: any) => opts?.defaultValue ?? key}
+        t={t}
       />
     );
 

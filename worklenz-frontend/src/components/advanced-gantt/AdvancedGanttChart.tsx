@@ -431,7 +431,9 @@ const AdvancedGanttChart: React.FC<AdvancedGanttProps> = ({
           containerHeight={
             (currentZoom.topTier.height || 30) + (currentZoom.bottomTier.height || 25)
           }
-          onScroll={throttledScrollHandler}
+          onScroll={scrollLeft =>
+            throttledScrollHandler(scrollLeft, state.viewState.scrollPosition.y)
+          }
         >
           {(date, index, style) => (
             <div
@@ -586,9 +588,8 @@ const AdvancedGanttChart: React.FC<AdvancedGanttProps> = ({
             enableInlineEdit={enableInlineEdit}
             onTaskClick={task => {
               // Handle task selection
-              const newSelection = { ...state.selectionState, selectedTasks: [task.id] };
               dispatch({ type: 'SET_SELECTION', payload: [task.id] });
-              onSelectionChange?.(newSelection);
+              onSelectionChange?.([task.id]);
             }}
             onTaskExpand={taskId => {
               dispatch({ type: 'TOGGLE_TASK_EXPANSION', payload: taskId });
@@ -597,7 +598,9 @@ const AdvancedGanttChart: React.FC<AdvancedGanttProps> = ({
               dispatch({ type: 'UPDATE_COLUMN_WIDTH', payload: { field, width } });
               onColumnResize?.(field, width);
             }}
-            onTaskUpdate={debouncedTaskUpdate}
+            onTaskUpdate={(taskId, field, value) =>
+              debouncedTaskUpdate(taskId, { [field]: value })
+            }
           />
         </div>
 

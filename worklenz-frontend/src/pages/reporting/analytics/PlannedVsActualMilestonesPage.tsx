@@ -311,17 +311,17 @@ const PlannedVsActualMilestonesPage: React.FC<PlannedVsActualMilestonesPageProps
 
   // Fallback: populate Projects filter from series rows if overview/projects was discarded.
   useEffect(() => {
-    if (!data?.projects?.length) return;
+    if (!data?.milestones?.length) return;
     setProjectOptions(prev => {
       if (prev.length > 0) return prev;
       const seen = new Set<string>();
       const options: FilterOption[] = [];
-      for (const project of data.projects) {
-        if (!project.project_id || seen.has(project.project_id)) continue;
-        seen.add(project.project_id);
+      for (const row of data.milestones) {
+        if (!row.project_id || seen.has(row.project_id)) continue;
+        seen.add(row.project_id);
         options.push({
-          value: project.project_id,
-          label: project.project_name || project.project_id,
+          value: row.project_id,
+          label: row.project_name || row.project_id,
         });
       }
       return options;

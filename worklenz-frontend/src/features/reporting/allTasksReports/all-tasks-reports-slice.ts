@@ -2,7 +2,10 @@ import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { IProjectTask } from '@/types/project/projectTasksViewModel.types';
 import { IRPTTeam } from '@/types/reporting/reporting.types';
 import { reportingApiService } from '@/api/reporting/reporting.api.service';
-import { allTasksReportsApiService } from '@/api/reporting/all-tasks-reports.api.service';
+import {
+  allTasksReportsApiService,
+  IAllTasksReportResponse,
+} from '@/api/reporting/all-tasks-reports.api.service';
 import { toArray } from '@/utils/to-array';
 import { toSolidTagColor } from '@/utils/colorUtils';
 import dayjs from 'dayjs';
@@ -211,7 +214,15 @@ export const fetchAllTasks = createAsyncThunk(
     // an empty result. Previously an empty teams array was sent to the backend
     // which ignored the filter and returned all tasks regardless.
     if (state.teamsLoaded && selectedTeamIds.length === 0) {
-      return { data: [], total: 0, stats: initialState.stats, groups: [] };
+      const empty: IAllTasksReportResponse = {
+        data: [],
+        total: 0,
+        page: state.index,
+        pageSize: state.pageSize,
+        stats: initialState.stats,
+        groups: [],
+      };
+      return empty;
     }
 
     const body = {

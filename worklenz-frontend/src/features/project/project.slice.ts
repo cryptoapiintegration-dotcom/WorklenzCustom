@@ -149,7 +149,7 @@ interface StatusCategoryOrderResult {
 export const saveStatusCategoryOrder = createAsyncThunk<
   StatusCategoryOrderResult,
   SaveStatusCategoryOrderRequest,
-  { rejectValue: string }
+  { rejectValue: string; state: RootState }
 >('project/saveStatusCategoryOrder', async ({ projectId, categoryOrder }, { dispatch, rejectWithValue }) => {
   try {
     const response = await projectsApiService.saveStatusCategoryOrder(projectId, categoryOrder);
@@ -173,7 +173,7 @@ export const saveStatusCategoryOrder = createAsyncThunk<
 export const resetStatusCategoryOrder = createAsyncThunk<
   StatusCategoryOrderResult,
   string,
-  { rejectValue: string }
+  { rejectValue: string; state: RootState }
 >('project/resetStatusCategoryOrder', async (projectId, { dispatch, rejectWithValue }) => {
   try {
     const response = await projectsApiService.resetStatusCategoryOrder(projectId);

@@ -22,9 +22,12 @@ interface OptionColorRestore {
   value: unknown;
 }
 
+// pointBorderColor exists only on point-based dataset types, so it is not part of the union.
+type ExportDataset = ChartDataset & { pointBorderColor?: unknown };
+
 interface DatasetColorRestore {
   kind: 'dataset';
-  dataset: ChartDataset;
+  dataset: ExportDataset;
   key: 'borderColor' | 'backgroundColor' | 'pointBorderColor';
   value: unknown;
 }
@@ -97,7 +100,7 @@ function withLightExportTheme<T>(chart: Chart, run: () => T): T {
   setColor(['plugins', 'legend', 'labels'], LIGHT_EXPORT_TEXT);
 
   // Keep line overlays (Average / Trend) visible on the white export canvas.
-  const datasets = chart.data?.datasets;
+  const datasets: ExportDataset[] | undefined = chart.data?.datasets;
   if (Array.isArray(datasets)) {
     datasets.forEach(dataset => {
       (['borderColor', 'pointBorderColor'] as const).forEach(key => {

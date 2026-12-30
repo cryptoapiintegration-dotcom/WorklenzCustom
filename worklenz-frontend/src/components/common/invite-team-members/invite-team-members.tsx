@@ -175,9 +175,6 @@ const InviteTeamMembers = () => {
             allowClear
             onSearch={handleSearch}
             placeholder={t('jobTitlePlaceholder')}
-            onChange={(value, option) => {
-              form.setFieldsValue({ jobTitle: option?.label || value });
-            }}
             onSelect={value => setSelectedJobTitle(value)}
             popupRender={menu => (
               <div>

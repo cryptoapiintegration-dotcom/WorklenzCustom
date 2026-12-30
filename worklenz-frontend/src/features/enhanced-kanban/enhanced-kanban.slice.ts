@@ -267,7 +267,7 @@ const transformV3TaskToProjectTask = (task: V3ApiTask, projectId: string): IProj
     : task.priority_value !== undefined
       ? task.priority_value
       : priorityValueFromKey(task.priority),
-  phase_id: task.phase_id || null,
+  phase_id: task.phase_id || undefined,
   phase_name: task.phase || '',
   end_date: task.dueDate || task.end_date,
   start_date: task.startDate || task.start_date,
@@ -1061,7 +1061,7 @@ const enhancedKanbanSlice = createSlice({
         complete_ratio: number;
         completed_count: number;
         total_tasks_count: number;
-        parent_task: string;
+        parent_task: string | null;
       }>
     ) => {
       const { id, complete_ratio, completed_count, total_tasks_count, parent_task } =

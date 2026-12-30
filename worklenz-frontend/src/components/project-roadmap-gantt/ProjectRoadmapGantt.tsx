@@ -148,7 +148,11 @@ const ProjectRoadmapGantt: React.FC<ProjectRoadmapGanttProps> = ({
     const completedTaskCount = phase.tasks.filter(task => task.status === 'done').length;
     const milestoneCount = phase.milestones.length;
     const completedMilestoneCount = phase.milestones.filter(m => m.isCompleted).length;
-    const teamMembers = [...new Set(phase.tasks.map(task => task.assigneeName).filter(Boolean))];
+    const teamMembers = [
+      ...new Set(
+        phase.tasks.map(task => task.assigneeName).filter((name): name is string => Boolean(name))
+      ),
+    ];
 
     const phaseModalData: PhaseModalData = {
       ...phase,

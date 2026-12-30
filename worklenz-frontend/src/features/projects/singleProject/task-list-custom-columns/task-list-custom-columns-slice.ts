@@ -1,5 +1,4 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-import { CustomTableColumnsType } from '../taskListColumns/taskColumnsSlice';
 import { LabelType } from '../../../../pages/projects/projectView/taskList/task-list-table/custom-columns/custom-column-modal/label-type-column/label-type-column';
 import { SelectionType } from '../../../../pages/projects/projectView/taskList/task-list-table/custom-columns/custom-column-modal/selection-type-column/selection-type-column';
 
@@ -59,8 +58,9 @@ type TaskListCustomColumnsState = {
   labelPosition: 'left' | 'right';
   previewValue: number;
   expression: ExpressionType;
-  firstNumericColumn: CustomTableColumnsType | null;
-  secondNumericColumn: CustomTableColumnsType | null;
+  /** Operand column keys of a formula field. */
+  firstNumericColumn: string | null;
+  secondNumericColumn: string | null;
   labelsList: LabelType[];
   selectionsList: SelectionType[];
   // For Dependent Selection: which Selection column scopes this field's options.
@@ -137,10 +137,10 @@ const taskListCustomColumnsSlice = createSlice({
     setExpression: (state, action: PayloadAction<ExpressionType>) => {
       state.expression = action.payload;
     },
-    setFirstNumericColumn: (state, action: PayloadAction<CustomTableColumnsType>) => {
+    setFirstNumericColumn: (state, action: PayloadAction<string | null>) => {
       state.firstNumericColumn = action.payload;
     },
-    setSecondNumericColumn: (state, action: PayloadAction<CustomTableColumnsType>) => {
+    setSecondNumericColumn: (state, action: PayloadAction<string | null>) => {
       state.secondNumericColumn = action.payload;
     },
     setLabelsList: (state, action: PayloadAction<LabelType[]>) => {

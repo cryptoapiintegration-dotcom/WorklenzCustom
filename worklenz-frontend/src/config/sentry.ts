@@ -26,12 +26,9 @@ export const initSentry = () => {
     // Performance monitoring
     integrations: [
       Sentry.browserTracingIntegration(),
-      Sentry.replayIntegration({
-        // Capture 10% of sessions for replay
-        sessionSampleRate: 0.1,
-        // Capture 100% of sessions with an error
-        errorSampleRate: 1.0,
-      }),
+      // Replay sampling is off: the SDK reads replaysSessionSampleRate and
+      // replaysOnErrorSampleRate from Sentry.init, and neither is set.
+      Sentry.replayIntegration(),
     ],
 
     // Set traces sample rate to 1.0 for performance monitoring

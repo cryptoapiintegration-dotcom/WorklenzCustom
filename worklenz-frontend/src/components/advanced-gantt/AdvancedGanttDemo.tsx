@@ -448,8 +448,8 @@ const AdvancedGanttDemo: React.FC = () => {
     message.info(`Progress updated: ${Math.round(progress)}%`);
   };
 
-  const handleSelectionChange = (selection: any) => {
-    setSelectedTasks(selection.selectedTasks);
+  const handleSelectionChange = (taskIds: string[]) => {
+    setSelectedTasks(taskIds);
   };
 
   const resetToSampleData = () => {

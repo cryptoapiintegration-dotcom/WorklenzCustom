@@ -17,8 +17,8 @@ export interface ReportingTaskRow {
   status_id?: string;
   status_name?: string;
   status_color?: string;
-  priority?: string;
-  priority_id?: string;
+  priority?: string | null;
+  priority_id?: string | null;
   priority_name?: string;
   priority_color?: string;
   phase_id?: string;
@@ -29,7 +29,7 @@ export interface ReportingTaskRow {
   total_minutes?: number;
   parent_task_id?: string | null;
   is_sub_task?: boolean;
-  sub_tasks_count?: number;
+  sub_tasks_count?: number | string;
   task_key?: string;
 }
 
@@ -54,7 +54,7 @@ const buildTaskFormSeed = (task: ReportingTaskRow, projectId: string): ITaskForm
     status_id: task.status_id || task.status || '',
     status_name: task.status_name,
     status_color: task.status_color,
-    priority_id: task.priority_id || task.priority,
+    priority_id: task.priority_id || task.priority || undefined,
     priority_name: task.priority_name,
     priority_color: task.priority_color,
     phase_id: task.phase_id || '',
@@ -64,9 +64,14 @@ const buildTaskFormSeed = (task: ReportingTaskRow, projectId: string): ITaskForm
     total_minutes: task.total_minutes,
     parent_task_id: task.parent_task_id ?? null,
     is_sub_task: task.is_sub_task,
-    sub_tasks_count: task.sub_tasks_count,
+    sub_tasks_count: Number(task.sub_tasks_count ?? 0),
     task_key: task.task_key,
-  } as ITaskViewModel,
+    // The row's display names keep the drawer header filled until fetchTask resolves.
+  } as ITaskViewModel &
+    Pick<
+      ReportingTaskRow,
+      'status_name' | 'priority_name' | 'priority_color' | 'phase_name' | 'completed_at'
+    >,
   priorities: [],
   projects: [],
   statuses: [],

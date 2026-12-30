@@ -23,21 +23,18 @@ import { useFilterDataLoader } from '@/hooks/useFilterDataLoader';
 import { selectOrderedStatuses } from '@/features/taskAttributes/taskStatus.selectors';
 import {
   fetchTasksV3,
-  setArchived as setTaskManagementArchived,
   setSearch as setTaskManagementSearch,
-  setSort,
   selectArchived,
   selectIncludeClosed,
   toggleArchived as toggleTaskManagementArchived,
   toggleIncludeClosed as toggleTaskManagementIncludeClosed,
 } from '@/features/task-management/task-management.slice';
-import { selectSortField } from '@/features/task-management/task-management.selectors';
 import {
   isGroupingType,
   selectCurrentGrouping,
   setCurrentGrouping,
 } from '@/features/task-management/grouping.slice';
-import { setLabels, setMembers, setPriorities, setFields, setStatuses, setPhases, persistFilters, setSearch as setTasksSearch } from '@/features/tasks/tasks.slice';
+import { setLabels, setMembers, setPriorities, setStatuses, setPhases, persistFilters, setSearch as setTasksSearch } from '@/features/tasks/tasks.slice';
 import {
   IGroupBy,
   fetchEnhancedKanbanGroups,
@@ -61,7 +58,6 @@ import { isSoftwareProjectType } from '@/lib/project/software-project';
 import { isListTabKey } from '@/features/projects/singleProject/saved-views/saved-view-config';
 import { SearchFilter } from './search-filter';
 import { SoftwareQuickFilterChips } from './software-quick-filter-chips';
-import { resetSoftwareQuickFilters } from '@/features/projects/singleProject/quick-filters/software-quick-filters.slice';
 import { SortDropdown } from './sort-dropdown';
 import { FilteredTaskExportButton } from './filtered-task-export-button';
 import { FilterSection, ImprovedTaskFiltersProps } from './types';
@@ -480,11 +476,6 @@ const ImprovedTaskFiltersContainer: React.FC<ImprovedTaskFiltersProps> = ({
   const isCompactToolbar = isSoftwareProject && (isBacklogMode || position === 'board');
   const currentGroupBySection = filterSectionsData.find(s => s.id === 'groupBy');
   const currentGroupByValue = currentGroupBySection?.selectedValues[0] || 'status';
-  const sortFields = useAppSelector(state => state.taskReducer.fields);
-  const taskManagementSortField = useAppSelector(selectSortField);
-  const quickFiltersCount = useAppSelector(
-    state => state.softwareQuickFiltersReducer.active.length
-  );
 
   const refetchCurrentView = useCallback(() => {
     if (!projectId) return;
@@ -624,28 +615,6 @@ const ImprovedTaskFiltersContainer: React.FC<ImprovedTaskFiltersProps> = ({
       debouncedGroupBySaveRef.current?.cancel();
     };
   }, [dispatch, isRestoringFilters]);
-
-  const activeFiltersCount = useMemo(() => {
-    // Hidden filters (e.g. the Board's automatic active-sprint filter) are not user-visible here.
-    if (isCompactToolbar) return (searchValue ? 1 : 0) + quickFiltersCount;
-    const count = filterSections.reduce(
-      (acc, section) => (section.id === 'groupBy' ? acc : acc + section.selectedValues.length),
-      0
-    );
-    const sortFieldsCount = position === 'list' ? sortFields.length : 0;
-    const taskManagementSortCount = position === 'list' && taskManagementSortField ? 1 : 0;
-    return (
-      count + (searchValue ? 1 : 0) + sortFieldsCount + taskManagementSortCount + quickFiltersCount
-    );
-  }, [
-    filterSections,
-    searchValue,
-    sortFields,
-    taskManagementSortField,
-    position,
-    quickFiltersCount,
-    isCompactToolbar,
-  ]);
 
   /** Filters that gate the Export button (excludes sort / groupBy). */
   const hasActiveFiltersForExport = useMemo(() => {
@@ -801,87 +770,6 @@ const ImprovedTaskFiltersContainer: React.FC<ImprovedTaskFiltersProps> = ({
     },
     [dispatch, projectId, position]
   );
-
-  const clearCompactToolbarFilters = useCallback(() => {
-    if (!projectId) return;
-    debouncedSearchChangeRef.current?.cancel();
-    dispatch(resetSoftwareQuickFilters());
-    if (position === 'board') {
-      dispatch(setKanbanSearch(''));
-    } else {
-      dispatch(setTaskManagementSearch(''));
-      dispatch(setTasksSearch(''));
-    }
-    refetchCurrentView();
-  }, [dispatch, position, projectId, refetchCurrentView]);
-
-  const clearAllFilters = useCallback(async () => {
-    if (!projectId || clearingFilters) return;
-    if (isCompactToolbar) {
-      clearCompactToolbarFilters();
-      return;
-    }
-
-    setClearingFilters(true);
-
-    try {
-      debouncedFilterChangeRef.current?.cancel();
-      debouncedSearchChangeRef.current?.cancel();
-
-      dispatch(setTaskManagementSearch(''));
-      dispatch(setTasksSearch(''));
-      dispatch(resetSoftwareQuickFilters());
-      const clearedLabels = currentTaskLabels.map(label => ({
-        ...label,
-        selected: false,
-      }));
-      dispatch(setLabels(clearedLabels));
-
-      const clearedAssignees = currentTaskAssignees.map(member => ({
-        ...member,
-        selected: false,
-      }));
-      dispatch(setMembers(clearedAssignees));
-      dispatch(setPriorities([]));
-      dispatch(setStatuses([]));
-      dispatch(setPhases([]));
-      dispatch(setFields([]));
-      dispatch(setSort({ field: '', order: 'ASC' }));
-
-      if (position === 'list') {
-        dispatch(setTaskManagementArchived(false));
-      } else {
-        dispatch(setKanbanArchived(false));
-        // Clear board-specific filter state
-        dispatch(setKanbanStatuses([]));
-        dispatch(setKanbanPhases([]));
-        dispatch(setKanbanPriorities([]));
-      }
-
-      if (!isRestoringFilters) {
-        dispatch(persistFilters());
-      }
-
-      setTimeout(() => {
-        dispatch(fetchTasksV3(projectId));
-        if (position === 'board') dispatch(fetchEnhancedKanbanGroups(projectId));
-        setTimeout(() => setClearingFilters(false), 100);
-      }, 0);
-    } catch (error) {
-      console.error('Error clearing filters:', error);
-      setClearingFilters(false);
-    }
-  }, [
-    projectId,
-    dispatch,
-    currentTaskLabels,
-    currentTaskAssignees,
-    clearingFilters,
-    position,
-    isRestoringFilters,
-    isCompactToolbar,
-    clearCompactToolbarFilters,
-  ]);
 
   const clearAttributeFilters = useCallback(async () => {
     if (!projectId || clearingFilters) return;

@@ -305,6 +305,8 @@ describe('allTasksReportsSlice task date and estimation updates', () => {
         {
           data: [staleTask],
           total: 99,
+          page: 1,
+          pageSize: 10,
           stats: { ...state.stats, totalTasks: 99, overdueTasks: 99 },
           groups: [{ id: 'g1', name: 'Group', color: '#ccc', tasks: [staleTask] }],
         },

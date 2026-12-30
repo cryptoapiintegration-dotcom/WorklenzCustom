@@ -89,7 +89,9 @@ const ProjectReportsTasksTab = ({ projectId = null }: ProjectReportsTasksTabProp
         {filteredGroups.map(item => (
           <ProjectReportsTasksTable
             key={item.id}
-            tasksData={item.tasks}
+            tasksData={item.tasks.filter(
+              (task): task is typeof task & { id: string } => !!task.id
+            )}
             title={decodeHtmlEntities(item.name)}
             color={item.color_code}
             type={groupBy}

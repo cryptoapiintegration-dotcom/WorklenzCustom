@@ -114,7 +114,7 @@ export const AssignManagerDrawer: React.FC<AssignManagerDrawerProps> = ({
               value={selectedManager}
               showSearch
               filterOption={(input, option) =>
-                (option?.children as string)?.toLowerCase().includes(input.toLowerCase())
+                String(option?.children ?? '').toLowerCase().includes(input.toLowerCase())
               }
             >
               {managers.map(manager => (

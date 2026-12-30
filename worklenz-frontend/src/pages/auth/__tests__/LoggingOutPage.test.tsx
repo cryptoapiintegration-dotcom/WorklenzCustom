@@ -105,7 +105,7 @@ describe('LoggingOutPage', () => {
     renderWithProviders(<LoggingOutPage />);
 
     // Allow microtasks (signOut, logout, clearAllCaches) to complete
-    await vi.runAllTimersAsync();
+    await vi.advanceTimersByTimeAsync(2000);
 
     expect(mockAuthService.signOut).toHaveBeenCalled();
     expect(authApiService.logout).toHaveBeenCalled();
@@ -118,7 +118,7 @@ describe('LoggingOutPage', () => {
 
     renderWithProviders(<LoggingOutPage />);
 
-    await vi.runAllTimersAsync();
+    await vi.advanceTimersByTimeAsync(2000);
 
     expect(console.error).toHaveBeenCalledWith('Logout error:', expect.any(Error));
     expect(CacheCleanup.forceReload).toHaveBeenCalledWith('/auth/login');
@@ -130,7 +130,7 @@ describe('LoggingOutPage', () => {
 
     renderWithProviders(<LoggingOutPage />);
 
-    await vi.runAllTimersAsync();
+    await vi.advanceTimersByTimeAsync(2000);
 
     expect(mockAuthService.signOut).toHaveBeenCalled();
     expect(console.error).toHaveBeenCalledWith('Logout error:', expect.any(Error));
@@ -144,7 +144,7 @@ describe('LoggingOutPage', () => {
 
     renderWithProviders(<LoggingOutPage />);
 
-    await vi.runAllTimersAsync();
+    await vi.advanceTimersByTimeAsync(2000);
 
     expect(mockAuthService.signOut).toHaveBeenCalled();
     expect(authApiService.logout).toHaveBeenCalled();
@@ -190,7 +190,7 @@ describe('LoggingOutPage', () => {
 
     renderWithProviders(<LoggingOutPage />);
 
-    await vi.runAllTimersAsync();
+    await vi.advanceTimersByTimeAsync(2000);
 
     expect(CacheCleanup.forceReload).toHaveBeenCalledWith('/auth/login');
     expect(CacheCleanup.forceReload).toHaveBeenCalledTimes(1);
@@ -201,7 +201,7 @@ describe('LoggingOutPage', () => {
 
     renderWithProviders(<LoggingOutPage />);
 
-    await vi.runAllTimersAsync();
+    await vi.advanceTimersByTimeAsync(2000);
 
     expect(console.error).toHaveBeenCalledWith('Logout error:', expect.any(Error));
     expect(CacheCleanup.forceReload).toHaveBeenCalledWith('/auth/login');

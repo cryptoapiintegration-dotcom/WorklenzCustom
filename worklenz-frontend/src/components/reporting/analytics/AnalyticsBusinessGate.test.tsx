@@ -23,7 +23,14 @@ vi.mock('@/hooks/useOrganizationPermission', () => ({
 }));
 vi.mock('@/features/admin-center/admin-center.slice', () => ({ openUpgradeModal: (payload: string) => ({ type: 'upgrade', payload }) }));
 vi.mock('@/hooks/useDoumentTItle', () => ({ useDocumentTitle: vi.fn() }));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_key: string, options: { defaultValue: string }) => options.defaultValue }) }));
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (_key: string, options: { defaultValue: string }) => options.defaultValue }),
+  initReactI18next: { type: '3rdParty', init: () => {} },
+}));
+// reporting-routes and the routes index import each other.
+vi.mock('@/app/routes/index', () => ({
+  AdminGuard: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
   return {

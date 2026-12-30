@@ -136,7 +136,13 @@ describe('SprintSectionHeader Cancelled status exclusion', () => {
   it('excludes Cancelled tasks from totalPoints and incomplete count on Complete sprint', () => {
     render(
       <SprintSectionHeader
-        sprint={{ id: 'sprint-1', name: 'Sprint 1', sprint_status: 'active' }}
+        sprint={{
+          id: 'sprint-1',
+          name: 'Sprint 1',
+          color_code: '#1890ff',
+          sort_index: 0,
+          sprint_status: 'active',
+        }}
         taskIds={['t-todo', 't-done', 't-cancelled']}
         isCollapsed={false}
         onToggle={vi.fn()}
@@ -162,7 +168,13 @@ describe('SprintSectionHeader Cancelled status exclusion', () => {
 
     render(
       <SprintSectionHeader
-        sprint={{ id: 'sprint-1', name: 'Sprint 1', sprint_status: 'active' }}
+        sprint={{
+          id: 'sprint-1',
+          name: 'Sprint 1',
+          color_code: '#1890ff',
+          sort_index: 0,
+          sprint_status: 'active',
+        }}
         taskIds={['t-todo', 't-done', 't-cancelled']}
         isCollapsed={false}
         onToggle={vi.fn()}

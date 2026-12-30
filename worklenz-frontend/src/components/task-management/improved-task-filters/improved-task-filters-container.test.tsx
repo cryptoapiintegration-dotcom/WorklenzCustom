@@ -35,13 +35,19 @@ vi.mock('./filtered-task-export-button', () => ({
 }));
 vi.mock('./filters-panel', () => ({
   Filters: ({
+    appliedFilterCount,
+    onClearAttributeFilters,
     onManageStatus,
     onManagePhase,
   }: {
+    appliedFilterCount: number;
+    onClearAttributeFilters: () => void;
     onManageStatus: () => void;
     onManagePhase: () => void;
   }) => (
     <>
+      <span>{`Applied filters: ${appliedFilterCount}`}</span>
+      <button onClick={onClearAttributeFilters}>Clear all</button>
       <button onClick={onManageStatus}>Manage statuses</button>
       <button onClick={onManagePhase}>Manage phases</button>
     </>
@@ -98,7 +104,7 @@ describe('task filter toolbar', () => {
     store.dispatch(setPriorities(['high', 'low']));
     const onRender = vi.fn();
     renderToolbar(store, onRender);
-    expect(screen.getByText('2 Filters Active')).toBeInTheDocument();
+    expect(screen.getByText('Applied filters: 2')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Export' })).toBeInTheDocument();
     expect(onRender).toHaveBeenCalledTimes(1);
   });
@@ -110,12 +116,12 @@ describe('task filter toolbar', () => {
     act(() => {
       store.dispatch(setPriorities(['high']));
     });
-    expect(screen.getByText('1 Filter Active')).toBeInTheDocument();
+    expect(screen.getByText('Applied filters: 1')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Export' })).toBeInTheDocument();
     act(() => {
       store.dispatch(setPriorities([]));
     });
-    expect(screen.queryByText(/Filter Active/)).not.toBeInTheDocument();
+    expect(screen.getByText('Applied filters: 0')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument();
   });
 
@@ -125,10 +131,10 @@ describe('task filter toolbar', () => {
       const store = createTestStore();
       store.dispatch(setPriorities(['high']));
       renderToolbar(store);
-      fireEvent.click(screen.getByRole('button', { name: 'Clear All' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
       expect(store.getState().taskReducer.priorities).toEqual([]);
       expect(store.getState().grouping.currentGrouping).toBe('status');
-      expect(screen.queryByText(/Filter Active/)).not.toBeInTheDocument();
+      expect(screen.getByText('Applied filters: 0')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument();
     } finally {
       vi.clearAllTimers();
