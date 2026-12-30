@@ -21,6 +21,16 @@ import { RichCommentEditor, RichCommentChange, MentionMemberOption } from '@/com
 import { useAppSumoTracking } from '@/hooks/useAppSumoTracking';
 import { AppSumoUpsellEvents } from '@/types/mixpanel-events.types';
 import { AssigneeChip, AssigneePicker, ICommentAssigneeOption } from './comments/comment-thread-parts';
+import {
+  clearCommentDraft,
+  commentDraftKey,
+  getCommentDraft,
+  isCommentSending,
+  setCommentSending,
+  updateCommentDraft,
+  useCommentDraft,
+  useCommentSending,
+} from './comments/comment-drafts';
 import './info-tab-footer.css';
 
 /**
@@ -65,10 +75,8 @@ const InfoTabFooter = () => {
   const { t, i18n } = useTranslation('task-drawer/task-drawer');
   const MAXIMUM_FILE_COUNT = 5;
 
-  const [characterLength, setCharacterLength] = useState<number>(0);
-  const [isCommentBoxExpand, setIsCommentBoxExpand] = useState<boolean>(false);
-  const [attachmentComment, setAttachmentComment] = useState<boolean>(false);
-  const [selectedFiles, setSelectedFiles] = useState<ITaskAttachment[]>([]);
+  // The task whose composer the user expanded; a draft keeps it expanded by itself.
+  const [openedTaskId, setOpenedTaskId] = useState<string | null>(null);
 
   const { taskFormViewModel, selectedTaskId } = useAppSelector(state => state.taskDrawerReducer);
   const { projectId, project } = useAppSelector(state => state.projectReducer);
@@ -85,15 +93,21 @@ const InfoTabFooter = () => {
   const [members, setMembers] = useState<ITeamMember[]>([]);
   const [membersLoading, setMembersLoading] = useState<boolean>(false);
 
-  const [selectedMembers, setSelectedMembers] = useState<
-    { team_member_id: string; name: string }[]
-  >([]);
-  const [commentValue, setCommentValue] = useState<string>('');
-  const [assigneeId, setAssigneeId] = useState<string | null>(null);
-  const [uploading, setUploading] = useState<boolean>(false);
-  const [sending, setSending] = useState<boolean>(false);
-  // Synchronous guard: state updates are async, so rapid Enter presses could otherwise submit twice.
-  const isSubmittingComment = useRef(false);
+  const draftKey = commentDraftKey(currentSession?.id, selectedTaskId, 'main');
+  const {
+    html: commentValue,
+    text: commentText,
+    mentions: selectedMembers,
+    assigneeId,
+    attachments: selectedFiles,
+  } = useCommentDraft(draftKey);
+  const sending = useCommentSending(draftKey);
+  const [readingFiles, setReadingFiles] = useState<boolean>(false);
+  const uploading = readingFiles || sending;
+  const characterLength = commentText.trim().length;
+  const hasDraft = Boolean(commentValue || assigneeId || selectedFiles.length);
+  const isCommentBoxExpand = hasDraft || (!!selectedTaskId && openedTaskId === selectedTaskId);
+  const expandComposer = () => setOpenedTaskId(selectedTaskId);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
@@ -146,13 +160,8 @@ const InfoTabFooter = () => {
   }, [taskFormViewModel?.task?.updated_at, i18n.language]);
 
   const handleCancel = () => {
-    setCharacterLength(0);
-    setIsCommentBoxExpand(false);
-    setSelectedFiles([]);
-    setAttachmentComment(false);
-    setCommentValue('');
-    setSelectedMembers([]);
-    setAssigneeId(null);
+    clearCommentDraft(draftKey);
+    setOpenedTaskId(null);
   };
 
   const isCommentValid = useCallback(() => {
@@ -237,16 +246,20 @@ const InfoTabFooter = () => {
   const selectedAssignee = assigneeOptions.find(o => o.id === assigneeId) ?? null;
 
   /** Stores comment HTML and mentions, using plain-text length to enable submission. */
-  const handleCommentChange = useCallback(({ html, text, mentions }: RichCommentChange) => {
-    setCommentValue(html);
-    setCharacterLength(text.trim().length);
-    setSelectedMembers(
-      mentions.map(m => ({ team_member_id: m.id, name: m.name }))
-    );
-  }, []);
+  const handleCommentChange = useCallback(
+    ({ html, text, mentions }: RichCommentChange) => {
+      updateCommentDraft(draftKey, {
+        html,
+        text,
+        mentions: mentions.map(m => ({ team_member_id: m.id, name: m.name })),
+      });
+    },
+    [draftKey]
+  );
 
   const handleSubmit = useCallback(async () => {
-    if (isSubmittingComment.current) return;
+    // Synchronous guard: rapid Enter presses must not submit twice.
+    if (isCommentSending(draftKey)) return;
     if (!selectedTaskId || !projectId) return;
 
     if (!isCommentValid()) {
@@ -268,7 +281,6 @@ const InfoTabFooter = () => {
       return;
     }
 
-    isSubmittingComment.current = true;
     try {
       const hasOversizedAttachment = selectedFiles.some(
         file => Number(file.size || 0) > COMMENT_ATTACHMENT_SIZE_LIMIT_BYTES
@@ -289,8 +301,7 @@ const InfoTabFooter = () => {
         return;
       }
 
-      setUploading(true);
-      setSending(true);
+      setCommentSending(draftKey, true);
       const body: ITaskCommentsCreateRequest = {
         task_id: selectedTaskId,
         content: commentValue || '',
@@ -298,18 +309,16 @@ const InfoTabFooter = () => {
           str => JSON.parse(str)
         ),
         attachments: selectedFiles,
-        ...(assigneeId && canAssignComments ? { assignee_id: assigneeId } : {}),
+        // A restored assignee may have left the project; send only what the chip can show.
+        ...(assigneeId && canAssignComments && (selectedAssignee || assigneeOptions.length === 0)
+          ? { assignee_id: assigneeId }
+          : {}),
       };
 
       const res = await taskCommentsApiService.create(body);
       if (res.done) {
-        setCharacterLength(0);
-        setSelectedFiles([]);
-        setAttachmentComment(false);
-        setIsCommentBoxExpand(false);
-        setCommentValue('');
-        setSelectedMembers([]);
-        setAssigneeId(null);
+        clearCommentDraft(draftKey);
+        setOpenedTaskId(current => (current === selectedTaskId ? null : current));
 
         document.dispatchEvent(
           new CustomEvent('task-comment-create', {
@@ -332,11 +341,12 @@ const InfoTabFooter = () => {
         })
       );
     } finally {
-      isSubmittingComment.current = false;
-      setUploading(false);
-      setSending(false);
+      setCommentSending(draftKey, false);
     }
   }, [
+    draftKey,
+    selectedAssignee,
+    assigneeOptions,
     commentValue,
     selectedMembers,
     assigneeId,
@@ -366,8 +376,7 @@ const InfoTabFooter = () => {
     }
 
     try {
-      setUploading(true);
-      setAttachmentComment(true);
+      setReadingFiles(true);
 
       const newFiles: ITaskAttachment[] = [];
 
@@ -383,11 +392,10 @@ const InfoTabFooter = () => {
         newFiles.push(attachment);
       }
 
-      setSelectedFiles(prev => [...prev, ...newFiles]);
-
-      if (!isCommentBoxExpand) {
-        setIsCommentBoxExpand(true);
-      }
+      // The key captured above keeps the files with their task if the drawer moved on meanwhile.
+      updateCommentDraft(draftKey, {
+        attachments: [...getCommentDraft(draftKey).attachments, ...newFiles],
+      });
     } catch (error) {
       console.error('Failed to process files:', error);
       message.error(
@@ -396,7 +404,7 @@ const InfoTabFooter = () => {
         })
       );
     } finally {
-      setUploading(false);
+      setReadingFiles(false);
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
@@ -405,11 +413,8 @@ const InfoTabFooter = () => {
 
   const removeFile = (index: number) => {
     removedChipRef.current = index;
-    setSelectedFiles(prev => {
-      const newFiles = [...prev];
-      newFiles.splice(index, 1);
-      if (newFiles.length === 0) setAttachmentComment(false);
-      return newFiles;
+    updateCommentDraft(draftKey, {
+      attachments: selectedFiles.filter((_, i) => i !== index),
     });
   };
 
@@ -425,7 +430,7 @@ const InfoTabFooter = () => {
   }, [selectedFiles]);
 
   const openFilePicker = () => {
-    setIsCommentBoxExpand(true);
+    expandComposer();
     fileInputRef.current?.click();
   };
 
@@ -503,9 +508,11 @@ const InfoTabFooter = () => {
       <div
         ref={composerRef}
         className="task-comment-composer"
-        onClick={() => setIsCommentBoxExpand(true)}
+        onClick={expandComposer}
       >
+        {/* A new editor per task: its undo history must not carry text into another task. */}
         <RichCommentEditor
+          key={draftKey}
           placeholder={t('taskInfoTab.comments.addCommentPlaceholder', {
             defaultValue: 'Add a comment...',
           })}
@@ -514,7 +521,7 @@ const InfoTabFooter = () => {
           controlled
           onChange={handleCommentChange}
           onSubmit={handleSubmit}
-          onFocus={() => setIsCommentBoxExpand(true)}
+          onFocus={expandComposer}
           themeMode={themeMode}
           collapsed={!isCommentBoxExpand}
           disabled={sending}
@@ -553,7 +560,7 @@ const InfoTabFooter = () => {
               t={t}
               placement="topRight"
               disabled={uploading}
-              onSelect={setAssigneeId}
+              onSelect={id => updateCommentDraft(draftKey, { assigneeId: id })}
             >
               {selectedAssignee ? (
                 <AssigneeChip
@@ -561,12 +568,12 @@ const InfoTabFooter = () => {
                   t={t}
                   isMe={selectedAssignee.id === currentSession?.id}
                   onOpen={() => undefined}
-                  onClear={() => setAssigneeId(null)}
+                  onClear={() => updateCommentDraft(draftKey, { assigneeId: null })}
                 />
               ) : undefined}
             </AssigneePicker>
           )}
-          <Button type="text" onClick={handleCancel}>
+          <Button type="text" onClick={handleCancel} disabled={sending}>
             {t('taskInfoTab.comments.cancel', {
               defaultValue: 'Cancel',
             })}

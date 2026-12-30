@@ -8,24 +8,19 @@ import {
   MentionMemberOption,
 } from '@/components/common/rich-comment-editor';
 import { ITaskAttachment } from '@/types/tasks/task-attachment-view-model';
+import {
+  ICommentDraft,
+  getCommentDraft,
+  isCommentSending,
+  setCommentSending,
+  updateCommentDraft,
+  useCommentDraft,
+  useCommentSending,
+} from './comment-drafts';
 
 const MAX_REPLY_LENGTH = 5000;
 const MAX_FILES = 5;
 const ATTACHMENT_SIZE_LIMIT_BYTES = 25 * 1024 * 1024;
-
-export interface IReplyDraft {
-  html: string;
-  text: string;
-  mentions: { team_member_id: string; name: string }[];
-  attachments: ITaskAttachment[];
-}
-
-export const EMPTY_REPLY_DRAFT: IReplyDraft = {
-  html: '',
-  text: '',
-  mentions: [],
-  attachments: [],
-};
 
 const readAsDataUrl = (file: File): Promise<string> =>
   new Promise((resolve, reject) => {
@@ -40,12 +35,14 @@ interface ReplyComposerProps {
   parentName?: string;
   taskId: string;
   projectId?: string;
-  draft: IReplyDraft;
-  onDraftChange: (draft: IReplyDraft) => void;
+  draftKey: string;
+  /** Off when the composer is restored rather than opened by the user: it must not take focus. */
+  autoFocus: boolean;
   mentionOptions: MentionMemberOption[];
   themeMode: string;
   canAttachLargeFiles: boolean;
-  onSubmit: (draft: IReplyDraft) => Promise<boolean>;
+  onSubmit: (draft: ICommentDraft) => Promise<boolean>;
+  /** The user dismissed the composer, which discards its draft. */
   onClose: () => void;
 }
 
@@ -55,36 +52,33 @@ export const ReplyComposer = ({
   parentName,
   taskId,
   projectId,
-  draft,
-  onDraftChange,
+  draftKey,
+  autoFocus,
   mentionOptions,
   themeMode,
   canAttachLargeFiles,
   onSubmit,
   onClose,
 }: ReplyComposerProps) => {
-  const [sending, setSending] = useState(false);
+  const draft = useCommentDraft(draftKey);
+  const sending = useCommentSending(draftKey);
   const [failed, setFailed] = useState(false);
-  const sendingRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const draftRef = useRef(draft);
-  useEffect(() => {
-    draftRef.current = draft;
-  }, [draft]);
+  // Only the value on mount matters: a restored composer stays where the page is.
+  const scrollOnMountRef = useRef(autoFocus);
 
   useEffect(() => {
-    containerRef.current?.scrollIntoView?.({ block: 'nearest' });
+    if (scrollOnMountRef.current) containerRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, []);
 
   const canSend = draft.text.trim().length > 0 || draft.attachments.length > 0;
 
   const send = useCallback(async () => {
-    const current = draftRef.current;
-    if (sendingRef.current) return;
+    const current = getCommentDraft(draftKey);
+    if (isCommentSending(draftKey)) return;
     if (!(current.text.trim().length > 0 || current.attachments.length > 0)) return;
-    sendingRef.current = true;
-    setSending(true);
+    setCommentSending(draftKey, true);
     setFailed(false);
     try {
       const ok = await onSubmit(current);
@@ -92,14 +86,12 @@ export const ReplyComposer = ({
     } catch {
       setFailed(true);
     } finally {
-      sendingRef.current = false;
-      setSending(false);
+      setCommentSending(draftKey, false);
     }
-  }, [onSubmit]);
+  }, [draftKey, onSubmit]);
 
   const handleChange = ({ html, text, mentions }: RichCommentChange) => {
-    onDraftChange({
-      ...draftRef.current,
+    updateCommentDraft(draftKey, {
       html,
       text,
       mentions: mentions.map(m => ({ team_member_id: m.id, name: m.name })),
@@ -110,7 +102,7 @@ export const ReplyComposer = ({
     const files = Array.from(event.target.files ?? []);
     event.target.value = '';
     if (!files.length || !projectId) return;
-    if (draftRef.current.attachments.length + files.length > MAX_FILES) {
+    if (getCommentDraft(draftKey).attachments.length + files.length > MAX_FILES) {
       message.error(
         t('taskInfoTab.comments.maxFilesError', {
           count: MAX_FILES,
@@ -139,7 +131,9 @@ export const ReplyComposer = ({
           size: file.size,
         });
       }
-      onDraftChange({ ...draftRef.current, attachments: [...draftRef.current.attachments, ...added] });
+      updateCommentDraft(draftKey, {
+        attachments: [...getCommentDraft(draftKey).attachments, ...added],
+      });
     } catch {
       message.error(
         t('taskInfoTab.comments.processFilesError', { defaultValue: 'Failed to process files' })
@@ -148,9 +142,8 @@ export const ReplyComposer = ({
   };
 
   const removeFile = (index: number) =>
-    onDraftChange({
-      ...draftRef.current,
-      attachments: draftRef.current.attachments.filter((_, i) => i !== index),
+    updateCommentDraft(draftKey, {
+      attachments: draft.attachments.filter((_, i) => i !== index),
     });
 
   return (
@@ -178,6 +171,7 @@ export const ReplyComposer = ({
             className="comment-reply-composer-close"
             aria-label={t('taskInfoTab.comments.cancel', { defaultValue: 'Cancel' })}
             onClick={onClose}
+            disabled={sending}
           >
             <CloseOutlined style={{ fontSize: 10 }} />
           </button>
@@ -187,7 +181,7 @@ export const ReplyComposer = ({
       <RichCommentEditor
         placeholder={t('taskInfoTab.comments.replyPlaceholder', { defaultValue: 'Write a reply…' })}
         mentionOptions={mentionOptions}
-        autoFocus
+        autoFocus={autoFocus}
         value={draft.html}
         controlled
         onChange={handleChange}
