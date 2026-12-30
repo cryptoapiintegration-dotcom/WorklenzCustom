@@ -13,6 +13,11 @@
   "mentionedInProjectDocument": "<strong>{{user}}</strong> ti ha menzionato in un documento su <strong>{{project}}</strong>",
   "phaseTaskAssigned": "Ti è stata assegnata un’attività in <strong>{{phase}}</strong>: <strong>{{task}}</strong>",
   "taskMarkedDone": "L'attività <strong>{{task}}</strong> è stata contrassegnata come Completata",
+  "taskStatusChanged": "<strong>{{user}}</strong> ha spostato <strong>{{task}}</strong> da <strong>{{from}}</strong> a <strong>{{to}}</strong>",
+  "commentAssigned": "<strong>{{user}}</strong> ti ha assegnato un commento su <strong>{{task}}</strong>",
+  "commentReply": "<strong>{{user}}</strong> ha risposto in una discussione su <strong>{{task}}</strong>",
+  "taskBlocked": "<strong>{{task}}</strong> è bloccata da <strong>{{blocker}}</strong>",
+  "taskUnblocked": "<strong>{{task}}</strong> non è più bloccata",
   "orgSwapped": "La tua organizzazione <strong>{{previousOrganization}}</strong> è stata sostituita con <strong>{{organization}}</strong>. Ora ne sei il proprietario.",
   "teamOwnershipChanged": "La proprietà di <strong>{{team}}</strong> è cambiata."
 }

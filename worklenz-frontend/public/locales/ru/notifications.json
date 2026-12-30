@@ -13,6 +13,11 @@
   "mentionedInProjectDocument": "<strong>{{user}}</strong> упомянул(а) вас в документе в проекте <strong>{{project}}</strong>",
   "phaseTaskAssigned": "Вам назначена задача в этапе <strong>{{phase}}</strong>: <strong>{{task}}</strong>",
   "taskMarkedDone": "Задача <strong>{{task}}</strong> отмечена как выполненная",
+  "taskStatusChanged": "<strong>{{user}}</strong> перевел(а) задачу <strong>{{task}}</strong> из статуса <strong>{{from}}</strong> в статус <strong>{{to}}</strong>",
+  "commentAssigned": "<strong>{{user}}</strong> назначил(а) вам комментарий к задаче <strong>{{task}}</strong>",
+  "commentReply": "<strong>{{user}}</strong> ответил(а) в ветке комментариев к задаче <strong>{{task}}</strong>",
+  "taskBlocked": "Задача <strong>{{task}}</strong> заблокирована задачей <strong>{{blocker}}</strong>",
+  "taskUnblocked": "Задача <strong>{{task}}</strong> больше не заблокирована",
   "orgSwapped": "Ваша организация <strong>{{previousOrganization}}</strong> заменена на <strong>{{organization}}</strong>. Теперь вы её владелец.",
   "teamOwnershipChanged": "Ваши права владельца команды <strong>{{team}}</strong> изменились."
 }

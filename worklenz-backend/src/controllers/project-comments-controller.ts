@@ -239,17 +239,20 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
 
     for (const member of projectMembers || []) {
       if (member.id && member.id === req.user?.id) continue;
-      NotificationsService.createNotification({
-        userId: member.id,
-        teamId: req.user?.team_id as string,
-        socketId: member.socket_id,
-        message: commentMessage,
-        messageKey: "notifications.commentAdded",
-        messageParams: { user: req.user?.name || "Unknown User", task: data.comment.project_name },
-        notificationTypeKey: "PROJECT_COMMENT_ADDED",
-        taskId: null,
-        projectId
-      });
+      // A mentioned member already has the PROJECT_COMMENT_MENTION row.
+      if (!mentionedUserIds.has(member.id)) {
+        NotificationsService.createNotification({
+          userId: member.id,
+          teamId: req.user?.team_id as string,
+          socketId: member.socket_id,
+          message: commentMessage,
+          messageKey: "notifications.commentAdded",
+          messageParams: { user: req.user?.name || "Unknown User", task: data.comment.project_name },
+          notificationTypeKey: "PROJECT_COMMENT_ADDED",
+          taskId: null,
+          projectId
+        });
+      }
       if (member.id !== req.user?.id && member.socket_id) {
         IO.emit(SocketEvents.NEW_PROJECT_COMMENT_RECEIVED, member.socket_id, newCommentPayload);
       }

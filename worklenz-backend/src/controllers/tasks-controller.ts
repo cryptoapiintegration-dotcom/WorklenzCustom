@@ -37,6 +37,14 @@ import {
 import WorklenzControllerBase from "./worklenz-controller-base";
 import HandleExceptions from "../decorators/handle-exceptions";
 import { NotificationsService } from "../services/notifications/notifications.service";
+import {
+  lockTaskStatuses,
+  publishNotifications,
+  recordStatusChanges,
+  withAssignmentNotifications,
+  withBlockersRemoved,
+  withStatusNotifications,
+} from "../services/notifications/task-event-notifications.service";
 import { getTaskCompleteInfo } from "../socket.io/commands/on-quick-task";
 import {
   getAssignees,
@@ -368,8 +376,8 @@ export default class TasksController extends TasksControllerBase {
     statusId: string,
   ) {
     try {
-      const change = await this.applyStatusChange(db, userId, taskId, statusId);
-      this.publishStatusChange(userId, taskId, change);
+      await withStatusNotifications(userId, [taskId], client =>
+        this.applyStatusChange(client, userId, taskId, statusId));
     } catch (error) {
       log_error(error);
     }
@@ -382,23 +390,7 @@ export default class TasksController extends TasksControllerBase {
     statusId: string,
   ) {
     const q = "SELECT handle_on_task_status_change($1, $2, $3) AS res;";
-    const result = await queryable.query(q, [userId, taskId, statusId]);
-    return result.rows[0]?.res;
-  }
-
-  // notify to all task members of the change
-  private static publishStatusChange(userId: string, taskId: string, change: any) {
-    for (const member of change?.members || []) {
-      if (member.user_id === userId) continue;
-      NotificationsService.createNotification({
-        userId: member.user_id,
-        teamId: member.team_id,
-        socketId: member.socket_id,
-        message: change.message,
-        taskId,
-        projectId: change.project_id,
-      });
-    }
+    await queryable.query(q, [userId, taskId, statusId]);
   }
 
   /** Runs `work` in one transaction, committing only when it returns a result. */
@@ -462,14 +454,16 @@ export default class TasksController extends TasksControllerBase {
           const ids = current.rows.map((row: { team_member_id: string }) => row.team_member_id);
           if (ids.sort().join() !== [...expectedAssignees].sort().join()) return null;
         }
-        const change = await this.applyStatusChange(client, userId, req.params.id, body.status_id);
+        const before = await lockTaskStatuses(client, [req.params.id]);
+        await this.applyStatusChange(client, userId, req.params.id, body.status_id);
         const updated = await client.query(q, [JSON.stringify(body)]);
-        return { change, rows: updated.rows, oldStatusId: unchanged.rows[0].status_id as string | null };
+        const pushes = await recordStatusChanges(client, userId, before);
+        return { pushes, rows: updated.rows, oldStatusId: unchanged.rows[0].status_id as string | null };
       });
       if (!guarded) {
         return res.status(200).send(new ServerResponse(false, null, "The task changed while it was being updated. Fetch it again and retry."));
       }
-      this.publishStatusChange(userId, req.params.id, guarded.change);
+      publishNotifications(guarded.pushes);
       rows = guarded.rows;
       oldStatusId = guarded.oldStatusId;
     } else {
@@ -682,7 +676,8 @@ export default class TasksController extends TasksControllerBase {
       const locked = await client.query("SELECT status_id FROM tasks WHERE id = $1 AND project_id = $2 FOR UPDATE;", [task_id, project_id]);
       if (!locked.rows.length) return null;
       const oldStatusId: string | null = locked.rows[0].status_id ?? null;
-      const change = await this.applyStatusChange(client, userId, task_id, status_id);
+      const before = await lockTaskStatuses(client, [task_id]);
+      await this.applyStatusChange(client, userId, task_id, status_id);
       const result = await client.query(q, [
         task_id,
         project_id,
@@ -690,10 +685,11 @@ export default class TasksController extends TasksControllerBase {
         from_index,
         to_index,
       ]);
-      return result.rows[0]?.status ? { change, oldStatusId } : null;
+      if (!result.rows[0]?.status) return null;
+      return { oldStatusId, pushes: await recordStatusChanges(client, userId, before) };
     });
     if (persisted) {
-      this.publishStatusChange(userId, task_id, persisted.change);
+      publishNotifications(persisted.pushes);
       void insertToActivityLogs({
         task_id,
         user_id: userId,
@@ -855,11 +851,13 @@ export default class TasksController extends TasksControllerBase {
         taskUpdateBody.priority_id = group_value;
       }
 
-      const result = await db.query(updateTaskQ, [JSON.stringify(taskUpdateBody)]);
+      const updateParams = [JSON.stringify(taskUpdateBody)];
+      const result = group_type === 'status'
+        ? await withStatusNotifications(userId, [taskId], client => client.query(updateTaskQ, updateParams))
+        : await db.query(updateTaskQ, updateParams);
       const [data] = result.rows;
 
       if (group_type === 'status') {
-        await this.notifyStatusChange(userId, taskId, group_value);
         IO.getInstance()?.to(project_id).emit(SocketEvents.TASK_STATUS_CHANGE.toString(), data?.task);
         const teamId = (req.user?.team_id as string | undefined) || await DomainEventEmitter.resolveTeamIdByProject(project_id);
         if (teamId) {
@@ -1269,7 +1267,7 @@ export default class TasksController extends TasksControllerBase {
     const q = `DELETE
                FROM tasks
                WHERE id = $1;`;
-    const result = await db.query(q, [taskId]);
+    const result = await withBlockersRemoved(userId, [taskId], client => client.query(q, [taskId]));
 
     await insertToActivityLogs(activityLog);
 
@@ -1508,7 +1506,9 @@ export default class TasksController extends TasksControllerBase {
     res: IWorkLenzResponse,
   ): Promise<IWorkLenzResponse> {
     const q = `SELECT bulk_change_tasks_status($1, $2) AS task;`;
-    const result = await db.query(q, [JSON.stringify(req.body), req.user?.id]);
+    const taskIds: string[] = Array.isArray(req.body.tasks) ? req.body.tasks.map((t: any) => t?.id) : [];
+    const result = await withStatusNotifications(req.user?.id as string, taskIds, client =>
+      client.query(q, [JSON.stringify(req.body), req.user?.id]));
     const [data] = result.rows;
 
     TasksController.notifyProjectUpdates(
@@ -1669,7 +1669,7 @@ export default class TasksController extends TasksControllerBase {
       user_id: userId,
     };
     const q = `SELECT bulk_delete_tasks($1) AS task;`;
-    await db.query(q, [JSON.stringify(bodyWithUser)]);
+    await withBlockersRemoved(userId, taskIds, client => client.query(q, [JSON.stringify(bodyWithUser)]));
 
     // Step 3: write one activity log per task AFTER delete
     // task_id: undefined (NULL) so FK cascade cannot wipe these rows
@@ -1845,25 +1845,28 @@ export default class TasksController extends TasksControllerBase {
   ): Promise<IWorkLenzResponse> {
     const { tasks, members, project_id } = req.body;
     try {
-      for (const task of tasks) {
-        for (const member of members) {
-          await TasksController.createTaskBulkAssignees(
-            member.id,
-            project_id,
-            task.id,
-            req.user?.id as string,
-          );
+      const taskIds: string[] = tasks.map((task: any) => task?.id).filter(Boolean);
+      await withAssignmentNotifications(req.user?.id as string, taskIds, async () => {
+        for (const task of tasks) {
+          for (const member of members) {
+            await TasksController.createTaskBulkAssignees(
+              member.id,
+              project_id,
+              task.id,
+              req.user?.id as string,
+            );
+          }
+          if (req.user?.team_id && task?.id) {
+            await DomainEventEmitter.emit({
+              teamId: req.user.team_id,
+              projectId: project_id ?? null,
+              eventType: WEBHOOK_EVENTS.TASK_ASSIGNED,
+              actor: DomainEventEmitter.buildActorFromRequest(req),
+              data: { task_id: task.id, project_id, added_member_ids: members.map((m: any) => m.id) },
+            });
+          }
         }
-        if (req.user?.team_id && task?.id) {
-          await DomainEventEmitter.emit({
-            teamId: req.user.team_id,
-            projectId: project_id ?? null,
-            eventType: WEBHOOK_EVENTS.TASK_ASSIGNED,
-            actor: DomainEventEmitter.buildActorFromRequest(req),
-            data: { task_id: task.id, project_id, added_member_ids: members.map((m: any) => m.id) },
-          });
-        }
-      }
+      });
       TasksController.notifyProjectUpdates(
         req.user?.socket_id as string,
         project_id as string,

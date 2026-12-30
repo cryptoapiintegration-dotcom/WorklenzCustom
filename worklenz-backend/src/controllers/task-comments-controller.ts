@@ -7,6 +7,11 @@ import { ServerResponse } from "../models/server-response";
 import WorklenzControllerBase from "./worklenz-controller-base";
 import HandleExceptions from "../decorators/handle-exceptions";
 import { NotificationsService } from "../services/notifications/notifications.service";
+import {
+  notifyAddedMentions,
+  notifyCommentAssigned,
+  notifyNewComment,
+} from "../services/notifications/task-event-notifications.service";
 import { decodeHtmlEntities, escapeRegExp, htmlToPlainText, humanFileSize, log_error, megabytesToBytes, sanitizeCommentContent, sanitizePlainText, toActivityLogPlainText } from "../shared/utils";
 import { HTML_TAG_REGEXP, S3_URL } from "../shared/constants";
 import { getBaseUrl } from "../cron_jobs/helpers";
@@ -513,22 +518,16 @@ export default class TaskCommentsController extends WorklenzControllerBase {
     const assignees = await getAssignees(req.body.task_id);
     const commentMessage = `<b>${safeName}</b> added a comment on <b>${response.task_name}</b> (${response.team_name})`;
 
+    await notifyNewComment(req.user?.id as string, {
+      commentId,
+      taskId: req.body.task_id,
+      mentionedTeamMemberIds: mentions.map((mention: any) => mention?.team_member_id).filter(Boolean),
+      assigneeUserId: assigneeId,
+      parentCommentId,
+    });
+
     for (const member of assignees || []) {
       if (member.user_id && member.user_id === req.user?.id) continue;
-
-      void NotificationsService.createNotification({
-        userId: member.user_id,
-        teamId: req.user?.team_id as string,
-        socketId: member.socket_id,
-        message: commentMessage,
-        messageKey: "notifications.commentAdded",
-        messageParams: { user: safeName, task: response.task_name },
-        notificationTypeKey: "COMMENT_ADDED",
-        taskId: req.body.task_id,
-        projectId: response.project_id,
-        commentId: commentId,
-      });
-
 
       if (member.email_notifications_enabled)
         this.dispatchMail({
@@ -551,20 +550,6 @@ export default class TaskCommentsController extends WorklenzControllerBase {
       if (mention) {
         const member = await this.getUserDataByTeamMemberId(senderUserId, mention.team_member_id, response.project_id);
         if (member) {
-          NotificationsService.sendNotification({
-            team: member.team,
-            receiver_socket_id: member.socket_id,
-            message: mentionMessage,
-            message_key: "notifications.mentionedInComment",
-            message_params: { user: safeName, task: response.task_name },
-            notification_type_key: "COMMENT_MENTION",
-            task_id: req.body.task_id,
-            project_id: response.project_id,
-            project: member.project,
-            project_color: member.project_color,
-            team_id: req.user?.team_id as string
-          });
-
           if (member.email_notifications_enabled)
             this.dispatchMail({
               message: mentionMessage,
@@ -790,7 +775,11 @@ export default class TaskCommentsController extends WorklenzControllerBase {
     }
 
     // ✅ Update mentions — replace existing ones with the new set
-    await db.query(`DELETE FROM task_comment_mentions WHERE comment_id = $1;`, [commentId]);
+    const removedMentions = await db.query(
+      `DELETE FROM task_comment_mentions WHERE comment_id = $1 RETURNING informed_by;`,
+      [commentId]
+    );
+    const previouslyMentioned = new Set((removedMentions?.rows ?? []).map((row: any) => row.informed_by));
     if (mentions.length > 0) {
       for (let i = 0; i < mentions.length; i++) {
         const mention = mentions[i];
@@ -804,6 +793,15 @@ export default class TaskCommentsController extends WorklenzControllerBase {
         }
       }
     }
+
+    await notifyAddedMentions(
+      req.user?.id as string,
+      updatedComment.task_id,
+      commentId,
+      mentions
+        .map((mention: any) => mention?.team_member_id)
+        .filter((id: string) => id && !previouslyMentioned.has(id))
+    );
 
     // ✅ Send email notifications for mentions
     if (mentions.length > 0) {
@@ -1063,6 +1061,9 @@ export default class TaskCommentsController extends WorklenzControllerBase {
     }
 
     if (changed && row) {
+      if (assigneeId) {
+        await notifyCommentAssigned(req.user?.id as string, row.task_id, commentId, assigneeId);
+      }
       this.emitTaskCommentsUpdated(row.project_id, row.task_id);
       await this.emitCommentThreadEvent(
         req,

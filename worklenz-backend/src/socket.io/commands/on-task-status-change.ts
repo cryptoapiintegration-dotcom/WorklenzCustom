@@ -1,7 +1,7 @@
 import {Server, Socket} from "socket.io";
 
 import db from "../../config/db";
-import {NotificationsService} from "../../services/notifications/notifications.service";
+import { withStatusNotifications } from "../../services/notifications/task-event-notifications.service";
 import {TASK_STATUS_COLOR_ALPHA} from "../../shared/constants";
 import {SocketEvents} from "../events";
 import {getLoggedInUserIdFromSocket, notifyProjectUpdates} from "../util";
@@ -61,24 +61,12 @@ export async function on_task_status_change(_io: Server, socket: Socket, data?: 
       });
     }
     const q2 = "SELECT handle_on_task_status_change($1, $2, $3) AS res;";
-    const results1 = await db.query(q2, [userId, body.task_id, body.status_id]);
+    const results1 = await withStatusNotifications(userId as string, [body.task_id], client =>
+      client.query(q2, [userId, body.task_id, body.status_id]));
     const [d] = results1.rows;
     const changeResponse = d.res;
 
     changeResponse.color_code = changeResponse.color_code + TASK_STATUS_COLOR_ALPHA;
-
-    // notify to all task members of the change
-    for (const member of changeResponse.members || []) {
-      if (member.user_id === userId) continue;
-      NotificationsService.createNotification({
-        userId: member.user_id,
-        teamId: member.team_id,
-        socketId: member.socket_id,
-        message: changeResponse.message,
-        taskId: body.task_id,
-        projectId: changeResponse.project_id
-      });
-    }
 
     // Check if the new status is in a "done" category
     if (changeResponse.status_category?.is_done) {

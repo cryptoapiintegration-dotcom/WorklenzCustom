@@ -11,6 +11,7 @@ import { WEBHOOK_EVENTS } from "../services/webhooks/webhook-events";
 import { getVisibleProjectIds } from "../shared/project-role-permissions";
 import { userHasProjectAccessInTeam } from "../middlewares/verify-project-access";
 import { canUserViewTask } from "../shared/assignee-task-scope";
+import { withBlockerAdded, withBlockersRemoved } from "../services/notifications/task-event-notifications.service";
 
 /**
  * Publishes a dependency webhook event after the DB write has succeeded.
@@ -70,7 +71,8 @@ export default class TaskdependenciesController extends WorklenzControllerBase {
     }
 
     const q = `SELECT insert_task_dependency($1, $2, $3);`;
-    const result = await db.query(q, [task_id, related_task_id, dependency_type]);
+    const result = await withBlockerAdded(req.user?.id as string, task_id, related_task_id, client =>
+      client.query(q, [task_id, related_task_id, dependency_type]));
     // Bump updated_at on both ends so "Updated X ago" and the `updated_after` reconciliation cursor
     // reflect the new dependency (the blocked task's `blocked_by` and the blocker's `blocks` changed).
     await db.query(`UPDATE tasks SET updated_at = NOW() WHERE id = ANY($1::UUID[]);`, [[task_id, related_task_id]]);
@@ -183,7 +185,7 @@ export default class TaskdependenciesController extends WorklenzControllerBase {
     const {id} = req.params;
 
     // Enforce restrict_task_creation: restricted users cannot modify tasks.
-    const owning = await db.query(`SELECT task_id FROM task_dependencies WHERE id = $1;`, [id]);
+    const owning = await db.query(`SELECT task_id, related_task_id FROM task_dependencies WHERE id = $1;`, [id]);
     if (await isTaskCreationRestrictedForTask(req.user?.id, owning.rows[0]?.task_id)) {
       return res.status(403).send(
         new ServerResponse(false, null, "Task creation is restricted. Please contact admin for access.")
@@ -191,7 +193,12 @@ export default class TaskdependenciesController extends WorklenzControllerBase {
     }
 
     const q = `DELETE FROM task_dependencies WHERE id = $1 RETURNING id, task_id, related_task_id, dependency_type;`;
-    const result = await db.query(q, [id]);
+    const result = await withBlockersRemoved(
+      req.user?.id as string,
+      [owning.rows[0]?.related_task_id],
+      client => client.query(q, [id]),
+      { blockedTaskId: owning.rows[0]?.task_id }
+    );
     const [data] = result.rows;
     if (data) {
       // Bump updated_at on both ends so "Updated X ago" and the `updated_after` cursor reflect the removed dependency

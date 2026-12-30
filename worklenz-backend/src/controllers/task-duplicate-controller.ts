@@ -7,6 +7,7 @@ import HandleExceptions from "../decorators/handle-exceptions";
 import { copyObject, getKey } from "../shared/storage";
 import { NON_GUEST_ACCESS_JOIN, NON_GUEST_ACCESS_PREDICATE } from "../shared/guest-access-sql";
 import { PoolClient } from "pg";
+import { notifyDuplicatedTasks } from "../services/notifications/task-event-notifications.service";
 
 interface DuplicateOptions {
   dates?: boolean;
@@ -565,6 +566,8 @@ export default class TaskDuplicateController extends WorklenzControllerBase {
     } = options;
 
     const client = await db.pool.connect();
+    // Blocker tasks copied along with the dependencies.
+    const copiedDependencyIds: string[] = [];
     try {
       // Start transaction
       await client.query("BEGIN");
@@ -903,6 +906,7 @@ export default class TaskDuplicateController extends WorklenzControllerBase {
                 [dependencyTaskId, JSON.stringify(options), effectiveDestinationProjectId]
               );
               newDependencyTaskId = dupResult.rows[0]?.new_task_id;
+              if (newDependencyTaskId) copiedDependencyIds.push(newDependencyTaskId);
 
               // duplicate_task_shallow creates the copied task (and any of its own
               // subtasks) in the *source* project. Reassign the whole copied
@@ -1231,6 +1235,8 @@ export default class TaskDuplicateController extends WorklenzControllerBase {
 
       // Commit transaction
       await client.query("COMMIT");
+
+      await notifyDuplicatedTasks(req.user?.id as string, [newTaskId, ...copiedDependencyIds]);
 
       // Execute attachment file copies outside the transaction
       for (const copyTask of attachmentCopyTasks) {
