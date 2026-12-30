@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { message, Modal } from '@/shared/antd-imports';
+import { useTranslation } from 'react-i18next';
+import { message } from '@/shared/antd-imports';
+import { confirmDailyLimit } from '@/utils/confirmDailyLimit';
 import { buildTimeString } from '@/utils/timeUtils';
 import { useSocket } from '@/socket/socketContext';
 import { SocketEvents } from '@/shared/socket-events';
@@ -12,19 +14,18 @@ import { store } from '@/app/store';
 
 const DEFAULT_TIME_LEFT = buildTimeString(0, 0, 0);
 
-// The task drawer and the list row behind it run this hook for the same task, and both receive the
-// server's answer. One question per task is enough.
-const openLimitDialogs = new Set<string>();
-
 export const useTaskTimer = (taskId: string, initialStartTime: number | null) => {
   const dispatch = useAppDispatch();
   const { socket } = useSocket();
+  const { t } = useTranslation('navbar');
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const hasInitialized = useRef(false); // Track if we've initialized
   const isPendingStart = useRef(false);
 
   const legacyStartTime = useAppSelector(state => state.taskReducer.activeTimers[taskId]);
-  const taskStartTime = useAppSelector(state => selectTaskById(state, taskId)?.timeTracking?.activeTimer);
+  const taskStartTime = useAppSelector(
+    state => selectTaskById(state, taskId)?.timeTracking?.activeTimer
+  );
 
   // Check both the old slice (activeTimers) and new slice (task.timeTracking.activeTimer)
   const reduxStartTime = legacyStartTime || taskStartTime;
@@ -137,40 +138,7 @@ export const useTaskTimer = (taskId: string, initialStartTime: number | null) =>
               const startEpoch = new Date(parsed.start_time).getTime();
               dispatch(updateTaskTimeTracking({ taskId, timeTracking: startEpoch }));
             }
-            if (openLimitDialogs.has(taskId)) return;
-            openLimitDialogs.add(taskId);
-
-            const remaining = Number(parsed.remaining_seconds) || 0;
-            const elapsed = Number(parsed.elapsed_seconds) || 0;
-            const day = parsed.exceeded_day || '';
-            const formatSecs = (s: number) => {
-              const h = Math.floor(s / 3600);
-              const m = Math.round((s % 3600) / 60);
-              return `${h}h ${m}m`;
-            };
-
-            Modal.confirm({
-              title: 'Daily Time Limit Exceeded',
-              content: `Total logged time cannot exceed 24 hours per day. This timer ran for ${formatSecs(elapsed)}, but you only have ${formatSecs(remaining)} remaining for ${day}.`,
-              okText: remaining > 0 ? `Log Remaining (${formatSecs(remaining)})` : 'Discard Timer',
-              cancelText: 'Keep Running',
-              afterClose: () => {
-                openLimitDialogs.delete(taskId);
-              },
-              onOk: () => {
-                if (remaining > 0) {
-                  socket?.emit(
-                    SocketEvents.TASK_TIMER_STOP.toString(),
-                    JSON.stringify({ task_id: taskId, override_seconds: remaining })
-                  );
-                } else {
-                  socket?.emit(
-                    SocketEvents.TASK_TIMER_STOP.toString(),
-                    JSON.stringify({ task_id: taskId, discard: true })
-                  );
-                }
-              },
-            });
+            confirmDailyLimit(taskId, parsed, socket, t);
             return;
           }
 
@@ -252,7 +220,7 @@ export const useTaskTimer = (taskId: string, initialStartTime: number | null) =>
       socket.off(SocketEvents.TASK_TIMER_START.toString(), handleTimerStart);
       socket.off('timer-error', handleTimerError);
     };
-  }, [socket, taskId, dispatch, resetTimer, clearReduxTimer]);
+  }, [socket, taskId, dispatch, resetTimer, clearReduxTimer, t]);
 
   return {
     started,

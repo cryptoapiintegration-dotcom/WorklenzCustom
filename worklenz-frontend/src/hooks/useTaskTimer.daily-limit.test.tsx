@@ -1,4 +1,4 @@
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, render, renderHook } from '@testing-library/react';
 import { configureStore, type UnknownAction } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import type { ReactNode } from 'react';
@@ -9,12 +9,23 @@ const runtime = vi.hoisted(() => ({
   socket: { on: vi.fn(), off: vi.fn(), emit: vi.fn() },
   confirm: vi.fn(),
 }));
-vi.mock('@/app/store', () => ({ store: { getState: () => ({ taskManagement: { entities: {} } }) } }));
+vi.mock('@/app/store', () => ({
+  store: { getState: () => ({ taskManagement: { entities: {} } }) },
+}));
 vi.mock('@/socket/socketContext', () => ({ useSocket: () => ({ socket: runtime.socket }) }));
 vi.mock('@/shared/antd-imports', () => ({
   message: { warning: vi.fn() },
   Modal: { confirm: runtime.confirm },
+  Button: () => null,
+  Typography: { Text: () => null },
+  PlayCircleFilled: () => null,
 }));
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key,
+  }),
+}));
+vi.mock('@/api/tasks/task-time-logs.api.service', () => ({ taskTimeLogsApiService: {} }));
 vi.mock('@/features/task-management/task-management.slice', () => ({
   selectTaskById: () => undefined,
   updateTask: (payload: unknown) => ({ type: 'task/update', payload }),
@@ -23,6 +34,7 @@ vi.mock('@/features/tasks/tasks.slice', () => ({
   updateTaskTimeTracking: (payload: unknown) => ({ type: 'timer/set', payload }),
 }));
 
+import NavbarTimer from '@/features/navbar/timers/NavbarTimer';
 import { useTaskTimer } from './useTaskTimer';
 
 interface TimerState {
@@ -49,7 +61,8 @@ function renderRunningTimer() {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <Provider store={store}>{children}</Provider>
   );
-  return renderHook(() => useTaskTimer('task', Date.parse(START_TIME)), { wrapper });
+  const hook = renderHook(() => useTaskTimer('task', Date.parse(START_TIME)), { wrapper });
+  return { ...hook, wrapper };
 }
 
 /** Delivers the refusal to every mounted hook, as the socket does. */
@@ -94,35 +107,42 @@ describe('task timer stop refused by the daily limit', () => {
       payload: { task_id: 'task', override_seconds: 3600 },
     },
     { remaining: 0, okText: 'Discard Timer', payload: { task_id: 'task', discard: true } },
+  ])('keeps the timer running and offers $okText', ({ remaining, okText, payload }) => {
+    const { result } = renderRunningTimer();
+
+    answerStop(remaining);
+
+    expect(result.current.started).toBe(true);
+    expect(result.current.timeString).toBe('2h 0m 0s');
+    expect(runtime.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Daily Time Limit Exceeded', okText })
+    );
+    runtime.confirm.mock.calls[0][0].onOk();
+    expect(runtime.socket.emit).toHaveBeenCalledWith(
+      SocketEvents.TASK_TIMER_STOP.toString(),
+      JSON.stringify(payload)
+    );
+  });
+
+  it.each([
+    { otherView: 'the task drawer', mount: () => renderRunningTimer() },
+    {
+      otherView: 'the navbar popover',
+      mount: (wrapper: (props: { children: ReactNode }) => ReactNode) =>
+        render(<NavbarTimer taskId="task" isRunning startTime={START_TIME} />, { wrapper }),
+    },
   ])(
-    'keeps the timer running and offers $okText',
-    ({ remaining, okText, payload }) => {
-      const { result } = renderRunningTimer();
+    'asks once with the list row and $otherView mounted, and again after the answer',
+    ({ mount }) => {
+      const { wrapper } = renderRunningTimer();
+      mount(wrapper);
 
-      answerStop(remaining);
+      answerStop(0);
+      expect(runtime.confirm).toHaveBeenCalledTimes(1);
 
-      expect(result.current.started).toBe(true);
-      expect(result.current.timeString).toBe('2h 0m 0s');
-      expect(runtime.confirm).toHaveBeenCalledWith(
-        expect.objectContaining({ title: 'Daily Time Limit Exceeded', okText })
-      );
-      runtime.confirm.mock.calls[0][0].onOk();
-      expect(runtime.socket.emit).toHaveBeenCalledWith(
-        SocketEvents.TASK_TIMER_STOP.toString(),
-        JSON.stringify(payload)
-      );
+      closeDialogs();
+      answerStop(0);
+      expect(runtime.confirm).toHaveBeenCalledTimes(2);
     }
   );
-
-  it('asks once when two views of the task are mounted, and again after the answer', () => {
-    renderRunningTimer();
-    renderRunningTimer();
-
-    answerStop(0);
-    expect(runtime.confirm).toHaveBeenCalledTimes(1);
-
-    closeDialogs();
-    answerStop(0);
-    expect(runtime.confirm).toHaveBeenCalledTimes(2);
-  });
 });

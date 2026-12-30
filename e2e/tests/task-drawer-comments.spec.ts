@@ -153,4 +153,20 @@ test('drawer accordion, mention comment lifecycle and activity log', async ({ wo
   await expect(limitDialog).toHaveCount(0);
   await expect(startTimer).toBeVisible();
   await expect.poll(async () => (await readRunningTimers()).length).toBe(0);
+
+  // The navbar popover can stop the same timer while the list row listens too: still one dialog.
+  await startTimer.click();
+  await expect(timeLog.getByText(/^\d+m \d+s$/)).toHaveText(/^0m ([2-9]|[1-5]\d)s$/);
+  await page.goto(projectUrl(projectId));
+  // The running timer in the list row shows that the row listens before the stop is sent.
+  await expect(page.getByRole('button', { name: /^Time: (?!0m 0s$)/ })).toBeVisible();
+  const runningTimersButton = page
+    .locator('button.navbar-icon-hover')
+    .filter({ has: page.locator('line[x1="10"][x2="14"]') });
+  await runningTimersButton.click();
+  await page.locator('.ant-dropdown:visible button:has(span.nz-icon)').click();
+  await expect(limitDialog).toHaveCount(1);
+  await limitDialog.getByRole('button', { name: 'Discard Timer' }).click();
+  await expect(limitDialog).toHaveCount(0);
+  await expect.poll(async () => (await readRunningTimers()).length).toBe(0);
 });
