@@ -1,4 +1,8 @@
 jest.mock('../config/db', () => ({ __esModule: true, default: { query: jest.fn() } }));
+// Both controllers aggregate on a dedicated read-only client; here it shares the query mock.
+jest.mock('../shared/without-jit', () => ({
+  withReadOnlyWithoutJit: (work: (client: unknown) => unknown) => work(jest.requireMock('../config/db').default),
+}));
 import db from '../config/db';
 import WorkloadController from '../controllers/schedule-v2/workload-controller';
 import CapacityController from '../controllers/schedule-v2/capacity-controller';

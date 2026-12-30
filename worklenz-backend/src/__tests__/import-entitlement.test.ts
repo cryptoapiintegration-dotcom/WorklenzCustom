@@ -1,10 +1,11 @@
 jest.mock("../config/db", () => ({ __esModule: true, default: { query: jest.fn() } }));
 jest.mock("../services/imports-service", () => ({
   __esModule: true,
-  default: { getJob: jest.fn(), createJob: jest.fn(), upsertStageTasks: jest.fn(), progress: jest.fn(), updateJobStatus: jest.fn() },
+  default: { getJobForUser: jest.fn(), createJob: jest.fn(), upsertStageTasks: jest.fn(), progress: jest.fn(), updateJobStatus: jest.fn() },
 }));
 jest.mock("../shared/entitlements/gates", () => ({ canUseFeature: jest.fn() }));
 
+import db from "../config/db";
 import ImportsController from "../controllers/imports-controller";
 import ImportsService from "../services/imports-service";
 import ImportIngestionService from "../services/import-ingestion-service";
@@ -19,7 +20,7 @@ const invoke = (handler: RequestHandler, body: object = {}) =>
       status: jest.fn().mockImplementation(function (this: unknown, value: number) { status = value; return this; }),
       send: jest.fn().mockImplementation(() => resolve({ status })),
     };
-    const request = { user: { id: "user" }, params: { jobId: "job" }, body };
+    const request = { user: { id: "user", team_id: "team" }, params: { jobId: "job" }, body };
     const next = (error: Error) =>
       resolve({ status: (error as Error & { status: number }).status, error });
     handler(request as unknown as Request, response as unknown as Response, next as NextFunction);
@@ -28,7 +29,7 @@ const invoke = (handler: RequestHandler, body: object = {}) =>
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(canUseFeature).mockReturnValue(false);
-  jest.mocked(ImportsService.getJob).mockResolvedValue({ id: "job", provider: "asana", flow_type: "direct", status: "running" } as ImportJob);
+  jest.mocked(ImportsService.getJobForUser).mockResolvedValue({ id: "job", provider: "asana", flow_type: "direct", status: "running" } as ImportJob);
   jest.mocked(ImportsService.progress).mockResolvedValue({} as never);
 });
 
@@ -40,14 +41,14 @@ it("denies caller-staged tasks even for a direct provider job", async () => {
 it.each(["CSV", "Csv"])("denies a Free user a %s provider job", async provider => {
   expect((await invoke(ImportsController.create, { provider, flowType: "direct" })).status).toBe(403);
   expect(ImportsService.createJob).not.toHaveBeenCalled();
-  jest.mocked(ImportsService.getJob).mockResolvedValue({ id: "job", provider, flow_type: "direct" } as ImportJob);
+  jest.mocked(ImportsService.getJobForUser).mockResolvedValue({ id: "job", provider, flow_type: "direct" } as ImportJob);
   expect((await invoke(ImportsController.ingest)).status).toBe(403);
   expect((await invoke(ImportsController.commit)).status).toBe(403);
 });
 
 it("denies a case-varied CSV flow even with a direct provider", async () => {
   expect((await invoke(ImportsController.create, { provider: "asana", flowType: "CSV" })).status).toBe(403);
-  jest.mocked(ImportsService.getJob).mockResolvedValue({ id: "job", provider: "asana", flow_type: "CSV" } as unknown as ImportJob);
+  jest.mocked(ImportsService.getJobForUser).mockResolvedValue({ id: "job", provider: "asana", flow_type: "CSV" } as unknown as ImportJob);
   expect((await invoke(ImportsController.ingest)).status).toBe(403);
   expect((await invoke(ImportsController.commit)).status).toBe(403);
 });
@@ -59,5 +60,9 @@ it("does not fall back to CSV for an unknown direct provider", async () => {
 });
 
 it("allows committing a direct provider job without CSV access", async () => {
+  jest.mocked(ImportsService.getJobForUser).mockResolvedValue({ id: "job", provider: "asana", flow_type: "direct", status: "running", target_project_id: "project" } as ImportJob);
+  // The committing user owns the workspace of the target project.
+  (db.query as jest.Mock).mockResolvedValue({ rows: [{ team_role: "Owner", active: true, project_team_id: "team" }] });
   expect((await invoke(ImportsController.commit)).status).toBe(202);
+  expect(ImportsService.getJobForUser).toHaveBeenCalledWith("job", "user");
 });

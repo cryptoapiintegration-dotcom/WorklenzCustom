@@ -4,6 +4,7 @@ import { Client } from "pg";
 import db from "../config/db";
 import { log_error } from "../shared/utils";
 import { PURGE_EXPIRED_AUDIT_EVENTS_SQL, runAuditLogRetentionPurge } from "../cron_jobs/audit-log-retention-job";
+import { createWorkspaceFixture } from "./utils/db-fixtures";
 
 jest.mock("../config/db", () => ({
   query: jest.fn(),
@@ -155,7 +156,7 @@ describe("purge_expired_audit_events() definition", () => {
 /**
  * Real-Postgres check of the purge behaviour. Opt-in (AUDIT_LOG_DB_TESTS=true) because it
  * needs the DB_* connection from .env. Applies the audit migrations inside a transaction,
- * exercises them against existing organizations/teams, and always rolls back.
+ * exercises them against two organizations of its own, and always rolls back.
  */
 const describeWithDb = process.env.AUDIT_LOG_DB_TESTS === "true" ? describe : describe.skip;
 
@@ -200,15 +201,12 @@ describeWithDb("audit log retention against Postgres", () => {
     // CREATE OR REPLACE, so it also brings a database that predates it up to date.
     await client.query(collectMigrationSql(fkSetNullMigration));
 
-    const orgs = await client.query(
-      `SELECT o.id AS org_id, t.id AS team_id, t.user_id
-       FROM organizations o
-       JOIN teams t ON t.user_id = o.user_id
-       ORDER BY o.created_at
-       LIMIT 2`
-    );
-    if (orgs.rows.length < 2) throw new Error("Need at least two organizations with teams in the database");
-    [orgA, orgB] = orgs.rows;
+    const createOrganization = async (label: string) => {
+      const workspace = await createWorkspaceFixture((text, params) => client.query(text, params), label);
+      return { org_id: workspace.organizationId, team_id: workspace.teamId, user_id: workspace.userId };
+    };
+    orgA = await createOrganization("Audit retention A");
+    orgB = await createOrganization("Audit retention B");
 
     await client.query("UPDATE organizations SET audit_log_retention_months = 3 WHERE id = $1", [orgA.org_id]);
     await client.query("UPDATE organizations SET audit_log_retention_months = 24 WHERE id = $1", [orgB.org_id]);
