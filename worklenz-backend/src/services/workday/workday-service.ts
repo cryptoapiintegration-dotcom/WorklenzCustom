@@ -51,6 +51,13 @@ interface ISessionRow extends WorkdayInterval {
   user_id: string;
 }
 
+interface ILatestRow {
+  user_id: string;
+  last_clock_in: Date | null;
+  last_clock_out: Date | null;
+  open_session_started_at: Date | null;
+}
+
 interface IDirectoryRow {
   user_id: string;
   name: string;
@@ -216,8 +223,8 @@ export async function getAttendance(params: {
   };
   const inRange = byUser(rangeSessions);
   const inWeek = byUser(weekSessions);
-  const latestByUser = new Map<string, Record<string, Date | null>>(
-    latest.rows.map((row: any) => [row.user_id, row])
+  const latestByUser = new Map<string, ILatestRow>(
+    latest.rows.map((row: ILatestRow) => [row.user_id, row])
   );
 
   const total = (sessions: ISessionRow[] | undefined, dayFrom: string, dayTo: string) =>

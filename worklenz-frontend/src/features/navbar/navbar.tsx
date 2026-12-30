@@ -209,6 +209,8 @@ const Navbar = () => {
   // during invite accept / project fetch transitions.
   const isGuest = isSessionGuest(currentSession) || guestProjectStateRef.current.isGuest;
   const isSimplifiedUi = useIsSimplifiedUi();
+  // Both media queries match at exactly 576px; that width gets the tablet header.
+  const isPhone = isMobile && !isTablet;
   const shouldHideGuestHome = isGuest;
 
   // Filtered NavRoutesType[] — shared by the desktop Menu (mapped below into
@@ -322,12 +324,13 @@ const Navbar = () => {
         }}
       >
         {/* logo */}
-        <NavbarLogo />
+        <NavbarLogo shrinkable={isPhone} />
 
         <Flex
           align="center"
           justify={isDesktop ? 'space-between' : 'flex-end'}
-          style={{ width: '100%' }}
+          // On phones the logo gives up width before any header control leaves the screen.
+          style={isPhone ? { flex: '1 1 0' } : { width: '100%' }}
         >
           {isDesktop && (
             <ConfigProvider
@@ -387,17 +390,16 @@ const Navbar = () => {
                 <Flex gap={12} align="center">
                   {!isSelfHostedDeployment && <TrialDaysBadge />}
                   <SwitchTeamButton />
-                  <WorkdayControl />
+                  <WorkdayControl compact />
                   <NotificationButton />
                   <ProfileButton isOwnerOrAdmin={isOwnerOrAdmin} />
                   <MobileMenuButton routes={filteredRoutes} isFreePlan={isFreePlan} />
                 </Flex>
               )}
               {isMobile && (
-                <Flex gap={12} align="center">
+                <Flex gap={isPhone ? 8 : 12} align="center">
                   {!isSelfHostedDeployment && <TrialDaysBadge />}
-                  {/* Both blocks match at exactly 576px; render the control once. */}
-                  {!isTablet && <WorkdayControl />}
+                  {isPhone && <WorkdayControl compact />}
                   <NotificationButton />
                   <ProfileButton isOwnerOrAdmin={isOwnerOrAdmin} />
                   <MobileMenuButton routes={filteredRoutes} isFreePlan={isFreePlan} />

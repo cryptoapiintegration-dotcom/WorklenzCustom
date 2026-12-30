@@ -1,3 +1,4 @@
+import { IPassportSession } from "../interfaces/passport-session";
 import { IWorkLenzRequest } from "../interfaces/worklenz-request";
 import { IWorkLenzResponse } from "../interfaces/worklenz-response";
 import { ServerResponse } from "../models/server-response";
@@ -83,7 +84,7 @@ export default class WorkdayController extends WorklenzControllerBase {
       ...range,
       weekStartDay,
       teamId: req.user?.team_id as string,
-      scope: await getWorkdayScope(req.user!),
+      scope: await getWorkdayScope(req.user as IPassportSession),
       timezone: viewerTimezone(req.user?.timezone_name),
     });
     return res.status(200).send(new ServerResponse(true, data));
@@ -103,7 +104,7 @@ export default class WorkdayController extends WorklenzControllerBase {
         ...range,
         userId: userId.toLowerCase(),
         teamId: req.user?.team_id as string,
-        scope: await getWorkdayScope(req.user!),
+        scope: await getWorkdayScope(req.user as IPassportSession),
         timezone: viewerTimezone(req.user?.timezone_name),
       })
       : null;

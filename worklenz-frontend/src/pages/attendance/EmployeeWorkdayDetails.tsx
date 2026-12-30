@@ -51,7 +51,14 @@ const EmployeeWorkdayDetails = ({
   const emptyText = t('noSessions', { defaultValue: 'No sessions in this range.' });
 
   return (
-    <Flex gap={24} wrap="wrap" align="flex-start" data-testid="workday-details">
+    // The row is as wide as the whole table; keep the history within the screen on narrow ones.
+    <Flex
+      gap={24}
+      wrap="wrap"
+      align="flex-start"
+      data-testid="workday-details"
+      style={{ position: 'sticky', left: 0, width: 'min(100%, calc(100vw - 64px))' }}
+    >
       <Flex vertical gap={8} style={{ flex: '1 1 240px' }}>
         <Typography.Text strong>
           {t('dailyTotals', { defaultValue: 'Totals by day' })}

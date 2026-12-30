@@ -17,7 +17,13 @@ import { isSessionGuest } from '@/utils/guest-session';
 const StopSquare = () => (
   <span
     aria-hidden
-    style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 2, background: 'currentColor' }}
+    style={{
+      display: 'inline-block',
+      width: 9,
+      height: 9,
+      borderRadius: 2,
+      background: 'currentColor',
+    }}
   />
 );
 
@@ -46,9 +52,22 @@ const ElapsedTime = ({ state }: { state: IWorkdayState }) => {
   );
 };
 
-const WorkdayButton = ({ teamId }: { teamId: string }) => {
+const COMPACT_STYLE = { fontSize: 12, paddingInline: 8, gap: 4 };
+
+interface WorkdayControlProps {
+  /** Tighter button for the tablet and phone headers. */
+  compact?: boolean;
+}
+
+const WorkdayButton = ({ teamId, compact }: WorkdayControlProps & { teamId: string }) => {
+  const style = compact ? COMPACT_STYLE : undefined;
   const { t } = useTranslation('navbar');
-  const { data: state, isError, isFetching, refetch } = useGetCurrentWorkdayQuery(teamId, {
+  const {
+    data: state,
+    isError,
+    isFetching,
+    refetch,
+  } = useGetCurrentWorkdayQuery(teamId, {
     refetchOnMountOrArgChange: true,
   });
   const [startWorkday, { isLoading: isStarting }] = useStartWorkdayMutation();
@@ -67,7 +86,9 @@ const WorkdayButton = ({ teamId }: { teamId: string }) => {
       }
     } catch {
       appMessage.error(
-        t('workdayActionFailed', { defaultValue: 'Could not update your workday. Please try again.' })
+        t('workdayActionFailed', {
+          defaultValue: 'Could not update your workday. Please try again.',
+        })
       );
     }
   };
@@ -78,7 +99,9 @@ const WorkdayButton = ({ teamId }: { teamId: string }) => {
       <Tooltip
         title={
           failed
-            ? t('workdayLoadFailed', { defaultValue: 'Could not load workday status. Click to retry.' })
+            ? t('workdayLoadFailed', {
+                defaultValue: 'Could not load workday status. Click to retry.',
+              })
             : undefined
         }
       >
@@ -86,6 +109,7 @@ const WorkdayButton = ({ teamId }: { teamId: string }) => {
           data-testid="workday-control"
           size="small"
           shape="round"
+          style={style}
           icon={failed ? <ReloadOutlined /> : <CaretRightFilled />}
           loading={!failed}
           disabled={!failed}
@@ -109,6 +133,7 @@ const WorkdayButton = ({ teamId }: { teamId: string }) => {
         data-testid="workday-control"
         size="small"
         shape="round"
+        style={style}
         type={openSession ? 'default' : 'primary'}
         ghost={!openSession}
         danger={!!openSession}
@@ -129,10 +154,10 @@ const WorkdayButton = ({ teamId }: { teamId: string }) => {
 };
 
 /** Header Run/Stop control for the signed-in user's workday. Guests do not get it. */
-const WorkdayControl = () => {
+const WorkdayControl = ({ compact }: WorkdayControlProps) => {
   const session = useAuthService().getCurrentSession();
   if (!session?.team_id || isSessionGuest(session)) return null;
-  return <WorkdayButton teamId={session.team_id} />;
+  return <WorkdayButton teamId={session.team_id} compact={compact} />;
 };
 
 export default memo(WorkdayControl);

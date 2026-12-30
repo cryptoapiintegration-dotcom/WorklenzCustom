@@ -53,9 +53,7 @@ const AttendanceView = ({ teamId }: { teamId: string }) => {
   // Its `today` is the viewer's profile-zone day, so presets do not depend on the device clock.
   const workday = useGetCurrentWorkdayQuery(teamId);
   const today = workday.data?.today;
-  const range = today
-    ? resolveReportingDateRange({ datePreset, customRange }, dayjs(today))
-    : null;
+  const range = today ? resolveReportingDateRange({ datePreset, customRange }, dayjs(today)) : null;
 
   const attendance = useGetAttendanceQuery(
     {
@@ -71,8 +69,7 @@ const AttendanceView = ({ teamId }: { teamId: string }) => {
   const data = attendance.currentData;
   const formatDateTime = useWorkdayDateTime(data?.timezone);
   const employees = data?.employees ?? [];
-  const expandedRowKeys =
-    expandedKeys ?? (employees.length === 1 ? [employees[0].user_id] : []);
+  const expandedRowKeys = expandedKeys ?? (employees.length === 1 ? [employees[0].user_id] : []);
 
   const hasError = attendance.isError || (workday.isError && !workday.data);
   const retry = () => (today ? attendance.refetch() : workday.refetch());
@@ -114,10 +111,7 @@ const AttendanceView = ({ teamId }: { teamId: string }) => {
               onChange={values => {
                 const [from, to] = values ?? [];
                 if (from && to) {
-                  setCustomRange([
-                    from.format(DATE_PRESET_FORMAT),
-                    to.format(DATE_PRESET_FORMAT),
-                  ]);
+                  setCustomRange([from.format(DATE_PRESET_FORMAT), to.format(DATE_PRESET_FORMAT)]);
                 }
               }}
               disabledDate={(current: Dayjs, { from }) =>
