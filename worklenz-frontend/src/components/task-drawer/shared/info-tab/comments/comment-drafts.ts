@@ -7,6 +7,7 @@
  */
 import { useCallback, useSyncExternalStore } from 'react';
 import debounce from 'lodash-es/debounce';
+import logger from '@/utils/errorLogger';
 import { ITaskAttachment } from '@/types/tasks/task-attachment-view-model';
 
 export interface ICommentDraft {
@@ -59,7 +60,8 @@ const subscribe = (listener: () => void) => {
 const readStorage = (key: string): string | null => {
   try {
     return localStorage.getItem(key);
-  } catch {
+  } catch (error) {
+    logger.error('Failed to read a comment draft', error);
     return null;
   }
 };
@@ -69,8 +71,8 @@ const writeStorage = (key: string, value: string | null) => {
   try {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
-  } catch {
-    // Nothing to do: see above.
+  } catch (error) {
+    logger.error('Failed to save a comment draft', error);
   }
 };
 
@@ -82,7 +84,8 @@ const parseDraft = (raw: string | null): ICommentDraft => {
       return EMPTY_COMMENT_DRAFT;
     }
     return { html, text, mentions, assigneeId: assigneeId ?? null, attachments: [] };
-  } catch {
+  } catch (error) {
+    logger.error('Ignoring a corrupted comment draft', error);
     return EMPTY_COMMENT_DRAFT;
   }
 };
