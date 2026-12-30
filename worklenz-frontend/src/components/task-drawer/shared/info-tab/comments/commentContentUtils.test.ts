@@ -105,7 +105,10 @@ describe('formatCommentContent', () => {
   });
 
   it.each([
-    ['editor', '<p>Hi <span class="mention" data-type="mention" data-id="m1" data-label="Ann Lee"><span class="mentions"> @Ann Lee </span></span>!</p>'],
+    [
+      'editor',
+      '<p>Hi <span class="mention" data-type="mention" data-id="m1" data-label="Ann Lee"><span class="mentions"> @Ann Lee </span></span>!</p>',
+    ],
     ['API text', 'Hi <span class="mentions"> @Ann Lee </span>!'],
     ['bare name', 'Hi @Ann Lee!'],
   ])('renders a mention from %s once', (_source, content) => {

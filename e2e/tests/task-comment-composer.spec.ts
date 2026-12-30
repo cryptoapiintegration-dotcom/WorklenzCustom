@@ -18,8 +18,8 @@ const PNG = Buffer.from(
 const EDITOR_HTML =
   '<p>Intro</p><ul><li><p>one</p></li><li><p>two</p></li></ul><blockquote><p>quoted</p></blockquote>' +
   '<pre><code>x = 1\ny = 2</code></pre>' +
-  '<table><tbody><tr><th><p>A</p></th></tr><tr><td><p>1</p></td></tr></tbody></table>';
-const MARKDOWN = 'Intro\n\n- one\n- two\n\n> quoted\n\n```\nx = 1\ny = 2\n```\n\n| A |\n|---|\n| 1 |';
+  '<table><tbody><tr><th><p>A</p></th></tr><tr><td><p>1</p></td></tr></tbody></table><p>End</p>';
+const MARKDOWN = 'Intro\n\n- one\n- two\n\n> quoted\n\n```\nx = 1\ny = 2\n```\n\n| A |\n|---|\n| 1 |\n\nEnd';
 
 /** Font size and line height of the text blocks of a rendered comment body. */
 function typography(body: Locator) {
@@ -223,7 +223,7 @@ test('assigned comment is resolved and reopened from its top-left control and st
   await drawer.locator(`#comment-${markdown}`).getByRole('button', { name: 'edit' }).click();
   const editor = drawer.locator(`#comment-${markdown} .ProseMirror`);
   await expect(editor.locator('ul > li')).toHaveCount(2);
-  await expect(editor.locator(':scope > p')).toHaveText(['Intro']);
+  await expect(editor.locator(':scope > p')).toHaveText(['Intro', 'End']);
   await drawer.locator(`#comment-${markdown}`).getByRole('button', { name: 'Cancel' }).click();
 
   await check.click();
@@ -245,8 +245,9 @@ test('assigned comment is resolved and reopened from its top-left control and st
   await expect(card.getByText('The figures are in the report')).toBeVisible();
 
   // The task list shows the latest comment with the mentioned name instead of its stored placeholder.
+  const invited = (await member.api.session()).user as { team_member_id: string };
   await comment(`<p>Thanks @${member.name}</p>`, {
-    mentions: [{ team_member_id: member.teamMemberId, name: member.name }],
+    mentions: [{ team_member_id: invited.team_member_id, name: member.name }],
   });
   await owner.api.must('PUT', `/api/v1/tasks/list/columns/${projectId}`, { key: 'COMMENTS', pinned: true });
   await page.goto(projectUrl(projectId));

@@ -260,7 +260,7 @@ const flattenMentions = (root: DocumentFragment) => {
   root.querySelectorAll('.mention, .mentions').forEach(el => {
     if (el.parentElement?.closest('.mention, .mentions')) return;
     el.textContent = (el.textContent || '').trim();
-    el.setAttribute('class', 'mention');
+    el.setAttribute('class', 'mentions');
   });
 };
 
