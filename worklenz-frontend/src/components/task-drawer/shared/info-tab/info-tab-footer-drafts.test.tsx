@@ -145,6 +145,26 @@ describe('InfoTabFooter drafts', () => {
     expect(localStorage.getItem(storageKey())).toBeNull();
   });
 
+  it('restores a mention after a reload and sends it', async () => {
+    // The global selection stub lacks what the mention command calls.
+    const selection = { rangeCount: 0, removeAllRanges: vi.fn(), collapseToEnd: vi.fn() };
+    vi.mocked(window.getSelection).mockReturnValue(selection as unknown as Selection);
+    const first = render(<InfoTabFooter />);
+    await type('ask @Bo');
+    await screen.findByRole('option', { name: /Bob/ });
+    await userEvent.keyboard('{Enter}');
+    reload(first.unmount);
+
+    render(<InfoTabFooter />);
+    expect(await composer()).toHaveTextContent('ask @Bob');
+    await userEvent.click(commentButton());
+
+    await waitFor(() => expect(mocks.create).toHaveBeenCalled());
+    expect(mocks.create.mock.calls[0][0].mentions).toEqual([
+      { team_member_id: 'tm-2', name: 'Bob' },
+    ]);
+  });
+
   it('keeps each task and user to its own draft', async () => {
     const view = render(<InfoTabFooter />);
     await type('for task one');

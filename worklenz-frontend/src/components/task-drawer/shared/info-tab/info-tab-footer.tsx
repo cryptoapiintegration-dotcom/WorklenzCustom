@@ -568,7 +568,11 @@ const InfoTabFooter = () => {
                   t={t}
                   isMe={selectedAssignee.id === currentSession?.id}
                   onOpen={() => undefined}
-                  onClear={() => updateCommentDraft(draftKey, { assigneeId: null })}
+                  onClear={() => {
+                    // Without this, clearing the only thing in a restored draft collapses the box.
+                    expandComposer();
+                    updateCommentDraft(draftKey, { assigneeId: null });
+                  }}
                 />
               ) : undefined}
             </AssigneePicker>
