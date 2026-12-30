@@ -51,6 +51,7 @@ import {
   getTeamMembers,
 } from "../socket.io/commands/on-quick-assign-or-remove";
 import TasksControllerV2 from "./tasks-controller-v2";
+import { checkPhaseCompletionGuard } from "../shared/phase-completion-guard";
 import { IO } from "../shared/io";
 import { SocketEvents } from "../socket.io/events";
 import TasksControllerBase from "./tasks-controller-base";
@@ -837,28 +838,40 @@ export default class TasksController extends TasksControllerBase {
         return res.status(200).send(new ServerResponse(true, { done: true }));
       }
 
-      // For status/priority changes, use standard update path
-      const updateTaskQ = `SELECT update_task($1) AS task;`;
-      const taskUpdateBody: any = {
-        id: taskId,
-        project_id,
-      };
-
-      // Set the appropriate field based on group_type
+      // Not through update_task: it needs the whole task and fails on a status on its own.
       if (group_type === 'status') {
-        taskUpdateBody.status_id = group_value;
-      } else if (group_type === 'priority') {
-        taskUpdateBody.priority_id = group_value;
-      }
+        const canContinue = await TasksControllerV2.checkForCompletedDependencies(taskId, group_value);
+        if (!canContinue) {
+          return res.status(200).send(new ServerResponse(false, { completed_deps: false }, "Task has incomplete dependencies and cannot be marked as done."));
+        }
+        const phaseGuard = await checkPhaseCompletionGuard(userId, taskId, group_value);
+        if (phaseGuard.blocked) {
+          return res.status(200).send(new ServerResponse(false, { phase_guard_blocked: true }, "Only the phase assignee can complete this task."));
+        }
 
-      const updateParams = [JSON.stringify(taskUpdateBody)];
-      const result = group_type === 'status'
-        ? await withStatusNotifications(userId, [taskId], client => client.query(updateTaskQ, updateParams))
-        : await db.query(updateTaskQ, updateParams);
-      const [data] = result.rows;
+        const { oldStatusId, change } = await withStatusNotifications(userId, [taskId], async client => {
+          const current = await client.query("SELECT status_id FROM tasks WHERE id = $1;", [taskId]);
+          const result = await client.query("SELECT handle_on_task_status_change($1, $2, $3) AS res;", [userId, taskId, group_value]);
+          return { oldStatusId: current.rows[0]?.status_id ?? null, change: result.rows[0]?.res };
+        });
 
-      if (group_type === 'status') {
-        IO.getInstance()?.to(project_id).emit(SocketEvents.TASK_STATUS_CHANGE.toString(), data?.task);
+        void insertToActivityLogs({
+          task_id: taskId,
+          user_id: userId,
+          attribute_type: IActivityLogAttributeTypes.STATUS,
+          log_type: IActivityLogChangeType.UPDATE,
+          old_value: oldStatusId,
+          new_value: group_value,
+        }).catch(log_error);
+
+        IO.getInstance()?.to(project_id).emit(SocketEvents.TASK_STATUS_CHANGE.toString(), {
+          id: taskId,
+          status_id: group_value,
+          color_code: change?.color_code ? change.color_code + TASK_STATUS_COLOR_ALPHA : undefined,
+          color_code_dark: change?.color_code_dark,
+          completed_at: change?.completed_at,
+          statusCategory: change?.status_category,
+        });
         const teamId = (req.user?.team_id as string | undefined) || await DomainEventEmitter.resolveTeamIdByProject(project_id);
         if (teamId) {
           await DomainEventEmitter.emit({
@@ -867,10 +880,27 @@ export default class TasksController extends TasksControllerBase {
             eventType: WEBHOOK_EVENTS.TASK_STATUS_CHANGED,
             actor: DomainEventEmitter.buildActorFromRequest(req),
             data: { task_id: taskId, project_id, status_id: group_value },
-            changes: { status_id: { old: null, new: group_value } },
+            changes: { status_id: { old: oldStatusId, new: group_value } },
           });
         }
-      } else if (group_type === 'priority') {
+        return res.status(200).send(new ServerResponse(true, { done: true }));
+      }
+
+      // For priority changes, use standard update path
+      const updateTaskQ = `SELECT update_task($1) AS task;`;
+      const taskUpdateBody: any = {
+        id: taskId,
+        project_id,
+      };
+
+      if (group_type === 'priority') {
+        taskUpdateBody.priority_id = group_value;
+      }
+
+      const result = await db.query(updateTaskQ, [JSON.stringify(taskUpdateBody)]);
+      const [data] = result.rows;
+
+      if (group_type === 'priority') {
         IO.getInstance()?.to(project_id).emit(SocketEvents.TASK_PRIORITY_CHANGE.toString(), data?.task);
         const teamId = (req.user?.team_id as string | undefined) || await DomainEventEmitter.resolveTeamIdByProject(project_id);
         if (teamId) {
