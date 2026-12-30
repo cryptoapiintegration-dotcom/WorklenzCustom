@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linkifyUrls } from './commentContentUtils';
+import { formatCommentContent, linkifyUrls } from './commentContentUtils';
 
 describe('linkifyUrls', () => {
   it('converts plain-text URLs into safe anchor tags', () => {
@@ -27,5 +27,120 @@ describe('linkifyUrls', () => {
     expect(output).toContain('href="https://existing.example.com"');
     expect(output).toContain('>https://existing.example.com</a>');
     expect((output.match(/<a /g) || []).length).toBe(1);
+  });
+});
+
+/** Parses formatted output, so that assertions do not depend on serialization details. */
+const render = (content: string, options?: Parameters<typeof formatCommentContent>[1]) => {
+  const root = document.createElement('div');
+  root.innerHTML = formatCommentContent(content, options);
+  return root;
+};
+
+const texts = (root: Element, selector: string) =>
+  Array.from(root.querySelectorAll(selector), el => el.textContent);
+
+describe('formatCommentContent', () => {
+  it('keeps the line breaks of legacy plain text', () => {
+    const root = render('first line\nsecond line\r\n\r\nnew paragraph');
+
+    expect(root.querySelectorAll('p')).toHaveLength(2);
+    expect(root.querySelectorAll('br')).toHaveLength(1);
+  });
+
+  it('renders raw Markdown', () => {
+    const root = render('## Title\n\n**bold**\n\n- one\n- two');
+
+    expect(texts(root, 'h2')).toEqual(['Title']);
+    expect(texts(root, 'strong')).toEqual(['bold']);
+    expect(texts(root, 'li')).toEqual(['one', 'two']);
+  });
+
+  it('renders a quote and literal characters of entity-encoded API text', () => {
+    const root = render(
+      '&gt; quoted\n\na &lt; b &amp;&amp; c `x &lt; y &amp;&amp; z`\n\n```\nif (a &gt; b) {}\n```'
+    );
+
+    expect(texts(root, 'blockquote p')).toEqual(['quoted']);
+    expect(root.textContent).toContain('a < b && c');
+    expect(texts(root, 'code')).toEqual(['x < y && z', 'if (a > b) {}\n']);
+  });
+
+  it.each([
+    [
+      'editor',
+      '<p>a</p><ul><li><p>one</p></li></ul><blockquote><p>q</p></blockquote><pre><code>x\ny</code></pre>',
+    ],
+    [
+      'Markdown mode',
+      '<p>a</p>\n<ul>\n<li>one</li>\n</ul>\n<blockquote>\n<p>q</p>\n</blockquote>\n<pre><code>x\ny\n</code></pre>\n',
+    ],
+  ])('adds no line breaks to %s HTML', (_source, html) => {
+    const root = render(html);
+
+    expect(root.querySelectorAll('br')).toHaveLength(0);
+    expect(texts(root, 'li')).toEqual(['one']);
+    expect(root.querySelector('pre')?.textContent).toContain('x\ny');
+    Array.from(root.childNodes).forEach(node => expect(node.nodeType).toBe(Node.ELEMENT_NODE));
+  });
+
+  it('does not break twice after a Markdown renderer line break', () => {
+    const root = render('<p>a<br>\nb</p>');
+
+    expect(root.innerHTML).toBe('<p>a<br>b</p>');
+  });
+
+  it('keeps the line breaks of text written next to a quote block', () => {
+    const root = render('<blockquote>quoted</blockquote>Line one\nLine two');
+
+    expect(root.innerHTML).toBe('<blockquote>quoted</blockquote>Line one<br>Line two');
+  });
+
+  it('treats tags quoted in Markdown code as text', () => {
+    const root = render('use `<div>` here\nand **bold**');
+
+    expect(texts(root, 'code')).toEqual(['<div>']);
+    expect(texts(root, 'strong')).toEqual(['bold']);
+    expect(root.querySelector('div')).toBeNull();
+  });
+
+  it.each([
+    ['editor', '<p>Hi <span class="mention" data-type="mention" data-id="m1" data-label="Ann Lee"><span class="mentions"> @Ann Lee </span></span>!</p>'],
+    ['API text', 'Hi <span class="mentions"> @Ann Lee </span>!'],
+    ['bare name', 'Hi @Ann Lee!'],
+  ])('renders a mention from %s once', (_source, content) => {
+    const root = render(content, { mentionNames: ['Ann Lee'] });
+
+    expect(texts(root, '.mention, .mentions')).toEqual(['@Ann Lee']);
+    expect(root.textContent?.trim()).toBe('Hi @Ann Lee!');
+  });
+
+  it('shows a mention written inside code by name', () => {
+    const root = render('run `<span class="mentions"> @Ann </span>`');
+
+    expect(texts(root, 'code')).toEqual(['@Ann']);
+  });
+
+  it('gives the editor the same HTML without link decoration', () => {
+    const root = render('see https://example.com/a', { forEditor: true });
+
+    expect(texts(root, 'a')).toEqual(['https://example.com/a']);
+    expect(root.querySelector('.comment-link')).toBeNull();
+  });
+
+  it.each([
+    ['HTML', '<p onclick="x()">a<img src=x onerror="x()"><script>x()</script></p>'],
+    ['Markdown', '[a](javascript:x()) <img src=x onerror="x()"> <script>x()</script>'],
+    ['code', '```\n</code><img src=x onerror="x()">\n```'],
+    ['encoded code', '`&lt;img src=x onerror="x()"&gt;`'],
+  ])('keeps script payloads inert in %s', (_source, content) => {
+    const root = render(content);
+
+    expect(root.querySelector('script, img, [onclick], [onerror]')).toBeNull();
+    expect(root.querySelector('a[href^="javascript"]')).toBeNull();
+  });
+
+  it('returns nothing for empty content', () => {
+    expect(formatCommentContent('  \n ')).toBe('');
   });
 });

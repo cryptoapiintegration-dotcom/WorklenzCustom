@@ -49,6 +49,7 @@ import {
   NO_PRIORITY_GROUP_NAME,
   splitPriorityFilter,
 } from "../shared/priority-filter";
+import { resolveLatestCommentMentions } from "../shared/comment-mentions";
 import {hasForeignMember} from "../middlewares/verify-workspace-refs";
 
 /** Internal map key for the synthetic Backlog group; avoids colliding with a phase named "Unmapped". */
@@ -970,7 +971,11 @@ export default class TasksControllerV2 extends TasksControllerBase {
            tc.id AS latest_comment_id,
                tcc.text_content AS latest_comment,
                tc.created_at AS latest_comment_at,
-               COALESCE(u.name, '') AS latest_comment_author
+               COALESCE(u.name, '') AS latest_comment_author,
+               (SELECT COALESCE(JSON_AGG(tmiv.name), '[]'::JSON)
+                FROM task_comment_mentions tcm
+                LEFT JOIN team_member_info_view tmiv ON tcm.informed_by = tmiv.team_member_id
+                WHERE tcm.comment_id = tc.id) AS latest_comment_mentions
         FROM task_comments tc
         INNER JOIN task_comment_contents tcc
                 ON tcc.comment_id = tc.id
@@ -1131,7 +1136,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
              COALESCE(cha.checklist_items_count, 0) AS checklist_items_count,
              COALESCE(cha.checklist_resolved_count, 0) AS checklist_resolved_count,
              ${includeLatestComment
-               ? "lc.latest_comment_id, lc.latest_comment, lc.latest_comment_at, lc.latest_comment_author"
+               ? "lc.latest_comment_id, lc.latest_comment, lc.latest_comment_at, lc.latest_comment_author, lc.latest_comment_mentions"
                : "NULL AS latest_comment_id, NULL AS latest_comment, NULL AS latest_comment_at, NULL AS latest_comment_author"},
              CASE WHEN t.archived IS FALSE AND stsc.is_done IS TRUE THEN 1 ELSE 0 END AS parent_task_completed,
              COALESCE(asg.assignees, '[]'::JSON) AS assignees,
@@ -1322,6 +1327,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
     );
 
     const result = await db.query(q, params);
+    resolveLatestCommentMentions(result.rows);
     const tasks = [...result.rows];
 
     const groups = await this.getGroups(groupBy, req.params.id);
@@ -1455,6 +1461,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
       assigneeScope
     );
     const result = await db.query(q, params);
+    resolveLatestCommentMentions(result.rows);
 
     let data: any[] = [];
 
@@ -2632,6 +2639,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
         }
       })(),
     ]);
+    resolveLatestCommentMentions(result.rows);
     const tasks = [...result.rows];
 
     // Create priority value to name mapping

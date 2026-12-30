@@ -14,6 +14,24 @@ const PNG = Buffer.from(
   'base64'
 );
 
+/** The same content as the Visual editor and as Markdown store it. */
+const EDITOR_HTML =
+  '<p>Intro</p><ul><li><p>one</p></li><li><p>two</p></li></ul><blockquote><p>quoted</p></blockquote>' +
+  '<pre><code>x = 1\ny = 2</code></pre>' +
+  '<table><tbody><tr><th><p>A</p></th></tr><tr><td><p>1</p></td></tr></tbody></table>';
+const MARKDOWN = 'Intro\n\n- one\n- two\n\n> quoted\n\n```\nx = 1\ny = 2\n```\n\n| A |\n|---|\n| 1 |';
+
+/** Font size and line height of the text blocks of a rendered comment body. */
+function typography(body: Locator) {
+  return body.evaluate(root =>
+    ['p', 'li', 'blockquote p', 'pre code'].map(selector => {
+      const style = getComputedStyle(root.querySelector(selector)!);
+      return `${selector} ${style.fontSize} ${style.lineHeight}`;
+    })
+  );
+}
+const TYPOGRAPHY = ['p', 'li', 'blockquote p', 'pre code'].map(selector => `${selector} 13px 18.85px`);
+
 /** Clicks a point of the page given relative to the top-left corner of `target`. */
 async function clickAt(page: Page, target: Locator, at: (box: { width: number; height: number }) => [number, number]) {
   const box = await target.boundingBox();
@@ -139,6 +157,23 @@ test('assigned comment is resolved and reopened from its top-left control and st
     parent_comment_id: root.id,
     attachments: [],
   });
+  const comment = async (content: string, extra: Record<string, unknown> = {}) =>
+    (
+      await owner.api.must<{ id: string }>('POST', '/api/v1/task-comments', {
+        task_id: taskId,
+        content,
+        attachments: [],
+        ...extra,
+      })
+    ).id;
+  const bubble = await comment(EDITOR_HTML);
+  const reply = await comment(EDITOR_HTML, { parent_comment_id: bubble });
+  const assigned = await comment(EDITOR_HTML, { assignee_id: member.userId });
+  const plain = await comment('first line\nsecond line');
+  const quoted = await comment('<blockquote>quoted</blockquote>Line one\nLine two');
+  const rawMarkdown = await comment('**bold** and a &lt; b');
+  // Posted last: only the latest own comment can be edited.
+  const markdown = await comment(MARKDOWN, { format: 'markdown' });
 
   const page = await openAs(owner);
   await page.goto(projectUrl(projectId, taskId));
@@ -169,8 +204,34 @@ test('assigned comment is resolved and reopened from its top-left control and st
     await expect(card.getByText('The figures are in the report')).toBeVisible();
   };
 
+  // Every kind of comment reads the same, however its content was stored.
+  const body = (id: string) => drawer.locator(`#comment-${id} .rich-comment-rendered`);
+  await expect(body(markdown).locator('li')).toHaveCount(2);
+  await expect(body(markdown).locator('br')).toHaveCount(0);
+  for (const id of [bubble, reply, assigned, markdown]) {
+    expect(await typography(body(id))).toEqual(TYPOGRAPHY);
+  }
+  const height = async (id: string) => (await body(id).boundingBox())!.height;
+  expect(await height(markdown)).toBeCloseTo(await height(bubble), 0);
+  await expect(body(plain).locator('br')).toHaveCount(1);
+  await expect(body(quoted)).toHaveText('quotedLine oneLine two');
+  await expect(body(quoted).locator('br')).toHaveCount(1);
+  await expect(body(rawMarkdown).locator('strong')).toHaveText('bold');
+  await expect(body(rawMarkdown)).toHaveText('bold and a < b');
+
+  await drawer.locator(`#comment-${markdown}`).hover();
+  await drawer.locator(`#comment-${markdown}`).getByRole('button', { name: 'edit' }).click();
+  const editor = drawer.locator(`#comment-${markdown} .ProseMirror`);
+  await expect(editor.locator('ul > li')).toHaveCount(2);
+  await expect(editor.locator(':scope > p')).toHaveText(['Intro']);
+  await drawer.locator(`#comment-${markdown}`).getByRole('button', { name: 'Cancel' }).click();
+
   await check.click();
   await expectResolved();
+  const assignedCard = drawer.locator(`[data-thread-id="${assigned}"]`);
+  await assignedCard.locator('.comment-resolve-check').click();
+  await expect(assignedCard.getByTestId('comment-card')).toHaveClass(/is-resolved/);
+  expect(await typography(body(assigned))).toEqual(TYPOGRAPHY);
   await page.reload();
   await expect(drawer.getByRole('heading', { name: taskName })).toBeVisible();
   await expectResolved();
@@ -182,6 +243,15 @@ test('assigned comment is resolved and reopened from its top-left control and st
   await expect(drawer.getByRole('heading', { name: taskName })).toBeVisible();
   await expect(check).toHaveAccessibleName('Resolve');
   await expect(card.getByText('The figures are in the report')).toBeVisible();
+
+  // The task list shows the latest comment with the mentioned name instead of its stored placeholder.
+  await comment(`<p>Thanks @${member.name}</p>`, {
+    mentions: [{ team_member_id: member.teamMemberId, name: member.name }],
+  });
+  await owner.api.must('PUT', `/api/v1/tasks/list/columns/${projectId}`, { key: 'COMMENTS', pinned: true });
+  await page.goto(projectUrl(projectId));
+  const preview = page.locator('.comments-column-preview');
+  await expect(preview).toHaveText(`Thanks @${member.name}`);
 });
 
 test('Escape closes only the More menu and leaves the task drawer open', async ({ workspace, openAs }) => {

@@ -89,11 +89,6 @@
   word-break: break-word;
 }
 
-.latest-comment-tooltip-body .rich-comment-rendered {
-  font-size: 13px;
-  line-height: 1.5;
-}
-
 .latest-comment-tooltip-meta {
   margin-top: 8px;
   padding-top: 6px;

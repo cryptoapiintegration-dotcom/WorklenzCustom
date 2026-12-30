@@ -844,6 +844,20 @@ describe("task comment threads", () => {
       });
     });
 
+    it("returns the stored content without rewriting newlines and names the mentions", async () => {
+      const stored = "<p>Hi {0},</p>\n<pre><code>a\nb</code></pre>\n{1}";
+      mockedDb.query.mockReset().mockResolvedValue({
+        rows: [{ id: ROOT_ID, content: stored, mentions: [{ user_name: "Ann Lee" }], attachments: [], is_deleted: false }],
+      });
+      const res = makeRes();
+      await TaskCommentsController.getByTaskId({ params: { id: TASK_ID } } as any, res);
+
+      const [comment] = res.body.body;
+      // a placeholder without a mention stays as written
+      expect(comment.content).toBe('<p>Hi <span class="mentions"> @Ann Lee </span>,</p>\n<pre><code>a\nb</code></pre>\n{1}');
+      expect(comment.rawContent).toBe("<p>Hi @Ann Lee,</p>\n<pre><code>a\nb</code></pre>\n{1}");
+    });
+
     it("returns replies and their roots as one flat list in query order", async () => {
       const base = { content: "", mentions: [], attachments: [], is_deleted: false, resolved_at: null, resolved_by: null, assignee: null, assignee_id: null };
       mockedDb.query.mockReset().mockResolvedValue({
