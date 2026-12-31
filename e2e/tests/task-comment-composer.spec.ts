@@ -32,6 +32,27 @@ function typography(body: Locator) {
 }
 const TYPOGRAPHY = ['p', 'li', 'blockquote p', 'pre code'].map(selector => `${selector} 13px 18.85px`);
 
+/** WCAG contrast of an element's text against the nearest painted background behind it. */
+function contrast(target: Locator) {
+  return target.evaluate(element => {
+    const channels = (color: string) => color.match(/[\d.]+/g)!.map(Number);
+    let painted = element;
+    while (channels(getComputedStyle(painted).backgroundColor)[3] === 0) painted = painted.parentElement!;
+    const luminance = (color: string) => {
+      const [r, g, b] = channels(color).map(value => {
+        const part = value / 255;
+        return part <= 0.03928 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const [high, low] = [
+      luminance(getComputedStyle(element).color),
+      luminance(getComputedStyle(painted).backgroundColor),
+    ].sort((a, b) => b - a);
+    return (high + 0.05) / (low + 0.05);
+  });
+}
+
 /** Clicks a point of the page given relative to the top-left corner of `target`. */
 async function clickAt(page: Page, target: Locator, at: (box: { width: number; height: number }) => [number, number]) {
   const box = await target.boundingBox();
@@ -262,8 +283,30 @@ test('assigned comment is resolved and reopened from its top-left control and st
   await page.reload();
   await expect(imageLink).toHaveAttribute('href', 'https://example.com/chart.png');
 
-  // The task list shows the latest comment with the mentioned name instead of its stored placeholder.
+  // Links stay readable on own and other people's bubbles, also the ones that arrive as plain Markdown.
   const invited = (await member.api.session()).user as { team_member_id: string };
+  await owner.api.must('POST', '/api/v1/project-members', {
+    project_id: projectId,
+    team_member_id: invited.team_member_id,
+  });
+  const ownLink = await comment('see [the docs](https://example.com/docs)');
+  const otherLink = (
+    await member.api.must<{ id: string }>('POST', '/api/v1/task-comments', {
+      task_id: taskId,
+      content: 'see https://example.com/other',
+      attachments: [],
+    })
+  ).id;
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate(value => window.localStorage.setItem('theme', value), theme);
+    await page.reload();
+    await expect(page.locator('html')).toHaveClass(new RegExp(theme));
+    for (const id of [ownLink, otherLink]) {
+      await expect.poll(() => contrast(body(id).getByRole('link'))).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+
+  // The task list shows the latest comment with the mentioned name instead of its stored placeholder.
   await comment(`<p>Thanks @${member.name}</p>`, {
     mentions: [{ team_member_id: invited.team_member_id, name: member.name }],
   });
