@@ -143,6 +143,8 @@ test('drawer accordion, mention comment lifecycle and activity log', async ({ wo
   // A timer stopped within its first second is dropped without a limit check.
   await expect(timeLog.getByText(/^\d+m \d+s$/)).toHaveText(/^0m ([2-9]|[1-5]\d)s$/);
   await stopTimer.click();
+  // A click while the dialog is still zooming in misses its button.
+  await expect(limitDialog).not.toHaveClass(/ant-zoom/);
   await limitDialog.getByRole('button', { name: 'Keep Running' }).click();
   await expect(limitDialog).toHaveCount(0);
   await expect(stopTimer).toBeVisible();
@@ -151,6 +153,7 @@ test('drawer accordion, mention comment lifecycle and activity log', async ({ wo
   expect((await readRunningTimers()).map((timer) => timer.task_id)).toEqual([taskId]);
 
   await stopTimer.click();
+  await expect(limitDialog).not.toHaveClass(/ant-zoom/);
   await limitDialog.getByRole('button', { name: 'Discard Timer' }).click();
   await expect(limitDialog).toHaveCount(0);
   await expect(startTimer).toBeVisible();
@@ -168,6 +171,7 @@ test('drawer accordion, mention comment lifecycle and activity log', async ({ wo
   await runningTimersButton.click();
   await page.locator('.ant-dropdown:visible button:has(span.nz-icon)').click();
   await expect(limitDialog).toHaveCount(1);
+  await expect(limitDialog).not.toHaveClass(/ant-zoom/);
   await limitDialog.getByRole('button', { name: 'Discard Timer' }).click();
   await expect(limitDialog).toHaveCount(0);
   await expect.poll(async () => (await readRunningTimers()).length).toBe(0);
