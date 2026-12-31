@@ -200,6 +200,8 @@ test('comment hover bar stays reachable for the pointer in both themes', async (
   const replyId = await comment(owner, 're', { parent_comment_id: otherId });
   const assignedId = await comment(member, 'do', { assignee_id: owner.userId });
   const cardReplyId = await comment(member, 'up', { parent_comment_id: assignedId });
+  const resolvedId = await comment(member, 'go', { assignee_id: owner.userId });
+  await owner.api.must('PATCH', `/api/v1/task-comments/${resolvedId}/resolve`);
   const ownId = await comment(owner, 'ok');
 
   const page = await openAs(owner);
@@ -232,17 +234,32 @@ test('comment hover bar stays reachable for the pointer in both themes', async (
     }
   }
 
-  // A straight diagonal from the left of a card to its right-aligned bar leaves the card for a moment.
+  // On the slow way to its bar the pointer is outside both the card and the bar for longer than the hide delay.
+  for (const id of [assignedId, cardReplyId, resolvedId]) {
+    const { bar, wrapper } = commentOf(drawer, id);
+    const copy = bar.locator('.comment-copy-link-btn');
+    for (const route of ['diagonal', 'up then across'] as const) {
+      await walkToBarSlowly(page, wrapper, bar, route);
+      const button = await boxOf(copy);
+      await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2, { steps: 10 });
+      await page.evaluate(() => navigator.clipboard.writeText(''));
+      await clickUnderPointer(page);
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(`${APP_URL}/worklenz/c/${id}`);
+    }
+  }
+
+  // The strip above a card stops holding the bar once the pointer goes higher than the bar or clicks there.
   const card = commentOf(drawer, assignedId);
-  await movePointerToBar(page, card.wrapper, card.bar, card.bar.locator('.comment-copy-link-btn'));
-  await page.mouse.move(5, 5);
+  const rest = await walkToBarSlowly(page, card.wrapper, card.bar, 'up then across');
+  await page.mouse.move(rest.x, rest.y);
+  await expect(card.bar).toBeVisible();
+  await page.mouse.move(rest.x, rest.y - (await boxOf(card.bar)).height, { steps: 5 });
   await expect(card.bar).toBeHidden();
-  const body = await boxOf(card.wrapper.locator('.rich-comment-rendered'));
-  await page.mouse.move(body.x + 2, body.y + body.height / 2);
+  await walkToBarSlowly(page, card.wrapper, card.bar, 'up then across');
+  await page.mouse.move(rest.x, rest.y);
   await expect(card.bar).toBeVisible();
-  const firstEmoji = await boxOf(card.bar.locator('.quick-emoji').first());
-  await page.mouse.move(firstEmoji.x + firstEmoji.width / 2, firstEmoji.y + firstEmoji.height / 2, { steps: 8 });
-  await expect(card.bar).toBeVisible();
+  await clickUnderPointer(page);
+  await expect(card.bar).toBeHidden();
 
   // The delete confirmation keeps the bar pinned and is not covered by the tooltip of its button.
   const own = commentOf(drawer, ownId);
@@ -304,6 +321,46 @@ async function movePointerToBar(page: Page, wrapper: Locator, bar: Locator, targ
     .toBe(true);
   await page.mouse.move(targetX, gapY, { steps: 10 });
   await page.mouse.move(targetX, targetBox.y + targetBox.height / 2, { steps: 5 });
+}
+
+/**
+ * Hovers the text of a card and leaves the card upwards: in a straight line towards the first button of the
+ * bar, or up to the height of the bar to go sideways later. Rests there, beside the bar, and returns the point.
+ */
+async function walkToBarSlowly(page: Page, wrapper: Locator, bar: Locator, route: 'diagonal' | 'up then across') {
+  await wrapper.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await page.mouse.move(5, 5);
+  await expect(bar).toBeHidden();
+  const body = await boxOf(wrapper.locator('.rich-comment-rendered'));
+  const text = { x: body.x + Math.min(body.width / 2, 10), y: body.y + body.height / 2 };
+  await page.mouse.move(text.x, text.y);
+  await expect(bar).toBeVisible();
+
+  const [wrapperBox, barBox] = [await boxOf(wrapper), await boxOf(bar)];
+  const emoji = await boxOf(bar.locator('.quick-emoji').first());
+  const end = { x: emoji.x + emoji.width / 2, y: emoji.y + emoji.height / 2 };
+  const above = wrapperBox.y - 10;
+  const rest =
+    route === 'diagonal'
+      ? { x: text.x + ((text.y - above) / (text.y - end.y)) * (end.x - text.x), y: above }
+      : { x: text.x, y: barBox.y + barBox.height / 2 };
+  expect(rest.x, 'the pointer rests beside the bar, not on it').toBeLessThan(barBox.x);
+  await page.mouse.move(rest.x, rest.y, { steps: 10 });
+
+  // Longer than the hide delay with its fade: speed is what is under test, so a fixed wait is the point.
+  await page.waitForTimeout(700);
+  await expect(bar).toBeVisible();
+  // Nothing of this card lies over the content above: it takes the hover and the clicks.
+  expect(
+    await wrapper.evaluate(
+      (element, point) => element.parentElement!.contains(document.elementFromPoint(point.x, point.y)),
+      rest
+    )
+  ).toBe(false);
+  if (route === 'diagonal') await page.mouse.move(end.x, end.y, { steps: 10 });
+  else await page.mouse.move(end.x, rest.y, { steps: 10 });
+  await expect(bar).toBeVisible();
+  return rest;
 }
 
 /** A click exactly where the pointer is: unlike `locator.click()` it cannot jump over the gap. */

@@ -39,6 +39,7 @@ import { formatDate } from '@/utils/dateUtils';
 import SingleAvatar from '@/components/common/single-avatar/single-avatar';
 import { sanitizeCommentContent } from '@/utils/sanitizeInput';
 import { linkifyUrls } from './commentContentUtils';
+import { keepCardBarReachable } from './keep-card-bar-reachable';
 import { buildCommentThreads, ICommentThread } from './comment-threads';
 import {
   AssigneeChip,
@@ -1254,6 +1255,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
         id={`comment-${item.id}`}
         className={`comment-card-item${isReply ? ' comment-reply' : ''}`}
         style={getHighlightStyle(item.id)}
+        onMouseLeave={event => keepCardBarReachable(event.currentTarget, event)}
       >
         <div className="comment-wrapper">
           <div className="comment-card-header">

@@ -350,10 +350,11 @@
   transition-delay: 0.35s;
 }
 
-/* Held open by the pointer or keyboard focus on the bar itself, or by its open popover */
+/* Held open by the pointer or keyboard focus on the bar, by its open popover, or by a pointer on its way to it */
 .comment-hover-bar:hover,
 .comment-hover-bar:focus-within,
-.comment-hover-bar.is-pinned {
+.comment-hover-bar.is-pinned,
+.comment-hover-bar[data-pointer-approaching] {
   opacity: 1;
   visibility: visible;
   transition-delay: 0s;
