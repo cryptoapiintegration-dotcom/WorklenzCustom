@@ -152,6 +152,7 @@
   "cannotDeleteStatus": "Statusi nuk mund të fshihet",
   "cannotDeleteStatusMessage": "Ky status nuk mund të fshihet sepse do të linte kategorinë '{{categoryName}}' bosh. Çdo kategori duhet të ketë të paktën një status.",
   "showClosedCancelledText": "Shfaq të mbyllurat dhe të anuluara",
+  "showBlockedText": "Shfaq të bllokuarat ({{total}})",
   "closedBadge": "Mbyllur",
   "closedStatusTooltip": "Status përfundimtar i mbyllur (i fshehur si parazgjedhje në pamjet aktive)",
   "markAsClosedAria": "Shëno {{name}} si të mbyllur",

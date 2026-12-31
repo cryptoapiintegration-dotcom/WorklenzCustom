@@ -4,6 +4,7 @@ import {
   ClockCircleOutlined,
   CrownOutlined,
   DollarOutlined,
+  FieldTimeOutlined,
   GroupOutlined,
   HomeOutlined,
   MenuOutlined,
@@ -32,6 +33,7 @@ const ROUTE_ICONS: Record<string, ReactNode> = {
   'client-portal': React.createElement(GroupOutlined),
   finance: React.createElement(DollarOutlined),
   reporting: React.createElement(ReadOutlined),
+  attendance: React.createElement(FieldTimeOutlined),
   'my-team-reports': React.createElement(BarChartOutlined),
 };
 const DEFAULT_ROUTE_ICON = React.createElement(AppstoreOutlined);

@@ -102,5 +102,12 @@
     "readFullChangelog": "Przeczytaj pełny dziennik zmian →",
     "releaseUnavailable": "Ta aktualizacja nie jest już dostępna."
   },
-  "guestRole": "Gość"
+  "guestRole": "Gość",
+  "attendance": "Obecność",
+  "workdayRun": "Start",
+  "workdayStop": "Zakończ",
+  "workdayRunTooltip": "Rozpocznij dzień pracy",
+  "workdayStopTooltip": "Zakończ dzień pracy",
+  "workdayActionFailed": "Nie udało się zaktualizować dnia pracy. Spróbuj ponownie.",
+  "workdayLoadFailed": "Nie udało się wczytać stanu dnia pracy. Kliknij, aby spróbować ponownie."
 }

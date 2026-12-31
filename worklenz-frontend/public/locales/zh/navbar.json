@@ -102,5 +102,12 @@
     "readFullChangelog": "查看完整更新日志 →",
     "releaseUnavailable": "此更新已不可用。"
   },
-  "guestRole": "访客"
+  "guestRole": "访客",
+  "attendance": "考勤",
+  "workdayRun": "开始",
+  "workdayStop": "停止",
+  "workdayRunTooltip": "开始工作日",
+  "workdayStopTooltip": "结束工作日",
+  "workdayActionFailed": "无法更新您的工作日。请重试。",
+  "workdayLoadFailed": "无法加载工作日状态。点击重试。"
 }

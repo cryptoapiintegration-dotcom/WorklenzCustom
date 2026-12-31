@@ -105,6 +105,7 @@ import importsApiRouter from "./imports-api-router";
 import digestApiRouter from "./digest-api-router";
 import DigestPreferencesController from "../../controllers/digest-preferences-controller";
 import financeOverviewApiRouter from "./finance-overview-api-router";
+import workdayApiRouter from "./workday-api-router";
 
 const api = express.Router();
 
@@ -177,6 +178,7 @@ api.use("/project-managers", projectManagerApiRouter);
 api.use("/surveys", surveyApiRouter);
 api.use("/onboarding", onboardingApiRouter);
 api.use("/finance-overview", financeOverviewApiRouter);
+api.use("/workday", workdayApiRouter);
 
 api.get("/overview/:id", safeControllerFunction(OverviewController.getById));
 api.get(

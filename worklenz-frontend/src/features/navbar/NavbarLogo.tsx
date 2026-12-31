@@ -13,7 +13,12 @@ import {
 
 import { LOGO_LIGHT, LOGO_DARK, XMAS_LOGO_LIGHT, XMAS_LOGO_DARK } from '@/shared/constants';
 
-const NavbarLogo = () => {
+interface NavbarLogoProps {
+  /** Lets the logo scale down when the header runs out of width. */
+  shrinkable?: boolean;
+}
+
+const NavbarLogo = ({ shrinkable = false }: NavbarLogoProps) => {
   const { t } = useTranslation('navbar');
   const themeMode = useSelector((state: RootState) => state.themeReducer.mode);
   const organization = useSelector((state: RootState) => state.adminCenterReducer.organization);
@@ -88,7 +93,7 @@ const NavbarLogo = () => {
   }, [isChristmasSeason]);
 
   return (
-    <Link to={'/worklenz/home'}>
+    <Link to={'/worklenz/home'} style={shrinkable ? { minWidth: 0 } : undefined}>
       <div style={{ position: 'relative', display: 'flex', alignItems: 'center', height: 44 }}>
         <img
           key={teamId || 'default'}
@@ -97,7 +102,8 @@ const NavbarLogo = () => {
           style={{
             height: logoHeight,
             maxHeight: 44,
-            maxWidth: 140,
+            maxWidth: shrinkable ? 'min(140px, 100%)' : 140,
+            minWidth: 0,
             display: 'block',
             marginBottom: isChristmasSeason && logoSrc === defaultLogo ? 12 : 0,
             objectFit: 'contain',

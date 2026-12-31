@@ -102,5 +102,12 @@
     "readFullChangelog": "Lire le journal des modifications complet →",
     "releaseUnavailable": "Cette mise à jour n'est plus disponible."
   },
-  "guestRole": "Invité"
+  "guestRole": "Invité",
+  "attendance": "Présence",
+  "workdayRun": "Démarrer",
+  "workdayStop": "Arrêter",
+  "workdayRunTooltip": "Commencer la journée de travail",
+  "workdayStopTooltip": "Terminer la journée de travail",
+  "workdayActionFailed": "Impossible de mettre à jour votre journée de travail. Veuillez réessayer.",
+  "workdayLoadFailed": "Impossible de charger l’état de la journée de travail. Cliquez pour réessayer."
 }

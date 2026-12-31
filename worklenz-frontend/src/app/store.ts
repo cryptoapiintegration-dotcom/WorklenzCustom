@@ -57,6 +57,7 @@ import importWizardReducer from '@features/imports/importWizardSlice';
 import taskDrawerReducer from '@features/task-drawer/task-drawer.slice';
 import enhancedKanbanReducer from '@features/enhanced-kanban/enhanced-kanban.slice';
 import { taskChecklistsApi } from '@/api/tasks/task-checklists.api.service';
+import { workdayApi } from '@/api/workday/workday.api.service';
 
 // Settings & Management
 import memberReducer from '@features/settings/member/memberSlice';
@@ -203,6 +204,7 @@ const coreReducers = {
   taskDrawerReducer: taskDrawerReducer,
   enhancedKanbanReducer: enhancedKanbanReducer,
   [taskChecklistsApi.reducerPath]: taskChecklistsApi.reducer,
+  [workdayApi.reducerPath]: workdayApi.reducer,
 
   // Settings & Management
   memberReducer: memberReducer,
@@ -301,6 +303,7 @@ export const store = configureStore({
       auditLogApi.middleware,
       permissionSchemesApi.middleware,
       taskChecklistsApi.middleware,
+      workdayApi.middleware,
       ...addonMiddlewares
     ),
   reducer: {

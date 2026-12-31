@@ -102,5 +102,12 @@
     "readFullChangelog": "Read full changelog →",
     "releaseUnavailable": "This update is no longer available."
   },
-  "guestRole": "Guest"
+  "guestRole": "Guest",
+  "attendance": "Attendance",
+  "workdayRun": "Run",
+  "workdayStop": "Stop",
+  "workdayRunTooltip": "Start workday",
+  "workdayStopTooltip": "End workday",
+  "workdayActionFailed": "Could not update your workday. Please try again.",
+  "workdayLoadFailed": "Could not load workday status. Click to retry."
 }

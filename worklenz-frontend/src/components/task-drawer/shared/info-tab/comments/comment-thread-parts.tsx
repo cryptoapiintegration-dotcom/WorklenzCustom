@@ -36,10 +36,12 @@ interface AssigneeChipProps {
   onOpen?: () => void;
   onClear?: () => void;
   readOnly?: boolean;
+  /** Keeps the name tooltip under the chip, for places with controls right above it. */
+  tooltipBelow?: boolean;
 }
 
 /** Compact assignee badge; the name button opens the picker, the ✕ clears the assignee. */
-export const AssigneeChip = ({ assignee, t, isMe, onOpen, onClear, readOnly }: AssigneeChipProps) => {
+export const AssigneeChip = ({ assignee, t, isMe, onOpen, onClear, readOnly, tooltipBelow }: AssigneeChipProps) => {
   const { token } = theme.useToken();
   const name = assignee.name;
   const style = {
@@ -61,7 +63,12 @@ export const AssigneeChip = ({ assignee, t, isMe, onOpen, onClear, readOnly }: A
       style={style}
       data-testid="comment-assignee-chip"
     >
-      <Tooltip title={name}>
+      <Tooltip
+        title={name}
+        placement={tooltipBelow ? 'bottom' : 'top'}
+        // No vertical flip near the bottom edge when the tooltip has to stay below.
+        autoAdjustOverflow={tooltipBelow ? { adjustX: 1, adjustY: 0 } : true}
+      >
         {readOnly || !onOpen ? (
           <span className="comment-assignee-chip-main" aria-label={label} role="img">
             <Avatar size={18} src={assignee.avatar_url || undefined}>

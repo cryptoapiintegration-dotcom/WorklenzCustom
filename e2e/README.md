@@ -8,7 +8,7 @@ a failure is a signal, not something to re-roll.
 | Spec | Scenario |
 | --- | --- |
 | `auth-isolation.spec.ts` | UI login, session survives a reload, another team's user is denied (API 403/404 + UI redirect), logout invalidates the session |
-| `project-task-lifecycle.spec.ts` | Create a project and a task, edit name/description/status/priority/assignee/label, verify after reload (list + board) and via API |
+| `project-task-lifecycle.spec.ts` | Create a project and a task, edit name/description/status/priority/assignee/label, verify after reload (list + board) and via API; Board column order, the "Show Blocked" toggle and a card drag between columns |
 | `service-token-actions.spec.ts` | Settings > Webhooks > Service API Tokens at 1440px: Rotate and Revoke stay on screen while the token table overflows |
 | `subtasks-dependencies.spec.ts` | Subtask with its own assignee, `blocked_by` dependency, Done rejected while the blocker is open (UI message, reload, API), allowed once the blocker is Done; parent with a blocked subtask cannot be Done |
 | `task-comment-composer.spec.ts` | Composer takes focus from a click anywhere on its surface, Attach and the Visual/Markdown switch; an assigned comment is resolved and reopened from its top-left control and stays visible after reload |

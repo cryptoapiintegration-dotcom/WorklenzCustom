@@ -721,7 +721,7 @@ BEGIN
 
     -- insert statuses
     -- NOTE: status_category_order on the projects table defaults to NULL (system default order).
-    -- It is intentionally not set here; projects start with the system default (Doing → To do → Done).
+    -- It is intentionally not set here; projects start with the system default (To do → Doing → Done).
     INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order, color_code, is_closed)
     VALUES ('Backlog', _project_id, _team_id, (SELECT id FROM sys_task_status_categories WHERE is_todo IS TRUE LIMIT 1), 0, '#64748b', FALSE);
     INSERT INTO task_statuses (name, project_id, team_id, category_id, sort_order, color_code, is_closed)
