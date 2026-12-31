@@ -396,10 +396,10 @@ const Navbar = () => {
                   <MobileMenuButton routes={filteredRoutes} isFreePlan={isFreePlan} />
                 </Flex>
               )}
-              {isMobile && (
-                <Flex gap={isPhone ? 8 : 12} align="center">
+              {isPhone && (
+                <Flex gap={8} align="center">
                   {!isSelfHostedDeployment && <TrialDaysBadge />}
-                  {isPhone && <WorkdayControl compact />}
+                  <WorkdayControl compact />
                   <NotificationButton />
                   <ProfileButton isOwnerOrAdmin={isOwnerOrAdmin} />
                   <MobileMenuButton routes={filteredRoutes} isFreePlan={isFreePlan} />
