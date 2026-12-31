@@ -1184,6 +1184,8 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
             {existingReactions.map(reaction => (
               <Tooltip
                 key={reaction.type}
+                // Click-through: it opens towards the hover bar, and the pointer must stay on the comment.
+                styles={{ root: { pointerEvents: 'none' } }}
                 title={
                   reaction.members.length > 0 ? (
                     <div>
@@ -1384,11 +1386,12 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
             isMe={root.assignee.id === currentUserId}
             onOpen={() => undefined}
             onClear={() => assignComment(rootId, null)}
+            tooltipBelow
           />
         </AssigneePicker>
       );
     } else if (root.assignee) {
-      assignee = <AssigneeChip assignee={root.assignee} t={t} readOnly />;
+      assignee = <AssigneeChip assignee={root.assignee} t={t} readOnly tooltipBelow />;
     }
 
     return (

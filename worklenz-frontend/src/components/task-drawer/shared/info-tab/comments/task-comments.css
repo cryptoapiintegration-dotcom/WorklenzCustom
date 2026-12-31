@@ -318,8 +318,8 @@
   border-radius: 20px;
   opacity: 0;
   visibility: hidden;
-  /* The delay before hiding lets the pointer cut a corner on its way into the bar.
-     It is shorter than the show delay, so two bars are never visible at once. */
+  /* The delay before hiding lets the pointer cut a corner on its way into the bar. It is shorter
+     than the show delay, so the bar left behind is already fading when the next one appears. */
   transition:
     opacity 0.15s ease 0.3s,
     visibility 0.15s ease 0.3s;
