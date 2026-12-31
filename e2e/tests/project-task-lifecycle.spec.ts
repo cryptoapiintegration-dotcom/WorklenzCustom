@@ -141,7 +141,16 @@ test('create a project and a task, edit it, move it To Do -> Doing -> Done, and 
         .filter({ has: page.locator('.text-sm.font-semibold', { hasText: new RegExp(`^${name} \\(`) }) });
     for (const status of ['QA', 'Done']) {
       const card = page.locator('.enhanced-kanban-task-card', { hasText: taskName });
-      await card.dragTo(column(status).locator('.enhanced-kanban-group-tasks'));
+      // Not `dragTo`: the first dragover swaps the empty column's placeholder for the drop indicator, and a
+      // single-move drag can release during that swap and lose the drop. Release only once the swap is done.
+      const zone = column(status).locator('.enhanced-kanban-group-tasks');
+      await card.hover();
+      await page.mouse.down();
+      await zone.hover({ position: { x: 60, y: 30 } });
+      await zone.hover({ position: { x: 60, y: 35 } });
+      await expect(column(status).locator('.empty-drop-zone')).toHaveCount(0);
+      await zone.hover({ position: { x: 60, y: 40 } });
+      await page.mouse.up();
       await expect(column(status).locator('.enhanced-kanban-task-card', { hasText: taskName })).toBeVisible();
       await expect
         .poll(async () => (await owner.api.getTask(taskId, projectId)).statusName, { message: `status should be ${status}` })
