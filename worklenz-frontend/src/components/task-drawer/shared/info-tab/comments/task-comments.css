@@ -318,12 +318,13 @@
   border-radius: 20px;
   opacity: 0;
   visibility: hidden;
+  /* The delay before hiding lets the pointer cut a corner on its way into the bar. It is shorter
+     than the show delay, so the bar left behind is already fading when the next one appears. */
   transition:
-    opacity 0.15s ease,
-    visibility 0.15s ease;
+    opacity 0.15s ease 0.3s,
+    visibility 0.15s ease 0.3s;
   z-index: 100;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  pointer-events: none;
 }
 
 /* Left-side comments (other users) → put the bar on the left */
@@ -346,8 +347,17 @@
 .ant-comment:hover .comment-hover-bar {
   opacity: 1;
   visibility: visible;
-  pointer-events: auto;
   transition-delay: 0.35s;
+}
+
+/* Held open by the pointer or keyboard focus on the bar, by its open popover, or by a pointer on its way to it */
+.comment-hover-bar:hover,
+.comment-hover-bar:focus-within,
+.comment-hover-bar.is-pinned,
+.comment-hover-bar[data-pointer-approaching] {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
 }
 
 /* Touch / mobile: keep copy-link reachable without hover */
@@ -355,7 +365,6 @@
   .comment-hover-bar {
     opacity: 1;
     visibility: visible;
-    pointer-events: auto;
     bottom: 100%;
     top: auto;
     margin-bottom: 4px;
@@ -810,7 +819,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .comment-hover-bar,
+  /* No fading, but the show and hide delays stay: they are not motion */
+  .comment-hover-bar {
+    transition-duration: 0s;
+  }
+
   .quick-emoji,
   .reaction,
   .comment-link {
@@ -1296,8 +1309,18 @@ button.comment-resolve-check[aria-disabled='true'] {
 .comment-card-item:hover > .comment-wrapper > .comment-hover-bar {
   opacity: 1;
   visibility: visible;
-  pointer-events: auto;
   transition-delay: 0.35s;
+}
+
+/* The 4px gap under the bar lies on the card's padding, outside the comment: bridge it
+   across the whole comment, or the pointer loses the hover on its way up. */
+.comment-card-item:hover > .comment-wrapper::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  height: 4px;
 }
 
 /* Touch: the always-visible bar sits under the body instead of covering the text above. */

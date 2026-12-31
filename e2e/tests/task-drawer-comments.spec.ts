@@ -1,4 +1,6 @@
-import { test, expect } from '../support/fixtures';
+import type { Locator, Page } from '@playwright/test';
+import { test, expect, type Actor, type Workspace } from '../support/fixtures';
+import { APP_URL } from '../support/env';
 import { detailsToggleOf, drawerOf, projectUrl, setDrawerStatus } from '../support/ui';
 
 /**
@@ -141,6 +143,8 @@ test('drawer accordion, mention comment lifecycle and activity log', async ({ wo
   // A timer stopped within its first second is dropped without a limit check.
   await expect(timeLog.getByText(/^\d+m \d+s$/)).toHaveText(/^0m ([2-9]|[1-5]\d)s$/);
   await stopTimer.click();
+  // A click while the dialog is still zooming in misses its button.
+  await expect(limitDialog).not.toHaveClass(/ant-zoom/);
   await limitDialog.getByRole('button', { name: 'Keep Running' }).click();
   await expect(limitDialog).toHaveCount(0);
   await expect(stopTimer).toBeVisible();
@@ -149,6 +153,7 @@ test('drawer accordion, mention comment lifecycle and activity log', async ({ wo
   expect((await readRunningTimers()).map((timer) => timer.task_id)).toEqual([taskId]);
 
   await stopTimer.click();
+  await expect(limitDialog).not.toHaveClass(/ant-zoom/);
   await limitDialog.getByRole('button', { name: 'Discard Timer' }).click();
   await expect(limitDialog).toHaveCount(0);
   await expect(startTimer).toBeVisible();
@@ -166,7 +171,275 @@ test('drawer accordion, mention comment lifecycle and activity log', async ({ wo
   await runningTimersButton.click();
   await page.locator('.ant-dropdown:visible button:has(span.nz-icon)').click();
   await expect(limitDialog).toHaveCount(1);
+  await expect(limitDialog).not.toHaveClass(/ant-zoom/);
   await limitDialog.getByRole('button', { name: 'Discard Timer' }).click();
   await expect(limitDialog).toHaveCount(0);
   await expect.poll(async () => (await readRunningTimers()).length).toBe(0);
 });
+
+const TASK_NAME = 'Hover bar task';
+
+/** A task with a comment of each kind the hover bar belongs to, opened by the owner. */
+async function openHoverBarTask({ owner, member }: Workspace, openAs: (actor: Actor) => Promise<Page>, theme = 'light') {
+  const projectId = owner.seedProjectId;
+  const taskId = await owner.api.createTask(projectId, TASK_NAME, { status: 'To Do' });
+  const author = (await member.api.session()).user as { team_member_id: string };
+  await owner.api.must('POST', '/api/v1/project-members', { project_id: projectId, team_member_id: author.team_member_id });
+
+  const comment = async (actor: typeof owner, content: string, extra: Record<string, unknown> = {}) =>
+    (
+      await actor.api.must<{ id: string }>('POST', '/api/v1/task-comments', {
+        task_id: taskId,
+        content,
+        mentions: [],
+        attachments: [],
+        ...extra,
+      })
+    ).id;
+  const otherId = await comment(member, 'A much longer comment of another user that fills the whole width of its bubble and wraps to a second line.');
+  const replyId = await comment(owner, 're', { parent_comment_id: otherId });
+  const assignedId = await comment(member, 'do', { assignee_id: owner.userId });
+  const cardReplyId = await comment(member, 'up', { parent_comment_id: assignedId });
+  const resolvedId = await comment(member, 'go', { assignee_id: owner.userId });
+  await owner.api.must('PATCH', `/api/v1/task-comments/${resolvedId}/resolve`);
+  const ownId = await comment(owner, 'ok');
+
+  const page = await openAs(owner);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: APP_URL });
+  await page.addInitScript((value) => window.localStorage.setItem('theme', value), theme);
+  await page.goto(projectUrl(projectId, taskId));
+  const drawer = drawerOf(page);
+  await expect(drawer.getByRole('heading', { name: TASK_NAME })).toBeVisible();
+  return { page, drawer, otherId, replyId, assignedId, cardReplyId, resolvedId, ownId };
+}
+
+/**
+ * The floating bar of a comment (reactions, copy link, edit, delete) is reached with the real pointer:
+ * from the text, up across the gap under the bar, along it and into the button (TAS-240).
+ * `click()` and `hover()` on the bar itself would teleport over the gap and hide the defect.
+ */
+test('comment hover bar stays reachable for the pointer', async ({ workspace, openAs }) => {
+  const { page, drawer, otherId, replyId, assignedId, cardReplyId, ownId } = await openHoverBarTask(workspace, openAs);
+
+  for (const id of [ownId, otherId, replyId, assignedId, cardReplyId]) {
+    await copyLinkThroughBar(page, drawer, id, 'light');
+  }
+  // A short comment in a bubble and in an assigned card takes a reaction.
+  for (const id of [ownId, assignedId]) {
+    await reactThroughBar(page, drawer, id);
+  }
+
+  const card = commentOf(drawer, assignedId);
+
+  // The delete confirmation keeps the bar pinned and is not covered by the tooltip of its button.
+  const own = commentOf(drawer, ownId);
+  await movePointerToBar(page, own.wrapper, own.bar, own.bar.getByRole('button', { name: 'delete' }));
+  await clickUnderPointer(page);
+  const confirm = page.locator('.ant-popconfirm');
+  const no = await boxOf(confirm.getByRole('button', { name: 'No' }));
+  await page.mouse.move(no.x + no.width / 2, no.y + no.height / 2, { steps: 10 });
+  // Another bar appears only after its show delay, which is longer than the hide delay of the pinned one.
+  await movePointerToBar(page, card.wrapper, card.bar, card.bar.locator('.comment-copy-link-btn'));
+  await expect(own.bar).toBeVisible();
+  await confirm.getByRole('button', { name: 'No' }).click({ timeout: 5_000 });
+  await expect(confirm).toBeHidden();
+  await expect(own.bar).toBeHidden();
+
+  // A mouse click leaves no focus behind that would hold the bar open; keyboard focus does hold it.
+  const ownCopy = own.bar.locator('.comment-copy-link-btn');
+  await movePointerToBar(page, own.wrapper, own.bar, ownCopy);
+  await clickUnderPointer(page);
+  await movePointerToBar(page, card.wrapper, card.bar, card.bar.locator('.comment-copy-link-btn'));
+  await expect(own.bar).toBeHidden();
+  await movePointerToBar(page, own.wrapper, own.bar, ownCopy);
+  await ownCopy.focus();
+  await movePointerToBar(page, card.wrapper, card.bar, card.bar.locator('.comment-copy-link-btn'));
+  await expect(own.bar).toBeVisible();
+});
+
+// The pointer geometry does not depend on the theme: the dark one repeats only the short comment.
+test('comment hover bar takes a reaction and copy link in the dark theme', async ({ workspace, openAs }) => {
+  const { page, drawer, ownId } = await openHoverBarTask(workspace, openAs, 'dark');
+
+  await copyLinkThroughBar(page, drawer, ownId, 'dark');
+  await reactThroughBar(page, drawer, ownId);
+});
+
+/** Thread cards have no hover area around them: what lies between the comment and its bar must not take it. */
+test('the hover bar of a thread card is reached on the slow way', async ({ workspace, openAs }) => {
+  const { page, drawer, assignedId, cardReplyId, resolvedId } = await openHoverBarTask(workspace, openAs);
+
+  // On the slow way to its bar the pointer is outside both the card and the bar for longer than the hide delay.
+  const slowWays = [
+    [assignedId, 'diagonal'],
+    [assignedId, 'up then across'],
+    [cardReplyId, 'up then across'],
+    [resolvedId, 'diagonal'],
+    [resolvedId, 'up then across'],
+  ] as const;
+  for (const [id, route] of slowWays) {
+    const { bar, wrapper } = commentOf(drawer, id);
+    const copy = bar.locator('.comment-copy-link-btn');
+    await walkToBarSlowly(page, wrapper, bar, route);
+    const button = await boxOf(copy);
+    await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2, { steps: 10 });
+    await page.evaluate(() => navigator.clipboard.writeText(''));
+    await clickUnderPointer(page);
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(`${APP_URL}/worklenz/c/${id}`);
+  }
+
+  // The strip above a card stops holding the bar once the pointer goes higher than the bar or clicks there.
+  const card = commentOf(drawer, assignedId);
+  const rest = await walkToBarSlowly(page, card.wrapper, card.bar, 'up then across');
+  await page.mouse.move(rest.x, rest.y);
+  await expect(card.bar).toBeVisible();
+  await page.mouse.move(rest.x, rest.y - (await boxOf(card.bar)).height, { steps: 5 });
+  await expect(card.bar).toBeHidden();
+  await walkToBarSlowly(page, card.wrapper, card.bar, 'up then across');
+  await page.mouse.move(rest.x, rest.y);
+  await expect(card.bar).toBeVisible();
+  await clickUnderPointer(page);
+  await expect(card.bar).toBeHidden();
+});
+
+test('tooltips under the hover bar of a thread card do not take it', async ({ workspace, openAs }) => {
+  const { page, drawer, assignedId, resolvedId } = await openHoverBarTask(workspace, openAs);
+
+  // The assignee name lies under the bar: its tooltip must not open over the way up.
+  for (const id of [assignedId, resolvedId]) {
+    const { bar, wrapper } = commentOf(drawer, id);
+    await hoverCommentText(page, wrapper, bar);
+    const chip = wrapper.locator('.comment-assignee-chip-name');
+    const name = await boxOf(chip);
+    const nameX = name.x + name.width / 2;
+    await page.mouse.move(nameX, name.y + name.height / 2, { steps: 5 });
+    await expect(page.getByRole('tooltip', { name: await chip.innerText() })).toBeVisible();
+    const barBox = await boxOf(bar);
+    expect(nameX, 'the name is under the bar').toBeGreaterThan(barBox.x);
+    await page.mouse.move(nameX, barBox.y + barBox.height / 2, { steps: 5 });
+    // Longer than the hide delay with its fade: a bar that lost the pointer to the tooltip is gone by now.
+    await page.waitForTimeout(700);
+    await expect(bar).toBeVisible();
+    const button = await boxOf(bar.locator('.comment-copy-link-btn'));
+    await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2, { steps: 5 });
+    await page.evaluate(() => navigator.clipboard.writeText(''));
+    await clickUnderPointer(page);
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(`${APP_URL}/worklenz/c/${id}`);
+  }
+
+  // The tooltip of a reaction opens over the card header: lingering in it must not take the pointer off the card.
+  const card = commentOf(drawer, assignedId);
+  const emoji = card.bar.locator('.quick-emoji').first();
+  await movePointerToBar(page, card.wrapper, card.bar, emoji);
+  await clickUnderPointer(page);
+  await expect(card.wrapper.locator('.reaction')).toBeVisible();
+  await hoverCommentText(page, card.wrapper, card.bar);
+  const pill = await boxOf(card.wrapper.locator('.reaction'));
+  const pillX = pill.x + pill.width / 2;
+  await page.mouse.move(pillX, pill.y + pill.height / 2, { steps: 5 });
+  const tip = await boxOf(page.getByRole('tooltip'));
+  await page.mouse.move(pillX, tip.y + tip.height / 2, { steps: 5 });
+  await page.waitForTimeout(700);
+  await expect(card.bar).toBeVisible();
+});
+
+async function copyLinkThroughBar(page: Page, drawer: Locator, id: string, theme: string) {
+  const { bar, wrapper } = commentOf(drawer, id);
+  await expect(bar).toHaveClass(new RegExp(`theme-${theme}`));
+  await movePointerToBar(page, wrapper, bar, bar.locator('.comment-copy-link-btn'));
+  await page.evaluate(() => navigator.clipboard.writeText(''));
+  await clickUnderPointer(page);
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(`${APP_URL}/worklenz/c/${id}`);
+}
+
+async function reactThroughBar(page: Page, drawer: Locator, id: string) {
+  const { bar, wrapper } = commentOf(drawer, id);
+  const emoji = bar.locator('.quick-emoji').first();
+  await movePointerToBar(page, wrapper, bar, emoji);
+  await clickUnderPointer(page);
+  await expect(wrapper.locator('.reaction').filter({ hasText: (await emoji.innerText()).trim() })).toContainText('1');
+}
+
+/** The wrapper and the hover bar of one comment, whether it is a bubble or part of a thread card. */
+function commentOf(drawer: Locator, commentId: string) {
+  const wrapper = drawer.locator(`[id="comment-${commentId}"] .comment-wrapper`);
+  return { wrapper, bar: wrapper.locator('.comment-hover-bar') };
+}
+
+async function boxOf(locator: Locator) {
+  await expect(locator).toBeVisible();
+  const box = await locator.boundingBox();
+  if (!box) throw new Error('Element has no box');
+  return box;
+}
+
+/** Brings the comment into view and puts the pointer on the start of its text; returns that point. */
+async function hoverCommentText(page: Page, wrapper: Locator, bar: Locator) {
+  await wrapper.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await page.mouse.move(5, 5);
+  const body = await boxOf(wrapper.locator('.rich-comment-rendered'));
+  const text = { x: body.x + Math.min(body.width / 2, 10), y: body.y + body.height / 2 };
+  await page.mouse.move(text.x, text.y);
+  await expect(bar).toBeVisible();
+  return text;
+}
+
+/** Hovers the comment text, then moves to `target` through the gap between the comment and its bar. */
+async function movePointerToBar(page: Page, wrapper: Locator, bar: Locator, target: Locator) {
+  const { x: textX } = await hoverCommentText(page, wrapper, bar);
+
+  const [wrapperBox, barBox, targetBox] = [await boxOf(wrapper), await boxOf(bar), await boxOf(target)];
+  const gapY = (barBox.y + barBox.height + wrapperBox.y) / 2;
+  const targetX = targetBox.x + targetBox.width / 2;
+  await page.mouse.move(textX, gapY, { steps: 5 });
+  await expect
+    .poll(() => wrapper.evaluate((element) => element.closest('.comment-card-item, .ant-comment')?.matches(':hover')), {
+      message: 'the gap under the bar belongs to the hovered comment',
+      timeout: 2_000,
+    })
+    .toBe(true);
+  await page.mouse.move(targetX, gapY, { steps: 10 });
+  await page.mouse.move(targetX, targetBox.y + targetBox.height / 2, { steps: 5 });
+}
+
+/**
+ * Hovers the text of a card and leaves the card upwards: in a straight line towards the first button of the
+ * bar, or up to the height of the bar to go sideways later. Rests there, beside the bar, and returns the point.
+ */
+async function walkToBarSlowly(page: Page, wrapper: Locator, bar: Locator, route: 'diagonal' | 'up then across') {
+  await page.mouse.move(5, 5);
+  await expect(bar).toBeHidden();
+  const text = await hoverCommentText(page, wrapper, bar);
+
+  const [wrapperBox, barBox] = [await boxOf(wrapper), await boxOf(bar)];
+  const emoji = await boxOf(bar.locator('.quick-emoji').first());
+  const end = { x: emoji.x + emoji.width / 2, y: emoji.y + emoji.height / 2 };
+  const above = wrapperBox.y - 10;
+  const rest =
+    route === 'diagonal'
+      ? { x: text.x + ((text.y - above) / (text.y - end.y)) * (end.x - text.x), y: above }
+      : { x: text.x, y: barBox.y + barBox.height / 2 };
+  expect(rest.x, 'the pointer rests beside the bar, not on it').toBeLessThan(barBox.x);
+  await page.mouse.move(rest.x, rest.y, { steps: 10 });
+
+  // Longer than the hide delay with its fade: speed is what is under test, so a fixed wait is the point.
+  await page.waitForTimeout(700);
+  await expect(bar).toBeVisible();
+  // Nothing of this card lies over the content above: it takes the hover and the clicks.
+  expect(
+    await wrapper.evaluate(
+      (element, point) => element.parentElement!.contains(document.elementFromPoint(point.x, point.y)),
+      rest
+    )
+  ).toBe(false);
+  if (route === 'diagonal') await page.mouse.move(end.x, end.y, { steps: 10 });
+  else await page.mouse.move(end.x, rest.y, { steps: 10 });
+  await expect(bar).toBeVisible();
+  return rest;
+}
+
+/** A click exactly where the pointer is: unlike `locator.click()` it cannot jump over the gap. */
+async function clickUnderPointer(page: Page) {
+  await page.mouse.down();
+  await page.mouse.up();
+}
