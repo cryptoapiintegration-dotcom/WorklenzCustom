@@ -102,5 +102,12 @@
     "readFullChangelog": "Leggi il registro completo delle modifiche →",
     "releaseUnavailable": "Questo aggiornamento non è più disponibile."
   },
-  "guestRole": "Ospite"
+  "guestRole": "Ospite",
+  "attendance": "Presenze",
+  "workdayRun": "Avvia",
+  "workdayStop": "Ferma",
+  "workdayRunTooltip": "Inizia la giornata lavorativa",
+  "workdayStopTooltip": "Termina la giornata lavorativa",
+  "workdayActionFailed": "Impossibile aggiornare la giornata lavorativa. Riprova.",
+  "workdayLoadFailed": "Impossibile caricare lo stato della giornata lavorativa. Fai clic per riprovare."
 }

@@ -13,6 +13,11 @@ export type NavRoutesType = {
   selfHostedExcluded?: boolean;
   teamLeadOnly?: boolean;
   guestExcluded?: boolean; // Hide for guest-only users
+  /**
+   * Shown even when the saved `navRoutesPinned` list lacks it. That list is a snapshot of the
+   * routes existing when it was first saved, so it would hide a route added later.
+   */
+  alwaysVisible?: boolean;
 };
 
 // Shared by desktop (navbar.tsx) and mobile (MobileMenuButton.tsx) so both
@@ -64,6 +69,14 @@ export const navRoutes: NavRoutesType[] = [
     adminOnly: false,
     requiredPermission: ORGANIZATION_PERMISSIONS.VIEW_REPORTS,
     freePlanFeature: false,
+  },
+  {
+    name: 'attendance',
+    path: '/worklenz/attendance',
+    adminOnly: false,
+    freePlanFeature: true,
+    guestExcluded: true,
+    alwaysVisible: true,
   },
   {
     name: 'my-team-reports',

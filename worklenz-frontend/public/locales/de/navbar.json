@@ -102,5 +102,12 @@
     "readFullChangelog": "Vollständiges Änderungsprotokoll ansehen →",
     "releaseUnavailable": "Dieses Update ist nicht mehr verfügbar."
   },
-  "guestRole": "Gast"
+  "guestRole": "Gast",
+  "attendance": "Anwesenheit",
+  "workdayRun": "Start",
+  "workdayStop": "Stopp",
+  "workdayRunTooltip": "Arbeitstag beginnen",
+  "workdayStopTooltip": "Arbeitstag beenden",
+  "workdayActionFailed": "Der Arbeitstag konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
+  "workdayLoadFailed": "Der Status des Arbeitstags konnte nicht geladen werden. Zum Wiederholen klicken."
 }

@@ -102,5 +102,12 @@
     "readFullChangelog": "Ver changelog completo →",
     "releaseUnavailable": "Esta atualização não está mais disponível."
   },
-  "guestRole": "Convidado"
+  "guestRole": "Convidado",
+  "attendance": "Presença",
+  "workdayRun": "Iniciar",
+  "workdayStop": "Parar",
+  "workdayRunTooltip": "Iniciar o dia de trabalho",
+  "workdayStopTooltip": "Encerrar o dia de trabalho",
+  "workdayActionFailed": "Não foi possível atualizar o seu dia de trabalho. Tente novamente.",
+  "workdayLoadFailed": "Não foi possível carregar o estado do dia de trabalho. Clique para tentar novamente."
 }

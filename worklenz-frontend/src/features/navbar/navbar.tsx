@@ -26,6 +26,7 @@ import { authApiService } from '@/api/auth/auth.api.service';
 import { ISUBSCRIPTION_TYPE } from '@/shared/constants';
 import logger from '@/utils/errorLogger';
 import TimerButton from './timers/TimerButton';
+import WorkdayControl from './workday/WorkdayControl';
 import QuickActionButton from './quick-actions/QuickActionButton';
 import GlobalSearchButton from './global-search/GlobalSearchButton';
 import WhatsNewTag from '@/components/whats-new/WhatsNewTag';
@@ -130,7 +131,9 @@ const Navbar = () => {
       // If user has customizations, show only pinned routes + custom routes
       // Otherwise show all defaults
       if (pinnedRouteNames.length > 0) {
-        routes = routes.filter(route => pinnedRouteNames.includes(route.name));
+        routes = routes.filter(
+          route => route.alwaysVisible || pinnedRouteNames.includes(route.name)
+        );
       }
 
       setNavRoutesList(routes);
@@ -206,6 +209,8 @@ const Navbar = () => {
   // during invite accept / project fetch transitions.
   const isGuest = isSessionGuest(currentSession) || guestProjectStateRef.current.isGuest;
   const isSimplifiedUi = useIsSimplifiedUi();
+  // Both media queries match at exactly 576px; that width gets the tablet header.
+  const isPhone = isMobile && !isTablet;
   const shouldHideGuestHome = isGuest;
 
   // Filtered NavRoutesType[] — shared by the desktop Menu (mapped below into
@@ -319,12 +324,13 @@ const Navbar = () => {
         }}
       >
         {/* logo */}
-        <NavbarLogo />
+        <NavbarLogo shrinkable={isPhone} />
 
         <Flex
           align="center"
           justify={isDesktop ? 'space-between' : 'flex-end'}
-          style={{ width: '100%' }}
+          // On phones the logo gives up width before any header control leaves the screen.
+          style={isPhone ? { flex: '1 1 0' } : { width: '100%' }}
         >
           {isDesktop && (
             <ConfigProvider
@@ -369,6 +375,7 @@ const Navbar = () => {
                         isInviteRestricted={isLicenseExpired(currentSession)}
                         isGuest={isGuest}
                       />
+                      <WorkdayControl />
                       {!isGuest && !isSimplifiedUi && <TimerButton />}
                       <NotificationButton />
                       <GlobalSearchButton />
@@ -383,14 +390,16 @@ const Navbar = () => {
                 <Flex gap={12} align="center">
                   {!isSelfHostedDeployment && <TrialDaysBadge />}
                   <SwitchTeamButton />
+                  <WorkdayControl compact />
                   <NotificationButton />
                   <ProfileButton isOwnerOrAdmin={isOwnerOrAdmin} />
                   <MobileMenuButton routes={filteredRoutes} isFreePlan={isFreePlan} />
                 </Flex>
               )}
-              {isMobile && (
-                <Flex gap={12} align="center">
+              {isPhone && (
+                <Flex gap={8} align="center">
                   {!isSelfHostedDeployment && <TrialDaysBadge />}
+                  <WorkdayControl compact />
                   <NotificationButton />
                   <ProfileButton isOwnerOrAdmin={isOwnerOrAdmin} />
                   <MobileMenuButton routes={filteredRoutes} isFreePlan={isFreePlan} />

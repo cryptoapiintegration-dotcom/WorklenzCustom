@@ -108,5 +108,12 @@
     "readFullChangelog": "Полный список изменений →",
     "releaseUnavailable": "Это обновление больше недоступно."
   },
-  "guestRole": "Гость"
+  "guestRole": "Гость",
+  "attendance": "Посещаемость",
+  "workdayRun": "Начать",
+  "workdayStop": "Стоп",
+  "workdayRunTooltip": "Начать рабочий день",
+  "workdayStopTooltip": "Завершить рабочий день",
+  "workdayActionFailed": "Не удалось обновить рабочий день. Повторите попытку.",
+  "workdayLoadFailed": "Не удалось загрузить состояние рабочего дня. Нажмите, чтобы повторить."
 }
