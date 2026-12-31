@@ -423,6 +423,29 @@ async function captureMainHtmlSnapshots(context, baseUrl, projectId, chain1Ids, 
   }
 }
 
+// A status change moves the root task, with its expanded subtasks, to another status group.
+// The list is virtualized, so those rows are not rendered until the list is scrolled to them.
+async function scrollTaskListToRow(page, taskId) {
+  await page.waitForSelector('[data-testid="virtuoso-item-list"] [data-task-id]', {
+    timeout: 20000,
+  });
+  await page.evaluate(async id => {
+    const selector = `[data-task-id="${id}"]`;
+    if (document.querySelector(selector)) return;
+    let scroller = document.querySelector('[data-testid="virtuoso-item-list"]');
+    while (scroller && !/auto|scroll/.test(window.getComputedStyle(scroller).overflowY)) {
+      scroller = scroller.parentElement;
+    }
+    if (!scroller) throw new Error('Task list scroll container not found');
+    const step = Math.max(1, Math.floor(scroller.clientHeight / 2));
+    for (let top = 0; top < scroller.scrollHeight; top += step) {
+      scroller.scrollTop = top;
+      await new Promise(resolve => setTimeout(resolve, 100));
+      if (document.querySelector(selector)) return;
+    }
+  }, taskId);
+}
+
 async function openTaskDrawerForRow(page, taskId) {
   await page.waitForSelector(`[data-task-id="${taskId}"]`, { timeout: 20000 });
   await page.evaluate(id => {
@@ -583,6 +606,7 @@ async function verifyEditAllNineLevels(context, projectUrl, projectId, chain1Ids
       const taskId = chain1Ids[level - 1];
       const expectedBaseSnippet = `Chain 01 - L${level}`;
 
+      await scrollTaskListToRow(page, taskId);
       await openTaskDrawerForRow(page, taskId);
       await page.waitForFunction(
         snippet => {
