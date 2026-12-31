@@ -965,17 +965,15 @@ export default class TasksControllerV2 extends TasksControllerBase {
         SELECT task_id, COUNT(*) AS comments_count
         FROM task_comments WHERE task_id IN (SELECT id FROM base) GROUP BY task_id
       )`,
-      ...(includeLatestComment ? [`latest_comment_agg AS (
+      // Mention names are aggregated only for the comment picked per task, in one pass:
+      // task_comment_mentions has no index on comment_id.
+      ...(includeLatestComment ? [`latest_comments AS (
         SELECT DISTINCT ON (tc.task_id)
                tc.task_id,
            tc.id AS latest_comment_id,
                tcc.text_content AS latest_comment,
                tc.created_at AS latest_comment_at,
-               COALESCE(u.name, '') AS latest_comment_author,
-               (SELECT COALESCE(JSON_AGG(tmiv.name), '[]'::JSON)
-                FROM task_comment_mentions tcm
-                LEFT JOIN team_member_info_view tmiv ON tcm.informed_by = tmiv.team_member_id
-                WHERE tcm.comment_id = tc.id) AS latest_comment_mentions
+               COALESCE(u.name, '') AS latest_comment_author
         FROM task_comments tc
         INNER JOIN task_comment_contents tcc
                 ON tcc.comment_id = tc.id
@@ -985,6 +983,17 @@ export default class TasksControllerV2 extends TasksControllerBase {
         WHERE tc.task_id IN (SELECT id FROM base)
           AND COALESCE(tc.is_deleted, FALSE) IS FALSE
         ORDER BY tc.task_id, tc.created_at DESC, tcc.index DESC
+      )`, `latest_comment_agg AS (
+        SELECT lc.*, lcm.names AS latest_comment_mentions
+        FROM latest_comments lc
+        LEFT JOIN (
+          SELECT tcm.comment_id,
+                 JSON_AGG(tmiv.name ORDER BY tcm.mentioned_index) AS names
+          FROM task_comment_mentions tcm
+          LEFT JOIN team_member_info_view tmiv ON tcm.informed_by = tmiv.team_member_id
+          WHERE tcm.comment_id IN (SELECT latest_comment_id FROM latest_comments)
+          GROUP BY tcm.comment_id
+        ) lcm ON lcm.comment_id = lc.latest_comment_id
       )`] : []),
       `attachments_agg AS (
         SELECT ta.task_id,

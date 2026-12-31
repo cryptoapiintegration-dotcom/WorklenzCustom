@@ -172,6 +172,7 @@ test('assigned comment is resolved and reopened from its top-left control and st
   const plain = await comment('first line\nsecond line');
   const quoted = await comment('<blockquote>quoted</blockquote>Line one\nLine two');
   const rawMarkdown = await comment('**bold** and a &lt; b');
+  const spaced = await comment('<p>col1      col2</p>');
   // Posted last: only the latest own comment can be edited.
   const markdown = await comment(MARKDOWN, { format: 'markdown' });
 
@@ -218,6 +219,8 @@ test('assigned comment is resolved and reopened from its top-left control and st
   await expect(body(quoted).locator('br')).toHaveCount(1);
   await expect(body(rawMarkdown).locator('strong')).toHaveText('bold');
   await expect(body(rawMarkdown)).toHaveText('bold and a < b');
+  // innerText follows the layout, so it shows whether the runs of spaces are on screen.
+  expect(await body(spaced).innerText()).toBe('col1      col2');
 
   await drawer.locator(`#comment-${markdown}`).hover();
   await drawer.locator(`#comment-${markdown}`).getByRole('button', { name: 'edit' }).click();
@@ -243,6 +246,21 @@ test('assigned comment is resolved and reopened from its top-left control and st
   await expect(drawer.getByRole('heading', { name: taskName })).toBeVisible();
   await expect(check).toHaveAccessibleName('Resolve');
   await expect(card.getByText('The figures are in the report')).toBeVisible();
+
+  // A comment cannot hold an image: its address stays as a link, also after saving an edit.
+  const image = await comment('Screenshot:\n\n![failing chart](https://example.com/chart.png)');
+  await page.reload();
+  const imageLink = body(image).getByRole('link', { name: 'failing chart' });
+  await expect(imageLink).toHaveAttribute('href', 'https://example.com/chart.png');
+  await drawer.locator(`#comment-${image}`).hover();
+  await drawer.locator(`#comment-${image}`).getByRole('button', { name: 'edit' }).click();
+  await drawer.locator(`#comment-${image} .ProseMirror`).getByText('Screenshot:').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' saved');
+  await drawer.locator(`#comment-${image}`).getByRole('button', { name: 'Save' }).click();
+  await expect(body(image)).toContainText('Screenshot: saved');
+  await page.reload();
+  await expect(imageLink).toHaveAttribute('href', 'https://example.com/chart.png');
 
   // The task list shows the latest comment with the mentioned name instead of its stored placeholder.
   const invited = (await member.api.session()).user as { team_member_id: string };

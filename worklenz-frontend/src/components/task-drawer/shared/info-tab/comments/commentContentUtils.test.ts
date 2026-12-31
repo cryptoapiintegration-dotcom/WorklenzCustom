@@ -143,6 +143,48 @@ describe('formatCommentContent', () => {
     expect(root.querySelector('a[href^="javascript"]')).toBeNull();
   });
 
+  it.each([false, true])('keeps a Markdown image as a link (forEditor: %s)', forEditor => {
+    const html = formatCommentContent(
+      'Screenshot:\n\n![failing chart](https://example.com/c.png?a=1&amp;b=2)\n\n![](/files/x.png)',
+      { forEditor }
+    );
+    const root = document.createElement('div');
+    root.innerHTML = html;
+
+    const links = Array.from(root.querySelectorAll('a'));
+    expect(links.map(a => a.getAttribute('href'))).toEqual([
+      'https://example.com/c.png?a=1&b=2',
+      '/files/x.png',
+    ]);
+    expect(links.map(a => a.textContent)).toEqual(['failing chart', '/files/x.png']);
+    expect(texts(root, 'p').every(text => text !== '')).toBe(true);
+  });
+
+  it('keeps the outer address of a linked image', () => {
+    const root = render('[![build](https://example.com/b.svg)](https://example.com/ci)');
+
+    expect(root.querySelectorAll('a')).toHaveLength(1);
+    expect(root.querySelector('a')?.getAttribute('href')).toBe('https://example.com/ci');
+    expect(root.textContent?.trim()).toBe('build');
+  });
+
+  it.each(['[docs](www.example.com)', '![chart](./chart.png)', '![x](data:image/png;base64,AAAA)'])(
+    'shows %s as written because its address is not allowed',
+    content => {
+      const root = render(content);
+
+      expect(root.querySelector('a[href], img')).toBeNull();
+      expect(root.textContent?.trim()).toBe(content);
+    }
+  );
+
+  it('keeps runs of spaces and drops source newlines inside a paragraph', () => {
+    expect(render('<p>col1      col2</p>').textContent).toBe('col1      col2');
+    expect(render('<p>\n  one\n  <code>x</code>\n  two\n</p>').innerHTML).toBe(
+      '<p>one <code>x</code> two</p>'
+    );
+  });
+
   it('returns nothing for empty content', () => {
     expect(formatCommentContent('  \n ')).toBe('');
   });

@@ -236,7 +236,7 @@ div.rich-comment-rendered.rich-comment-rendered p {
   margin: 0 0 var(--rce-paragraph-gap);
   font-size: inherit;
   line-height: inherit;
-  white-space: normal;
+  white-space: pre-wrap;
 }
 
 div.rich-comment-rendered.rich-comment-rendered p:last-child {

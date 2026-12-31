@@ -236,6 +236,15 @@ const normalizeContainer = (container: Node, keepLineBreaks: boolean) => {
   flush();
 };
 
+/** A newline inside a paragraph is source formatting, while its runs of spaces are the author's. */
+const joinSourceLines = (paragraph: Element) => {
+  textNodesOf(paragraph).forEach(node => {
+    if (node === paragraph.firstChild) node.data = node.data.replace(/^\s*\n\s*/, '');
+    if (node === paragraph.lastChild) node.data = node.data.replace(/\s*\n\s*$/, '');
+    node.data = node.data.replace(/\s*\n\s*/g, ' ');
+  });
+};
+
 /**
  * Removes newlines that only format the HTML source and keeps the ones that are part of the text.
  */
@@ -250,6 +259,7 @@ const normalizeLineBreaks = (root: DocumentFragment) => {
   root.querySelectorAll(FLOW_SELECTOR).forEach(el => normalizeContainer(el, true));
   root.querySelectorAll(STRUCTURE_SELECTOR).forEach(el => normalizeContainer(el, false));
   normalizeContainer(root, true);
+  root.querySelectorAll('p').forEach(joinSourceLines);
 };
 
 /**
