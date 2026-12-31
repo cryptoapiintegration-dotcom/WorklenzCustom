@@ -1176,7 +1176,11 @@ export default class TaskCommentsController extends WorklenzControllerBase {
         continue;
       }
 
-      comment.content = comment.content.replace(/\n/g, "</br>");
+      // Line breaks inside a <details> block are HTML formatting: rewriting them would add empty
+      // paragraphs to the block when the comment is edited.
+      if (!comment.content.includes("<details")) {
+        comment.content = comment.content.replace(/\n/g, "</br>");
+      }
       comment.edit = false;
       const { mentions } = comment;
       if (mentions.length > 0) {

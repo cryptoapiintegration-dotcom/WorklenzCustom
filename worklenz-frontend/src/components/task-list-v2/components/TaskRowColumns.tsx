@@ -172,7 +172,7 @@ const stripHtml = (html: string): string => {
 const hasRichFormatting = (html: string): boolean => {
   if (!html) return false;
   // Tags that carry formatting beyond a plain paragraph
-  const richTags = /<(ol|ul|li|strong|em|u|s|a|h[1-6]|blockquote|pre|code)\b/i;
+  const richTags = /<(ol|ul|li|strong|em|u|s|a|h[1-6]|blockquote|pre|code|details|summary)\b/i;
   if (richTags.test(html)) return true;
   // Multiple <p> blocks = multi-paragraph content worth preserving
   const paragraphCount = (html.match(/<p[\s>]/gi) || []).length;

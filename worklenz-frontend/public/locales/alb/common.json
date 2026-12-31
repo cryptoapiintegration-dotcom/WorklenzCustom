@@ -186,6 +186,8 @@
   "edit": "Ndrysho",
   "table": "Tabelë",
   "editorMode": "Modaliteti i redaktuesit",
+  "expandDetails": "Zgjero detajet",
+  "collapseDetails": "Palos detajet",
   "markdownPlaceholder": "Shkruaj duke përdorur GFM Markdown...",
   "emptyPreview": "Asgjë për parapamje",
   "heading2": "Titulli 2",

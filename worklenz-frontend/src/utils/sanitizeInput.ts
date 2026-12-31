@@ -108,13 +108,14 @@ const GFM_ALLOWED_TAGS = [
   'a',
   'table', 'thead', 'tbody', 'tr', 'th', 'td',
   'span', 'label', 'input', 'div',
+  'details', 'summary',
 ];
 
 const GFM_ALLOWED_ATTR = [
   'class', 'href', 'target', 'rel',
   'start', 'data-list', 'data-type', 'data-id', 'data-label', 'data-checked', 'data-color',
   'type', 'checked', 'disabled', 'aria-label', 'contenteditable',
-  'colspan', 'rowspan', 'align',
+  'colspan', 'rowspan', 'align', 'open',
 ];
 
 const COMMENT_ALLOWED_CLASSES = new Set([
@@ -190,6 +191,11 @@ const installCommentSanitizeHooks = (purify: PurifyWithHooks): void => {
       }
     }
 
+    // `open` belongs to <details> only, as on the server.
+    if (el.tagName !== 'DETAILS') {
+      el.removeAttribute('open');
+    }
+
     // Inputs are strictly checkboxes and links open safely in a new tab.
     if (el.tagName === 'INPUT') {
       el.setAttribute('type', 'checkbox');
@@ -225,7 +231,7 @@ export const sanitizeCommentContent = (input: string): string => {
   const options = {
     ALLOWED_TAGS: GFM_ALLOWED_TAGS,
     ALLOWED_ATTR: [...GFM_ALLOWED_ATTR, 'style'],
-    ADD_URI_SAFE_ATTR: ['colspan', 'rowspan', 'align', 'start', 'type', 'checked', 'disabled', 'aria-label', 'contenteditable', 'target', 'rel'],
+    ADD_URI_SAFE_ATTR: ['colspan', 'rowspan', 'align', 'start', 'type', 'checked', 'disabled', 'aria-label', 'contenteditable', 'target', 'rel', 'open'],
     // http(s), mailto, and same-origin absolute paths (/docs); rejects //host and /\host
     ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto):|\/(?![/\\]))/i,
     FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'button', 'link'],
@@ -264,7 +270,7 @@ export const sanitizeRichTextDescription = (input: string): string => {
   const options = {
     ALLOWED_TAGS: GFM_ALLOWED_TAGS,
     ALLOWED_ATTR: GFM_ALLOWED_ATTR,
-    ADD_URI_SAFE_ATTR: ['colspan', 'rowspan', 'align', 'start', 'type', 'checked', 'disabled', 'aria-label', 'contenteditable', 'target', 'rel'],
+    ADD_URI_SAFE_ATTR: ['colspan', 'rowspan', 'align', 'start', 'type', 'checked', 'disabled', 'aria-label', 'contenteditable', 'target', 'rel', 'open'],
     ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto):|\/(?![/\\]))/i,
     FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'button', 'link'],
     FORBID_ATTR: [

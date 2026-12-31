@@ -186,6 +186,8 @@
   "edit": "Modifica",
   "table": "Tabella",
   "editorMode": "Modalità editor",
+  "expandDetails": "Espandi i dettagli",
+  "collapseDetails": "Comprimi i dettagli",
   "markdownPlaceholder": "Scrivi usando GFM Markdown...",
   "emptyPreview": "Nulla da visualizzare",
   "heading2": "Titolo 2",

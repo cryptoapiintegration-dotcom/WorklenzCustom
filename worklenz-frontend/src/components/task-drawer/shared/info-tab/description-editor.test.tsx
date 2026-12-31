@@ -1,6 +1,7 @@
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import userEvent from '@testing-library/user-event';
+import type { Editor } from '@tiptap/core';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import DescriptionEditor, { normalizeLegacyQuillHtml } from './description-editor';
 import { projectCommentsApiService } from '@/api/projects/comments/project-comments.api.service';
@@ -702,6 +703,155 @@ describe('DescriptionEditor', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    });
+  });
+
+  describe('collapsible blocks', () => {
+    const BLOCK = '<details><summary>Report</summary><p>Hidden body</p></details>';
+
+    const acceptSaves = () => {
+      socketMock.connected = true;
+      socketMock.emit.mockImplementation(
+        (_event: string, _payload: string, ack?: (res: { success: boolean }) => void) =>
+          ack?.({ success: true })
+      );
+    };
+
+    const savedDescription = async (): Promise<DocumentFragment> => {
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(socketMock.emit).toHaveBeenCalled());
+      const template = document.createElement('template');
+      template.innerHTML = JSON.parse(socketMock.emit.mock.calls[0][1] as string).description;
+      return template.content;
+    };
+
+    const openEmptyEditor = async () => {
+      render(<DescriptionEditor description={null} taskId="task-123" parentTaskId={null} />);
+      fireEvent.click(screen.getByText('Click to add description'));
+      return screen.findByRole('textbox', { name: 'Description' });
+    };
+
+    it('toggles on a summary click without opening the editor, and stays open', () => {
+      const { container } = render(
+        <DescriptionEditor description={BLOCK} taskId="task-123" parentTaskId={null} />
+      );
+
+      fireEvent.click(screen.getByText('Report'));
+
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+      expect(container.querySelector('details')).toHaveAttribute('open');
+
+      // A hover re-renders the preview.
+      fireEvent.mouseEnter(container.querySelector('.description-editor-preview')!);
+      expect(container.querySelector('details')).toHaveAttribute('open');
+    });
+
+    it('expands a truncated description when a block is opened', () => {
+      const scrollHeight = vi
+        .spyOn(Element.prototype, 'scrollHeight', 'get')
+        .mockReturnValue(400);
+      const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
+        callback(0);
+        return 0;
+      });
+      render(<DescriptionEditor description={BLOCK} taskId="task-123" parentTaskId={null} />);
+      expect(screen.getByRole('button', { name: 'Read more' })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByText('Report'));
+
+      expect(screen.getByRole('button', { name: 'Show less' })).toBeInTheDocument();
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+      scrollHeight.mockRestore();
+      raf.mockRestore();
+    });
+
+    it('keeps the block when edited and saved in the visual editor', async () => {
+      acceptSaves();
+      render(<DescriptionEditor description={BLOCK} taskId="task-123" parentTaskId={null} />);
+      fireEvent.click(screen.getByText('Hidden body'));
+      await userEvent.click(await screen.findByRole('button', { name: 'Table' }));
+
+      const saved = await savedDescription();
+
+      expect(saved.querySelector('details > summary')?.textContent).toContain('Report');
+      expect(saved.querySelector('details')?.textContent).toContain('Hidden body');
+    });
+
+    it('saves a block typed in Markdown mode', async () => {
+      acceptSaves();
+      await openEmptyEditor();
+      await userEvent.click(screen.getByRole('button', { name: 'Markdown' }));
+      fireEvent.change(screen.getByRole('textbox', { name: 'Description' }), {
+        target: { value: '<details>\n<summary>Typed</summary>\n\n**bold**\n\n</details>' },
+      });
+
+      const saved = await savedDescription();
+
+      expect(saved.querySelector('details > summary')?.textContent).toBe('Typed');
+      expect(saved.querySelector('details strong')?.textContent).toBe('bold');
+
+      // The closed editor must not put the hidden visual editor's old content back.
+      await waitFor(() => expect(screen.queryByRole('textbox')).not.toBeInTheDocument());
+      expect(screen.getByText('Typed')).toBeInTheDocument();
+    });
+
+    it('saves a block pasted as text', async () => {
+      acceptSaves();
+      const textbox = await openEmptyEditor();
+      fireEvent.paste(textbox, {
+        clipboardData: {
+          getData: (type: string) =>
+            type === 'text/plain'
+              ? '<details>\n<summary>Pasted</summary>\n\n**bold**\n\n- item\n\n```\na\n\nb\n```\n\n</details>'
+              : '',
+        },
+      });
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled());
+
+      const saved = await savedDescription();
+
+      expect(saved.querySelector('details > summary')?.textContent).toBe('Pasted');
+      expect(saved.querySelector('details li')?.textContent).toBe('item');
+      // The newlines between the tags must not turn into paragraphs of their own.
+      const paragraphs = Array.from(saved.querySelectorAll('details p'));
+      expect(paragraphs.filter(p => !p.textContent?.trim())).toHaveLength(0);
+      expect(saved.querySelector('details pre')?.textContent).toContain('a\n\nb');
+    });
+
+    it.each(['Table', 'Divider'])(
+      'does not split a block when %s is chosen with the caret in its title',
+      async button => {
+        render(<DescriptionEditor description={BLOCK} taskId="task-123" parentTaskId={null} />);
+        fireEvent.click(screen.getByText('Hidden body'));
+        const textbox = await screen.findByRole('textbox', { name: 'Description' });
+        const { editor } = textbox as HTMLElement & { editor: Editor };
+        editor.commands.setTextSelection(editor.state.doc.child(0).child(0).nodeSize);
+        const before = editor.getHTML();
+
+        await userEvent.click(screen.getByRole('button', { name: button }));
+
+        expect(editor.getHTML()).toBe(before);
+      }
+    );
+
+    it('keeps pasted Markdown lines in a block title', async () => {
+      acceptSaves();
+      render(<DescriptionEditor description={BLOCK} taskId="task-123" parentTaskId={null} />);
+      fireEvent.click(screen.getByText('Hidden body'));
+      const textbox = await screen.findByRole('textbox', { name: 'Description' });
+      const { editor } = textbox as HTMLElement & { editor: Editor };
+      editor.commands.setTextSelection(editor.state.doc.child(0).child(0).nodeSize);
+
+      fireEvent.paste(textbox, {
+        clipboardData: {
+          getData: (type: string) => (type === 'text/plain' ? '\n\n- one\n- two\n' : ''),
+        },
+      });
+
+      const saved = await savedDescription();
+      expect(saved.querySelectorAll('details')).toHaveLength(1);
+      expect(saved.querySelector('details > summary')?.textContent).toBe('Reportone two');
+      expect(saved.querySelector('details')?.textContent).toContain('Hidden body');
     });
   });
 });

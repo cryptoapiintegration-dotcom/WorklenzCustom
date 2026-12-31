@@ -186,6 +186,8 @@
   "edit": "编辑",
   "table": "表格",
   "editorMode": "编辑器模式",
+  "expandDetails": "展开详情",
+  "collapseDetails": "收起详情",
   "markdownPlaceholder": "使用 GFM Markdown 编写...",
   "emptyPreview": "暂无预览内容",
   "heading2": "二级标题",

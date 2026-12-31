@@ -732,3 +732,48 @@ describe('RichCommentEditor', () => {
     });
   });
 });
+
+describe('RichCommentEditor collapsible blocks', () => {
+  const lastHtml = (onChange: ReturnType<typeof vi.fn>): DocumentFragment => {
+    const template = document.createElement('template');
+    template.innerHTML = onChange.mock.calls.at(-1)?.[0].html ?? '';
+    return template.content;
+  };
+
+  it('saves a block pasted as text', async () => {
+    const onChange = vi.fn();
+    render(<RichCommentEditor onChange={onChange} ariaLabel="Task comment" />);
+
+    fireEvent.paste(await screen.findByRole('textbox', { name: 'Task comment' }), {
+      clipboardData: {
+        getData: (type: string) =>
+          type === 'text/plain'
+            ? '<details>\n<summary>Pasted</summary>\n\n**bold**\n\n- item\n\n```\na\n\nb\n```\n\n</details>'
+            : '',
+      },
+    });
+
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(lastHtml(onChange).querySelector('details > summary')?.textContent).toBe('Pasted');
+    expect(lastHtml(onChange).querySelector('details li')?.textContent).toBe('item');
+    // The newlines between the tags must not turn into paragraphs of their own.
+    const paragraphs = Array.from(lastHtml(onChange).querySelectorAll('details p'));
+    expect(paragraphs.filter(p => !p.textContent?.trim())).toHaveLength(0);
+    expect(lastHtml(onChange).querySelector('details pre')?.textContent).toContain('a\n\nb');
+  });
+
+  it('keeps a block typed in Markdown mode after switching back to Visual', async () => {
+    const onChange = vi.fn();
+    render(<RichCommentEditor onChange={onChange} ariaLabel="Task comment" />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Markdown' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Task comment' }), {
+      target: { value: '<details open>\n<summary>Typed</summary>\n\n**bold**\n\n</details>' },
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Visual' }));
+
+    expect(lastHtml(onChange).querySelector('details')?.hasAttribute('open')).toBe(true);
+    expect(lastHtml(onChange).querySelector('details > summary')?.textContent).toBe('Typed');
+    expect(lastHtml(onChange).querySelector('details strong')?.textContent).toBe('bold');
+  });
+});

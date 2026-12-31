@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { Actor } from './fixtures';
 
 /** Logs in through the real two-step login form (email -> Next -> password -> Log in). */
@@ -29,11 +29,21 @@ export function drawerOf(page: Page) {
   return page.locator('.ant-drawer-open');
 }
 
+/**
+ * The open antd Select dropdown, once it has finished scaling in. A click made earlier can land on
+ * another option, or on none, when the list grows under the pointer.
+ */
+export async function openedDropdown(page: Page): Promise<Locator> {
+  // Counts closing dropdowns too, so a strict locator never meets two of them.
+  await expect(page.locator('.ant-select-dropdown[class*="ant-slide-"]')).toHaveCount(0);
+  return page.locator('.ant-select-dropdown:visible');
+}
+
 /** Opens the status select in the drawer header and picks `status`. */
 export async function setDrawerStatus(page: Page, status: string): Promise<void> {
   const drawer = drawerOf(page);
   await drawer.locator('.task-drawer-status-select').click();
-  await page.locator(`.ant-select-dropdown:visible .ant-select-item-option[title="${status}"]`).click();
+  await (await openedDropdown(page)).locator(`.ant-select-item-option[title="${status}"]`).click();
 }
 
 /** The Details toggle of the drawer: Details is its own section and is collapsed on every task open. */
@@ -53,7 +63,7 @@ export async function setDrawerPriority(page: Page, priority: string): Promise<v
   await expandDetails(page);
   const drawer = drawerOf(page);
   await drawer.getByText('Priority', { exact: true }).locator('xpath=following::div[contains(@class,"ant-select")][1]').click();
-  await page.locator('.ant-select-dropdown:visible').getByText(priority, { exact: true }).click();
+  await (await openedDropdown(page)).getByText(priority, { exact: true }).click();
 }
 
 /** Renames the task through the drawer title (heading -> input -> Enter). */

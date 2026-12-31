@@ -255,6 +255,26 @@ export const markdownToHtml = (
     : sanitizeRichTextDescription(rawHtml);
 };
 
+/** Raw HTML that Markdown cannot reinterpret: one line, with its syntax characters as entities. */
+const toSingleLineHtml = (element: HTMLElement): string => {
+  const copy = element.cloneNode(true) as HTMLElement;
+  const walker = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const text = walker.currentNode as Text;
+    // Code is not Markdown either, but GFM would still turn the addresses in it into links.
+    const special = text.parentElement?.closest('pre, code')
+      ? /[\\`*_[\]~\n.:@]/g
+      : /[\\`*_[\]~\n]/g;
+    // Private-use delimiters survive serialization, unlike a literal `&`.
+    text.data = text.data.replace(special, char => `\uE000${char.charCodeAt(0)}\uE001`);
+  }
+  return copy.outerHTML.replace(/\uE000(\d+)\uE001/g, '&#$1;').replace(/\n/g, ' ');
+};
+
+/** Private-use marks around a block in a table cell, so the cell cleanup cannot touch text. */
+const CELL_BLOCK_START = '\uE002';
+const CELL_BLOCK_END = '\uE003';
+
 const createTurndownService = (mentionOptions?: MarkdownMentionOption[]): TurndownService => {
   const turndown = new TurndownService({
     headingStyle: 'atx',
@@ -383,9 +403,14 @@ const createTurndownService = (mentionOptions?: MarkdownMentionOption[]): Turndo
         Array.from(row.children)
           .filter(cell => cell.tagName === 'TH' || cell.tagName === 'TD')
           .map(cell => {
-            const cellMd = turndown.turndown((cell as HTMLElement).innerHTML)
+            // The element itself, not its markup: rules below need to see that they are in a cell.
+            const cellMd = turndown.turndown(cell as HTMLElement)
               .replace(/\n+/g, '<br>')
               .replace(/\|/g, '\\|')
+              // A collapsible block is a block already; a break next to it would add up on every switch.
+              .replace(/(?:\s*<br>)+\s*(?=\uE002)/g, '')
+              .replace(/\uE003(?:\s*<br>)+\s*/g, '')
+              .replace(/[\uE002\uE003]/g, '')
               .trim();
             return cellMd || ' ';
           })
@@ -420,6 +445,31 @@ const createTurndownService = (mentionOptions?: MarkdownMentionOption[]): Turndo
     },
   });
 
+  // Collapsible blocks stay raw HTML; the blank lines let GFM parse the body as Markdown.
+  turndown.addRule('details', {
+    filter: node => node.nodeName === 'DETAILS',
+    replacement: (content, node) => {
+      const el = node as HTMLElement;
+      // A table row is a single line, so there the whole block stays HTML.
+      if (el.closest('td, th')) {
+        return `\n\n${CELL_BLOCK_START}${toSingleLineHtml(el)}${CELL_BLOCK_END}\n\n`;
+      }
+      const summary = Array.from(el.children).find(child => child.tagName === 'SUMMARY');
+      // A blank line would end the raw HTML block of the summary.
+      const summaryHtml = (summary?.innerHTML ?? '').replace(/\s*\n\s*/g, ' ').trim();
+      const open = el.hasAttribute('open') ? ' open' : '';
+      const body = content.replace(/^\n+|\n+$/g, '');
+
+      return `\n\n<details${open}>\n<summary>${summaryHtml}</summary>\n\n${body}\n\n</details>\n\n`;
+    },
+  });
+
+  // The summary is written by the details rule above.
+  turndown.addRule('summary', {
+    filter: node => node.nodeName === 'SUMMARY' && node.parentNode?.nodeName === 'DETAILS',
+    replacement: () => '',
+  });
+
   return turndown;
 };
 
@@ -446,6 +496,9 @@ export const looksLikeMarkdown = (text: string): boolean => {
   if (!text) return false;
   const trimmed = text.trim();
   if (!trimmed) return false;
+
+  // Collapsible block
+  if (/^<details[\s>]/i.test(trimmed)) return true;
 
   // Fenced code block
   if (/^```[\s\S]*```$/m.test(trimmed) || /^```[a-z0-9_-]*\n/im.test(trimmed)) return true;
