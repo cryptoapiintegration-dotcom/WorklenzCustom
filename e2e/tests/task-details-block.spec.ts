@@ -1,6 +1,7 @@
 import { request as playwrightRequest } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
+import type { Actor } from '../support/fixtures';
 import { API_URL } from '../support/env';
 import { drawerOf, projectUrl } from '../support/ui';
 
@@ -36,10 +37,68 @@ const DESCRIPTION = [
   'Last paragraph',
 ].join('\n');
 
-const COMMENT = ['<details>', '<summary>Comment log</summary>', '', '- **hidden** item', '', '</details>'].join('\n');
+const COMMENT = [
+  '<details>',
+  '<summary>Comment log</summary>',
+  '',
+  '- **hidden** item',
+  '',
+  '</details>',
+].join('\n');
+
+/** A case for each way ordinary editing lost the content of a block, each in its own block. */
+const EDITED_BLOCKS = [
+  '<p>before</p>',
+  '<details><summary>ab</summary><p>hidden one</p><p>hidden two</p></details>',
+  '<p>post word</p>',
+  '<details><summary>cd</summary><p>secret</p></details>',
+  '<p>next line</p>',
+  '<details><summary><h3>Release 2.0</h3></summary><p>release body</p></details>',
+  '<p>Last paragraph</p>',
+].join('');
 
 /** The part of the editor instance, stored on its DOM node, that says where its caret is. */
-type TiptapCaret = { state: { selection: { $from: { parentOffset: number; parent: { textContent: string } } } } };
+type TiptapCaret = {
+  state: { selection: { $from: { parentOffset: number; parent: { textContent: string } } } };
+};
+
+const caretOf = (editor: Locator) => () =>
+  editor.evaluate(element => {
+    const { $from } = (element as HTMLElement & { editor: TiptapCaret }).editor.state.selection;
+    return `${$from.parentOffset}:${$from.parent.textContent}`;
+  });
+
+/** A task whose description is written through the REST API with a service token. */
+async function createTaskByApi(owner: Actor, name: string, description: string, format: string) {
+  const projectId = owner.seedProjectId;
+  const taskId = await owner.api.createTask(projectId, name, { status: 'To Do' });
+  const { token } = await owner.api.must<{ token: string }>('POST', '/api/v1/webhooks/tokens', {
+    name: 'e2e details',
+    scopes: ['read', 'write'],
+  });
+  const api = await playwrightRequest.newContext({
+    baseURL: API_URL,
+    extraHTTPHeaders: { authorization: `Bearer ${token}` },
+  });
+  const current = await owner.api.getTask(taskId, projectId);
+  const priorities = await owner.api.priorityIds();
+  const updated = await api.put(`/api/v1/tasks/${taskId}?inline=true`, {
+    data: {
+      id: taskId,
+      project_id: projectId,
+      name,
+      description,
+      format,
+      status_id: current.status_id,
+      priority_id: priorities.Low,
+      assignees: [],
+    },
+  });
+  expect(updated.ok(), await updated.text()).toBe(true);
+  const storedDescription = async () =>
+    (await owner.api.getTask(taskId, projectId)).description ?? '';
+  return { api, projectId, taskId, storedDescription };
+}
 
 const block = (scope: Locator, summary: string) =>
   scope.locator('details').filter({ has: scope.page().locator('summary', { hasText: summary }) });
@@ -59,42 +118,23 @@ async function expectToggles(details: Locator, page: Page) {
   await expect(details).not.toHaveAttribute('open');
 }
 
-test('collapsible blocks from the API toggle, survive UI edits and a reload', async ({ workspace, openAs }) => {
+test('collapsible blocks from the API toggle, survive UI edits and a reload', async ({
+  workspace,
+  openAs,
+}) => {
   const { owner } = workspace;
-  const projectId = owner.seedProjectId;
   const taskName = 'Collapsible blocks task';
-  const taskId = await owner.api.createTask(projectId, taskName, { status: 'To Do' });
-
-  // --- Write through the REST API with a service token -----------------------------------------
-  const { token } = await owner.api.must<{ token: string }>('POST', '/api/v1/webhooks/tokens', {
-    name: 'e2e details',
-    scopes: ['read', 'write'],
-  });
-  const api = await playwrightRequest.newContext({
-    baseURL: API_URL,
-    extraHTTPHeaders: { authorization: `Bearer ${token}` },
-  });
-  const current = await owner.api.getTask(taskId, projectId);
-  const priorities = await owner.api.priorityIds();
-  const updated = await api.put(`/api/v1/tasks/${taskId}?inline=true`, {
-    data: {
-      id: taskId,
-      project_id: projectId,
-      name: taskName,
-      description: DESCRIPTION,
-      format: 'markdown',
-      status_id: current.status_id,
-      priority_id: priorities.Low,
-      assignees: [],
-    },
-  });
-  expect(updated.ok(), await updated.text()).toBe(true);
+  const { api, projectId, taskId, storedDescription } = await createTaskByApi(
+    owner,
+    taskName,
+    DESCRIPTION,
+    'markdown'
+  );
   const commented = await api.post('/api/v1/task-comments', {
     data: { task_id: taskId, content: COMMENT, format: 'markdown', mentions: [], attachments: [] },
   });
   expect(commented.ok(), await commented.text()).toBe(true);
 
-  const storedDescription = async () => (await owner.api.getTask(taskId, projectId)).description ?? '';
   const storedComment = async () => {
     const response = await api.get(`/api/v1/task-comments/${taskId}`);
     return (await response.json()).body[0].content as string;
@@ -152,7 +192,9 @@ test('collapsible blocks from the API toggle, survive UI edits and a reload', as
   await expect.poll(storedDescription).toContain('Last paragraph edited');
   const saved = await storedDescription();
   expect(saved).toMatch(/<details>\s*<summary>Build log<\/summary>/);
-  expect(saved).toMatch(/<details open(="open"|="")?>\s*<summary>See <a [^>]*>notes<\/a><\/summary>/);
+  expect(saved).toMatch(
+    /<details open(="open"|="")?>\s*<summary>See <a [^>]*>notes<\/a><\/summary>/
+  );
   expect(saved).toContain('const a = 1;\n\nconst b = 2;');
   expect(saved).not.toContain('<p></p>');
 
@@ -202,14 +244,7 @@ test('collapsible blocks from the API toggle, survive UI edits and a reload', as
     await page.keyboard.press('Home');
     // The editor learns of the new caret from `selectionchange`, which a busy browser delivers
     // late: a Backspace sent before that would still edit the title.
-    await expect
-      .poll(() =>
-        editor.evaluate(element => {
-          const { $from } = (element as HTMLElement & { editor: TiptapCaret }).editor.state.selection;
-          return `${$from.parentOffset}:${$from.parent.textContent}`;
-        })
-      )
-      .toBe('0:Filler paragraph 1');
+    await expect.poll(caretOf(editor)).toBe('0:Filler paragraph 1');
     await page.keyboard.press('Backspace');
     await expect(notes).toHaveCSS('outline-style', 'solid');
     await page.keyboard.press('ArrowRight');
@@ -250,12 +285,88 @@ test('collapsible blocks from the API toggle, survive UI edits and a reload', as
   await page.keyboard.press('ControlOrMeta+V');
   await page.evaluate(() => navigator.clipboard.writeText(' and\nchecked\n'));
   await page.keyboard.press('ControlOrMeta+V');
-  await drawer.locator('.comment-edit-actions').getByRole('button', { name: 'Save', exact: true }).click();
-  await expect.poll(storedComment).toContain('<summary>Comment log edited Release notes1. Prepare and checked</summary>');
+  await drawer
+    .locator('.comment-edit-actions')
+    .getByRole('button', { name: 'Save', exact: true })
+    .click();
+  await expect
+    .poll(storedComment)
+    .toContain('<summary>Comment log edited Release notes1. Prepare and checked</summary>');
   expect(await storedComment()).toContain('<strong>hidden</strong>');
 
   await page.reload();
   await expectToggles(block(comment, 'Comment log edited'), page);
+
+  await api.dispose();
+});
+
+test('editing around closed blocks keeps their titles and hidden text', async ({
+  workspace,
+  openAs,
+}) => {
+  const { owner } = workspace;
+  const { api, projectId, taskId, storedDescription } = await createTaskByApi(
+    owner,
+    'Edited blocks task',
+    EDITED_BLOCKS,
+    'html'
+  );
+  const page = await openAs(owner);
+  await page.goto(projectUrl(projectId, taskId));
+  const drawer = drawerOf(page);
+  // A truncated description takes clicks on its wrapper, not on the text.
+  const openEditor = () =>
+    drawer.locator('.description-editor-preview').click({ position: { x: 5, y: 5 } });
+  await openEditor();
+  const editor = drawer.locator('.description-editor-surface .ProseMirror');
+  const putCaret = async (title: string, key: 'Home' | 'End') => {
+    await editor.locator('summary', { hasText: title }).click();
+    await page.keyboard.press(key);
+    await expect.poll(caretOf(editor)).toBe(`${key === 'Home' ? 0 : title.length}:${title}`);
+  };
+
+  // Delete repeated from the start of a title stops when the title is empty.
+  await putCaret('ab', 'Home');
+  for (let press = 0; press < 4; press++) await page.keyboard.press('Delete');
+  // A selection that leaves a closed title shows nothing, so Delete must not remove anything.
+  await putCaret('cd', 'End');
+  await page.keyboard.press('Shift+ArrowRight');
+  await page.keyboard.press('Delete');
+  // A heading written inside a title survives an edit elsewhere.
+  await editor.getByText('Last paragraph').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' edited');
+  await drawer.locator('.description-editor-save-btn').click();
+
+  await expect.poll(storedDescription).toContain('Last paragraph edited');
+  const stored = await storedDescription();
+  expect
+    .soft(stored)
+    .toMatch(
+      /<summary><\/summary>\s*<div>\s*<p>hidden one<\/p>\s*<p>hidden two<\/p>\s*<\/div>\s*<\/details>\s*<p>post word<\/p>/
+    );
+  expect
+    .soft(stored)
+    .toMatch(
+      /<summary>cd<\/summary>\s*<div>\s*<p>secret<\/p>\s*<\/div>\s*<\/details>\s*<p>next line<\/p>/
+    );
+  expect
+    .soft(stored)
+    .toMatch(/<summary>Release 2\.0<\/summary>\s*<div>\s*<p>release body<\/p>\s*<\/div>/);
+
+  // A key pressed on a focused toggle must not change the page behind the document's back.
+  await openEditor();
+  await editor.getByText('Last paragraph edited').click();
+  await page.keyboard.press('Home');
+  await expect.poll(caretOf(editor)).toBe('0:Last paragraph edited');
+  // Backspace after a closed block selects it.
+  await page.keyboard.press('Backspace');
+  const toggle = editor.locator('div[data-type="details"] > button').last();
+  await toggle.focus();
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('x');
+  await expect(toggle).toHaveText('');
+  await expect(editor.locator('summary')).toHaveText(['', 'cd', 'Release 2.0']);
 
   await api.dispose();
 });

@@ -327,6 +327,154 @@ describe('pasting and dropping into a block title', () => {
   });
 });
 
+describe('hidden text of a closed block', () => {
+  const DOC = '<p>before</p><details><summary>ab</summary><p>hidden</p></details><p>after</p>';
+
+  const openEditor = async (value = DOC) => {
+    const view = render(<RichCommentEditor value={value} ariaLabel="Comment" />);
+    const textbox = await screen.findByRole('textbox', { name: 'Comment' });
+    const { editor } = textbox as HTMLElement & { editor: Editor };
+    const at = { block: 0, blockEnd: 0, title: 0, titleEnd: 0, next: 0 };
+    editor.state.doc.forEach((node, pos) => {
+      if (node.type.name === 'details') {
+        at.block = pos;
+        at.blockEnd = pos + node.nodeSize;
+        at.title = pos + 2;
+        at.titleEnd = pos + 2 + node.child(0).content.size;
+        at.next = at.blockEnd + 1;
+      }
+    });
+    const press = (key: string) => fireEvent.keyDown(editor.view.dom, { key });
+    return { editor, at, press, unmount: view.unmount };
+  };
+
+  type Opened = Awaited<ReturnType<typeof openEditor>>;
+
+  const select = ({ editor }: Opened, from: number, to = from) =>
+    editor.commands.setTextSelection({ from, to });
+
+  it.each<[string, (opened: Opened) => void]>([
+    [
+      'Delete over a selection that leaves the title',
+      opened => {
+        select(opened, opened.at.titleEnd, opened.at.next);
+        opened.press('Delete');
+      },
+    ],
+    [
+      'Delete over a selection from the title start into the next line',
+      opened => {
+        select(opened, opened.at.title, opened.at.next);
+        opened.press('Delete');
+      },
+    ],
+    [
+      'text over a selection that leaves the title',
+      opened => {
+        select(opened, opened.at.title + 1, opened.at.next + 2);
+        opened.editor.commands.insertContent('x');
+      },
+    ],
+    [
+      'a heading over a selection that leaves the title',
+      opened => {
+        select(opened, opened.at.titleEnd, opened.at.next);
+        opened.editor.commands.toggleHeading({ level: 2 });
+      },
+    ],
+    [
+      'Backspace at the start of the title',
+      opened => {
+        select(opened, opened.at.title);
+        opened.press('Backspace');
+      },
+    ],
+    [
+      'the command that takes the block apart',
+      opened => {
+        select(opened, opened.at.titleEnd);
+        opened.editor.commands.unsetDetails();
+      },
+    ],
+  ])('stays after %s', async (_name, edit) => {
+    const opened = await openEditor();
+
+    edit(opened);
+
+    const root = parse(opened.editor.getHTML());
+    expect(root.querySelector('details > div')?.innerHTML).toBe('<p>hidden</p>');
+    expect(root.querySelector('summary')?.textContent).not.toContain('after');
+    expect(root.textContent).toContain('after');
+    opened.unmount();
+  });
+
+  it.each<[string, (opened: Opened) => void]>([
+    [
+      'the block is selected with Backspace at the start of its title',
+      opened => {
+        select(opened, opened.at.title);
+        opened.press('Backspace');
+        opened.press('Backspace');
+      },
+    ],
+    [
+      'the block is selected as a whole',
+      opened => {
+        opened.editor.commands.setNodeSelection(opened.at.block);
+        opened.press('Delete');
+      },
+    ],
+    [
+      'the selection runs from the line before it to the line after it',
+      opened => {
+        select(opened, 3, opened.at.next + 2);
+        opened.press('Delete');
+      },
+    ],
+    [
+      'everything is selected',
+      opened => {
+        opened.editor.commands.selectAll();
+        opened.press('Delete');
+      },
+    ],
+  ])('goes with its block when %s, and undo brings it back', async (_name, edit) => {
+    const opened = await openEditor();
+
+    edit(opened);
+    expect(parse(opened.editor.getHTML()).querySelector('details')).toBeNull();
+
+    opened.editor.commands.undo();
+    expect(parse(opened.editor.getHTML()).querySelector('details > div')?.textContent).toBe(
+      'hidden'
+    );
+    opened.unmount();
+  });
+
+  it('does not stop new content from being loaded while the caret is in a title', async () => {
+    const opened = await openEditor();
+    select(opened, opened.at.titleEnd);
+
+    opened.editor.commands.setContent('<p>loaded</p>');
+
+    expect(opened.editor.getText().trim()).toBe('loaded');
+    opened.unmount();
+  });
+
+  it.each([
+    ['a heading', '<h3>Release 2.0</h3>', 'Release 2.0'],
+    ['paragraphs', '\n<p>Release</p>\n<p>2.0</p>\n', 'Release 2.0'],
+    ['a list next to text', 'Release<ul><li>2.0</li></ul>', 'Release 2.0'],
+  ])('keeps %s written in a title in the title', async (_name, summary, title) => {
+    const opened = await openEditor(`<details><summary>${summary}</summary><p>body</p></details>`);
+
+    const root = parse(opened.editor.getHTML());
+    expect(root.querySelector('summary')?.textContent?.trim()).toBe(title);
+    expect(root.querySelector('details > div')?.innerHTML).toBe('<p>body</p>');
+    opened.unmount();
+  });
+});
+
 describe('collapsible blocks in Markdown mode', () => {
   it('survives Visual -> Markdown -> Visual', async () => {
     const saved = (await loadEditor(REPORT)).getHTML();
