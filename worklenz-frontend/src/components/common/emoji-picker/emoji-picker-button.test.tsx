@@ -52,7 +52,7 @@ describe('EmojiPickerButton', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('finds an emoji by name, sends it and returns the focus', async () => {
+  it('finds an emoji by name and sends it, leaving no focus on the button after a mouse choice', async () => {
     const { button, picker, search, onSelect } = await openPicker();
 
     await userEvent.type(search, 'rocket');
@@ -60,11 +60,11 @@ describe('EmojiPickerButton', () => {
 
     expect(onSelect).toHaveBeenCalledExactlyOnceWith('🚀');
     expect(button).toHaveAttribute('aria-expanded', 'false');
-    expect(button).toHaveFocus();
+    expect(button).not.toHaveFocus();
   });
 
   it('marks the own reaction and is usable from the keyboard', async () => {
-    const { picker, search, onSelect } = await openPicker('❤️');
+    const { button, picker, search, onSelect } = await openPicker('❤️');
 
     // Listed both under Common and under its own category.
     for (const heart of within(picker).getAllByRole('button', { name: 'red heart' })) {
@@ -74,6 +74,7 @@ describe('EmojiPickerButton', () => {
     await userEvent.keyboard('{ArrowDown}{ArrowRight}{Enter}');
 
     expect(onSelect).toHaveBeenCalledExactlyOnceWith('❤️');
+    expect(button).toHaveFocus();
   });
 
   it('clears the search on Escape, then closes, keeping the key from the drawer', async () => {

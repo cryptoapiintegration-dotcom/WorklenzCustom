@@ -70,9 +70,10 @@ const EmojiPickerButton = ({
     return () => document.removeEventListener('keydown', handleEscape, true);
   }, [isOpen, changeOpen]);
 
-  const choose = (emoji: string) => {
+  const choose = (emoji: string, byKeyboard: boolean) => {
     changeOpen(false);
-    if (restoreFocusOnSelect) buttonRef.current?.focus();
+    // Only for the keyboard: after a mouse choice the focus would hold a comment's hover bar open.
+    if (restoreFocusOnSelect && byKeyboard) buttonRef.current?.focus();
     onSelect(emoji);
   };
 

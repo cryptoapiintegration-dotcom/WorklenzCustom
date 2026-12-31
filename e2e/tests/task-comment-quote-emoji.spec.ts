@@ -76,9 +76,18 @@ test('existing replies stay readable and a reaction from the picker survives a r
   await pickerSettled(page);
   const search = pickerOf(page).getByRole('textbox', { name: 'Search emoji' });
   await expect(search).toBeFocused();
+  // The picker belongs to the hover bar, which must not swallow the clicks made inside it.
+  await pickerOf(page).getByRole('tab', { name: 'Animals & nature' }).click();
+  await page.keyboard.press('ArrowDown');
+  await expect(search).not.toBeFocused();
+  await search.click();
+  await expect(search).toBeFocused();
   await search.fill('rocket');
   await pickerOf(page).getByRole('button', { name: 'rocket', exact: true }).click();
   await expect(reactionOf(card, '🚀')).toHaveAttribute('aria-pressed', 'true');
+  // A choice made with the mouse does not hold the bar open once the pointer has left the comment.
+  await drawer.getByRole('heading', { name: taskName }).hover();
+  await expect(card.locator('.comment-hover-bar').first()).toBeHidden();
 
   await page.reload();
   await expect(reactionOf(card, '🚀')).toHaveText(/1/);
@@ -321,6 +330,17 @@ test('on a touch screen the comment actions fit and give way to Quote', async ({
   const box = (await bar.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(320);
+
+  // A touch screen leaves the search field to the user: a tap has to focus it.
+  await bar.locator('.comment-add-reaction').tap();
+  await pickerSettled(page);
+  const search = pickerOf(page).getByRole('textbox', { name: 'Search emoji' });
+  await expect(search).toBeEnabled();
+  await expect(search).not.toBeFocused();
+  await search.tap();
+  await expect(search).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(pickerOf(page)).toHaveCount(0);
 
   // Here the bars are always on screen, so they must not cover the button.
   const drawer = drawerOf(page);

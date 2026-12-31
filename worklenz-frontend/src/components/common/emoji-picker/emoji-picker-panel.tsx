@@ -24,7 +24,7 @@ export interface EmojiPickerPanelProps {
   selected?: string;
   /** Bottom sheet on small screens: larger cells, no footer. */
   isSheet: boolean;
-  onSelect: (emoji: string) => void;
+  onSelect: (emoji: string, byKeyboard: boolean) => void;
   /** Set by the panel: handles Escape itself (clears the search) and returns true if it did. */
   escapeRef: RefObject<(() => boolean) | null>;
 }
@@ -343,7 +343,8 @@ const EmojiPickerPanel = ({ selected, isSheet, onSelect, escapeRef }: EmojiPicke
                             setActive(index);
                             setPreview(item);
                           }}
-                          onClick={() => onSelect(item.emoji)}
+                          // A click made by Enter or Space counts no mouse presses.
+                          onClick={event => onSelect(item.emoji, event.detail === 0)}
                         >
                           {item.emoji}
                         </button>

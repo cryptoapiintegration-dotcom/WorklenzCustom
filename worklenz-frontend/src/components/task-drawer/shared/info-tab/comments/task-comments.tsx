@@ -910,7 +910,11 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
           pickerCommentId === item.id ? ' is-picker-open' : ''
         }`}
         // A mouse click must not leave focus in the bar, or :focus-within would hold it open.
-        onMouseDown={event => event.preventDefault()}
+        // React also sends the events of the emoji picker's popover here; those keep their default,
+        // or the search field could not be clicked.
+        onMouseDown={event => {
+          if (event.currentTarget.contains(event.target as Node)) event.preventDefault();
+        }}
       >
         {/* Quick emoji reactions */}
         <div className="quick-reactions">
