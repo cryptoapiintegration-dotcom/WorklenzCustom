@@ -152,6 +152,7 @@
   "searchBacklog": "Search backlog issues...",
   "more": "More",
   "showClosedCancelledText": "Show Closed & Cancelled",
+  "showBlockedText": "Show Blocked ({{total}})",
   "closedBadge": "Closed",
   "closedStatusTooltip": "Terminal closed status (hidden by default in active views)",
   "markAsClosedAria": "Mark {{name}} as closed",

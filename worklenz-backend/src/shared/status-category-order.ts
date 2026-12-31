@@ -3,7 +3,7 @@ import db from '../config/db';
 // NFR-2: order is project-level, not per-user.
 // Resolved at runtime from the DB so UUIDs match any environment.
 
-/** Returns [doing_id, todo_id, done_id] (plus cancelled_id when present) as the application-level default. */
+/** Returns [todo_id, doing_id, done_id] (plus cancelled_id when present) as the application-level default. */
 export async function getDefaultCategoryOrder(): Promise<string[]> {
   const result = await db.query(`
     SELECT id, is_todo, is_doing, is_done, is_cancelled
@@ -21,12 +21,12 @@ export async function getDefaultCategoryOrder(): Promise<string[]> {
   const todo = rows.find(r => r.is_todo)?.id ?? '';
   const done = rows.find(r => r.is_done)?.id ?? '';
   const cancelled = rows.find(r => r.is_cancelled)?.id ?? '';
-  return cancelled ? [doing, todo, done, cancelled] : [doing, todo, done];
+  return cancelled ? [todo, doing, done, cancelled] : [todo, doing, done];
 }
 
 /**
  * Returns the project's saved status_category_order if non-null,
- * else the default [doing, todo, done, (cancelled)] derived from sys_task_status_categories.
+ * else the default [todo, doing, done, (cancelled)] derived from sys_task_status_categories.
  */
 export async function resolveProjectCategoryOrder(projectId: string): Promise<string[]> {
   const result = await db.query(

@@ -18,6 +18,7 @@ import {
 } from '@/shared/antd-imports';
 import { RootState } from '@/app/store';
 import { useAppSelector } from '@/hooks/useAppSelector';
+import { isBlockedStatusName } from '@/utils/blocked-status';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useFilterDataLoader } from '@/hooks/useFilterDataLoader';
 import { selectOrderedStatuses } from '@/features/taskAttributes/taskStatus.selectors';
@@ -40,6 +41,7 @@ import {
   fetchEnhancedKanbanGroups,
   setArchived as setKanbanArchived,
   setIncludeClosed as setKanbanIncludeClosed,
+  setShowBlocked as setKanbanShowBlocked,
   setGroupBy as setKanbanGroupBy,
   setLabelSelection,
   setPriorities as setKanbanPriorities,
@@ -466,6 +468,11 @@ const ImprovedTaskFiltersContainer: React.FC<ImprovedTaskFiltersProps> = ({
   const isRestoringFilters = useAppSelector((state: RootState) => state.taskReducer.isRestoringFilters);
   const isSavedViewActive = useAppSelector((state: RootState) => state.taskReducer.isSavedViewActive);
   const { projectId } = useAppSelector(state => state.projectReducer);
+  const blockedGroups =
+    position === 'board' && kanbanState.groupBy === 'status'
+      ? kanbanState.taskGroups.filter(group => isBlockedStatusName(group.name))
+      : [];
+  const blockedTaskCount = blockedGroups.reduce((total, group) => total + group.tasks.length, 0);
   const isOwnerOrAdmin = useAuthService().isOwnerOrAdmin();
   const isProjectManager = useIsProjectManager();
   const canConfigure = isOwnerOrAdmin || isProjectManager;
@@ -864,6 +871,12 @@ const ImprovedTaskFiltersContainer: React.FC<ImprovedTaskFiltersProps> = ({
     }
   }, [dispatch, projectId, position, showClosedCancelled]);
 
+  const toggleBlocked = useCallback(() => {
+    if (projectId) {
+      dispatch(setKanbanShowBlocked({ projectId, show: !kanbanState.showBlocked }));
+    }
+  }, [dispatch, projectId, kanbanState.showBlocked]);
+
   const toggleArchived = useCallback(() => {
     if (position === 'board') {
       dispatch(setKanbanArchived(!showArchived));
@@ -972,6 +985,28 @@ const ImprovedTaskFiltersContainer: React.FC<ImprovedTaskFiltersProps> = ({
               />
               <span>
                 {t('showClosedCancelledText', { defaultValue: 'Show Closed & Cancelled' })}
+              </span>
+            </label>
+          )}
+
+          {blockedGroups.length > 0 && (
+            <label
+              className={`inline-flex items-center gap-2 cursor-pointer px-2.5 py-1.5 rounded-md border text-xs ${themeClasses.buttonBg} ${themeClasses.buttonBorder} ${themeClasses.buttonText}`}
+            >
+              <input
+                type="checkbox"
+                checked={kanbanState.showBlocked}
+                onChange={toggleBlocked}
+                className={`w-3.5 h-3.5 rounded focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 ${isDarkMode
+                  ? 'border-[#303030] bg-[#141414] focus:ring-offset-gray-800'
+                  : 'border-gray-300 bg-white focus:ring-offset-white'
+                  }`}
+              />
+              <span>
+                {t('showBlockedText', {
+                  total: blockedTaskCount,
+                  defaultValue: 'Show Blocked ({{total}})',
+                })}
               </span>
             </label>
           )}

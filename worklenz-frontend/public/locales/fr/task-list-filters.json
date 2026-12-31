@@ -152,6 +152,7 @@
   "cannotDeleteStatus": "Impossible de supprimer le statut",
   "cannotDeleteStatusMessage": "Impossible de supprimer ce statut car cela laisserait la catégorie '{{categoryName}}' vide. Chaque catégorie doit avoir au moins un statut.",
   "showClosedCancelledText": "Afficher fermées et annulées",
+  "showBlockedText": "Afficher les tâches bloquées ({{total}})",
   "closedBadge": "Fermé",
   "closedStatusTooltip": "Statut terminal fermé (masqué par défaut dans les vues actives)",
   "markAsClosedAria": "Marquer {{name}} comme fermé",

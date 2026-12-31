@@ -44,6 +44,7 @@ import EnhancedKanbanCreateSection from '../EnhancedKanbanCreateSection';
 import { isSoftwareProjectType } from '@/lib/project/software-project';
 import { selectEffectiveStatusCategoryOrder } from '@/features/project/project.slice';
 import { toPriorityId } from '@/utils/priority';
+import { isBlockedStatusName } from '@/utils/blocked-status';
 
 interface DragStateRef {
   draggedGroupId: string | null;
@@ -72,6 +73,7 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
   const includeClosed = useSelector(
     (state: RootState) => state.enhancedKanbanReducer.includeClosed
   );
+  const showBlocked = useSelector((state: RootState) => state.enhancedKanbanReducer.showBlocked);
   const selectedKanbanStatuses = useSelector(
     (state: RootState) => state.enhancedKanbanReducer.statuses
   );
@@ -81,7 +83,7 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
     (state: RootState) => state.enhancedKanbanReducer
   );
   const visibleTaskGroups = useMemo(() => {
-    if (groupBy !== 'status' || includeClosed) {
+    if (groupBy !== 'status') {
       return taskGroups;
     }
     const statusById = new Map(projectStatuses.map(s => [s.id, s]));
@@ -89,16 +91,19 @@ const EnhancedKanbanBoardNativeDnD: React.FC<{ projectId: string; isGuest?: bool
       selectedKanbanStatuses.map(s => s.id).filter((id): id is string => Boolean(id))
     );
     return taskGroups.filter(group => {
+      // A column selected in the status filter is always shown.
+      if (selectedStatusIds.has(group.id)) return true;
+      if (!showBlocked && isBlockedStatusName(group.name)) return false;
+      if (includeClosed) return true;
       const status = statusById.get(group.id);
       const isTerminal =
         Boolean(group.is_closed) ||
         Boolean(group.is_cancelled) ||
         Boolean(status?.is_closed) ||
         Boolean(status?.is_cancelled);
-      if (!isTerminal) return true;
-      return selectedStatusIds.has(group.id);
+      return !isTerminal;
     });
-  }, [groupBy, includeClosed, selectedKanbanStatuses, projectStatuses, taskGroups]);
+  }, [groupBy, includeClosed, showBlocked, selectedKanbanStatuses, projectStatuses, taskGroups]);
   const loadedProjectId = useAppSelector(selectKanbanLoadedProjectId);
   const statusCategoryOrder = useAppSelector(selectEffectiveStatusCategoryOrder);
   const categoryOrderKey = statusCategoryOrder.join(',');

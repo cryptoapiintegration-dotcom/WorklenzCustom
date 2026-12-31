@@ -152,6 +152,7 @@
   "cannotDeleteStatus": "Nie można usunąć statusu",
   "cannotDeleteStatusMessage": "Nie można usunąć tego statusu, ponieważ pozostawiłoby to pustą kategorię '{{categoryName}}'. Każda kategoria musi mieć co najmniej jeden status.",
   "showClosedCancelledText": "Pokaż zamknięte i anulowane",
+  "showBlockedText": "Pokaż zablokowane ({{total}})",
   "closedBadge": "Zamknięte",
   "closedStatusTooltip": "Końcowy status zamknięty (domyślnie ukryty w aktywnych widokach)",
   "markAsClosedAria": "Oznacz {{name}} jako zamknięty",

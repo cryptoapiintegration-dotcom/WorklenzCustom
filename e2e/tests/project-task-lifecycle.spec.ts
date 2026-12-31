@@ -116,6 +116,46 @@ test('create a project and a task, edit it, move it To Do -> Doing -> Done, and 
     await expect(doneColumn.locator('.enhanced-kanban-task-card', { hasText: taskName })).toBeVisible();
     // ...and in no other column.
     await expect(page.locator('.enhanced-kanban-task-card', { hasText: taskName })).toHaveCount(1);
+
+    // Columns read left to right in workflow order; Blocked is hidden until asked for.
+    const headers = page.locator('.enhanced-kanban-group .text-sm.font-semibold');
+    // Headers read "Name (count)".
+    const columnNames = async () => (await headers.allInnerTexts()).map((text) => text.replace(/\s*\(\d+\)\s*$/, ''));
+    const workflow = ['Backlog', 'To Do', 'In Progress', 'In Review', 'QA', 'Done'];
+    const withBlocked = ['Backlog', 'To Do', 'In Progress', 'In Review', 'QA', 'Blocked', 'Done'];
+    await expect.poll(columnNames).toEqual(workflow);
+
+    const showBlocked = page.getByRole('checkbox', { name: 'Show Blocked (0)' });
+    await showBlocked.check();
+    await expect.poll(columnNames).toEqual(withBlocked);
+    await page.reload();
+    await expect(showBlocked).toBeChecked();
+    await expect.poll(columnNames).toEqual(withBlocked);
+    await showBlocked.uncheck();
+    await expect.poll(columnNames).toEqual(workflow);
+
+    // Dragging the card to another column changes its status; drag it back to leave the task Done.
+    const column = (name: string) =>
+      page
+        .locator('.enhanced-kanban-group')
+        .filter({ has: page.locator('.text-sm.font-semibold', { hasText: new RegExp(`^${name} \\(`) }) });
+    for (const status of ['QA', 'Done']) {
+      const card = page.locator('.enhanced-kanban-task-card', { hasText: taskName });
+      // Not `dragTo`: the first dragover swaps the empty column's placeholder for the drop indicator, and a
+      // single-move drag can release during that swap and lose the drop. Release only once the swap is done.
+      const zone = column(status).locator('.enhanced-kanban-group-tasks');
+      await card.hover();
+      await page.mouse.down();
+      await zone.hover({ position: { x: 60, y: 30 } });
+      await zone.hover({ position: { x: 60, y: 35 } });
+      await expect(column(status).locator('.empty-drop-zone')).toHaveCount(0);
+      await zone.hover({ position: { x: 60, y: 40 } });
+      await page.mouse.up();
+      await expect(column(status).locator('.enhanced-kanban-task-card', { hasText: taskName })).toBeVisible();
+      await expect
+        .poll(async () => (await owner.api.getTask(taskId, projectId)).statusName, { message: `status should be ${status}` })
+        .toBe(status);
+    }
   });
 
   await test.step('the API agrees (second read, new session cookie jar)', async () => {
