@@ -145,7 +145,11 @@ test('create a project and a task, edit it, move it To Do -> Doing -> Done, and 
       // single-move drag can release during that swap and lose the drop. Release only once the swap is done.
       const zone = column(status).locator('.enhanced-kanban-group-tasks');
       await card.hover();
+      const from = (await card.boundingBox())!;
       await page.mouse.down();
+      // Start the drag on the card at once: reaching the column may scroll the board, and after a scroll
+      // with the button held Chromium looks for the card where it no longer is, so no drag starts.
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 10, { steps: 2 });
       await zone.hover({ position: { x: 60, y: 30 } });
       await zone.hover({ position: { x: 60, y: 35 } });
       await expect(column(status).locator('.empty-drop-zone')).toHaveCount(0);
