@@ -70,8 +70,9 @@ export function checkAttachmentFiles(attachments: any[]): ServerResponse<null> |
         return new ServerResponse(false, null, `Failed to sanitize ${fileExtension.toUpperCase()} file. The file may be corrupted or contain invalid content.`)
           .withTitle("Upload failed!");
       }
-    } else if (typeof attachment.file === "string" && attachment.file.startsWith("data:")) {
-      const payload = attachment.file.replace(/^data:[^,]*,/, "");
+    } else if (typeof attachment.file === "string") {
+      // Rebuilt for any prefix: the uploader reads the type from whatever precedes the data.
+      const payload = attachment.file.slice(attachment.file.indexOf(",") + 1);
       attachment.file = `data:${storedContentType(fileExtension)};base64,${payload}`;
     }
   }

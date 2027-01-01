@@ -296,6 +296,19 @@ describe.each(["local", "s3"])("task comment attachments on %s storage", (provid
       expectNothingStored();
     });
 
+    it.each(["x:text/html", "DATA:text/html", " data:text/html"])(
+      "ignores the content type claimed by a %j prefix",
+      async (prefix) => {
+        const response = await post(route, [
+          { ...attachment("photo.png"), file: `${prefix};base64,${PNG.toString("base64")}` },
+        ]);
+
+        expect(response.body.done).toBe(true);
+        expect(uploadedBytes(keyOf(1))).toEqual(PNG);
+        if (provider === "s3") expect(s3Send.mock.calls[0][0].input.ContentType).toBe("image/png");
+      }
+    );
+
     it.each([
       ["png", "text/html", "image/png"],
       ["xsl", "text/xsl", "application/octet-stream"],
