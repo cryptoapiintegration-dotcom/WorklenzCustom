@@ -75,6 +75,7 @@ vi.mock('@/components/common/rich-comment-editor', () => ({
 }));
 
 import TaskComments from './task-comments';
+import { resetCommentDraftMemory } from './comment-drafts';
 
 const t = ((_k: string, opts?: Record<string, any>) => {
   let text: string = opts?.defaultValue ?? _k;
@@ -119,6 +120,9 @@ const renderComments = async (props: { isGuest?: boolean } = {}) => {
 describe('task-comments threads', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Drafts and the open reply composer outlive a test otherwise.
+    resetCommentDraftMemory();
+    localStorage.clear();
     state.hasBusiness = true;
     state.listeners = {};
     api.create.mockResolvedValue({ done: true, body: {} });
@@ -192,6 +196,75 @@ describe('task-comments threads', () => {
     await userEvent.click(within(screen.getByTestId('reply-composer')).getByRole('button', { name: 'Reply' }));
     expect(await screen.findByText('Failed to send reply. Try again.')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Write a reply…' })).toHaveValue('draft text');
+  });
+
+  const openReply = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: /Reply$/ }));
+    return screen.findByRole('textbox', { name: 'Write a reply…' });
+  };
+  const replyField = () => screen.queryByRole('textbox', { name: 'Write a reply…' });
+  const reload = (unmount: () => void) => {
+    unmount();
+    window.dispatchEvent(new Event('pagehide'));
+    resetCommentDraftMemory();
+  };
+
+  it.each([
+    ['the drawer is reopened', (unmount: () => void) => unmount()],
+    ['the page is reloaded', reload],
+  ])('restores the open reply composer and its draft after %s', async (_case, leave) => {
+    setComments([comment('root')]);
+    const first = await renderComments();
+    fireEvent.change(await openReply(), { target: { value: 'half a reply' } });
+    leave(first.unmount);
+
+    await renderComments();
+
+    expect(await screen.findByRole('textbox', { name: 'Write a reply…' })).toHaveValue(
+      'half a reply'
+    );
+  });
+
+  it('keeps the draft of each thread while another composer is open', async () => {
+    setComments([comment('root-a'), comment('root-b', { created_at: iso(1) })]);
+    await renderComments();
+    const [a, b] = await screen.findAllByTestId('comment-thread');
+    await userEvent.click(within(a).getByRole('button', { name: /Reply$/ }));
+    fireEvent.change(replyField()!, { target: { value: 'for a' } });
+    await userEvent.click(within(b).getByRole('button', { name: /Reply$/ }));
+    expect(replyField()).toHaveValue('');
+    await userEvent.click(within(a).getByRole('button', { name: /Reply$/ }));
+    expect(replyField()).toHaveValue('for a');
+  });
+
+  it('discards the reply draft on Cancel', async () => {
+    setComments([comment('root')]);
+    const first = await renderComments();
+    fireEvent.change(await openReply(), { target: { value: 'throw away' } });
+    const composer = screen.getByTestId('reply-composer');
+    await userEvent.click(within(composer).getAllByRole('button', { name: 'Cancel' })[1]);
+    reload(first.unmount);
+
+    await renderComments();
+    await screen.findByTestId('comment-thread');
+    expect(replyField()).not.toBeInTheDocument();
+    expect(await openReply()).toHaveValue('');
+  });
+
+  it('clears the reply draft after a successful send', async () => {
+    setComments([comment('root')]);
+    const first = await renderComments();
+    fireEvent.change(await openReply(), { target: { value: 'sent' } });
+    await userEvent.click(
+      within(screen.getByTestId('reply-composer')).getByRole('button', { name: 'Reply' })
+    );
+    await waitFor(() => expect(replyField()).not.toBeInTheDocument());
+    reload(first.unmount);
+
+    await renderComments();
+    await screen.findByTestId('comment-thread');
+    expect(replyField()).not.toBeInTheDocument();
+    expect(await openReply()).toHaveValue('');
   });
 
   it('assigns a comment using users.id and clears the assignee with null', async () => {

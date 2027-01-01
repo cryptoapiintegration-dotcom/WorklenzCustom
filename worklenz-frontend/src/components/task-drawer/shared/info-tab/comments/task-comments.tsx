@@ -53,7 +53,14 @@ import {
   ThreadActionRow,
   ThreadCardFooter,
 } from './comment-thread-parts';
-import { EMPTY_REPLY_DRAFT, IReplyDraft, ReplyComposer } from './comment-reply-composer';
+import { ReplyComposer } from './comment-reply-composer';
+import {
+  ICommentDraft,
+  clearCommentDraft,
+  commentDraftKey,
+  readReplyTarget,
+  writeReplyTarget,
+} from './comment-drafts';
 import { REACTION_CONFIGS } from '@/shared/reaction-config';
 import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
 import { hasBusinessFeatureAccess } from '@/utils/subscription-utils';
@@ -253,7 +260,8 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
   // Thread UI state (local only)
   const [expandedReplies, setExpandedReplies] = useState<Set<string>>(() => new Set());
   const [openReplyId, setOpenReplyId] = useState<string | null>(null);
-  const [replyDrafts, setReplyDrafts] = useState<Record<string, IReplyDraft>>({});
+  // The thread the user opened a composer on in this view; a restored one is not focused.
+  const focusReplyIdRef = useRef<string | null>(null);
   const [actionStates, setActionStates] = useState<Record<string, ICommentActionState>>({});
   const retryActionsRef = useRef<Record<string, () => void>>({});
   // Thread whose control should get focus back once its action settles.
@@ -313,13 +321,14 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     setEditingInitialMentions([]);
     setEditLoading(false);
     isSavingEditRef.current = false;
-    setOpenReplyId(null);
-    setReplyDrafts({});
+    const replyTarget = readReplyTarget(currentUserId, taskId);
+    focusReplyIdRef.current = null;
+    setOpenReplyId(replyTarget);
     setActionStates({});
-    setExpandedReplies(new Set());
+    setExpandedReplies(new Set(replyTarget ? [replyTarget] : []));
     pendingFocusRef.current = null;
     knownReplyIdsRef.current = null;
-  }, [taskId]);
+  }, [taskId, currentUserId]);
 
   useEffect(() => {
     if (!projectId) return;
@@ -923,12 +932,30 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     runThreadAction(commentId, 'assign', () => taskCommentsApiService.assign(commentId, assigneeId));
 
   const openReplyComposer = (rootId: string) => {
+    focusReplyIdRef.current = rootId;
     setOpenReplyId(rootId);
+    writeReplyTarget(currentUserId, taskId, rootId);
     setExpandedReplies(prev => new Set(prev).add(rootId));
   };
 
+  const replyDraftKey = (rootId: string) =>
+    commentDraftKey(currentUserId, taskId, `reply:${rootId}`);
+
+  /** Forgets the open composer, unless the user has since opened another thread's. */
+  const closeReplyComposer = useCallback(
+    (rootId: string) => {
+      if (readReplyTarget(currentUserId, taskId) === rootId) {
+        writeReplyTarget(currentUserId, taskId, null);
+      }
+      if (activeTaskIdRef.current === taskId) {
+        setOpenReplyId(current => (current === rootId ? null : current));
+      }
+    },
+    [currentUserId, taskId]
+  );
+
   const submitReply = useCallback(
-    async (rootId: string, draft: IReplyDraft): Promise<boolean> => {
+    async (rootId: string, draft: ICommentDraft): Promise<boolean> => {
       if (!taskId) return false;
       const uniqueMentions = Array.from(
         new Map(draft.mentions.map(m => [m.team_member_id, m])).values()
@@ -940,19 +967,15 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
         mentions: uniqueMentions,
         attachments: draft.attachments,
       });
-      if (activeTaskIdRef.current !== taskId) return true;
       if (!res.done) return false;
-      setReplyDrafts(prev => {
-        const next = { ...prev };
-        delete next[rootId];
-        return next;
-      });
-      setOpenReplyId(current => (current === rootId ? null : current));
+      clearCommentDraft(commentDraftKey(currentUserId, taskId, `reply:${rootId}`));
+      closeReplyComposer(rootId);
+      if (activeTaskIdRef.current !== taskId) return true;
       setExpandedReplies(prev => new Set(prev).add(rootId));
       await refreshAfterMutation();
       return true;
     },
-    [taskId, refreshAfterMutation]
+    [taskId, currentUserId, closeReplyComposer, refreshAfterMutation]
   );
 
   const canMutateThreads = !isGuest;
@@ -1297,13 +1320,17 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
         taskId={taskId}
         projectId={projectId ?? undefined}
         parentName={thread.root?.member_name}
-        draft={replyDrafts[rootId] ?? EMPTY_REPLY_DRAFT}
-        onDraftChange={draft => setReplyDrafts(prev => ({ ...prev, [rootId]: draft }))}
+        key={replyDraftKey(rootId)}
+        draftKey={replyDraftKey(rootId)}
+        autoFocus={focusReplyIdRef.current === rootId}
         mentionOptions={mentionMemberOptions}
         themeMode={themeMode}
         canAttachLargeFiles={hasBusinessAccess}
         onSubmit={draft => submitReply(rootId, draft)}
-        onClose={() => setOpenReplyId(null)}
+        onClose={() => {
+          clearCommentDraft(replyDraftKey(rootId));
+          closeReplyComposer(rootId);
+        }}
       />
     );
   };

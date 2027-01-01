@@ -196,3 +196,98 @@ test('Escape closes only the More menu and leaves the task drawer open', async (
   await thread.getByRole('button', { name: /Reply$/ }).click();
   await expectEscapeClosesOnlyTheMenu(thread.locator('.comment-reply-composer'));
 });
+
+test('unsent comment and reply drafts survive tab switches, reopening and reload', async ({ workspace, openAs }) => {
+  const { owner } = workspace;
+  const projectId = owner.seedProjectId;
+  const taskName = 'Draft persistence task';
+  const taskId = await owner.api.createTask(projectId, taskName, { status: 'To Do' });
+  const root = await owner.api.must<{ id: string }>('POST', '/api/v1/task-comments', {
+    task_id: taskId,
+    content: '<p>Please check the figures</p>',
+    attachments: [],
+  });
+
+  const page = await openAs(owner);
+  await page.goto(projectUrl(projectId, taskId));
+  const drawer = drawerOf(page);
+  const heading = drawer.getByRole('heading', { name: taskName });
+  await expect(heading).toBeVisible();
+
+  const composer = drawer.locator('.task-comment-composer .ProseMirror');
+  const thread = drawer.locator(`[data-thread-id="${root.id}"]`);
+  const reply = thread.locator('.comment-reply-composer .ProseMirror');
+  const expectDrafts = async () => {
+    await expect(composer).toHaveText('unsent comment');
+    await expect(reply).toHaveText('unsent reply');
+  };
+
+  await composer.click();
+  await page.keyboard.type('unsent comment');
+  await thread.getByRole('button', { name: /Reply$/ }).click();
+  await expect(reply).toBeFocused();
+  await page.keyboard.type('unsent reply');
+
+  await drawer.getByRole('tab', { name: 'Activity Log' }).click();
+  await expect(composer).toBeHidden();
+  await drawer.getByRole('tab', { name: 'Info' }).click();
+  await expectDrafts();
+
+  // Closed and reopened from the list, without a page load.
+  await drawer.locator('.ant-drawer-close').click();
+  await expect(drawer).toHaveCount(0);
+  const row = page.getByTestId('virtuoso-item-list').locator('[class~="group/row"]').filter({ hasText: taskName });
+  await row.hover();
+  await row.getByRole('button', { name: /Open$/ }).click();
+  await expect(heading).toBeVisible();
+  await expectDrafts();
+
+  await page.reload();
+  await expect(heading).toBeVisible();
+  await expectDrafts();
+
+  // A sent draft is gone for good.
+  await drawer.getByRole('button', { name: 'Comment', exact: true }).click();
+  await expect(composer).toHaveText('');
+  await thread.locator('.comment-reply-composer').getByRole('button', { name: 'Reply', exact: true }).click();
+  await expect(reply).toHaveCount(0);
+  await page.reload();
+  await expect(heading).toBeVisible();
+  await expect(thread).toContainText('unsent reply');
+  await expect(composer).toHaveText('');
+  await expect(reply).toHaveCount(0);
+});
+
+test('a drafted assignee stays on screen when the member list fails to load', async ({ workspace, openAs }) => {
+  const { owner } = workspace;
+  const projectId = owner.seedProjectId;
+  const taskName = 'Draft assignee task';
+  const taskId = await owner.api.createTask(projectId, taskName, { status: 'To Do' });
+
+  const page = await openAs(owner);
+  await page.goto(projectUrl(projectId, taskId));
+  const drawer = drawerOf(page);
+  const heading = drawer.getByRole('heading', { name: taskName });
+  await expect(heading).toBeVisible();
+
+  const composer = drawer.locator('.task-comment-composer .ProseMirror');
+  await composer.click();
+  await page.keyboard.type('for the owner');
+  await drawer.getByRole('button', { name: /Assign$/ }).click();
+  await page.getByRole('option').filter({ hasText: owner.name }).click();
+  const chip = drawer.locator('.composer-actions').getByTestId('comment-assignee-chip');
+  await expect(chip).toContainText(owner.name);
+
+  await page.route(`**/api/v1/project-members/${projectId}`, route => route.fulfill({ status: 500 }));
+  await page.reload();
+  await expect(heading).toBeVisible();
+  await expect(composer).toHaveText('for the owner');
+  await expect(chip).toContainText(owner.name);
+
+  const sent = page.waitForRequest(
+    request => request.method() === 'POST' && request.url().endsWith('/api/v1/task-comments')
+  );
+  await drawer.getByRole('button', { name: 'Comment', exact: true }).click();
+  expect((await sent).postDataJSON().assignee_id).toBe(owner.userId);
+  await expect(composer).toHaveText('');
+});
