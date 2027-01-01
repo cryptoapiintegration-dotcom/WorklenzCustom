@@ -39,6 +39,8 @@ jest.mock("../shared/storage", () => ({
   deleteObject: jest.fn().mockResolvedValue(undefined),
   getKey: jest.fn(),
   getRootDir: jest.fn(() => "uploads"),
+  getPublicUrl: jest.fn((key: string) => `https://example.com/${key}`),
+  createDownloadUrl: jest.fn(),
   uploadBase64: jest.fn().mockResolvedValue("https://example.com/file.png"),
   createPresignedUrlWithClient: jest.fn(),
   createPresignedUploadUrl: jest.fn(),

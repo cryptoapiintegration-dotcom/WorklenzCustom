@@ -147,7 +147,8 @@ describe('InfoTabFooter drafts', () => {
 
     await waitFor(async () => expect(await composer()).toHaveTextContent(''));
     expect(mocks.create).toHaveBeenCalledWith(
-      expect.objectContaining({ content: '<p>survives reload</p>', assignee_id: 'user-2' })
+      expect.objectContaining({ content: '<p>survives reload</p>', assignee_id: 'user-2' }),
+      { silent: true }
     );
     expect(localStorage.getItem(storageKey())).toBeNull();
   });

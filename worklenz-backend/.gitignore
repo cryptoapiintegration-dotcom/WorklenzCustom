@@ -75,3 +75,6 @@ scripts/dev/
 
 # Local developer documentation (setup notes, testing guides, internal references).
 docs/mcp/
+
+# Files of STORAGE_PROVIDER=local
+/storage/
