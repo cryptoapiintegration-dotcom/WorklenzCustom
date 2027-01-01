@@ -20,6 +20,8 @@ type NotificationState = {
   dataset: NotificationsDataModel;
   loadersMap: { [x: string]: boolean };
   unreadNotificationsCount: number;
+  /** Unread items of the Home Inbox "Activity" tab. */
+  unreadActivityCount: number;
 };
 
 const initialState: NotificationState = {
@@ -36,6 +38,7 @@ const initialState: NotificationState = {
   dataset: [],
   loadersMap: {},
   unreadNotificationsCount: 0,
+  unreadActivityCount: 0,
 };
 
 export const fetchInvitations = createAsyncThunk('notification/fetchInvitations', async () => {
@@ -55,6 +58,14 @@ export const fetchUnreadCount = createAsyncThunk('notification/fetchUnreadCount'
   const res = await notificationsApiService.getUnreadCount();
   return res.body;
 });
+
+export const fetchActivityUnreadCount = createAsyncThunk(
+  'notification/fetchActivityUnreadCount',
+  async (_: void, { rejectWithValue }) => {
+    const res = await notificationsApiService.getActivityUnreadCount();
+    return res.done ? res.body : rejectWithValue(res.message);
+  }
+);
 
 const notificationSlice = createSlice({
   name: 'notificationReducer',
@@ -126,6 +137,10 @@ const notificationSlice = createSlice({
     });
     builder.addCase(fetchUnreadCount.rejected, state => {
       state.unreadNotificationsCount = 0;
+    });
+    // A failed refresh keeps the last known count.
+    builder.addCase(fetchActivityUnreadCount.fulfilled, (state, action) => {
+      state.unreadActivityCount = action.payload as number;
     });
   },
 });

@@ -49,3 +49,33 @@ export interface IProjectCommentPinChangedSocketPayload {
   pinned_by?: string | null;
   pinned_by_name?: string | null;
 }
+
+// GET /notifications/activity — the user's task notifications
+export interface IInboxActivityItem {
+  id: string;
+  message: string;
+  message_key?: string | null;
+  message_params?: Record<string, string> | null;
+  notification_type_key?: string | null;
+  created_at: string;
+  read: boolean;
+  /** The item points at an assigned comment that is resolved. */
+  resolved: boolean;
+  task_id: string;
+  task_name: string;
+  project_id: string;
+  project_name: string;
+  project_color?: string | null;
+  comment_id?: string | null;
+}
+
+export interface IInboxActivityPage {
+  items: IInboxActivityItem[];
+  next_cursor: string | null;
+}
+
+/** Socket payload of NOTIFICATIONS_STATE_CHANGE. */
+export interface INotificationStatePayload {
+  changes?: { id: string; read?: boolean; resolved?: boolean; deleted?: boolean }[];
+  all_read?: boolean;
+}

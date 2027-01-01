@@ -11,6 +11,7 @@ import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useNavPreferences } from '@/features/navigation/useNavPreferences';
 import { useTaskSocketHandlers } from '@/hooks/useTaskSocketHandlers';
+import { useInboxActivityCount } from './home-inbox/hooks/useInboxActivityCount';
 import {
   NAV_RAIL_BG_DARK,
   NAV_RAIL_BG_LIGHT,
@@ -86,6 +87,7 @@ const HomeLayout = memo(() => {
   }, [location.pathname, homeNavResolved.activeDefaultKey]);
 
   useTaskSocketHandlers();
+  useInboxActivityCount();
 
   const handleViewChange = useCallback(
     (view: HomeView) => {

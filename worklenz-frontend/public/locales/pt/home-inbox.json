@@ -1,8 +1,14 @@
 {
   "title": "Caixa de entrada",
-  "subtitle": "Todas as mensagens de equipes e projetos",
+  "subtitles": {
+    "activity": "O que aconteceu nas suas tarefas",
+    "all": "Todos os chats de equipas e projetos",
+    "projects": "Chats dos seus projetos",
+    "clients": "Chats com os seus clientes"
+  },
   "tabs": {
-    "all": "Todos",
+    "activity": "Atividade",
+    "all": "Todos os chats",
     "projects": "Projetos",
     "clients": "Clientes"
   },
@@ -13,6 +19,10 @@
   "noConversations": "Nenhuma conversa encontrada",
   "noConversationsYet": "Ainda não há conversas",
   "startFirstChat": "Inicie uma conversa com um projeto ou cliente para vê-la aqui.",
+  "noProjectChatsYet": "Ainda não há chats de projetos",
+  "startFirstProjectChat": "Inicie uma conversa num projeto para a ver aqui.",
+  "noClientChatsYet": "Ainda não há chats com clientes",
+  "startFirstClientChat": "Inicie uma conversa com um cliente para a ver aqui.",
   "clearSearch": "Limpar pesquisa",
   "noProjectsFound": "Nenhum projeto encontrado",
   "noClientsFound": "Nenhum cliente encontrado",
@@ -34,5 +44,16 @@
   "clientChatLockedBody": "Conversar com seus clientes diretamente pela Caixa de entrada está disponível no plano Business.",
   "upgradeNow": "Fazer upgrade agora",
   "today": "Hoje",
-  "edited": "(editado)"
+  "edited": "(editado)",
+  "activity": {
+    "emptyTitle": "Ainda não há atividade de tarefas",
+    "emptyDescription": "Atribuições, mudanças de estado, menções, comentários e bloqueios das suas tarefas aparecem aqui.",
+    "loadFailed": "Não foi possível carregar a sua atividade.",
+    "retry": "Tentar novamente",
+    "loadMore": "Carregar mais",
+    "markRead": "Marcar como lido",
+    "markUnread": "Marcar como não lido",
+    "unread": "Não lido",
+    "resolved": "Resolvido"
+  }
 }

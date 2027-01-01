@@ -18,6 +18,9 @@ interface ConversationListProps {
   onSelect: (conversation: InboxConversation) => void;
   onTogglePin: (conversationId: string) => void;
   onNewChat: () => void;
+  /** Says what the tab holds, shown when it holds nothing. */
+  emptyTitle: string;
+  emptyDescription: string;
 }
 
 const ConversationList: React.FC<ConversationListProps> = ({
@@ -31,6 +34,8 @@ const ConversationList: React.FC<ConversationListProps> = ({
   onSelect,
   onTogglePin,
   onNewChat,
+  emptyTitle,
+  emptyDescription,
 }) => {
   const { t } = useTranslation('home-inbox');
   const themeMode = useAppSelector(state => state.themeReducer.mode);
@@ -79,13 +84,9 @@ const ConversationList: React.FC<ConversationListProps> = ({
               </>
             ) : (
               <>
-                <Typography.Text strong>
-                  {t('noConversationsYet', { defaultValue: 'No conversations yet' })}
-                </Typography.Text>
+                <Typography.Text strong>{emptyTitle}</Typography.Text>
                 <Typography.Text type="secondary" style={{ fontSize: 12, maxWidth: 220 }}>
-                  {t('startFirstChat', {
-                    defaultValue: 'Start a conversation with a project or client to see it here.',
-                  })}
+                  {emptyDescription}
                 </Typography.Text>
                 <Button size="small" type="primary" icon={<PlusOutlined />} onClick={onNewChat}>
                   {t('newChat', { defaultValue: 'New chat' })}

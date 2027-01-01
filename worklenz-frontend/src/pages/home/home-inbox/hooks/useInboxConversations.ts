@@ -55,7 +55,8 @@ const toProjectConversation = (row: IInboxProjectConversation): InboxConversatio
   authorName: row.author_name,
 });
 
-export const useInboxConversations = () => {
+/** `threadVisible` is false while the Inbox shows something else than the selected chat. */
+export const useInboxConversations = ({ threadVisible }: { threadVisible: boolean }) => {
   const currentSession = useAuthService().getCurrentSession();
   const userId = currentSession?.id;
   const { socket } = useSocket();
@@ -70,6 +71,8 @@ export const useInboxConversations = () => {
   projectRowsRef.current = projectRows;
   const selectedIdRef = useRef(selectedId);
   selectedIdRef.current = selectedId;
+  const threadVisibleRef = useRef(threadVisible);
+  threadVisibleRef.current = threadVisible;
   // Projects opened via "New chat" before they have any messages; the server
   // list only returns projects WITH messages, so keep these rows locally
   // until their first message lands.
@@ -149,7 +152,9 @@ export const useInboxConversations = () => {
       }
       const isOwn = payload.author_id === userId;
       const isOpen =
-        selectedIdRef.current === payload.project_id && document.visibilityState === 'visible';
+        threadVisibleRef.current &&
+        selectedIdRef.current === payload.project_id &&
+        document.visibilityState === 'visible';
       setProjectRows(prev =>
         prev.map(c => {
           if (c.id !== payload.project_id) return c;

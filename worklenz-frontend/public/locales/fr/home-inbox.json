@@ -1,8 +1,14 @@
 {
   "title": "Boîte de réception",
-  "subtitle": "Tous les messages entre les équipes et les projets",
+  "subtitles": {
+    "activity": "Ce qui s'est passé sur vos tâches",
+    "all": "Tous les chats des équipes et des projets",
+    "projects": "Chats de vos projets",
+    "clients": "Chats avec vos clients"
+  },
   "tabs": {
-    "all": "Tout",
+    "activity": "Activité",
+    "all": "Tous les chats",
     "projects": "Projets",
     "clients": "Clientèle"
   },
@@ -13,6 +19,10 @@
   "noConversations": "Aucune conversation trouvée",
   "noConversationsYet": "Aucune conversation pour l'instant",
   "startFirstChat": "Démarrez une conversation avec un projet ou un client pour le voir ici.",
+  "noProjectChatsYet": "Pas encore de chats de projet",
+  "startFirstProjectChat": "Démarrez une conversation dans un projet pour la voir ici.",
+  "noClientChatsYet": "Pas encore de chats clients",
+  "startFirstClientChat": "Démarrez une conversation avec un client pour la voir ici.",
   "clearSearch": "Effacer la recherche",
   "noProjectsFound": "Aucun projet trouvé",
   "noClientsFound": "Aucun client trouvé",
@@ -34,5 +44,16 @@
   "clientChatLockedBody": "Discuter avec vos clients directement depuis la boîte de réception est disponible sur le plan Business.",
   "upgradeNow": "Mettre à niveau maintenant",
   "today": "Aujourd'hui",
-  "edited": "(modifié)"
+  "edited": "(modifié)",
+  "activity": {
+    "emptyTitle": "Pas encore d'activité sur les tâches",
+    "emptyDescription": "Les attributions, changements de statut, mentions, commentaires et blocages de vos tâches apparaissent ici.",
+    "loadFailed": "Impossible de charger votre activité.",
+    "retry": "Réessayer",
+    "loadMore": "Charger plus",
+    "markRead": "Marquer comme lu",
+    "markUnread": "Marquer comme non lu",
+    "unread": "Non lu",
+    "resolved": "Résolu"
+  }
 }

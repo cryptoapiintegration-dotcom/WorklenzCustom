@@ -1,8 +1,14 @@
 {
   "title": "收件箱",
-  "subtitle": "所有团队和项目的消息",
+  "subtitles": {
+    "activity": "您的任务动态",
+    "all": "所有团队和项目的聊天",
+    "projects": "您项目的聊天",
+    "clients": "与客户的聊天"
+  },
   "tabs": {
-    "all": "全部",
+    "activity": "动态",
+    "all": "全部聊天",
     "projects": "项目",
     "clients": "客户"
   },
@@ -13,6 +19,10 @@
   "noConversations": "未找到会话",
   "noConversationsYet": "暂无会话",
   "startFirstChat": "与项目或客户开始对话后将显示在此处。",
+  "noProjectChatsYet": "还没有项目聊天",
+  "startFirstProjectChat": "在项目中发起对话后会显示在这里。",
+  "noClientChatsYet": "还没有客户聊天",
+  "startFirstClientChat": "与客户发起对话后会显示在这里。",
   "clearSearch": "清除搜索",
   "noProjectsFound": "未找到项目",
   "noClientsFound": "未找到客户",
@@ -34,5 +44,16 @@
   "clientChatLockedBody": "直接在收件箱中与客户聊天仅在 Business 方案中可用。",
   "upgradeNow": "立即升级",
   "today": "今天",
-  "edited": "(已编辑)"
+  "edited": "(已编辑)",
+  "activity": {
+    "emptyTitle": "还没有任务动态",
+    "emptyDescription": "任务的分配、状态变更、提及、评论和阻塞会显示在这里。",
+    "loadFailed": "无法加载您的动态。",
+    "retry": "重试",
+    "loadMore": "加载更多",
+    "markRead": "标记为已读",
+    "markUnread": "标记为未读",
+    "unread": "未读",
+    "resolved": "已解决"
+  }
 }

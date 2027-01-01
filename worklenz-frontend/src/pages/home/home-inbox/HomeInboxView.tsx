@@ -15,12 +15,16 @@ import { useInboxConversations, InboxConversation } from './hooks/useInboxConver
 import ConversationList from './components/ConversationList';
 import InboxThreadPanel from './components/InboxThreadPanel';
 import PinnedMessagesPanel from './components/PinnedMessagesPanel';
+import ActivityList from './components/ActivityList';
 import NewChatModal, { NewChatMode } from './components/NewChatModal';
 import ClientPortalNewChatModal from '@/components/client-portal/NewChatModal';
 
 export type { InboxCategory, InboxConversation } from './hooks/useInboxConversations';
 
-type InboxTab = 'all' | 'projects' | 'clients';
+type InboxTab = 'activity' | 'all' | 'projects' | 'clients';
+
+/** Width of the chat list on desktop; the tabs keep it on every tab so they do not move. */
+const SIDEBAR_WIDTH = 360;
 
 const HomeInboxView: React.FC = () => {
   const { t } = useTranslation('home-inbox');
@@ -35,7 +39,9 @@ const HomeInboxView: React.FC = () => {
   const hasBusinessAccess = canUseFeature(currentSession, 'client_portal_chats');
   const { trackAppSumoEvent } = useAppSumoTracking();
   const isAppSumoUser = String(currentSession?.subscription_type || '').toLowerCase().includes('appsumo');
-  const [activeTab, setActiveTab] = useState<InboxTab>('all');
+  const [activeTab, setActiveTab] = useState<InboxTab>('activity');
+  const isActivityTab = activeTab === 'activity';
+  const activityBadge = useAppSelector(state => state.notificationReducer.unreadActivityCount);
   const [newChatOpen, setNewChatOpen] = useState(false);
   const [pinnedPanelOpen, setPinnedPanelOpen] = useState(false);
   const [startChatClient, setStartChatClient] = useState<{ id: string; name: string } | null>(null);
@@ -67,7 +73,7 @@ const HomeInboxView: React.FC = () => {
     selectConversation,
     openProjectConversation,
     refetchClients,
-  } = useInboxConversations();
+  } = useInboxConversations({ threadVisible: !isActivityTab });
 
   // Client chat is a Business-plan feature — keep it out of every list (not
   // just the "Clients" tab) so a gated user can't reach it via "All" either.
@@ -86,7 +92,8 @@ const HomeInboxView: React.FC = () => {
     effectiveAllConversations.find(c => c.id === selectedId) ||
     (visibleConversations.length > 0 ? visibleConversations[0] : null);
 
-  const showPinnedPanel = pinnedPanelOpen && selected?.category === 'project';
+  const showPinnedPanel =
+    !isActivityTab && pinnedPanelOpen && selected?.category === 'project';
 
   // "New chat" browses whichever list matches the active tab; "All" defaults
   // to projects (its prior behavior) since it isn't a client-specific view.
@@ -136,10 +143,43 @@ const HomeInboxView: React.FC = () => {
     if (!isDesktop) setMobileShowDetail(true);
   };
 
+  // What each tab holds: the page subtitle and the empty state of its list.
+  const subtitles: Record<InboxTab, string> = {
+    activity: t('subtitles.activity', { defaultValue: 'What happened on your tasks' }),
+    all: t('subtitles.all', { defaultValue: 'All chats across teams & projects' }),
+    projects: t('subtitles.projects', { defaultValue: 'Chats of your projects' }),
+    clients: t('subtitles.clients', { defaultValue: 'Chats with your clients' }),
+  };
+  const emptyChats = {
+    all: {
+      title: t('noConversationsYet', { defaultValue: 'No conversations yet' }),
+      description: t('startFirstChat', {
+        defaultValue: 'Start a conversation with a project or client to see it here.',
+      }),
+    },
+    projects: {
+      title: t('noProjectChatsYet', { defaultValue: 'No project chats yet' }),
+      description: t('startFirstProjectChat', {
+        defaultValue: 'Start a conversation in a project to see it here.',
+      }),
+    },
+    clients: {
+      title: t('noClientChatsYet', { defaultValue: 'No client chats yet' }),
+      description: t('startFirstClientChat', {
+        defaultValue: 'Start a conversation with a client to see it here.',
+      }),
+    },
+  };
+
   const tabs: { key: InboxTab; label: string; badge: number }[] = [
     {
+      key: 'activity',
+      label: t('tabs.activity', { defaultValue: 'Activity' }),
+      badge: activityBadge,
+    },
+    {
       key: 'all',
-      label: t('tabs.all', { defaultValue: 'All' }),
+      label: t('tabs.all', { defaultValue: 'All chats' }),
       badge: projectBadge + effectiveClientBadge,
     },
     { key: 'projects', label: t('tabs.projects', { defaultValue: 'Projects' }), badge: projectBadge },
@@ -152,6 +192,8 @@ const HomeInboxView: React.FC = () => {
     const button = (
       <button
         key={tab.key}
+        type="button"
+        aria-pressed={isActive}
         onClick={() => {
           setActiveTab(tab.key);
           if (!isDesktop) setMobileShowDetail(false);
@@ -162,7 +204,7 @@ const HomeInboxView: React.FC = () => {
           alignItems: 'center',
           justifyContent: 'center',
           gap: 5,
-          padding: '5px 12px',
+          padding: '5px 8px',
           border: 'none',
           borderRight: isLast ? 'none' : `1px solid ${border}`,
           cursor: 'pointer',
@@ -221,7 +263,7 @@ const HomeInboxView: React.FC = () => {
           {t('title', { defaultValue: 'Inbox' })}
         </Typography.Title>
         <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-          {t('subtitle', { defaultValue: 'All messages across teams & projects' })}
+          {subtitles[activeTab]}
         </Typography.Text>
       </div>
 
@@ -239,12 +281,13 @@ const HomeInboxView: React.FC = () => {
         {/* Sidebar — on mobile this pane and the chat panel below are mutually
             exclusive (mobileShowDetail), since a 320px list + thread can't
             both fit a phone width; only one shows at a time. */}
-        {(isDesktop || !mobileShowDetail) && (
+        {(isDesktop || isActivityTab || !mobileShowDetail) && (
           <div
             style={{
-              width: isDesktop ? 320 : '100%',
+              // The activity list has no thread next to it, so it takes the whole width.
+              width: isDesktop && !isActivityTab ? SIDEBAR_WIDTH : '100%',
               flexShrink: 0,
-              borderRight: isDesktop ? `1px solid ${border}` : 'none',
+              borderRight: isDesktop && !isActivityTab ? `1px solid ${border}` : 'none',
               display: 'flex',
               flexDirection: 'column',
               minHeight: 0,
@@ -256,7 +299,9 @@ const HomeInboxView: React.FC = () => {
                 flexShrink: 0,
                 margin: '8px 10px',
                 display: 'flex',
-                width: 'calc(100% - 20px)',
+                // Long labels of some languages take a second line instead of being cut off.
+                flexWrap: 'wrap',
+                width: isDesktop ? SIDEBAR_WIDTH - 20 : 'calc(100% - 20px)',
                 border: `1px solid ${border}`,
                 borderRadius: 7,
                 overflow: 'hidden',
@@ -265,7 +310,9 @@ const HomeInboxView: React.FC = () => {
               {tabs.map((tab, i) => tabBtn(tab, i === tabs.length - 1))}
             </div>
 
-            {isClientsTabLocked ? (
+            {isActivityTab ? (
+              <ActivityList />
+            ) : isClientsTabLocked ? (
               <Flex
                 vertical
                 align="center"
@@ -289,6 +336,8 @@ const HomeInboxView: React.FC = () => {
                 loading={loading}
                 search={search}
                 showCategoryTag={activeTab === 'all'}
+                emptyTitle={emptyChats[activeTab].title}
+                emptyDescription={emptyChats[activeTab].description}
                 onSearchChange={setSearch}
                 onSelect={conversation => {
                   selectConversation(conversation);
@@ -302,7 +351,7 @@ const HomeInboxView: React.FC = () => {
         )}
 
         {/* Main chat panel */}
-        {(isDesktop || mobileShowDetail) && (
+        {!isActivityTab && (isDesktop || mobileShowDetail) && (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0 }}>
             {isClientsTabLocked ? (
               <Flex
