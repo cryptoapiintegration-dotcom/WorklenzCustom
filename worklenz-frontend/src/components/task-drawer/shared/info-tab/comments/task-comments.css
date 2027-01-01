@@ -629,17 +629,14 @@
   color: var(--wl-text-secondary);
   font-size: 13px;
   font-style: normal;
+  opacity: 1;
 }
 
+/* The doubled class outranks the paragraph spacing of rendered comments. */
+.task-view-comments .rich-comment-rendered.rich-comment-rendered blockquote p,
 .task-view-comments blockquote p,
 .task-comment-composer blockquote p {
   margin: 0;
-}
-
-/* The API sends the line breaks of a Markdown quote as <br> elements. */
-.task-view-comments blockquote > br,
-.task-view-comments blockquote + br {
-  display: none;
 }
 
 /* The author line of a quoted comment. */
