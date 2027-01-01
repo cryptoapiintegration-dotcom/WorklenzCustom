@@ -287,11 +287,10 @@ describe('task-comments threads', () => {
     await waitFor(() => expect(api.assign).toHaveBeenLastCalledWith('root', null));
   });
 
-  it('resolves an unassigned root comment from its action row', async () => {
+  it('resolves an unassigned root comment from its header', async () => {
     setComments([comment('root')]);
     await renderComments();
     expect(await screen.findByText('root text')).toBeInTheDocument();
-    expect(screen.queryByTestId('comment-card')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Resolve/ }));
     await waitFor(() => expect(api.resolve).toHaveBeenCalledWith('root'));
   });
@@ -323,18 +322,64 @@ describe('task-comments threads', () => {
     expect(screen.queryByText('All threads are resolved.')).not.toBeInTheDocument();
   });
 
-  it('puts the resolve check first in the header of an assigned thread card', async () => {
+  const commentItem = (id: string) => document.getElementById(`comment-${id}`) as HTMLElement;
+  const headerOf = (id: string) => commentItem(id).querySelector('.wl-comment-header') as HTMLElement;
+  const headerControls = (id: string) =>
+    Array.from(headerOf(id).querySelectorAll('button')).map(button =>
+      button.getAttribute('aria-label')
+    );
+
+  it('renders regular, own, assigned, resolved and reply comments with one layout', async () => {
+    setComments([
+      comment('regular', { created_at: iso(0) }),
+      comment('own', { user_id: 'user-1', member_name: 'Alice', created_at: iso(1) }),
+      assigned('assigned', { created_at: iso(2) }),
+      resolved('resolved', { ...ASSIGNEE, created_at: iso(3) }),
+      comment('reply', { parent_comment_id: 'assigned', created_at: iso(4) }),
+    ]);
+    await renderComments();
+    await screen.findByText('reply text');
+
+    for (const id of ['regular', 'own', 'assigned', 'resolved', 'reply']) {
+      const item = commentItem(id);
+      expect(item).toHaveClass('wl-comment-item');
+      expect(item.querySelectorAll(':scope > .comment-wrapper > .wl-comment-header')).toHaveLength(1);
+      expect(item.querySelectorAll(':scope > .comment-wrapper > .wl-comment-body')).toHaveLength(1);
+      expect(item.querySelectorAll(':scope > .comment-wrapper > .comment-hover-bar')).toHaveLength(1);
+      expect(headerOf(id).querySelector('time')).toHaveAttribute('datetime');
+    }
+  });
+
+  it('puts Assign, Reply and Resolve in the header of an open root, and none on a reply', async () => {
+    setComments([comment('root'), comment('reply', { parent_comment_id: 'root', created_at: iso(1) })]);
+    await renderComments();
+    await screen.findByText('reply text');
+
+    expect(headerControls('root')).toEqual(['Assign', 'Reply', 'Resolve']);
+    expect(headerControls('reply')).toEqual([]);
+  });
+
+  it('swaps the Assign button for the assignee chip in the header of an assigned root', async () => {
     setComments([assigned('root')]);
     await renderComments();
+    await screen.findByText('root text');
 
-    const card = await screen.findByTestId('comment-card');
-    const header = card.querySelector('.comment-card-header') as HTMLElement;
-    const check = within(header).getByRole('button', { name: 'Resolve' });
-    expect(header.firstElementChild).toBe(check);
-    // one Resolve control only, and Reply moves to the card footer
-    expect(screen.getAllByRole('button', { name: /Resolve/ })).toHaveLength(1);
-    expect(within(card).getByRole('button', { name: /Reply$/ })).toBeInTheDocument();
-    expect(within(header).getByRole('button', { name: 'Remove assignee' })).toBeInTheDocument();
+    expect(within(headerOf('root')).getByTestId('comment-assignee-chip')).toBeInTheDocument();
+    expect(headerControls('root')).toEqual([
+      'Assigned to Bob. Change assignee',
+      'Remove assignee',
+      'Reply',
+      'Resolve',
+    ]);
+  });
+
+  it('offers no controls on a deleted root', async () => {
+    setComments([assigned('root', { is_deleted: true })]);
+    await renderComments();
+    expect(await screen.findByText('This message was deleted')).toBeInTheDocument();
+
+    expect(headerControls('root')).toEqual([]);
+    expect(screen.queryByTestId('comment-assignee-chip')).not.toBeInTheDocument();
   });
 
   it('resolves from the check, keeps the thread visible and keeps focus on the check', async () => {
@@ -350,53 +395,27 @@ describe('task-comments threads', () => {
     expect(await screen.findByText(/^Resolved by Alice · /)).toBeInTheDocument();
     expect(screen.getByText('root text')).toBeInTheDocument();
     expect(screen.getByText('reply text')).toBeInTheDocument();
-    expect(screen.getByTestId('comment-card')).toHaveClass('is-resolved');
-    // header check and footer button
-    const reopenButtons = screen.getAllByRole('button', { name: /Reopen$/ });
-    expect(reopenButtons).toHaveLength(2);
-    await waitFor(() => expect(reopenButtons[0]).toHaveFocus());
-    // the assignee stays, read-only
+    expect(commentItem('root')).toHaveClass('is-resolved');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reopen' })).toHaveFocus());
+    // the assignee stays, read-only; no Assign or Reply
     expect(screen.getByTestId('comment-assignee-chip')).toHaveClass('is-readonly');
-    expect(screen.queryByRole('button', { name: /Reply$/ })).not.toBeInTheDocument();
+    expect(headerControls('root')).toEqual(['Reopen']);
   });
 
-  it.each([
-    ['header check', 0],
-    ['footer button', 1],
-  ])('reopens from the %s and leaves focus on the header check', async (_label, index) => {
+  it('reopens from the header check and keeps focus on it', async () => {
     setComments([resolved('root', ASSIGNEE)]);
     await renderComments();
-    const buttons = await screen.findAllByRole('button', { name: /Reopen$/ });
+    const reopen = await screen.findByRole('button', { name: 'Reopen' });
 
     setComments([assigned('root')]);
-    await userEvent.click(buttons[index]);
+    await userEvent.click(reopen);
 
     await waitFor(() => expect(api.reopen).toHaveBeenCalledWith('root'));
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Resolve' })).toHaveFocus()
-    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Resolve' })).toHaveFocus());
+    expect(commentItem('root')).not.toHaveClass('is-resolved');
   });
 
-  it('moves focus between layouts when an unassigned thread is resolved and reopened', async () => {
-    setComments([comment('root')]);
-    await renderComments();
-    const rowResolve = await screen.findByRole('button', { name: /Resolve/ });
-
-    setComments([resolved('root')]);
-    await userEvent.click(rowResolve);
-    const card = await screen.findByTestId('comment-card');
-    const check = card.querySelector('.comment-resolve-check') as HTMLElement;
-    await waitFor(() => expect(check).toHaveFocus());
-
-    setComments([comment('root')]);
-    await userEvent.click(check);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Resolve/ })).toHaveFocus()
-    );
-    expect(screen.queryByTestId('comment-card')).not.toBeInTheDocument();
-  });
-
-  it('keeps focus on the assignee control when unassigning switches the layout', async () => {
+  it('keeps focus on the assignee control when unassigning swaps it for the Assign button', async () => {
     setComments([assigned('root')]);
     await renderComments();
     const clear = await screen.findByRole('button', { name: 'Remove assignee' });
@@ -405,7 +424,7 @@ describe('task-comments threads', () => {
     await userEvent.click(clear);
 
     await waitFor(() => expect(api.assign).toHaveBeenCalledWith('root', null));
-    await waitFor(() => expect(screen.getByRole('button', { name: /Assign/ })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Assign' })).toHaveFocus());
   });
 
   it('keeps the check focused and ignores repeated presses while saving', async () => {
@@ -429,13 +448,14 @@ describe('task-comments threads', () => {
     expect(check).toHaveFocus();
   });
 
-  it('keeps the check on a resolved thread whose root was deleted', async () => {
+  it('shows a resolved thread with a deleted root as resolved, without a control', async () => {
     setComments([resolved('root', { is_deleted: true })]);
     await renderComments();
 
-    const card = await screen.findByTestId('comment-card');
-    expect(within(card).getByText('This message was deleted')).toBeInTheDocument();
-    expect(card.querySelector('.comment-resolve-check')).toHaveAccessibleName('Reopen');
+    expect(await screen.findByText('This message was deleted')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Resolved' })).toBeInTheDocument();
+    expect(screen.getByText(/^Resolved by Alice · /)).toBeInTheDocument();
+    expect(headerControls('root')).toEqual([]);
   });
 
   it('shows guests the resolved state without any resolve control', async () => {

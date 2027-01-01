@@ -6,7 +6,7 @@ import { contrast, drawerOf, expectFitsDrawer, projectUrl, reloadInTheme } from 
 /**
  * Task drawer comments: the composer takes the cursor from a click anywhere on its surface, its bottom
  * bar holds Attach and the Visual / Markdown switch, and an assigned comment is resolved and reopened
- * from the control in the top-left corner of its card. Resolved comments stay in the list.
+ * from the check at the right end of its header. Resolved comments stay in the list.
  */
 
 // 1x1 PNG
@@ -148,7 +148,7 @@ test('composer takes focus from any click and offers attach and mode controls', 
   await expect.poll(() => preview.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
 });
 
-test('assigned comment is resolved and reopened from its top-left control and stays visible', async ({
+test('assigned comment is resolved and reopened from its header and stays visible', async ({
   workspace,
   openAs,
 }) => {
@@ -193,27 +193,27 @@ test('assigned comment is resolved and reopened from its top-left control and st
   await expect(drawer.getByRole('heading', { name: taskName })).toBeVisible();
 
   const thread = drawer.locator(`[data-thread-id="${root.id}"]`);
-  const card = thread.getByTestId('comment-card');
+  const card = thread.locator(`#comment-${root.id}`);
   const check = card.locator('.comment-resolve-check');
   await expect(card).toContainText('Please check the figures');
   await expect(check).toHaveAccessibleName('Resolve');
 
-  // The control sits in the top-left corner of the card, before the author name.
+  // The control sits at the right end of the comment header, after the author name.
   await card.scrollIntoViewIfNeeded();
-  const cardBox = await card.boundingBox();
+  const headerBox = await card.locator('.wl-comment-header').boundingBox();
   const checkBox = await check.boundingBox();
-  const authorBox = await card.locator('.comment-card-author').first().boundingBox();
-  if (!cardBox || !checkBox || !authorBox) throw new Error('Card is not visible');
-  expect(checkBox.x - cardBox.x).toBeLessThan(24);
-  expect(checkBox.y - cardBox.y).toBeLessThan(32);
-  expect(checkBox.x + checkBox.width).toBeLessThanOrEqual(authorBox.x);
+  const authorBox = await card.locator('.wl-comment-author').boundingBox();
+  if (!headerBox || !checkBox || !authorBox) throw new Error('Comment is not visible');
+  expect(headerBox.x + headerBox.width - (checkBox.x + checkBox.width)).toBeLessThan(1);
+  expect(checkBox.y).toBeCloseTo(headerBox.y, 0);
+  expect(authorBox.x + authorBox.width).toBeLessThanOrEqual(checkBox.x);
 
   const expectResolved = async () => {
     await expect(check).toHaveAccessibleName('Reopen');
     await expect(card).toHaveClass(/is-resolved/);
     await expect(card).toContainText(`Resolved by ${owner.name}`);
     await expect(card.getByText('Please check the figures')).toBeVisible();
-    await expect(card.getByText('The figures are in the report')).toBeVisible();
+    await expect(thread.getByText('The figures are in the report')).toBeVisible();
   };
 
   // Every kind of comment reads the same, however its content was stored.
@@ -278,7 +278,7 @@ test('assigned comment is resolved and reopened from its top-left control and st
   await expectResolved();
   const assignedCard = drawer.locator(`[data-thread-id="${assigned}"]`);
   await assignedCard.locator('.comment-resolve-check').click();
-  await expect(assignedCard.getByTestId('comment-card')).toHaveClass(/is-resolved/);
+  await expect(assignedCard.locator(`#comment-${assigned}`)).toHaveClass(/is-resolved/);
   expect(await typography(body(assigned))).toEqual(TYPOGRAPHY);
   await page.reload();
   await expect(drawer.getByRole('heading', { name: taskName })).toBeVisible();
@@ -290,7 +290,7 @@ test('assigned comment is resolved and reopened from its top-left control and st
   await page.reload();
   await expect(drawer.getByRole('heading', { name: taskName })).toBeVisible();
   await expect(check).toHaveAccessibleName('Resolve');
-  await expect(card.getByText('The figures are in the report')).toBeVisible();
+  await expect(thread.getByText('The figures are in the report')).toBeVisible();
 
   // A comment cannot hold an image: its address stays as a link, also after saving an edit.
   const image = await comment('Screenshot:\n\n![failing chart](https://example.com/chart.png)');

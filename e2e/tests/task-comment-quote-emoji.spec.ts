@@ -329,8 +329,8 @@ test('a quote opens the quoted reply and follows its deletion, also when posted 
   await drawer.getByRole('link', { name: 'Quoted author' }).click();
 
   // The highlight is removed after the scroll has finished.
-  await expect(reply).toHaveAttribute('style', /rgba/);
-  await expect(reply).not.toHaveAttribute('style', /rgba/);
+  await expect(reply).toHaveClass(/is-highlighted/);
+  await expect(reply).not.toHaveClass(/is-highlighted/);
   await expect(reply).toBeInViewport();
 
   const composer = drawer.locator('.task-comment-composer');
@@ -351,8 +351,8 @@ test('a quote opens the quoted reply and follows its deletion, also when posted 
   await expect(visual.locator('p').first()).toHaveCSS('margin-bottom', '0px');
 
   await posted.locator('a').click();
-  await expect(reply).toHaveAttribute('style', /rgba/);
-  await expect(reply).not.toHaveAttribute('style', /rgba/);
+  await expect(reply).toHaveClass(/is-highlighted/);
+  await expect(reply).not.toHaveClass(/is-highlighted/);
   await expect(reply).toBeInViewport();
   expect(page.context().pages()).toHaveLength(1);
 
@@ -466,8 +466,8 @@ test('on a touch screen the comment actions fit and give way to Quote', async ({
 
   // The always visible bar leaves the author and the time of the comment readable.
   await card.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  await expectUncovered(card.locator('.ant-comment-content-author-name'));
-  await expectUncovered(card.locator('.ant-comment-content-author-time'));
+  await expectUncovered(card.locator('.wl-comment-author'));
+  await expectUncovered(card.locator('.wl-comment-time'));
 
   // A touch screen leaves the search field to the user: a tap has to focus it.
   await bar.locator('.comment-add-reaction').tap();

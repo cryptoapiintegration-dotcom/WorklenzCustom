@@ -123,3 +123,30 @@ export const getIntlLocale = (language?: string): string => {
   const locale = resolveDayjsLocale(language);
   return locale === 'en' ? 'en-US' : locale;
 };
+
+const RELATIVE_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ['year', 365 * 86_400],
+  ['month', 30 * 86_400],
+  ['day', 86_400],
+  ['hour', 3_600],
+  ['minute', 60],
+];
+
+/**
+ * Short relative time for tight rows ("40m ago", "40 мин назад"). Dates in the future and anything
+ * under a minute read as "now".
+ *
+ * @param date - The date to format (string, Date, or dayjs object)
+ * @param language - Optional language override (defaults to active or stored language)
+ * @returns The compact relative time, or an empty string without a date
+ */
+export const compactFromNow = (date: string | Date | dayjs.Dayjs, language?: string): string => {
+  if (!date) return '';
+  const locale = getIntlLocale(language);
+  const seconds = Math.max(0, dayjs().diff(date, 'second'));
+  const [unit, size] = RELATIVE_UNITS.find(([, length]) => seconds >= length) ?? ['second', 0];
+  const value = size ? -Math.floor(seconds / size) : 0;
+  // The narrow style reads well in English only; elsewhere it drops the words that carry the meaning.
+  const style = locale.startsWith('en') ? 'narrow' : 'short';
+  return new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style }).format(value, unit);
+};

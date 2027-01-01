@@ -56,7 +56,7 @@ test('comment feed badges, reply, resolve and jump to the comment', async ({ wor
   const highlighted = async (commentId: string) => {
     const target = drawer.locator(`#comment-${commentId}`);
     await expect(target).toBeInViewport();
-    await expect(target).toHaveAttribute('style', /rgba\(24, 144, 255/);
+    await expect(target).toHaveClass(/is-highlighted/);
   };
 
   // Each comment once, with the badges that apply to it.
@@ -100,7 +100,7 @@ test('comment feed badges, reply, resolve and jump to the comment', async ({ wor
   await widget.getByRole('radio', { name: 'Mentions' }).click();
   await expect(badges('own this one')).toHaveText(['Mention']);
   await row('own this one').locator('.home-widget-row').click();
-  const resolved = drawer.getByTestId('comment-card').filter({ hasText: 'own this one' });
+  const resolved = drawer.getByTestId('comment-item').filter({ hasText: 'own this one' });
   await expect(resolved).toHaveClass(/is-resolved/);
   await expect(resolved).toContainText(`Resolved by ${member.name}`);
   await expect(resolved.locator('.comment-wrapper').filter({ hasText: 'own this one' })).toBeVisible();

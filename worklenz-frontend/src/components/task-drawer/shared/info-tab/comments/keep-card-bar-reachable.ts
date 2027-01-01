@@ -1,7 +1,7 @@
 const HELD_ATTRIBUTE = 'data-pointer-approaching';
 
 /**
- * Keeps the hover bar of a card comment visible while the pointer, having left the comment, stays in the
+ * Keeps the hover bar of a comment visible while the pointer, having left the comment, stays in the
  * strip between the comment and the top of the bar. That strip lies over the content above, so hover area
  * made of CSS would block that content. Following the pointer blocks nothing and does not depend on speed.
  *
@@ -16,9 +16,8 @@ export function keepCardBarReachable(
   if (!bar || bar.hasAttribute(HELD_ATTRIBUTE) || getComputedStyle(bar).visibility !== 'visible')
     return;
 
-  const card = item.closest('.comment-card') ?? item;
   const isOnTheWay = ({ clientX, clientY }: { clientX: number; clientY: number }) => {
-    const { left, right } = card.getBoundingClientRect();
+    const { left, right } = item.getBoundingClientRect();
     return (
       clientX >= left &&
       clientX <= right &&

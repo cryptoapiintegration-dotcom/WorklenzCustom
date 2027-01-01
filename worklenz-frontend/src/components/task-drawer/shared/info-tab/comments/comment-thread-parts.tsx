@@ -6,9 +6,7 @@ import {
   CheckOutlined,
   CloseOutlined,
   LoadingOutlined,
-  UndoOutlined,
   UserAddOutlined,
-  RollbackOutlined,
   LockOutlined,
 } from '@ant-design/icons';
 import { TFunction } from 'i18next';
@@ -21,6 +19,49 @@ export interface ICommentAssigneeOption {
   email?: string;
   avatar_url?: string;
 }
+
+/** Header tooltips open downwards and take no pointer: the hover bar lies above the header. */
+const HEADER_TOOLTIP_PROPS = {
+  placement: 'bottom',
+  autoAdjustOverflow: { adjustX: 1, adjustY: 0 },
+  styles: { root: { pointerEvents: 'none' } },
+} as const;
+
+interface CommentIconButtonProps extends Omit<
+  React.ButtonHTMLAttributes<HTMLButtonElement>,
+  'type' | 'disabled'
+> {
+  label: string;
+  icon: React.ReactNode;
+  isUnavailable?: boolean;
+  isTooltipHidden?: boolean;
+}
+
+/** A 24px icon button of a comment header, named by its tooltip. */
+export const CommentIconButton = ({
+  label,
+  icon,
+  isUnavailable,
+  isTooltipHidden,
+  onClick,
+  ...rest
+}: CommentIconButtonProps) => (
+  <Tooltip title={label} open={isTooltipHidden ? false : undefined} {...HEADER_TOOLTIP_PROPS}>
+    {/* aria-disabled rather than disabled, so keyboard focus stays here while saving. */}
+    <button
+      type="button"
+      className="wl-comment-action"
+      aria-label={label}
+      aria-disabled={isUnavailable ? true : undefined}
+      onClick={event => {
+        if (!isUnavailable) onClick?.(event);
+      }}
+      {...rest}
+    >
+      {icon}
+    </button>
+  </Tooltip>
+);
 
 export type CommentActionKind = 'resolve' | 'reopen' | 'assign';
 
@@ -38,10 +79,21 @@ interface AssigneeChipProps {
   readOnly?: boolean;
   /** Keeps the name tooltip under the chip, for places with controls right above it. */
   tooltipBelow?: boolean;
+  /** Shows a spinner while the assignee is being saved. */
+  busy?: boolean;
 }
 
 /** Compact assignee badge; the name button opens the picker, the ✕ clears the assignee. */
-export const AssigneeChip = ({ assignee, t, isMe, onOpen, onClear, readOnly, tooltipBelow }: AssigneeChipProps) => {
+export const AssigneeChip = ({
+  assignee,
+  t,
+  isMe,
+  onOpen,
+  onClear,
+  readOnly,
+  tooltipBelow,
+  busy,
+}: AssigneeChipProps) => {
   const { token } = theme.useToken();
   const name = assignee.name;
   const style = {
@@ -57,6 +109,14 @@ export const AssigneeChip = ({ assignee, t, isMe, onOpen, onClear, readOnly, too
     defaultValue: 'Assigned to {{name}}',
   });
 
+  const avatar = busy ? (
+    <LoadingOutlined className="comment-assignee-chip-busy" />
+  ) : (
+    <Avatar size={18} src={assignee.avatar_url || undefined}>
+      {name?.charAt(0)?.toUpperCase()}
+    </Avatar>
+  );
+
   return (
     <span
       className={`comment-assignee-chip${readOnly ? ' is-readonly' : isMe ? ' is-me' : ''}`}
@@ -71,9 +131,7 @@ export const AssigneeChip = ({ assignee, t, isMe, onOpen, onClear, readOnly, too
       >
         {readOnly || !onOpen ? (
           <span className="comment-assignee-chip-main" aria-label={label} role="img">
-            <Avatar size={18} src={assignee.avatar_url || undefined}>
-              {name?.charAt(0)?.toUpperCase()}
-            </Avatar>
+            {avatar}
             <span className="comment-assignee-chip-name">{name}</span>
           </span>
         ) : (
@@ -86,9 +144,7 @@ export const AssigneeChip = ({ assignee, t, isMe, onOpen, onClear, readOnly, too
             })}`}
             onClick={onOpen}
           >
-            <Avatar size={18} src={assignee.avatar_url || undefined}>
-              {name?.charAt(0)?.toUpperCase()}
-            </Avatar>
+            {avatar}
             <span className="comment-assignee-chip-name">{name}</span>
           </button>
         )}
@@ -116,10 +172,10 @@ interface AssigneePickerProps {
   currentUserId?: string;
   t: TFunction;
   onSelect: (assigneeId: string | null) => void;
-  placement?: 'bottomLeft' | 'topRight';
+  placement?: 'bottomLeft' | 'bottomRight' | 'topRight';
   disabled?: boolean;
   /** Custom trigger; defaults to the compact "Assign" button. */
-  children?: React.ReactNode;
+  children?: React.ReactNode | ((isOpen: boolean) => React.ReactNode);
 }
 
 /** Popover listbox of project members with search, keyboard navigation and "Clear assignee". */
@@ -152,7 +208,9 @@ export const AssigneePicker = ({
       o => !q || o.name.toLowerCase().includes(q) || (o.email ?? '').toLowerCase().includes(q)
     );
     // Current user first
-    return [...matches].sort((a, b) => Number(b.id === currentUserId) - Number(a.id === currentUserId));
+    return [...matches].sort(
+      (a, b) => Number(b.id === currentUserId) - Number(a.id === currentUserId)
+    );
   }, [options, query, currentUserId]);
 
   const close = (refocus = true) => {
@@ -227,7 +285,9 @@ export const AssigneePicker = ({
                   {option.id === currentUserId &&
                     ` (${t('taskInfoTab.comments.you', { defaultValue: 'you' })})`}
                 </span>
-                {option.email && <span className="comment-assignee-option-email">{option.email}</span>}
+                {option.email && (
+                  <span className="comment-assignee-option-email">{option.email}</span>
+                )}
               </span>
               {isSelected && <CheckOutlined style={{ fontSize: 12 }} />}
             </li>
@@ -235,12 +295,7 @@ export const AssigneePicker = ({
         })}
       </ul>
       <div className="comment-assignee-picker-footer">
-        <Button
-          type="text"
-          size="small"
-          disabled={!selectedId}
-          onClick={() => choose(null)}
-        >
+        <Button type="text" size="small" disabled={!selectedId} onClick={() => choose(null)}>
           {t('taskInfoTab.comments.clearAssignee', { defaultValue: 'Clear assignee' })}
         </Button>
       </div>
@@ -250,7 +305,10 @@ export const AssigneePicker = ({
   return (
     <Popover
       open={open}
-      onOpenChange={next => (next ? setOpen(true) : close(false))}
+      onOpenChange={next => {
+        if (!next) close(false);
+        else if (!disabled) setOpen(true);
+      }}
       trigger="click"
       placement={placement}
       content={content}
@@ -258,7 +316,7 @@ export const AssigneePicker = ({
       overlayClassName="comment-assignee-popover"
     >
       <span ref={triggerRef}>
-        {children ?? (
+        {(typeof children === 'function' ? children(open) : children) ?? (
           <Button
             type="text"
             size="small"
@@ -283,7 +341,7 @@ interface ResolveCheckProps {
   onToggle?: () => void;
 }
 
-/** Top-left checkmark of a thread card: resolves an open thread and reopens a resolved one. */
+/** Header checkmark of a root comment: resolves an open thread and reopens a resolved one. */
 export const ResolveCheck = ({ t, isResolved, busy, onToggle }: ResolveCheckProps) => {
   if (!onToggle) {
     if (!isResolved) return null;
@@ -309,11 +367,11 @@ export const ResolveCheck = ({ t, isResolved, busy, onToggle }: ResolveCheckProp
           : t('taskInfoTab.comments.resolve', { defaultValue: 'Resolve' });
 
   return (
-    <Tooltip title={label}>
+    <Tooltip title={label} {...HEADER_TOOLTIP_PROPS}>
       {/* aria-disabled rather than disabled, so keyboard focus stays here while saving. */}
       <button
         type="button"
-        className={`comment-resolve-check${isResolved ? ' is-resolved' : ''}`}
+        className={`wl-comment-action comment-resolve-check${isResolved ? ' is-resolved' : ''}`}
         aria-label={label}
         aria-disabled={busy ? true : undefined}
         aria-busy={isToggling || undefined}
@@ -369,121 +427,6 @@ export const ThreadActionFeedback = ({ t, actionState, onRetry }: ThreadActionFe
         </span>
       )}
     </>
-  );
-};
-
-interface ThreadActionRowProps {
-  t: TFunction;
-  isOwn: boolean;
-  actionState?: ICommentActionState;
-  pickerOptions: ICommentAssigneeOption[];
-  currentUserId?: string;
-  onReply: () => void;
-  onResolve: () => void;
-  onAssign: (assigneeId: string | null) => void;
-  onRetry: () => void;
-}
-
-/** Reply · Resolve · Assign, shown under an open root comment that has no assignee. */
-export const ThreadActionRow = ({
-  t,
-  isOwn,
-  actionState,
-  pickerOptions,
-  currentUserId,
-  onReply,
-  onResolve,
-  onAssign,
-  onRetry,
-}: ThreadActionRowProps) => {
-  const busy = actionState?.busy;
-
-  return (
-    <div
-      className={`comment-thread-actions${isOwn ? ' is-own' : ''}`}
-      aria-busy={busy ? true : undefined}
-    >
-      <Button
-        type="text"
-        size="small"
-        className="comment-action-btn"
-        icon={<RollbackOutlined />}
-        disabled={Boolean(busy)}
-        onClick={onReply}
-      >
-        {t('taskInfoTab.comments.reply', { defaultValue: 'Reply' })}
-      </Button>
-      <Button
-        type="text"
-        size="small"
-        className="comment-action-btn"
-        icon={busy === 'resolve' ? <LoadingOutlined spin /> : <CheckCircleOutlined />}
-        disabled={Boolean(busy)}
-        data-thread-focus="resolve"
-        onClick={onResolve}
-      >
-        {busy === 'resolve'
-          ? t('taskInfoTab.comments.resolving', { defaultValue: 'Resolving…' })
-          : t('taskInfoTab.comments.resolve', { defaultValue: 'Resolve' })}
-      </Button>
-      <AssigneePicker
-        options={pickerOptions}
-        currentUserId={currentUserId}
-        t={t}
-        onSelect={onAssign}
-        disabled={Boolean(busy)}
-      />
-      <ThreadActionFeedback t={t} actionState={actionState} onRetry={onRetry} />
-    </div>
-  );
-};
-
-interface ThreadCardFooterProps {
-  t: TFunction;
-  isResolved: boolean;
-  actionState?: ICommentActionState;
-  onReply: () => void;
-  onReopen: () => void;
-}
-
-/** Footer of a thread card: Reply while open, Reopen once resolved. */
-export const ThreadCardFooter = ({
-  t,
-  isResolved,
-  actionState,
-  onReply,
-  onReopen,
-}: ThreadCardFooterProps) => {
-  const busy = actionState?.busy;
-
-  return (
-    <div className="comment-card-footer">
-      {isResolved ? (
-        <Button
-          type="text"
-          size="small"
-          className="comment-action-btn"
-          icon={busy === 'reopen' ? <LoadingOutlined spin /> : <UndoOutlined />}
-          disabled={Boolean(busy)}
-          onClick={onReopen}
-        >
-          {busy === 'reopen'
-            ? t('taskInfoTab.comments.reopening', { defaultValue: 'Reopening…' })
-            : t('taskInfoTab.comments.reopen', { defaultValue: 'Reopen' })}
-        </Button>
-      ) : (
-        <Button
-          type="text"
-          size="small"
-          className="comment-action-btn"
-          icon={<RollbackOutlined />}
-          disabled={Boolean(busy)}
-          onClick={onReply}
-        >
-          {t('taskInfoTab.comments.reply', { defaultValue: 'Reply' })}
-        </Button>
-      )}
-    </div>
   );
 };
 
