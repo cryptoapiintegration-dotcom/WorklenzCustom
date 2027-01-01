@@ -1087,12 +1087,121 @@ export default class TaskCommentsController extends WorklenzControllerBase {
 
   @HandleExceptions()
   public static async getByTaskId(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
-    const result = await TaskCommentsController.getTaskComments(req.params.id);
+    // Service tokens cannot mark comments as read, so their response carries no unread state.
+    const viewerId = req.mcpAuth ? undefined : req.user?.id;
+    const result = await TaskCommentsController.getTaskComments(req.params.id, undefined, viewerId);
     return res.status(200).send(new ServerResponse(true, result.rows));
   }
 
-  private static async getTaskComments(taskId: string, commentId?: string) {
+  /**
+   * Moves the caller's read watermark for the root feed (`thread_root_id` null) or for one thread
+   * and marks the caller's comment notifications of the same scope as read. It changes neither the
+   * task nor its comments, so no webhook is emitted and `tasks.updated_at` stays as it was.
+   */
+  @HandleExceptions()
+  public static async markRead(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const taskId = req.params.id;
+    const userId = req.user?.id as string;
+    const { thread_root_id: threadRootId, read_until: readUntil } = req.body as {
+      thread_root_id: string | null;
+      read_until: string | null;
+    };
+
+    if (threadRootId) {
+      const root = await db.query(
+        `SELECT 1 FROM task_comments WHERE id = $1 AND task_id = $2 AND parent_comment_id IS NULL;`,
+        [threadRootId, taskId]
+      );
+      if (!root.rowCount) {
+        return this.threadFail(res, 400, "thread_root_id must be a root comment of this task");
+      }
+    }
+
+    const conflictTarget = threadRootId
+      ? "(team_id, user_id, task_id, thread_root_id) WHERE thread_root_id IS NOT NULL"
+      : "(team_id, user_id, task_id) WHERE thread_root_id IS NULL";
+
+    // `created_at` has microseconds while clients only see milliseconds, so both sides of every
+    // comparison are cut to milliseconds. A future `read_until` is clamped to the current time.
+    const result = await db.query(
+      `WITH bound AS (
+         SELECT date_trunc('milliseconds', LEAST(COALESCE($4::timestamptz, NOW()), NOW())) AS read_until
+       ), notified AS (
+         UPDATE user_notifications n
+         SET read = TRUE
+         FROM task_comments c, bound
+         WHERE n.user_id = $2
+           AND n.task_id = $1
+           AND n.read IS FALSE
+           AND c.id = n.comment_id
+           AND c.task_id = n.task_id
+           AND c.parent_comment_id IS NOT DISTINCT FROM $3::uuid
+           AND date_trunc('milliseconds', c.created_at) <= bound.read_until
+         RETURNING n.id
+       ), watermark AS (
+         INSERT INTO task_comment_reads (team_id, user_id, task_id, thread_root_id, last_read_at)
+         SELECT p.team_id, $2, t.id, $3::uuid, bound.read_until
+         FROM tasks t
+         INNER JOIN projects p ON p.id = t.project_id
+         CROSS JOIN bound
+         WHERE t.id = $1
+         ON CONFLICT ${conflictTarget}
+         DO UPDATE SET last_read_at = GREATEST(task_comment_reads.last_read_at, EXCLUDED.last_read_at)
+         RETURNING last_read_at
+       )
+       SELECT last_read_at, (SELECT COUNT(*)::INTEGER FROM notified) AS notifications_read
+       FROM watermark;`,
+      [taskId, userId, threadRootId, readUntil]
+    );
+    const [row] = result.rows;
+
+    // Lets the caller's open tabs refresh the notification bell.
+    if (row.notifications_read) {
+      IO.emitToRoom(`user:${userId}`, SocketEvents.NOTIFICATIONS_READ);
+    }
+
+    return res.status(200).send(
+      new ServerResponse(true, { thread_root_id: threadRootId, last_read_at: row.last_read_at })
+    );
+  }
+
+  /**
+   * With `viewerId`, every comment gets `is_unread`: another user's comment that is not deleted and
+   * is newer than the viewer's watermark for its scope (root feed or its own thread). A thread never
+   * falls back to the root feed watermark, and nothing older than the viewer's baseline is unread.
+   */
+  private static async getTaskComments(taskId: string, commentId?: string, viewerId?: string) {
     const url = `${S3_URL}/${getRootDir()}`;
+    const params = [taskId];
+    const commentFilter = commentId ? `AND task_comments.id = $${params.push(commentId)}` : "";
+    let unreadColumn = "";
+    let viewerJoin = "";
+    if (viewerId) {
+      const viewer = `$${params.push(viewerId)}`;
+      // GREATEST skips NULL, so a scope that was never read starts at the baseline.
+      unreadColumn = `,
+                    COALESCE(
+                      task_comments.user_id <> ${viewer}
+                      AND task_comments.is_deleted IS NOT TRUE
+                      AND date_trunc('milliseconds', task_comments.created_at) > date_trunc('milliseconds', GREATEST(
+                        viewer.comment_unread_since,
+                        (SELECT r.last_read_at
+                         FROM task_comment_reads r
+                         WHERE r.team_id = viewer.team_id
+                           AND r.user_id = ${viewer}
+                           AND r.task_id = task_comments.task_id
+                           AND r.thread_root_id IS NOT DISTINCT FROM task_comments.parent_comment_id)
+                      )),
+                      FALSE
+                    ) AS is_unread`;
+      viewerJoin = `LEFT JOIN LATERAL (SELECT vtm.team_id, vtm.comment_unread_since
+                                         FROM tasks vt
+                                         INNER JOIN projects vp ON vp.id = vt.project_id
+                                         INNER JOIN team_members vtm ON vtm.team_id = vp.team_id
+                                         WHERE vt.id = $1 AND vtm.user_id = ${viewer}
+                                         ORDER BY vtm.active DESC
+                                         LIMIT 1) viewer ON TRUE`;
+    }
 
     const q = `SELECT task_comments.id,
                     tc.text_content AS content,
@@ -1155,14 +1264,16 @@ export default class TaskCommentsController extends WorklenzControllerBase {
                     (SELECT COALESCE(JSON_AGG(rec), '[]'::JSON)
                       FROM (SELECT id, created_at, name, size, type, (CONCAT('/', team_id, '/', project_id, '/', task_id, '/', comment_id, '/', id, '.', type)) AS url
                             FROM task_comment_attachments tca
-                            WHERE tca.comment_id = task_comments.id) rec) AS attachments
+                            WHERE tca.comment_id = task_comments.id) rec) AS attachments${unreadColumn}
               FROM task_comments
                       LEFT JOIN task_comment_contents tc ON task_comments.id = tc.comment_id
                       INNER JOIN team_members tm ON task_comments.team_member_id = tm.id
                       LEFT JOIN users u ON tm.user_id = u.id
-              WHERE task_comments.task_id = $1${commentId ? "\n                AND task_comments.id = $2" : ""}
+                      ${viewerJoin}
+              WHERE task_comments.task_id = $1
+                ${commentFilter}
               ORDER BY task_comments.created_at;`;
-    const result = await db.query(q, commentId ? [taskId, commentId] : [taskId]);
+    const result = await db.query(q, params);
 
     for (const comment of result.rows) {
       if (!comment.content) comment.content = "";

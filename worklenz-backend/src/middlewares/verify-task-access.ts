@@ -23,6 +23,11 @@ export interface VerifyTaskAccessOptions {
    * Other task APIs allow notification/mention proof without that query param so the drawer works.
    */
   requireNotificationLink?: boolean;
+  /**
+   * For a non-GET route that only records what the caller has seen: anyone who may read
+   * the task passes, including read-only viewers.
+   */
+  allowReadOnlyViewers?: boolean;
 }
 
 const getNotificationLinkFrom = (req: IWorkLenzRequest): string | null => {
@@ -305,7 +310,7 @@ export default function verifyTaskAccess(
       }
 
       // TVR-13: parent-context (and other non-assignee) viewers may not mutate
-      if (!isReadOnlyHttpMethod(req.method)) {
+      if (!isReadOnlyHttpMethod(req.method) && !options?.allowReadOnlyViewers) {
         const mayEdit = await canUserEditTask(userId, taskId, accessUser);
         if (!mayEdit) {
           return denyAssigneeReadonly(res);

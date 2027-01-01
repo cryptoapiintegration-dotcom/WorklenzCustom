@@ -641,7 +641,11 @@ paths:
       tags:
         - Task Comments
       summary: Get task comments
-      description: Retrieve all comments for a specific task
+      description: >
+        Retrieve all comments for a specific task. Session requests get `is_unread` on every comment: true for
+        another user's comment, not deleted, newer than the caller's watermark for its scope (the root feed, or
+        its own thread for a reply) and newer than the time the caller joined the team or the feature was rolled
+        out. Service token requests get no `is_unread`.
       security:
         - sessionAuth: []
       parameters:
@@ -694,6 +698,60 @@ paths:
                     properties:
                       body:
                         $ref: '#/components/schemas/TaskComment'
+
+  /task-comments/{id}/read:
+    post:
+      operationId: postTaskCommentsRead
+      tags:
+        - Task Comments
+      summary: Mark task comments as read
+      description: >
+        Moves the caller's read watermark of the task (`id`) for the root comments, or for the replies of one
+        thread, and marks the caller's comment notifications of the same scope as read. The watermark never
+        moves backwards, times are compared with millisecond precision, and neither a webhook nor a task update
+        is produced. Open to everyone who may read the task, with a session only. Responds with real HTTP
+        statuses: 400 invalid input (including a `thread_root_id` that is not a root comment of the task),
+        403 no access to the task.
+      security:
+        - sessionAuth: []
+      parameters:
+        - $ref: '#/components/parameters/idParam'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                thread_root_id:
+                  type: string
+                  format: uuid
+                  nullable: true
+                  description: Root comment of the thread to mark; null or omitted marks the root comments
+                read_until:
+                  type: string
+                  format: date-time
+                  description: Mark comments created up to this time; omitted or a future value means now
+      responses:
+        '200':
+          description: The stored watermark
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ServerResponse'
+                  - type: object
+                    properties:
+                      body:
+                        type: object
+                        properties:
+                          thread_root_id:
+                            type: string
+                            format: uuid
+                            nullable: true
+                          last_read_at:
+                            type: string
+                            format: date-time
 
   /task-comments/{id}/assign:
     patch:
