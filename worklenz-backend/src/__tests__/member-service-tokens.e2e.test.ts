@@ -15,6 +15,7 @@ jest.mock("../config/db", () => {
 jest.mock("../shared/storage", () => ({
   ...jest.requireActual("../shared/storage"),
   uploadBase64: jest.fn().mockResolvedValue("https://storage.example.com/file"),
+  uploadUserBase64: jest.fn().mockResolvedValue("https://storage.example.com/file"),
 }));
 // The MCP audit/rate-limit side tables are not under test.
 jest.mock("../mcp/audit", () => ({ recordToolCall: jest.fn().mockResolvedValue(true) }));
