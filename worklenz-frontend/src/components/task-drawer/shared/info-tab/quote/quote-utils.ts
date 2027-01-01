@@ -12,7 +12,9 @@ export const COMMENT_LINK_PREFIX = '/worklenz/c/';
 export const QUOTE_AUTHOR_SELECTOR = `blockquote > p:first-of-type > a:first-child[href^="${COMMENT_LINK_PREFIX}"]`;
 export const MAX_EXCERPT_LENGTH = 500;
 
-const BLOCK_SELECTOR = 'address,article,div,h1,h2,h3,h4,h5,h6,li,ol,p,pre,section,table,tr,ul';
+const BLOCK_SELECTOR =
+  'address,article,details,div,h1,h2,h3,h4,h5,h6,li,ol,p,pre,section,summary,table,tr,ul';
+const CLOSED_DETAILS_SELECTOR = 'details:not([open])';
 
 const escapeHtml = (value: string): string =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -49,9 +51,28 @@ export const readQuoteSelection = (
   return { source, range };
 };
 
-/** Selected text as plain lines: nested quotes are dropped, long text is cut. */
-export const getExcerpt = (range: Range): string => {
+/**
+ * A copy of the selected nodes without what the page does not show: a range that crosses a closed
+ * collapsible block also holds its hidden body.
+ */
+const cloneShownContents = (range: Range): DocumentFragment => {
   const fragment = range.cloneContents();
+  const closed: ParentNode[] = Array.from(fragment.querySelectorAll(CLOSED_DETAILS_SELECTOR));
+  // A range inside one block holds its title and body without the <details> element itself.
+  if (toElement(range.commonAncestorContainer)?.matches(CLOSED_DETAILS_SELECTOR)) {
+    closed.push(fragment);
+  }
+  closed.forEach(block => {
+    Array.from(block.childNodes).forEach(child => {
+      if (!(child instanceof Element && child.tagName === 'SUMMARY')) child.remove();
+    });
+  });
+  return fragment;
+};
+
+/** Selected text as plain lines: nested quotes and hidden text are dropped, long text is cut. */
+export const getExcerpt = (range: Range): string => {
+  const fragment = cloneShownContents(range);
   fragment.querySelectorAll('blockquote').forEach(quote => quote.remove());
 
   let text = '';

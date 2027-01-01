@@ -7,6 +7,18 @@ import EmojiPickerPanel from './emoji-picker-panel';
 import './emoji-picker.css';
 
 const SHEET_QUERY = '(max-width: 575.98px)';
+/** The picker's own elements, in the popover or in the sheet. */
+export const EMOJI_PICKER_SELECTOR = '.emoji-picker, .emoji-picker-sheet';
+
+/**
+ * A closing picker takes the focused element with it. Without this the focus would fall to the
+ * page, and Escape would no longer close the task drawer.
+ */
+const returnFocus = (previous: HTMLElement | null) => {
+  const active = document.activeElement;
+  const isLeft = active && active !== document.body && !active.closest(EMOJI_PICKER_SELECTOR);
+  if (!isLeft && previous?.isConnected) previous.focus({ preventScroll: true });
+};
 
 export interface EmojiPickerButtonProps {
   /** Accessible name and tooltip of the button. */
@@ -39,6 +51,7 @@ const EmojiPickerButton = ({
   const [isSheet, setIsSheet] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const escapeRef = useRef<(() => boolean) | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const preload = () => {
     loadEmojiData(i18n?.language).catch(() => undefined);
@@ -47,7 +60,10 @@ const EmojiPickerButton = ({
   const changeOpen = useCallback(
     (next: boolean) => {
       if (next) {
+        previousFocusRef.current = document.activeElement as HTMLElement | null;
         setIsSheet(window.matchMedia?.(SHEET_QUERY).matches ?? false);
+      } else {
+        returnFocus(previousFocusRef.current);
       }
       setIsOpen(next);
       onOpenChange?.(next);
@@ -72,7 +88,8 @@ const EmojiPickerButton = ({
 
   const choose = (emoji: string, byKeyboard: boolean) => {
     changeOpen(false);
-    // Only for the keyboard: after a mouse choice the focus would hold a comment's hover bar open.
+    // Only for the keyboard: after a mouse choice a focused button would hold a comment's hover bar
+    // open, so the focus stays where it was before the picker opened.
     if (restoreFocusOnSelect && byKeyboard) buttonRef.current?.focus();
     onSelect(emoji);
   };

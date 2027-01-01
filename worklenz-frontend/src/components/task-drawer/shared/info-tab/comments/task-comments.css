@@ -781,6 +781,15 @@
   margin-top: 8px;
 }
 
+/* Under a reply on a phone the card is too narrow for one row: the mode switch goes below. */
+.comment-reply-composer .rich-comment-toolbar {
+  flex-wrap: wrap;
+}
+
+.comment-reply-composer .rich-comment-mode-switch {
+  margin-left: auto;
+}
+
 .comment-reply-composer-header {
   display: flex;
   align-items: center;
@@ -1160,19 +1169,24 @@ button.comment-resolve-check[aria-disabled='true'] {
   height: 4px;
 }
 
-/* Touch: the always-visible bar sits under the body instead of covering the text above. */
+/* Touch: the always-visible bar sits under the body instead of covering the author name, the time
+   and the text above. */
 @media (hover: none), (pointer: coarse) {
-  .comment-card-item > .comment-wrapper {
+  .comment-wrapper {
     display: flex;
     flex-direction: column;
   }
 
-  .comment-card-item > .comment-wrapper > .comment-hover-bar {
+  .comment-wrapper > .comment-hover-bar {
     position: static;
     order: 1;
     align-self: flex-start;
-    margin: 4px 0 0 var(--comment-card-indent);
+    margin: 4px 0 0 var(--comment-card-indent, 0px);
     box-shadow: none;
+  }
+
+  .current-user-comment .comment-wrapper > .comment-hover-bar {
+    align-self: flex-end;
   }
 }
 

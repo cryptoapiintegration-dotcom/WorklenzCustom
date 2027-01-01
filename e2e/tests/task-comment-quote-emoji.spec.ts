@@ -3,9 +3,8 @@ import { test, expect } from '../support/fixtures';
 import { drawerOf, projectUrl, setDescriptionInDrawer } from '../support/ui';
 
 /**
- * Task drawer comments without a Reply control: existing replies stay readable, selected text of a
- * comment or of the description is quoted into the composer, and the emoji picker serves both
- * reactions and the composer.
+ * Task drawer comments: selected text of a comment or of the description is quoted into the
+ * composer, and the emoji picker serves reactions, the composer and the reply composer.
  */
 
 const EMOJI_DATA_FILE = /\/assets\/json\/compact-[^/]*\.json$/;
@@ -37,7 +36,7 @@ const expectUncovered = (target: Locator) =>
     )
     .toBe(true);
 
-test('existing replies stay readable and a reaction from the picker survives a reload', async ({
+test('a reaction from the picker and a reply with an emoji survive a reload', async ({
   workspace,
   openAs,
 }) => {
@@ -69,7 +68,6 @@ test('existing replies stay readable and a reaction from the picker survives a r
 
   await card.getByText('Release is ready').hover();
   await expect(card.locator('.comment-add-reaction').first()).toBeVisible();
-  await expect(drawer.getByRole('button', { name: 'Reply', exact: true })).toHaveCount(0);
   expect(emojiDataRequests).toEqual([]);
 
   await card.locator('.comment-add-reaction').first().click();
@@ -88,9 +86,23 @@ test('existing replies stay readable and a reaction from the picker survives a r
   // A choice made with the mouse does not hold the bar open once the pointer has left the comment.
   await drawer.getByRole('heading', { name: taskName }).hover();
   await expect(card.locator('.comment-hover-bar').first()).toBeHidden();
+  // Nor does it drop the focus to the page: Escape still closes the task.
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
 
-  await page.reload();
+  await page.goto(projectUrl(projectId, taskId));
   await expect(reactionOf(card, '🚀')).toHaveText(/1/);
+
+  // The same after a refused deletion.
+  await card.getByText('Release is ready').hover();
+  await card.locator('.comment-hover-bar').first().getByRole('button', { name: 'delete' }).click();
+  const refuse = page.getByRole('button', { name: 'No', exact: true });
+  await refuse.click();
+  // While it fades out, the confirmation still holds whatever focus it took.
+  await expect(refuse).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await page.goto(projectUrl(projectId, taskId));
 
   // One reaction per person: a named one replaces the emoji and is stored under its key.
   await card.getByRole('button', { name: 'Add reaction' }).last().click();
@@ -101,6 +113,25 @@ test('existing replies stay readable and a reaction from the picker survives a r
 
   await page.reload();
   await expect(reactionOf(card, '❤️')).toHaveText(/1/);
+
+  // The reply composer has the same picker.
+  const thread = drawer.locator(`[data-thread-id="${root.id}"]`);
+  await thread.getByRole('button', { name: /Reply$/ }).click();
+  const replyComposer = thread.getByTestId('reply-composer');
+  const replyEditable = replyComposer.locator('.ProseMirror[contenteditable="true"]');
+  await expect(replyEditable).toBeFocused();
+  await page.keyboard.type('Ship it ');
+  await replyComposer.getByRole('button', { name: 'Insert emoji' }).click();
+  await pickerSettled(page);
+  await pickerOf(page).getByRole('textbox', { name: 'Search emoji' }).fill('rocket');
+  await pickerOf(page).getByRole('button', { name: 'rocket', exact: true }).click();
+  await expect(replyEditable).toHaveText('Ship it 🚀');
+  await expect(replyEditable).toBeFocused();
+  await replyComposer.getByRole('button', { name: 'Reply', exact: true }).click();
+  await expect(replyComposer).toHaveCount(0);
+
+  await page.reload();
+  await expect(thread.getByText('Ship it 🚀')).toBeVisible();
 });
 
 test('selected comment and description text is quoted into the composer', async ({ workspace, openAs }) => {
@@ -123,6 +154,10 @@ test('selected comment and description text is quoted into the composer', async 
   await addComment('<p>Finance confirmed it</p>', { parent_comment_id: source.id });
   const assigned = await addComment('<p>Please check the totals</p>', { assignee_id: member.userId });
   await addComment('<p>The totals are in the sheet</p>', { parent_comment_id: assigned.id });
+  await addComment(
+    '<p>Before the block</p><details><summary>Block title</summary><p>HIDDEN body</p></details><p>After the block</p>',
+    {},
+  );
 
   const page = await openAs(owner);
   await page.goto(projectUrl(projectId, taskId));
@@ -178,6 +213,20 @@ test('selected comment and description text is quoted into the composer', async 
   await page.reload();
   await expect(posted.locator('blockquote').first()).toContainText('The budget was approved on Monday');
   await expect(posted.locator('blockquote a')).toHaveAttribute('href', `/worklenz/c/${source.id}`);
+
+  // A drag across a closed collapsible block quotes what is on screen.
+  const after = drawer.getByText('After the block');
+  await after.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const from = (await drawer.getByText('Before the block').boundingBox())!;
+  const to = (await after.boundingBox())!;
+  await page.mouse.move(from.x + 1, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width - 1, to.y + to.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await quoteButton.click();
+  await expect(editable.locator('blockquote')).toContainText('After the block');
+  await expect(editable.locator('blockquote')).toContainText('Block title');
+  await expect(editable.locator('blockquote')).not.toContainText('HIDDEN');
 });
 
 test('emoji is inserted into the composer, whose bar stays on one row at narrow widths', async ({
@@ -331,6 +380,11 @@ test('on a touch screen the comment actions fit and give way to Quote', async ({
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(320);
 
+  // The always visible bar leaves the author and the time of the comment readable.
+  await card.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await expectUncovered(card.locator('.ant-comment-content-author-name'));
+  await expectUncovered(card.locator('.ant-comment-content-author-time'));
+
   // A touch screen leaves the search field to the user: a tap has to focus it.
   await bar.locator('.comment-add-reaction').tap();
   await pickerSettled(page);
@@ -358,4 +412,17 @@ test('on a touch screen the comment actions fit and give way to Quote', async ({
   await expect(drawer.locator('.task-comment-composer .ProseMirror blockquote')).toContainText(
     'The totals are in the sheet',
   );
+
+  // The bar of the reply composer, with its emoji button, fits too.
+  const thread = drawer.locator(`[data-thread-id="${comment.id}"]`);
+  await thread.getByRole('button', { name: /Reply$/ }).tap();
+  const toolbar = thread.getByTestId('reply-composer').getByRole('toolbar');
+  await expect(toolbar.getByRole('button', { name: 'Insert emoji' })).toBeVisible();
+  await expect
+    .poll(() => toolbar.evaluate(node => node.scrollWidth - node.clientWidth), {
+      message: 'no clipped actions',
+    })
+    .toBeLessThanOrEqual(0);
+  await toolbar.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await expectUncovered(toolbar.getByRole('button', { name: 'Markdown', exact: true }));
 });

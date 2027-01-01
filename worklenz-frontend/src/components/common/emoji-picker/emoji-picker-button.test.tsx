@@ -63,6 +63,31 @@ describe('EmojiPickerButton', () => {
     expect(button).not.toHaveFocus();
   });
 
+  it.each([
+    ['a mouse choice', 'rocket'],
+    ['a click on its button', 'Add reaction'],
+  ])('returns the focus to where it was after %s', async (_case, target) => {
+    render(
+      <>
+        <input aria-label="before" />
+        <EmojiPickerButton label="Add reaction" onSelect={vi.fn()} />
+      </>
+    );
+    const before = screen.getByRole('textbox', { name: 'before' });
+    before.focus();
+    const button = screen.getByRole('button', { name: 'Add reaction' });
+    await userEvent.click(button);
+    const picker = await screen.findByRole('dialog', { name: 'Emoji picker' });
+    const search = await within(picker).findByRole('textbox', { name: 'Search emoji' });
+    await vi.waitFor(() => expect(search).toHaveFocus());
+
+    await userEvent.type(search, 'rocket');
+    await userEvent.click(screen.getByRole('button', { name: target }));
+
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(before).toHaveFocus();
+  });
+
   it('marks the own reaction and is usable from the keyboard', async () => {
     const { button, picker, search, onSelect } = await openPicker('❤️');
 

@@ -67,7 +67,9 @@ import {
   writeReplyTarget,
 } from './comment-drafts';
 import { REACTION_CONFIGS, getReactionEmoji, toReactionType } from '@/shared/reaction-config';
-import EmojiPickerButton from '@/components/common/emoji-picker/emoji-picker-button';
+import EmojiPickerButton, {
+  EMOJI_PICKER_SELECTOR,
+} from '@/components/common/emoji-picker/emoji-picker-button';
 import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
 import { hasBusinessFeatureAccess } from '@/utils/subscription-utils';
 import { teamMembersApiService } from '@/api/team-members/teamMembers.api.service';
@@ -909,11 +911,12 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
         className={`comment-hover-bar theme-${themeMode}${isConfirmingDelete ? ' is-pinned' : ''}${
           pickerCommentId === item.id ? ' is-picker-open' : ''
         }`}
-        // A mouse click must not leave focus in the bar, or :focus-within would hold it open.
+        // A mouse click must not leave focus in the bar, or :focus-within would hold it open, nor
+        // in the delete confirmation, which takes the focus with it when it closes.
         // React also sends the events of the emoji picker's popover here; those keep their default,
         // or the search field could not be clicked.
         onMouseDown={event => {
-          if (event.currentTarget.contains(event.target as Node)) event.preventDefault();
+          if (!(event.target as Element).closest(EMOJI_PICKER_SELECTOR)) event.preventDefault();
         }}
       >
         {/* Quick emoji reactions */}

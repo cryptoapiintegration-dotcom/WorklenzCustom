@@ -37,10 +37,30 @@ describe('getExcerpt', () => {
   it.each([
     ['blocks and line breaks', '<p>one<br>two</p>\n<ul><li>three</li></ul>', 'one\ntwo\nthree'],
     ['nested quotes', '<blockquote><p>old</p></blockquote><p>new</p>', 'new'],
+    [
+      'closed collapsible blocks',
+      '<p>before</p><details><summary>title</summary><p>hidden</p>loose</details><p>after</p>',
+      'before\ntitle\nafter',
+    ],
+    [
+      'open collapsible blocks',
+      '<details open><summary>title</summary>body</details>',
+      'title\nbody',
+    ],
     ['mentions', '<p>ask <span class="mentions">@Bob</span></p>', 'ask @Bob'],
     ['long text', `<p>${'a'.repeat(499)}😀tail</p>`, `${'a'.repeat(499)}😀…`],
   ])('handles %s', (_case, html, expected) => {
     expect(excerptOf(html)).toBe(expected);
+  });
+
+  it('drops the hidden body of a closed block when the range starts in its title', () => {
+    const block = mount(
+      '<details><summary>title</summary><p>hidden</p></details>'
+    ).firstElementChild!;
+    const range = document.createRange();
+    range.setStart(block.querySelector('summary')!.firstChild!, 0);
+    range.setEnd(block, block.childNodes.length);
+    expect(getExcerpt(range)).toBe('title');
   });
 });
 
