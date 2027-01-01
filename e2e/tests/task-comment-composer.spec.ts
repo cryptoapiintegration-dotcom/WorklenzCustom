@@ -8,6 +8,12 @@ import { drawerOf, projectUrl } from '../support/ui';
  * from the control in the top-left corner of its card. Resolved comments stay in the list.
  */
 
+// 1x1 PNG
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpcXQAAAABJRU5ErkJggg==',
+  'base64'
+);
+
 /** Clicks a point of the page given relative to the top-left corner of `target`. */
 async function clickAt(page: Page, target: Locator, at: (box: { width: number; height: number }) => [number, number]) {
   const box = await target.boundingBox();
@@ -86,8 +92,31 @@ test('composer takes focus from any click and offers attach and mode controls', 
   await composer.getByRole('button', { name: 'Visual', exact: true }).click();
   await expect(editable).toHaveText('one two');
 
+  // Two images are posted with the comment, stored, served back and previewed.
+  const images = ['first.png', 'second.png'];
+  await drawer
+    .getByTestId('composer-file-input')
+    .setInputFiles(images.map(name => ({ name, mimeType: 'image/png', buffer: PNG })));
+  await expect(composer.locator('.composer-file-chip')).toHaveCount(images.length);
+
   await drawer.getByRole('button', { name: 'Comment', exact: true }).click();
-  await expect(drawer.locator('.comment-wrapper').filter({ hasText: 'one two' })).toBeVisible();
+  const comment = drawer.locator('.comment-wrapper').filter({ hasText: 'one two' });
+  await expect(comment).toBeVisible();
+
+  for (const name of images) {
+    const thumbnail = comment
+      .getByRole('button', { name: `Preview attachment ${name}` })
+      .locator('a.ant-upload-list-item-thumbnail');
+    const url = await thumbnail.getAttribute('href');
+    const file = await page.request.get(url!);
+    expect(file.status()).toBe(200);
+    expect(file.headers()['content-type']).toBe('image/png');
+  }
+
+  await comment.getByRole('button', { name: `Preview attachment ${images[0]}` }).click();
+  const preview = page.locator('img.file-preview-media');
+  await expect(preview).toBeVisible();
+  await expect.poll(() => preview.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
 });
 
 test('assigned comment is resolved and reopened from its top-left control and stays visible', async ({

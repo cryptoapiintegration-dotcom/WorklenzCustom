@@ -34,6 +34,7 @@ import AwsSesController from "./controllers/aws-ses-controller";
 import { verifySnsNotification } from "./shared/sns-validator";
 import BillingController from "./controllers/billing-controller";
 import { CSP_POLICIES } from "./shared/csp";
+import localStorageStatic from "./middlewares/local-storage-static";
 import importWorker from "./services/import-worker";
 import githubWebhookWorker from "./services/github/github-webhook-worker";
 import webhookDeliveryWorker from "./services/webhooks/webhook-delivery-worker";
@@ -643,17 +644,7 @@ if (isProduction()) {
 // storage provider is active. Must be mounted in every environment - self-hosted
 // deployments run with NODE_ENV=production - not just in development.
 if (STORAGE_PROVIDER === "local") {
-  app.use(
-    "/storage",
-    express.static(path.join(process.cwd(), "storage"), {
-      index: false,
-      setHeaders: (res) => {
-        // Files are keyed by a real extension, so express.static sets a correct
-        // Content-Type; stop browsers from sniffing a different one.
-        res.setHeader("X-Content-Type-Options", "nosniff");
-      },
-    }),
-  );
+  app.use("/storage", ...localStorageStatic());
 }
 
 // Swagger UI documentation (development only)

@@ -97,7 +97,8 @@ describe('InfoTabFooter comment assignee', () => {
     await userEvent.click(screen.getByRole('button', { name: /Comment$/ }));
     await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
     expect(mocks.create).toHaveBeenCalledWith(
-      expect.objectContaining({ task_id: 'task-1', content: '<p>hi</p>', assignee_id: 'user-2' })
+      expect.objectContaining({ task_id: 'task-1', content: '<p>hi</p>', assignee_id: 'user-2' }),
+      { silent: true }
     );
 
     // The footer collapses after sending; re-open and verify the assignee was cleared

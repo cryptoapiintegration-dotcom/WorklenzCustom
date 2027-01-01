@@ -11,7 +11,6 @@ import { ServerResponse } from "../models/server-response";
 import {
   PriorityColorCodes,
   PriorityColorCodesDark,
-  S3_URL,
   TASK_STATUS_COLOR_ALPHA,
   UNMAPPED,
 } from "../shared/constants";
@@ -65,7 +64,7 @@ import {
   IActivityLogAttributeTypes,
   IActivityLogChangeType,
 } from "../services/activity-logs/interfaces";
-import { getKey, getRootDir, uploadBase64 } from "../shared/s3";
+import { getKey, getPublicUrl, getRootDir, uploadBase64 } from "../shared/storage";
 import { isRestrictedFromProPlanFeatures } from "../middlewares/subscription-middleware";
 import { isEnforceMode, teamCanUseFeature } from "../shared/entitlements/gates";
 import { isValidUuid } from "../shared/validation-helpers";
@@ -227,7 +226,7 @@ export default class TasksController extends TasksControllerBase {
           userId,
           size,
           type,
-          `${S3_URL}/${getRootDir()}`,
+          getPublicUrl(getRootDir()),
         ]);
 
         const [data] = result.rows;

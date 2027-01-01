@@ -68,6 +68,9 @@ export default defineConfig({
         DB_NAME: DB.name,
         WORKLENZ_DEPLOYMENT_MODE: 'self_hosted',
         WORKLENZ_TELEMETRY_ENABLED: 'false',
+        // Uploads go to the backend's disk: CI has no S3.
+        STORAGE_PROVIDER: 'local',
+        STORAGE_LOCAL_URL: API_URL,
         TZ: 'UTC',
       },
     },

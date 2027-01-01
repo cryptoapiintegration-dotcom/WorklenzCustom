@@ -1,6 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { AxiosError, type AxiosResponse } from 'axios';
+import { message } from '@/shared/antd-imports';
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
@@ -77,6 +79,7 @@ vi.mock('@/components/common/rich-comment-editor', () => ({
 }));
 
 import InfoTabFooter from './info-tab-footer';
+import { resetCommentDraftMemory } from './comments/comment-drafts';
 
 const file = (name: string, size = 2048) => new File([new Uint8Array(size)], name);
 const attach = async (...files: File[]) => {
@@ -86,6 +89,9 @@ const attach = async (...files: File[]) => {
 describe('InfoTabFooter composer attachments', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // A failed upload keeps its draft, which must not reach the next test.
+    resetCommentDraftMemory();
+    localStorage.clear();
     mocks.create.mockResolvedValue({ done: true, body: {} });
   });
 
@@ -114,6 +120,27 @@ describe('InfoTabFooter composer attachments', () => {
       'shot.png',
     ]);
     await waitFor(() => expect(screen.queryByRole('listitem')).not.toBeInTheDocument());
+  });
+
+  it('keeps the files and shows the server error once when the upload fails', async () => {
+    const response = {
+      status: 500,
+      data: { done: false, message: 'Attachment upload failed' },
+    } as AxiosResponse;
+    mocks.create.mockRejectedValue(
+      new AxiosError('Request failed', 'ERR_BAD_RESPONSE', undefined, undefined, response)
+    );
+    const errorToast = vi.spyOn(message, 'error');
+    render(<InfoTabFooter />);
+    await attach(file('shot.png'));
+
+    await userEvent.click(screen.getByRole('button', { name: /Comment$/ }));
+
+    await waitFor(() => expect(errorToast).toHaveBeenCalledWith('Attachment upload failed'));
+    expect(errorToast).toHaveBeenCalledTimes(1);
+    // The global toast is silenced, otherwise the same failure shows twice.
+    expect(mocks.create).toHaveBeenCalledWith(expect.anything(), { silent: true });
+    expect(screen.getByText('shot.png')).toBeInTheDocument();
   });
 
   it('moves focus to the next chip, then to the paperclip, as files are removed', async () => {

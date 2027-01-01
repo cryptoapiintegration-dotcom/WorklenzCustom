@@ -1,19 +1,20 @@
 import TaskCommentsController from "../controllers/task-comments-controller";
 import db from "../config/db";
 import { createMockRequest, createMockResponse } from "./utils/express-mock";
-import { deleteObject, getTaskAttachmentKey, uploadBase64 } from "../shared/s3";
+import { deleteObject, getTaskAttachmentKey, uploadBase64 } from "../shared/storage";
 
 jest.mock("../config/db", () => ({
   connect: jest.fn(),
   query: jest.fn(),
 }));
 
-jest.mock("../shared/s3", () => ({
+jest.mock("../shared/storage", () => ({
   deleteObject: jest.fn(),
   getKey: jest.fn(),
   getRootDir: jest.fn(),
   getTaskAttachmentKey: jest.fn(),
-  createPresignedUrlWithClient: jest.fn(),
+  getPublicUrl: jest.fn(),
+  createDownloadUrl: jest.fn(),
   uploadBase64: jest.fn(),
 }));
 
@@ -101,6 +102,7 @@ describe("task comment attachment creation transactions", () => {
     const createComment = handler === "create" ? TaskCommentsController.create : TaskCommentsController.createAttachment;
     await createComment(req, res);
 
+    expect(res.statusCode).toBe(500);
     expect(res.body).toMatchObject({ done: false, message: "Attachment upload failed" });
     expect(mockClientQuery.mock.calls.some(([sql]) => sql === "COMMIT")).toBe(false);
     expect(mockClientQuery.mock.calls.some(([sql]) => sql.includes("UPDATE tasks"))).toBe(false);

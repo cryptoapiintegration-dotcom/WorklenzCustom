@@ -11,10 +11,16 @@ import {
 } from '@/types/tasks/task-comments.types';
 
 const taskCommentsApiService = {
+  /** `silent` leaves error reporting to the caller instead of the global toast. */
   create: async (
-    data: ITaskCommentsCreateRequest
+    data: ITaskCommentsCreateRequest,
+    { silent = false }: { silent?: boolean } = {}
   ): Promise<IServerResponse<ITaskCommentsCreateRequest>> => {
-    const response = await apiClient.post(`${API_BASE_URL}/task-comments`, data);
+    const response = await apiClient.post(
+      `${API_BASE_URL}/task-comments`,
+      data,
+      silent ? { headers: { 'X-Silent-Request': '1' } } : undefined
+    );
     return response.data;
   },
 
