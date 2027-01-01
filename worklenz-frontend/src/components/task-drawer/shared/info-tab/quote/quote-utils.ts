@@ -79,6 +79,9 @@ const isShortenedLink = (link: Element, text: string): boolean =>
   link.textContent === text &&
   (link.getAttribute('href') ?? '').replace(/^https?:\/\//i, '') === text;
 
+/** An address that the text ends with. */
+const ENDING_ADDRESS = /(?:https?:\/\/|www\.)\S*$/i;
+
 /**
  * Cuts long text. A part of an address would lead elsewhere, so an address that does not fit is left
  * out, unless the text starts with it. "…" is kept apart from an address, or it would join it.
@@ -88,12 +91,12 @@ const cutExcerpt = (text: string): string => {
   const characters = Array.from(text);
   if (characters.length <= MAX_EXCERPT_LENGTH) return text;
   const cut = characters.slice(0, MAX_EXCERPT_LENGTH).join('');
-  const address = /(?:https?:\/\/|www\.)\S*$/i.exec(cut);
+  const address = ENDING_ADDRESS.exec(cut);
   if (!address) return `${cut}…`;
   const whole = address[0] + /^\S*/.exec(text.slice(cut.length))![0];
   const before = cut.slice(0, address.index).trimEnd();
   if (whole === address[0]) return `${cut} …`;
-  if (before) return `${before}…`;
+  if (before) return ENDING_ADDRESS.test(before) ? `${before} …` : `${before}…`;
   return whole === text ? text : `${whole} …`;
 };
 

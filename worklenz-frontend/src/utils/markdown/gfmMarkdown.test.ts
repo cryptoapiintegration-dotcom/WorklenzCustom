@@ -241,13 +241,27 @@ describe('htmlToMarkdown keeps typed text as it is', () => {
     'https://example.com/a*',
     'https://example.com/(a_)',
     'https://example.com/?x=1&copy=2_',
+    'www.example.com/file/d/1AbC_',
+    'www.example.com/__init__',
+    'www.example.com/~',
+    'www.example.com/a*',
+    'www.example.com/(a_)',
+    'www.example.com/?x=1&copy=2_',
   ])('links the whole address %s, also next to punctuation', url => {
     const text = url.replace(/&/g, '&amp;');
     const result = roundtrip(`<p>see ${text}. (${text}) done</p>`);
     const links = Array.from(result.querySelectorAll('a'), a => decodeURI(a.getAttribute('href')!));
-    expect(links).toEqual([url, url]);
+    const href = url.startsWith('www.') ? `http://${url}` : url;
+    expect(links).toEqual([href, href]);
     expect(result.textContent).toBe(`see ${url}. (${url}) done`);
   });
+
+  it.each(['awww.so_cute_', 'me@www.example.com_', 'really!www.example.com_'])(
+    'makes no link or image of the "www." inside %s',
+    text => {
+      expect(htmlToMarkdown(`<p>${text}</p>`)).not.toContain('](');
+    }
+  );
 
   it.each([
     '~~a~~ and ~b~',

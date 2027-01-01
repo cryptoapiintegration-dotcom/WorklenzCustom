@@ -48,6 +48,11 @@ describe('getExcerpt', () => {
       `${'a'.repeat(479)} https://example.com/ tail`,
       `${'a'.repeat(479)} https://example.com/ …`,
     ],
+    [
+      'keeps the ellipsis apart from an address before the one left out',
+      `https://example.com/${'a'.repeat(470)}\nhttps://example.com/long`,
+      `https://example.com/${'a'.repeat(470)} …`,
+    ],
     ['keeps a long address that starts the text whole', `${long} tail`, `${long} …`],
     ['adds no ellipsis when a long address is the whole text', long, long],
   ])('%s', (_case, text, excerpt) => {

@@ -596,16 +596,27 @@ const holdBareUrls = (html: string): { html: string; urls: string[] } => {
 };
 
 /**
- * GFM leaves a final "_", "*" or "~" out of a bare address, while a posted comment links it. Such
- * an address is written as an explicit "<...>" link.
+ * GFM leaves a final "_", "*" or "~" out of a bare address. Such an address is written as an
+ * explicit link: "<...>", or "[...](http://...)" for one without a scheme. A "www." inside a longer
+ * word is not an address to GFM and stays as typed.
  */
-const writeBareUrl = (url: string): string => {
+const writeBareUrl = (
+  url: string,
+  preceding: string,
+  escapeText: (text: string) => string
+): string => {
   const address = trimUrlPunctuation(url);
   // An open "(" means the trimmed ")" was a part of the address, which GFM keeps.
   const isWhole = address.split('(').length <= address.split(')').length;
-  return isWhole && /^https?:\/\/[^<>]*[_*~]$/i.test(address)
-    ? `<${address}>${url.slice(address.length)}`
-    : escapeEntityStarts(url);
+  if (isWhole && /^[^<>]*[_*~]$/.test(address)) {
+    const rest = url.slice(address.length);
+    if (/^http/i.test(address)) return `<${address}>${rest}`;
+    if (/^$|[\s(*_~]/.test(preceding)) {
+      const destination = escapeEntityStarts(address.replace(/[\\()]/g, '\\$&'));
+      return `[${escapeText(address)}](http://${destination})${rest}`;
+    }
+  }
+  return escapeEntityStarts(url);
 };
 
 /**
@@ -621,7 +632,11 @@ export const htmlToMarkdown = (
   const held = holdBareUrls(html);
   return service
     .turndown(held.html)
-    .replace(/\uE004(\d+)\uE005/g, (_placeholder, index) => writeBareUrl(held.urls[Number(index)]))
+    .replace(/\uE004(\d+)\uE005/g, (_placeholder, index, offset: number, markdown: string) =>
+      writeBareUrl(held.urls[Number(index)], markdown.charAt(offset - 1), text =>
+        service.escape(text)
+      )
+    )
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 };
