@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect, newAppContext } from '../support/fixtures';
-import { projectUrl } from '../support/ui';
+import { expectNoHorizontalOverflow, projectUrl } from '../support/ui';
 
 /**
  * Smoke test for the light/dark themes at desktop and mobile sizes: the key screens must render
@@ -47,16 +47,6 @@ async function expectThemeApplied(page: Page, theme: 'light' | 'dark', label: st
     await expect(locator, `${label}: <${element}> class`).toHaveClass(new RegExp(`(^|\\s)${theme}(\\s|$)`));
     await expect(locator, `${label}: <${element}> must not carry the ${opposite} class`).not.toHaveClass(new RegExp(`(^|\\s)${opposite}(\\s|$)`));
   }
-}
-
-async function expectNoHorizontalOverflow(page: Page, label: string): Promise<void> {
-  const metrics = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    clientWidth: document.documentElement.clientWidth,
-  }));
-  expect(metrics.scrollWidth, `${label}: horizontal overflow (scrollWidth ${metrics.scrollWidth} > clientWidth ${metrics.clientWidth})`).toBeLessThanOrEqual(
-    metrics.clientWidth,
-  );
 }
 
 for (const theme of THEMES) {

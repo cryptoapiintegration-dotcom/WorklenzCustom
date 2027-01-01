@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
+import { expectNoHorizontalOverflow, projectUrl, reloadInTheme, textContrasts } from '../support/ui';
 
 /** Reads an `HH:MM:SS` cell or counter as seconds. */
 async function secondsOf(locator: Locator): Promise<number> {
@@ -82,4 +83,58 @@ test('a workday started from the header survives a reload and shows up in attend
   await control.click();
   await expect(control).toContainText('Стоп');
   await expectHeaderFitsAroundPhoneBreakpoint(page, /^Стоп/);
+
+  await test.step('Attendance is readable in the dark theme and fits a 360px phone', async () => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.evaluate(() => window.localStorage.setItem('i18nextLng', 'en'));
+    await page.goto('/worklenz/attendance');
+    await reloadInTheme(page, 'dark');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+    const expand = async () => {
+      await expect(row).toContainText('Working');
+      await row.getByRole('button', { name: 'Expand row' }).click();
+      await expect(sessions).toHaveCount(2);
+    };
+    await expand();
+    // The title, the note, the range picker, both tables and their status tags.
+    await expect(async () => {
+      const texts = await textContrasts(page.locator('.ant-layout-content *'));
+      expect(texts.map(({ text }) => text)).toEqual(expect.arrayContaining(['Attendance', 'Employee', 'Working', owner.name]));
+      expect(texts.filter(({ ratio }) => ratio < 4.5)).toEqual([]);
+    }).toPass({ timeout: 20_000 });
+
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.reload();
+    await expect(page.getByTestId('attendance-timezone')).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'Attendance at 360px');
+    await expand();
+    await expectNoHorizontalOverflow(page, 'Attendance with an expanded row at 360px');
+  });
+
+  await test.step('in the simplified UI the workday works and the task timer is gone', async () => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    const taskRow = page.locator('[data-task-id]').filter({ hasText: owner.seedTaskName });
+    const timer = taskRow.locator('.anticon-play-circle');
+    await page.goto(projectUrl(owner.seedProjectId));
+    await expect(timer).toBeVisible();
+
+    // The flag is UI-only, so it is switched in the answer the UI reads rather than on the shared backend.
+    await page.route('**/api/v1/public/config', async route => {
+      const response = await route.fetch();
+      const json = await response.json();
+      await route.fulfill({ response, json: { ...json, body: { ...json.body, simplified_ui: true } } });
+    });
+    await page.reload();
+    await expect(taskRow).toBeVisible();
+    await expect(timer).toHaveCount(0);
+
+    await control.click();
+    await expect(control).toHaveText('Run');
+    await control.click();
+    await expect(control).toContainText('Stop');
+    await page.getByRole('link', { name: 'Attendance', exact: true }).click();
+    await expect(page.getByTestId('attendance-timezone')).toBeVisible();
+    await expect(row).toContainText('Working');
+  });
 });
