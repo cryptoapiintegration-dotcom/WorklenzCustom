@@ -79,6 +79,7 @@ vi.mock('@/components/common/rich-comment-editor', () => ({
 }));
 
 import InfoTabFooter from './info-tab-footer';
+import { resetCommentDraftMemory } from './comments/comment-drafts';
 
 const file = (name: string, size = 2048) => new File([new Uint8Array(size)], name);
 const attach = async (...files: File[]) => {
@@ -88,6 +89,9 @@ const attach = async (...files: File[]) => {
 describe('InfoTabFooter composer attachments', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // A failed upload keeps its draft, which must not reach the next test.
+    resetCommentDraftMemory();
+    localStorage.clear();
     mocks.create.mockResolvedValue({ done: true, body: {} });
   });
 
