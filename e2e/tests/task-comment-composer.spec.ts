@@ -14,6 +14,55 @@ const PNG = Buffer.from(
   'base64'
 );
 
+/** The same content as the Visual editor and as Markdown store it. */
+const EDITOR_HTML =
+  '<p>Intro</p><ul><li><p>one</p></li><li><p>two</p></li></ul><blockquote><p>quoted</p></blockquote>' +
+  '<pre><code>x = 1\ny = 2</code></pre>' +
+  '<table><tbody><tr><th><p>A</p></th></tr><tr><td><p>1</p></td></tr></tbody></table><p>End</p>' +
+  '<details><summary>More</summary><div><p>hidden first<br>hidden second</p><pre><code>a\nb</code></pre></div></details>';
+const MARKDOWN =
+  'Intro\n\n- one\n- two\n\n> quoted\n\n```\nx = 1\ny = 2\n```\n\n| A |\n|---|\n| 1 |\n\nEnd\n\n' +
+  '<details>\n<summary>More</summary>\n\nhidden first\nhidden second\n\n```\na\nb\n```\n\n</details>';
+
+/** Font size and line height of the text blocks of a rendered comment body. */
+function typography(body: Locator) {
+  return body.evaluate(root =>
+    ['p', 'li', 'blockquote p', 'pre code'].map(selector => {
+      const style = getComputedStyle(root.querySelector(selector)!);
+      return `${selector} ${style.fontSize} ${style.lineHeight}`;
+    })
+  );
+}
+const TYPOGRAPHY = ['p', 'li', 'blockquote p', 'pre code'].map(selector => `${selector} 13px 18.85px`);
+
+/** The lines a reader sees inside an open collapsible block. */
+async function expectHiddenLines(block: Locator) {
+  await expect(block.locator('p')).toBeVisible();
+  expect(await block.locator('p').innerText()).toBe('hidden first\nhidden second');
+  expect(await block.locator('pre').innerText()).toBe('a\nb');
+}
+
+/** WCAG contrast of an element's text against the nearest painted background behind it. */
+function contrast(target: Locator) {
+  return target.evaluate(element => {
+    const channels = (color: string) => color.match(/[\d.]+/g)!.map(Number);
+    let painted = element;
+    while (channels(getComputedStyle(painted).backgroundColor)[3] === 0) painted = painted.parentElement!;
+    const luminance = (color: string) => {
+      const [r, g, b] = channels(color).map(value => {
+        const part = value / 255;
+        return part <= 0.03928 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const [high, low] = [
+      luminance(getComputedStyle(element).color),
+      luminance(getComputedStyle(painted).backgroundColor),
+    ].sort((a, b) => b - a);
+    return (high + 0.05) / (low + 0.05);
+  });
+}
+
 /** Clicks a point of the page given relative to the top-left corner of `target`. */
 async function clickAt(page: Page, target: Locator, at: (box: { width: number; height: number }) => [number, number]) {
   const box = await target.boundingBox();
@@ -139,6 +188,24 @@ test('assigned comment is resolved and reopened from its top-left control and st
     parent_comment_id: root.id,
     attachments: [],
   });
+  const comment = async (content: string, extra: Record<string, unknown> = {}) =>
+    (
+      await owner.api.must<{ id: string }>('POST', '/api/v1/task-comments', {
+        task_id: taskId,
+        content,
+        attachments: [],
+        ...extra,
+      })
+    ).id;
+  const bubble = await comment(EDITOR_HTML);
+  const reply = await comment(EDITOR_HTML, { parent_comment_id: bubble });
+  const assigned = await comment(EDITOR_HTML, { assignee_id: member.userId });
+  const plain = await comment('first line\nsecond line');
+  const quoted = await comment('<blockquote>quoted</blockquote>Line one\nLine two');
+  const rawMarkdown = await comment('**bold** and a &lt; b');
+  const spaced = await comment('<p>col1      col2</p>');
+  // Posted last: only the latest own comment can be edited.
+  const markdown = await comment(MARKDOWN, { format: 'markdown' });
 
   const page = await openAs(owner);
   await page.goto(projectUrl(projectId, taskId));
@@ -169,8 +236,70 @@ test('assigned comment is resolved and reopened from its top-left control and st
     await expect(card.getByText('The figures are in the report')).toBeVisible();
   };
 
+  // Every kind of comment reads the same, however its content was stored.
+  const body = (id: string) => drawer.locator(`#comment-${id} .rich-comment-rendered`);
+  await expect(body(markdown).locator('li')).toHaveCount(2);
+  // The only line break is the one typed inside the collapsible block.
+  await expect(body(markdown).locator('br')).toHaveCount(1);
+  for (const id of [bubble, reply, assigned, markdown]) {
+    expect(await typography(body(id))).toEqual(TYPOGRAPHY);
+  }
+  const height = async (id: string) => (await body(id).boundingBox())!.height;
+  expect(await height(markdown)).toBeCloseTo(await height(bubble), 0);
+
+  // A collapsible block is closed at first, toggles, and reads the same open, however it was stored.
+  const expectToggles = async (id: string) => {
+    const block = body(id).locator('details');
+    await expect(block).not.toHaveAttribute('open');
+    await expect(block.locator('p')).toBeHidden();
+    await block.locator('summary').click();
+    await expectHiddenLines(block);
+    await block.locator('summary').click();
+    await expect(block.locator('p')).toBeHidden();
+  };
+  for (const id of [bubble, markdown]) await expectToggles(id);
+  for (const id of [bubble, markdown]) await body(id).locator('summary').click();
+  expect(await height(markdown)).toBeCloseTo(await height(bubble), 0);
+  await expect(body(plain).locator('br')).toHaveCount(1);
+  await expect(body(quoted)).toHaveText('quotedLine oneLine two');
+  await expect(body(quoted).locator('br')).toHaveCount(1);
+  await expect(body(rawMarkdown).locator('strong')).toHaveText('bold');
+  await expect(body(rawMarkdown)).toHaveText('bold and a < b');
+  // innerText follows the layout, so it shows whether the runs of spaces are on screen.
+  expect(await body(spaced).innerText()).toBe('col1      col2');
+
+  await drawer.locator(`#comment-${markdown}`).hover();
+  await drawer.locator(`#comment-${markdown}`).getByRole('button', { name: 'edit' }).click();
+  const editor = drawer.locator(`#comment-${markdown} .ProseMirror`);
+  await expect(editor.locator('ul > li')).toHaveCount(2);
+  // The last one is the editor's own empty line for typing after the block.
+  await expect(editor.locator(':scope > p')).toHaveText(['Intro', 'End', '']);
+  const editorBlock = editor.locator('div[data-type="details"]');
+  await expect(editorBlock.locator('p')).toBeHidden();
+  await editorBlock.locator(':scope > button').click();
+  await expectHiddenLines(editorBlock);
+  // The editor stores whether a block is open.
+  await editorBlock.locator(':scope > button').click();
+
+  // Saving what the editor shows neither adds nor loses a line.
+  await editor.getByText('End', { exact: true }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' saved');
+  await drawer.locator(`#comment-${markdown}`).getByRole('button', { name: 'Save' }).click();
+  await expect(body(markdown)).toContainText('End saved');
+  await page.reload();
+  await expect(body(markdown).locator('br')).toHaveCount(1);
+  await expectToggles(markdown);
+  await body(bubble).locator('summary').click();
+  await body(markdown).locator('summary').click();
+  expect(await height(markdown)).toBeCloseTo(await height(bubble), 0);
+
   await check.click();
   await expectResolved();
+  const assignedCard = drawer.locator(`[data-thread-id="${assigned}"]`);
+  await assignedCard.locator('.comment-resolve-check').click();
+  await expect(assignedCard.getByTestId('comment-card')).toHaveClass(/is-resolved/);
+  expect(await typography(body(assigned))).toEqual(TYPOGRAPHY);
   await page.reload();
   await expect(drawer.getByRole('heading', { name: taskName })).toBeVisible();
   await expectResolved();
@@ -182,6 +311,53 @@ test('assigned comment is resolved and reopened from its top-left control and st
   await expect(drawer.getByRole('heading', { name: taskName })).toBeVisible();
   await expect(check).toHaveAccessibleName('Resolve');
   await expect(card.getByText('The figures are in the report')).toBeVisible();
+
+  // A comment cannot hold an image: its address stays as a link, also after saving an edit.
+  const image = await comment('Screenshot:\n\n![failing chart](https://example.com/chart.png)');
+  await page.reload();
+  const imageLink = body(image).getByRole('link', { name: 'failing chart' });
+  await expect(imageLink).toHaveAttribute('href', 'https://example.com/chart.png');
+  await drawer.locator(`#comment-${image}`).hover();
+  await drawer.locator(`#comment-${image}`).getByRole('button', { name: 'edit' }).click();
+  await drawer.locator(`#comment-${image} .ProseMirror`).getByText('Screenshot:').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' saved');
+  await drawer.locator(`#comment-${image}`).getByRole('button', { name: 'Save' }).click();
+  await expect(body(image)).toContainText('Screenshot: saved');
+  await page.reload();
+  await expect(imageLink).toHaveAttribute('href', 'https://example.com/chart.png');
+
+  // Links stay readable on own and other people's bubbles, also the ones that arrive as plain Markdown.
+  const invited = (await member.api.session()).user as { team_member_id: string };
+  await owner.api.must('POST', '/api/v1/project-members', {
+    project_id: projectId,
+    team_member_id: invited.team_member_id,
+  });
+  const ownLink = await comment('see [the docs](https://example.com/docs)');
+  const otherLink = (
+    await member.api.must<{ id: string }>('POST', '/api/v1/task-comments', {
+      task_id: taskId,
+      content: 'see https://example.com/other',
+      attachments: [],
+    })
+  ).id;
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate(value => window.localStorage.setItem('theme', value), theme);
+    await page.reload();
+    await expect(page.locator('html')).toHaveClass(new RegExp(theme));
+    for (const id of [ownLink, otherLink]) {
+      await expect.poll(() => contrast(body(id).getByRole('link'))).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+
+  // The task list shows the latest comment with the mentioned name instead of its stored placeholder.
+  await comment(`<p>Thanks @${member.name}</p>`, {
+    mentions: [{ team_member_id: invited.team_member_id, name: member.name }],
+  });
+  await owner.api.must('PUT', `/api/v1/tasks/list/columns/${projectId}`, { key: 'COMMENTS', pinned: true });
+  await page.goto(projectUrl(projectId));
+  const preview = page.locator('.comments-column-preview');
+  await expect(preview).toHaveText(`Thanks @${member.name}`);
 });
 
 test('Escape closes only the More menu and leaves the task drawer open', async ({ workspace, openAs }) => {

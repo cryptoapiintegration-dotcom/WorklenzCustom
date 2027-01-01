@@ -99,6 +99,9 @@ const DESCRIPTION_SANITIZE_MARKER = '__worklenzDescriptionSanitize';
 
 const SAFE_COLOR_REGEX = /^(?:#(?:[0-9a-f]{3,4}){1,2}|rgba?\([^)]+\)|hsla?\([^)]+\)|[a-z]+)$/i;
 
+/** http(s), mailto and same-origin absolute paths (/docs); rejects //host and /\host. */
+export const RICH_TEXT_URI_REGEX = /^(?:(?:https?|mailto):|\/(?![/\\]))/i;
+
 const GFM_ALLOWED_TAGS = [
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
   'p', 'br', 'hr',
@@ -232,8 +235,7 @@ export const sanitizeCommentContent = (input: string): string => {
     ALLOWED_TAGS: GFM_ALLOWED_TAGS,
     ALLOWED_ATTR: [...GFM_ALLOWED_ATTR, 'style'],
     ADD_URI_SAFE_ATTR: ['colspan', 'rowspan', 'align', 'start', 'type', 'checked', 'disabled', 'aria-label', 'contenteditable', 'target', 'rel', 'open'],
-    // http(s), mailto, and same-origin absolute paths (/docs); rejects //host and /\host
-    ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto):|\/(?![/\\]))/i,
+    ALLOWED_URI_REGEXP: RICH_TEXT_URI_REGEX,
     FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'button', 'link'],
     FORBID_ATTR: [
       'onerror',
@@ -271,7 +273,7 @@ export const sanitizeRichTextDescription = (input: string): string => {
     ALLOWED_TAGS: GFM_ALLOWED_TAGS,
     ALLOWED_ATTR: GFM_ALLOWED_ATTR,
     ADD_URI_SAFE_ATTR: ['colspan', 'rowspan', 'align', 'start', 'type', 'checked', 'disabled', 'aria-label', 'contenteditable', 'target', 'rel', 'open'],
-    ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto):|\/(?![/\\]))/i,
+    ALLOWED_URI_REGEXP: RICH_TEXT_URI_REGEX,
     FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'button', 'link'],
     FORBID_ATTR: [
       'onerror',

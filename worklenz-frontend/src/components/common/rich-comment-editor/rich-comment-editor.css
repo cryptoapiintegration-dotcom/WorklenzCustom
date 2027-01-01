@@ -209,6 +209,60 @@
   height: 0;
 }
 
+:root {
+  --rce-inline-code-bg: rgba(0, 0, 0, 0.06);
+  --rce-inline-code-text: #eb2f96;
+  --rce-paragraph-gap: 6px;
+}
+
+:root[data-theme='dark'] {
+  --rce-inline-code-bg: rgba(255, 255, 255, 0.12);
+  --rce-inline-code-text: #ff7875;
+}
+
+/*
+ * Rendered comments. This file is the only owner of their typography: the task drawer, the task list
+ * tooltip and the editor preview all use `.rich-comment-rendered`.
+ */
+.rich-comment-rendered {
+  font-size: 13px;
+  line-height: 1.45;
+  word-break: break-word;
+  user-select: text;
+}
+
+/* The doubled class outranks Ant Design's `.ant-comment .ant-comment-content-detail p`. */
+div.rich-comment-rendered.rich-comment-rendered p {
+  margin: 0 0 var(--rce-paragraph-gap);
+  font-size: inherit;
+  line-height: inherit;
+  white-space: pre-wrap;
+}
+
+div.rich-comment-rendered.rich-comment-rendered p:last-child {
+  margin-bottom: 0;
+}
+
+.rich-comment-rendered li,
+.rich-comment-rendered blockquote,
+.rich-comment-rendered pre,
+.rich-comment-rendered code,
+.rich-comment-rendered table {
+  line-height: inherit;
+}
+
+.rich-comment-rendered code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background-color: var(--rce-inline-code-bg);
+  color: var(--rce-inline-code-text);
+}
+
+.rich-comment-rendered :not(pre) > code {
+  white-space: pre-wrap;
+}
+
 /* Inline Code & Code block */
 .rich-comment-content code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -238,6 +292,13 @@
   padding: 0;
   color: inherit;
   font-size: inherit;
+}
+
+/* Placed after the shared rule above so that it wins for rendered comments. */
+.rich-comment-rendered pre,
+.rich-comment-rendered code {
+  font-size: inherit;
+  line-height: inherit;
 }
 
 /* Blockquote */
@@ -540,6 +601,15 @@ li[data-checked="true"] > div {
 .rich-comment-rendered th {
   font-weight: 600;
   background-color: var(--rce-table-header-bg);
+}
+
+/* Placed after the shared table rule above so that it wins for rendered comments. */
+.rich-comment-rendered table {
+  font-size: inherit;
+}
+
+.rich-comment-rendered blockquote {
+  opacity: 0.9;
 }
 
 /* Visual / Markdown mode switch & preview */

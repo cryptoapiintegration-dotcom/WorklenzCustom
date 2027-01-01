@@ -28,6 +28,7 @@ import { IActivityLogChangeType } from "../services/activity-logs/interfaces";
 import { DomainEventEmitter } from "../services/webhooks/domain-event-emitter";
 import { WEBHOOK_EVENTS } from "../services/webhooks/webhook-events";
 import { isValidUuid } from "../shared/validation-helpers";
+import { substituteMentionPlaceholders } from "../shared/comment-mentions";
 import { NON_GUEST_ACCESS_JOIN, NON_GUEST_ACCESS_PREDICATE } from "../shared/guest-access-sql";
 
 interface ITaskAssignee {
@@ -1288,24 +1289,12 @@ export default class TaskCommentsController extends WorklenzControllerBase {
         continue;
       }
 
-      // Line breaks inside a <details> block are HTML formatting: rewriting them would add empty
-      // paragraphs to the block when the comment is edited.
-      if (!comment.content.includes("<details")) {
-        comment.content = comment.content.replace(/\n/g, "</br>");
-      }
       comment.edit = false;
       const { mentions } = comment;
       if (mentions.length > 0) {
-        const placeHolders = comment.content.match(/{\d+}/g);
-        if (placeHolders) {
-          placeHolders.forEach((placeHolder: { match: (arg0: RegExp) => string[]; }) => {
-            const index = parseInt(placeHolder.match(/\d+/)[0]);
-            if (index >= 0 && index < comment.mentions.length) {
-              comment.rawContent = comment.rawContent.replace(placeHolder, `@${comment.mentions[index].user_name}`);
-              comment.content = comment.content.replace(placeHolder, `<span class="mentions"> @${comment.mentions[index].user_name} </span>`);
-            }
-          });
-        }
+        const names = mentions.map((mention: { user_name: string }) => mention.user_name);
+        comment.content = substituteMentionPlaceholders(comment.content, names);
+        comment.rawContent = substituteMentionPlaceholders(comment.rawContent, names, name => `@${name}`);
       }
 
       for (const attachment of comment.attachments) {

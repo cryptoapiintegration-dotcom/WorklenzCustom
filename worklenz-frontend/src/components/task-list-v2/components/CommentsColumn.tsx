@@ -4,7 +4,7 @@ import { Tooltip, theme } from '@/shared/antd-imports';
 import { useTranslation } from 'react-i18next';
 import type { Task } from '@/types/task-management.types';
 import { getRichCommentCssVars } from '@/components/common/rich-comment-editor';
-import { sanitizeCommentContent } from '@/utils/sanitizeInput';
+import { formatCommentContent } from '@/components/task-drawer/shared/info-tab/comments/commentContentUtils';
 import './CommentsColumn.css';
 
 interface CommentsColumnProps {
@@ -136,11 +136,11 @@ export const CommentsColumn: React.FC<CommentsColumnProps> = memo(({ width, task
   const themeMode = useOptionalThemeMode();
   const renderedCssVars = useMemo(() => getRichCommentCssVars(token, themeMode), [token, themeMode]);
   const rawComment = task.latest_comment || '';
-  const sanitizedComment = useMemo(() => sanitizeCommentContent(rawComment), [rawComment]);
-  const plainTextComment = useMemo(() => stripHtml(sanitizedComment), [sanitizedComment]);
+  const formattedComment = useMemo(() => formatCommentContent(rawComment), [rawComment]);
+  const plainTextComment = useMemo(() => stripHtml(formattedComment), [formattedComment]);
   const { previewHtml, hasMore } = useMemo(
-    () => extractFirstLinePreview(sanitizedComment),
-    [sanitizedComment]
+    () => extractFirstLinePreview(formattedComment),
+    [formattedComment]
   );
 
   const latestCommentId = task.latest_comment_id;
@@ -166,7 +166,7 @@ export const CommentsColumn: React.FC<CommentsColumnProps> = memo(({ width, task
               <div
                 className="rich-comment-rendered"
                 style={renderedCssVars}
-                dangerouslySetInnerHTML={{ __html: sanitizedComment }}
+                dangerouslySetInnerHTML={{ __html: formattedComment }}
               />
               {meta && <div className="latest-comment-tooltip-meta">{meta}</div>}
             </div>
