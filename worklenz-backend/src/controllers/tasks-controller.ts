@@ -39,6 +39,7 @@ import HandleExceptions from "../decorators/handle-exceptions";
 import { NotificationsService } from "../services/notifications/notifications.service";
 import {
   publishNotifications,
+  lockTasksAndDependants,
   recordStatusChanges,
   withAssignmentNotifications,
   withBlockersRemoved,
@@ -442,6 +443,7 @@ export default class TasksController extends TasksControllerBase {
     if (typeof expectedUpdatedAt === "string") {
       // The caller sends every field back, so refuse the write if the task changed since it was read.
       const guarded = await this.inTransaction(async (client) => {
+        await lockTasksAndDependants(client, [req.params.id as string], "UPDATE");
         const unchanged = await client.query(
           "SELECT status_id FROM tasks WHERE id = $1 AND updated_at = $2::TIMESTAMPTZ FOR UPDATE;",
           [req.params.id, expectedUpdatedAt],
@@ -673,6 +675,7 @@ export default class TasksController extends TasksControllerBase {
     const persisted = await this.inTransaction(async (client) => {
       // Lock the row so the activity log records the status this write actually replaces.
       // The project is checked again in case the task was moved since the check above.
+      await lockTasksAndDependants(client, [task_id as string], "UPDATE");
       const locked = await client.query("SELECT status_id FROM tasks WHERE id = $1 AND project_id = $2 FOR UPDATE;", [task_id, project_id]);
       if (!locked.rows.length) return null;
       const oldStatusId: string | null = locked.rows[0].status_id ?? null;

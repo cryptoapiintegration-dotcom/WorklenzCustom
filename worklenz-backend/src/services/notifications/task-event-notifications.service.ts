@@ -11,7 +11,8 @@ import { NotificationsService } from "./notifications.service";
  * The in-app (bell) notifications for task events: status changes, blockers, assignments and
  * comments. Every write path of one of these events goes through here, so that the recipients are
  * the same wherever the change is made. The actor never receives a row, and neither does anyone
- * who is inactive or cannot open the task. Nothing here sends email.
+ * who is inactive. Those not addressed directly (assigners, thread participants) must also be able
+ * to open the task. Nothing here sends email.
  */
 
 type Queryable = { query: (text: string, values?: unknown[]) => Promise<{ rows: any[] }> };
@@ -123,16 +124,16 @@ async function getTransitionRecipients(
 }
 
 /**
- * Those of the given people who can open the task. Someone addressed directly (mentioned, or
- * assigned a comment) may open a restricted task through that notification
- * (hasNotificationOrMentionTaskAccess), so `assigneeScope` is off for them.
+ * The active ones of the given people in the task's team, and with `mustOpenTask` only those who
+ * can open it. Someone addressed directly (mentioned, or assigned a comment) is a recipient
+ * regardless, as the mention email and picker reach any team member.
  */
-async function getMembersWithAccess(
+async function getRecipients(
   queryable: Queryable,
   taskId: string,
   by: "user_id" | "id",
   ids: string[],
-  { assigneeScope }: { assigneeScope: boolean }
+  { mustOpenTask = false }: { mustOpenTask?: boolean } = {}
 ): Promise<IMember[]> {
   if (!ids.length) return [];
   const result = await queryable.query(
@@ -141,8 +142,8 @@ async function getMembersWithAccess(
      INNER JOIN projects p ON p.id = t.project_id
      INNER JOIN team_members tm ON tm.team_id = p.team_id AND tm.${by} = ANY($2::uuid[])
      INNER JOIN users u ON u.id = tm.user_id
-     WHERE t.id = $1 AND ${ACTIVE_MEMBER_SQL} AND ${PROJECT_ACCESS_SQL}
-       AND ${assigneeScope ? buildTaskVisibleToUserSql("t.id", "u.id") : "TRUE"};`,
+     WHERE t.id = $1 AND ${ACTIVE_MEMBER_SQL}
+       AND ${mustOpenTask ? `${PROJECT_ACCESS_SQL} AND ${buildTaskVisibleToUserSql("t.id", "u.id")}` : "TRUE"};`,
     [taskId, ids]
   );
   return result.rows;
@@ -213,9 +214,30 @@ async function inTransaction<T>(work: (client: PoolClient) => Promise<T>): Promi
 }
 
 /**
+ * Locks the tasks an operation changes, together with the tasks depending on them, which it may
+ * write a notification about, in one statement and in id order. Every operation here does this
+ * before anything else, so that two of them cannot wait for each other's task rows.
+ */
+export async function lockTasksAndDependants(
+  client: Queryable,
+  taskIds: string[],
+  strength: "NO KEY UPDATE" | "UPDATE" = "NO KEY UPDATE"
+): Promise<Array<{ id: string; status_id: string | null }>> {
+  const result = await client.query(
+    `SELECT id, status_id FROM tasks
+     WHERE id IN (
+       SELECT UNNEST($1::uuid[])
+       UNION
+       SELECT task_id FROM task_dependencies WHERE related_task_id = ANY($1::uuid[]))
+     ORDER BY id FOR ${strength};`,
+    [taskIds]
+  );
+  return result.rows;
+}
+
+/**
  * Serializes the blocker checks of one blocked task, so that two blockers completed at the same
- * time cannot each still see the other one open. Row locks on tasks are always taken before
- * these: the other order deadlocks a deletion with a completion of the same blocker.
+ * time cannot each still see the other one open. Taken after lockTasksAndDependants.
  */
 async function lockBlockedTasks(client: Queryable, taskIds: string[]): Promise<void> {
   await client.query(
@@ -225,15 +247,15 @@ async function lockBlockedTasks(client: Queryable, taskIds: string[]): Promise<v
   );
 }
 
-/** Locks the tasks and their subtasks, which a deletion takes along, and returns their ids. */
-async function lockTasksWithSubtasks(client: Queryable, taskIds: string[]): Promise<string[]> {
+/** The tasks and their subtasks, which a deletion takes along. */
+async function getWithSubtasks(client: Queryable, taskIds: string[]): Promise<string[]> {
   const result = await client.query(
     `WITH RECURSIVE removed AS (
        SELECT id FROM tasks WHERE id = ANY($1::uuid[])
        UNION
        SELECT child.id FROM tasks child INNER JOIN removed r ON child.parent_task_id = r.id
      )
-     SELECT id FROM tasks WHERE id IN (SELECT id FROM removed) ORDER BY id FOR UPDATE;`,
+     SELECT id FROM removed;`,
     [taskIds]
   );
   return result.rows.map(row => row.id as string);
@@ -292,11 +314,9 @@ async function insertUnblocked(queryable: Queryable, actorId: string, taskIds: s
  * of several concurrent writers (the board sends both a status and a sort order event).
  */
 async function lockTaskStatuses(client: Queryable, taskIds: string[]): Promise<Map<string, string | null>> {
-  const result = await client.query(
-    "SELECT id, status_id FROM tasks WHERE id = ANY($1::uuid[]) ORDER BY id FOR NO KEY UPDATE;",
-    [unique(taskIds.filter(Boolean))]
-  );
-  return new Map(result.rows.map(row => [row.id as string, row.status_id as string | null]));
+  const changing = new Set(taskIds.filter(Boolean));
+  const rows = await lockTasksAndDependants(client, [...changing]);
+  return new Map(rows.filter(row => changing.has(row.id)).map(row => [row.id, row.status_id]));
 }
 
 /**
@@ -361,8 +381,6 @@ export async function recordStatusChanges(
       [blockers.map(change => change.task_id)]
     );
     const dependentIds = unique<string>(dependencies.rows.map(row => row.task_id));
-    // The rows the notifications refer to, locked before the advisory locks (see lockBlockedTasks).
-    await client.query("SELECT id FROM tasks WHERE id = ANY($1::uuid[]) ORDER BY id FOR KEY SHARE;", [dependentIds]);
     await lockBlockedTasks(client, dependentIds);
     const stillBlocked = await getBlockedTaskIds(client, dependentIds);
 
@@ -408,8 +426,8 @@ export async function withBlockerAdded<T>(
   write: (client: PoolClient) => Promise<T>
 ): Promise<T> {
   const { result, pushes } = await inTransaction(async client => {
-    // Waits for a status change of the blocker that has not committed yet.
-    await client.query("SELECT id FROM tasks WHERE id = $1 FOR SHARE;", [blockerId]);
+    // Also waits for a status change of the blocker that has not committed yet.
+    await lockTasksAndDependants(client, [taskId, blockerId]);
     await lockBlockedTasks(client, [taskId]);
     const written = await write(client);
     const notified = await inSavepoint(client, async () => {
@@ -440,8 +458,10 @@ export async function withBlockersRemoved<T>(
 ): Promise<T> {
   const { result, pushes } = await inTransaction(async client => {
     const ids = unique(blockerIds.filter(Boolean));
-    // A removed dependency (blockedTaskId) deletes no task; a deletion locks its rows first.
-    const removedIds = options.blockedTaskId ? ids : await lockTasksWithSubtasks(client, ids);
+    // A removed dependency (blockedTaskId) deletes no task, but touches both of its tasks.
+    const removedIds = options.blockedTaskId ? ids : await getWithSubtasks(client, ids);
+    if (options.blockedTaskId) await lockTasksAndDependants(client, [options.blockedTaskId, ...ids]);
+    else await lockTasksAndDependants(client, removedIds, "UPDATE");
     const affected = await client.query(
       `SELECT DISTINCT td.task_id
        FROM task_dependencies td
@@ -598,11 +618,9 @@ export async function notifyNewComment(actorId: string, event: ICommentEvent): P
     const actorName = await getUserName(db, actorId);
     const name = sanitizePlainText(task.task_name);
 
-    const mentioned = await getMembersWithAccess(db, event.taskId, "id", event.mentionedTeamMemberIds, {
-      assigneeScope: false,
-    });
-    const assigned = await getMembersWithAccess(
-      db, event.taskId, "user_id", event.assigneeUserId ? [event.assigneeUserId] : [], { assigneeScope: false }
+    const mentioned = await getRecipients(db, event.taskId, "id", event.mentionedTeamMemberIds);
+    const assigned = await getRecipients(
+      db, event.taskId, "user_id", event.assigneeUserId ? [event.assigneeUserId] : []
     );
     let participants: IMember[] = [];
     if (event.parentCommentId) {
@@ -616,8 +634,8 @@ export async function notifyNewComment(actorId: string, event: ICommentEvent): P
          WHERE parent_comment_id = $1 AND id <> $2 AND is_deleted IS FALSE;`,
         [event.parentCommentId, event.commentId]
       );
-      participants = await getMembersWithAccess(
-        db, event.taskId, "user_id", thread.rows.map((row: any) => row.user_id), { assigneeScope: true }
+      participants = await getRecipients(
+        db, event.taskId, "user_id", thread.rows.map((row: any) => row.user_id), { mustOpenTask: true }
       );
     }
     const teamName = (await db.query("SELECT name FROM teams WHERE id = $1;", [task.team_id])).rows[0]?.name || "";
@@ -685,7 +703,7 @@ async function replaceCommentRows(
   try {
     const task = (await getTasks(db, [taskId])).get(taskId);
     if (!task) return;
-    const members = (await getMembersWithAccess(db, taskId, by, ids, { assigneeScope: false }))
+    const members = (await getRecipients(db, taskId, by, ids))
       .filter(member => member.user_id !== actorId);
     if (!members.length) return;
     const actorName = await getUserName(db, actorId);

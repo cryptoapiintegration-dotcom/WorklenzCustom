@@ -10,6 +10,7 @@ type Write<T> = (client: { query: (text: string, values?: unknown[]) => any }) =
 const passThrough = <T>(write: Write<T>) => write({ query: (...args) => (db.query as any)(...args) });
 
 export const publishNotifications = () => undefined;
+export const lockTasksAndDependants = async () => [];
 export const recordStatusChanges = async () => [];
 export const withStatusNotifications = <T>(_actorId: string, _taskIds: string[], write: Write<T>) => passThrough(write);
 export const withBlockerAdded = <T>(_actorId: string, _taskId: string, _blockerId: string, write: Write<T>) =>

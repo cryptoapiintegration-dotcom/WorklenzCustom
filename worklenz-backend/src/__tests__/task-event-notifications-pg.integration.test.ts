@@ -705,6 +705,97 @@ integration("task event notifications (PostgreSQL)", () => {
 
       expect((await rows()).map(row => `${row.who} ${row.type}`)).toEqual(["assignee TASK_UNBLOCKED"]);
     });
+
+    /** A blocked task and its blocker, the blocked one with the lower id: rows are locked in id order. */
+    const lowBlockedPair = async () => {
+      const [blocked, blocker] = [await createTask("One"), await createTask("Two")].sort();
+      await assign(blocked, "assignee", "actor");
+      await depend(blocked, blocker);
+      return { blocker, blocked };
+    };
+
+    const exists = async (taskId: string) => (await query("SELECT 1 FROM tasks WHERE id = $1;", [taskId])).length > 0;
+
+    const removeBoth = (blocked: string, blocker: string) =>
+      call(
+        TasksController.bulkDelete,
+        request({ body: { tasks: [{ id: blocked }, { id: blocker }] }, query: { project: projectId } })
+      );
+
+    // The writers that lock a task themselves before recording its status change.
+    const lockingPaths = statusPaths.filter(([name]) =>
+      [
+        "socket status change",
+        "PUT /tasks/status/:status_id/:task_id",
+        "PUT /tasks/:id with expected_updated_at",
+      ].includes(name)
+    );
+
+    it.each(lockingPaths)("does not deadlock %s completing a blocker with a bulk deletion", async (_name, move) => {
+      const { blocker, blocked } = await lowBlockedPair();
+
+      // Stops the completion after its row locks, at the foreign key check of the new status.
+      await race(
+        ["SELECT id FROM task_statuses WHERE id = $1 FOR UPDATE;", [statuses.done]],
+        () => move(blocker, "done"),
+        () => removeBoth(blocked, blocker)
+      );
+
+      expect([await exists(blocked), await exists(blocker)]).toEqual([false, false]);
+    });
+
+    // Both writers are stopped before their notification rows, which refer to the blocked task.
+    const holdNotifications: [string, unknown[]] = ["LOCK TABLE user_notifications IN EXCLUSIVE MODE;", []];
+
+    it("does not deadlock the deletions of a blocker and of its blocked task", async () => {
+      const { blocker, blocked } = await lowBlockedPair();
+
+      await race(holdNotifications, () => remove(blocker), () => remove(blocked));
+
+      expect([await exists(blocked), await exists(blocker)]).toEqual([false, false]);
+    });
+
+    it("does not deadlock a removed dependency with the deletion of the blocked task", async () => {
+      const { blocked } = await lowBlockedPair();
+      const [dependency] = await query("SELECT id FROM task_dependencies WHERE task_id = $1;", [blocked]);
+
+      await race(
+        holdNotifications,
+        () => call(TaskDependenciesController.deleteById, request({ params: { id: dependency.id } })),
+        () => remove(blocked)
+      );
+
+      expect(await exists(blocked)).toBe(false);
+    });
+
+    it("does not deadlock a removed dependency with the deletion of the blocker", async () => {
+      // The blocker has the lower id: a deletion locks it before the blocked task.
+      const [blocker, blocked] = [await createTask("One"), await createTask("Two")].sort();
+      await assign(blocked, "assignee", "actor");
+      await depend(blocked, blocker);
+      const [dependency] = await query("SELECT id FROM task_dependencies WHERE task_id = $1;", [blocked]);
+
+      // Stops the removal before it touches both tasks.
+      await race(
+        ["SELECT id FROM task_dependencies WHERE id = $1 FOR UPDATE;", [dependency.id]],
+        () => call(TaskDependenciesController.deleteById, request({ params: { id: dependency.id } })),
+        () => remove(blocker)
+      );
+
+      expect(await exists(blocker)).toBe(false);
+    });
+
+    it("does not deadlock an added dependency with a bulk deletion of both tasks", async () => {
+      const [blocked, blocker] = [await createTask("One"), await createTask("Two")].sort();
+
+      await race(
+        ["SELECT pg_advisory_xact_lock(hashtext('task_blockers'), hashtext($1));", [blocked]],
+        () => addDependency(blocked, blocker),
+        () => removeBoth(blocked, blocker)
+      );
+
+      expect([await exists(blocked), await exists(blocker)]).toEqual([false, false]);
+    });
   });
 
   describe("assignment", () => {
@@ -1074,7 +1165,7 @@ integration("task event notifications (PostgreSQL)", () => {
         }
       });
 
-      it("writes no row for somebody removed from the project", async () => {
+      it("keeps somebody removed from the project out, unless addressed", async () => {
         const task = await createTask("Task");
         await assign(task, "assignee", "assigner");
         const root = await comment(task, "author");
@@ -1087,13 +1178,17 @@ integration("task event notifications (PostgreSQL)", () => {
         expect(await summary()).toEqual(["assignee TASK_TRANSITION Task"]);
 
         await reset();
-        const reply = await comment(task, "actor", { parent: root, mentions: ["author"] });
+        const reply = await comment(task, "actor", { parent: root });
         expect(await byComment()).toEqual([`assignee COMMENT_ADDED ${reply}`]);
 
-        // The API accepts any active team member as a comment's assignee.
+        // The mention picker and the assign API take any active team member.
+        await reset();
+        const mention = await comment(task, "actor", { mentions: ["author"] });
+        expect(await byComment()).toEqual([`assignee COMMENT_ADDED ${mention}`, `author TASK_COMMENT_MENTION ${mention}`]);
+
         await reset();
         const assigned = await comment(task, "actor", { assignee: "assigner" });
-        expect(await byComment()).toEqual([`assignee COMMENT_ADDED ${assigned}`]);
+        expect(await byComment()).toEqual([`assignee COMMENT_ADDED ${assigned}`, `assigner COMMENT_ASSIGNED ${assigned}`]);
       });
 
       it("keeps a restricted task from assigners and thread participants, unless addressed", async () => {
