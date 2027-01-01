@@ -18,8 +18,11 @@ const PNG = Buffer.from(
 const EDITOR_HTML =
   '<p>Intro</p><ul><li><p>one</p></li><li><p>two</p></li></ul><blockquote><p>quoted</p></blockquote>' +
   '<pre><code>x = 1\ny = 2</code></pre>' +
-  '<table><tbody><tr><th><p>A</p></th></tr><tr><td><p>1</p></td></tr></tbody></table><p>End</p>';
-const MARKDOWN = 'Intro\n\n- one\n- two\n\n> quoted\n\n```\nx = 1\ny = 2\n```\n\n| A |\n|---|\n| 1 |\n\nEnd';
+  '<table><tbody><tr><th><p>A</p></th></tr><tr><td><p>1</p></td></tr></tbody></table><p>End</p>' +
+  '<details><summary>More</summary><div><p>hidden first<br>hidden second</p><pre><code>a\nb</code></pre></div></details>';
+const MARKDOWN =
+  'Intro\n\n- one\n- two\n\n> quoted\n\n```\nx = 1\ny = 2\n```\n\n| A |\n|---|\n| 1 |\n\nEnd\n\n' +
+  '<details>\n<summary>More</summary>\n\nhidden first\nhidden second\n\n```\na\nb\n```\n\n</details>';
 
 /** Font size and line height of the text blocks of a rendered comment body. */
 function typography(body: Locator) {
@@ -31,6 +34,13 @@ function typography(body: Locator) {
   );
 }
 const TYPOGRAPHY = ['p', 'li', 'blockquote p', 'pre code'].map(selector => `${selector} 13px 18.85px`);
+
+/** The lines a reader sees inside an open collapsible block. */
+async function expectHiddenLines(block: Locator) {
+  await expect(block.locator('p')).toBeVisible();
+  expect(await block.locator('p').innerText()).toBe('hidden first\nhidden second');
+  expect(await block.locator('pre').innerText()).toBe('a\nb');
+}
 
 /** WCAG contrast of an element's text against the nearest painted background behind it. */
 function contrast(target: Locator) {
@@ -229,11 +239,26 @@ test('assigned comment is resolved and reopened from its top-left control and st
   // Every kind of comment reads the same, however its content was stored.
   const body = (id: string) => drawer.locator(`#comment-${id} .rich-comment-rendered`);
   await expect(body(markdown).locator('li')).toHaveCount(2);
-  await expect(body(markdown).locator('br')).toHaveCount(0);
+  // The only line break is the one typed inside the collapsible block.
+  await expect(body(markdown).locator('br')).toHaveCount(1);
   for (const id of [bubble, reply, assigned, markdown]) {
     expect(await typography(body(id))).toEqual(TYPOGRAPHY);
   }
   const height = async (id: string) => (await body(id).boundingBox())!.height;
+  expect(await height(markdown)).toBeCloseTo(await height(bubble), 0);
+
+  // A collapsible block is closed at first, toggles, and reads the same open, however it was stored.
+  const expectToggles = async (id: string) => {
+    const block = body(id).locator('details');
+    await expect(block).not.toHaveAttribute('open');
+    await expect(block.locator('p')).toBeHidden();
+    await block.locator('summary').click();
+    await expectHiddenLines(block);
+    await block.locator('summary').click();
+    await expect(block.locator('p')).toBeHidden();
+  };
+  for (const id of [bubble, markdown]) await expectToggles(id);
+  for (const id of [bubble, markdown]) await body(id).locator('summary').click();
   expect(await height(markdown)).toBeCloseTo(await height(bubble), 0);
   await expect(body(plain).locator('br')).toHaveCount(1);
   await expect(body(quoted)).toHaveText('quotedLine oneLine two');
@@ -247,8 +272,27 @@ test('assigned comment is resolved and reopened from its top-left control and st
   await drawer.locator(`#comment-${markdown}`).getByRole('button', { name: 'edit' }).click();
   const editor = drawer.locator(`#comment-${markdown} .ProseMirror`);
   await expect(editor.locator('ul > li')).toHaveCount(2);
-  await expect(editor.locator(':scope > p')).toHaveText(['Intro', 'End']);
-  await drawer.locator(`#comment-${markdown}`).getByRole('button', { name: 'Cancel' }).click();
+  // The last one is the editor's own empty line for typing after the block.
+  await expect(editor.locator(':scope > p')).toHaveText(['Intro', 'End', '']);
+  const editorBlock = editor.locator('div[data-type="details"]');
+  await expect(editorBlock.locator('p')).toBeHidden();
+  await editorBlock.locator(':scope > button').click();
+  await expectHiddenLines(editorBlock);
+  // The editor stores whether a block is open.
+  await editorBlock.locator(':scope > button').click();
+
+  // Saving what the editor shows neither adds nor loses a line.
+  await editor.getByText('End', { exact: true }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' saved');
+  await drawer.locator(`#comment-${markdown}`).getByRole('button', { name: 'Save' }).click();
+  await expect(body(markdown)).toContainText('End saved');
+  await page.reload();
+  await expect(body(markdown).locator('br')).toHaveCount(1);
+  await expectToggles(markdown);
+  await body(bubble).locator('summary').click();
+  await body(markdown).locator('summary').click();
+  expect(await height(markdown)).toBeCloseTo(await height(bubble), 0);
 
   await check.click();
   await expectResolved();

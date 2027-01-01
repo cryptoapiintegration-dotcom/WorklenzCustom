@@ -246,6 +246,17 @@ const joinSourceLines = (paragraph: Element) => {
 };
 
 /**
+ * A browser does not draw the newline that ends a code block, while the editor shows it as an empty
+ * line. Two newlines at the end are lines of the code.
+ */
+const dropFinalCodeNewline = (pre: Element) => {
+  const last = (pre.querySelector(':scope > code') ?? pre).lastChild;
+  if (last?.nodeType === Node.TEXT_NODE) {
+    (last as Text).data = (last as Text).data.replace(/(?<!\n)\n$/, '');
+  }
+};
+
+/**
  * Removes newlines that only format the HTML source and keeps the ones that are part of the text.
  */
 const normalizeLineBreaks = (root: DocumentFragment) => {
@@ -260,6 +271,7 @@ const normalizeLineBreaks = (root: DocumentFragment) => {
   root.querySelectorAll(STRUCTURE_SELECTOR).forEach(el => normalizeContainer(el, false));
   normalizeContainer(root, true);
   root.querySelectorAll('p').forEach(joinSourceLines);
+  root.querySelectorAll('pre').forEach(dropFinalCodeNewline);
 };
 
 /**

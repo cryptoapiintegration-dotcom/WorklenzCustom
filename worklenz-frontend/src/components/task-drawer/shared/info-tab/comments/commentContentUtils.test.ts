@@ -63,7 +63,7 @@ describe('formatCommentContent', () => {
 
     expect(texts(root, 'blockquote p')).toEqual(['quoted']);
     expect(root.textContent).toContain('a < b && c');
-    expect(texts(root, 'code')).toEqual(['x < y && z', 'if (a > b) {}\n']);
+    expect(texts(root, 'code')).toEqual(['x < y && z', 'if (a > b) {}']);
   });
 
   it.each([
@@ -183,6 +183,25 @@ describe('formatCommentContent', () => {
     expect(render('<p>\n  one\n  <code>x</code>\n  two\n</p>').innerHTML).toBe(
       '<p>one <code>x</code> two</p>'
     );
+  });
+
+  it.each([
+    [
+      'Markdown mode HTML',
+      '<details>\n<summary>More</summary>\n<p>one<br>\ntwo</p>\n<pre><code>a\nb\n</code></pre>\n</details>\n',
+      '<details><summary>More</summary><p>one<br>two</p><pre><code>a\nb</code></pre></details>',
+    ],
+    [
+      'plain newlines sent through the API',
+      '<details>\n<summary>More</summary>\none\ntwo\n</details>',
+      '<details><summary>More</summary>one<br>two</details>',
+    ],
+  ])('keeps the lines of a closed collapsible block: %s', (_source, content, html) => {
+    expect(render(content).innerHTML).toBe(html);
+  });
+
+  it('keeps the empty lines that end a code block', () => {
+    expect(render('<pre><code>a\n\n</code></pre>').querySelector('code')?.textContent).toBe('a\n\n');
   });
 
   it('returns nothing for empty content', () => {
