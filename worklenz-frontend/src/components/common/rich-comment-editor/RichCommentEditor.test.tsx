@@ -825,12 +825,16 @@ describe('RichCommentEditor', () => {
         render(<RichCommentEditor ref={ref} mentionOptions={members} onChange={onChange} />);
         await screen.findByRole('textbox');
         await userEvent.click(screen.getByRole('button', { name: mode }));
-        const url = 'https://unpkg.com/@types/node';
+        const urls = [
+          'https://unpkg.com/@types/node',
+          'https://example.com/wiki/(@Ann)',
+          'https://example.com/Foo_(bar)_baz?filter[a]=*b*&amp;c=~d~e',
+        ];
         act(() =>
           ref.current!.insertQuote(
             buildQuoteHtml(
               { commentId: 'c-1', author: 'Bob' },
-              `@Ann (@Ann) ann@example.com\n${url} @Component`
+              `@Ann (@Ann) ann@example.com\n${urls.join(' and ')} @Component`
             )
           )
         );
@@ -844,7 +848,12 @@ describe('RichCommentEditor', () => {
         const posted = document.createElement('div');
         posted.innerHTML = html;
         expect(mentions).toEqual([]);
-        expect(posted.querySelector(`a[href="${url}"]`)).toHaveTextContent(url);
+        // Brackets are percent-encoded in an href, which leaves the address the same.
+        const links = Array.from(posted.querySelectorAll('a'), a => [
+          a.textContent,
+          decodeURI(a.getAttribute('href')!),
+        ]);
+        expect(links).toEqual(expect.arrayContaining(urls.map(url => [url, url])));
         expect(posted.textContent).toContain('ann@example.com');
         expect(posted.textContent).toContain('@Component');
       }

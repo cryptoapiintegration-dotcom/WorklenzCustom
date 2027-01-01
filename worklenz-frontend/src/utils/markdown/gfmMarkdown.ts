@@ -26,6 +26,12 @@ const SAFE_COLOR_REGEX = /^(?:#(?:[0-9a-f]{3,4}){1,2}|rgba?\([^)]+\)|hsla?\([^)]
 
 const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+// A bare address as `marked` autolinks it. The group keeps the addresses in `split` results.
+const BARE_URL_REGEX = /((?:https?:\/\/|www\.)[a-z0-9-][^\s<`]*)/i;
+
+/** Entities typed as text, such as "&lt;", must not be decoded when the Markdown is rendered. */
+const escapeEntityStarts = (text: string): string => text.replace(/&(?=#?\w+;)/g, '&amp;');
+
 const escapeHtml = (value: string): string =>
   value
     .replace(/&/g, '&amp;')
@@ -168,6 +174,7 @@ const byNameLength = (mentionOptions: MarkdownMentionOption[]): MarkdownMentionO
 /**
  * Puts a word joiner after "@" wherever Markdown conversion would turn the text into a mention, so
  * that a quoted name stays text. Any other "@", as in links and package names, is left as it is.
+ * Bare addresses are skipped: they become links, and link text is never turned into a mention.
  */
 export const keepNamesAsText = (html: string, mentionOptions: MarkdownMentionOption[]): string => {
   const sorted = byNameLength(mentionOptions);
@@ -179,7 +186,10 @@ export const keepNamesAsText = (html: string, mentionOptions: MarkdownMentionOpt
   const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const node = walker.currentNode as Text;
-    node.data = node.data.replace(pattern, '$1@\u2060$2');
+    node.data = node.data
+      .split(BARE_URL_REGEX)
+      .map((part, index) => (index % 2 ? part : part.replace(pattern, '$1@\u2060$2')))
+      .join('');
   }
   return template.innerHTML;
 };
@@ -351,9 +361,7 @@ const createTurndownService = (mentionOptions?: MarkdownMentionOption[]): Turndo
   // rendered. Code blocks and inline code are not escaped by Turndown.
   const escapeMarkdown = turndown.escape.bind(turndown);
   turndown.escape = (text: string) =>
-    escapeMarkdown(text)
-      .replace(/&(?=#?\w+;)/g, '&amp;')
-      .replace(/<(?=[a-z/!?])/gi, '&lt;');
+    escapeEntityStarts(escapeMarkdown(text)).replace(/<(?=[a-z/!?])/gi, '&lt;');
 
   // Зачёркивание (GFM)
   turndown.addRule('strikethrough', {
@@ -545,6 +553,29 @@ const createTurndownService = (mentionOptions?: MarkdownMentionOption[]): Turndo
 const sharedTurndown = createTurndownService();
 
 /**
+ * Takes bare addresses out of the text before Markdown escaping: GFM links an address together with
+ * the backslashes inside it, which changes where the link leads. Link text and code keep the usual
+ * rules, and so do table cells and summaries, whose text is not written as plain Markdown.
+ */
+const holdBareUrls = (html: string): { html: string; urls: string[] } => {
+  const urls: string[] = [];
+  if (!BARE_URL_REGEX.test(html)) return { html, urls };
+
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    if (node.parentElement?.closest('a, code, pre, td, th, summary')) continue;
+    node.data = node.data
+      .split(BARE_URL_REGEX)
+      .map((part, index) => (index % 2 ? `\uE004${urls.push(part) - 1}\uE005` : part))
+      .join('');
+  }
+  return { html: template.innerHTML, urls };
+};
+
+/**
  * Конвертирует HTML комментария или описания в GFM Markdown,
  * сохраняя таблицы, чекбоксы, блоки кода, ссылки и `@mentions`.
  */
@@ -554,7 +585,14 @@ export const htmlToMarkdown = (
 ): string => {
   if (!html || !html.trim()) return '';
   const service = options.mentionOptions ? createTurndownService(options.mentionOptions) : sharedTurndown;
-  return service.turndown(html).replace(/\n{3,}/g, '\n\n').trim();
+  const held = holdBareUrls(html);
+  return service
+    .turndown(held.html)
+    .replace(/\uE004(\d+)\uE005/g, (_placeholder, index) =>
+      escapeEntityStarts(held.urls[Number(index)])
+    )
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 };
 
 /**
