@@ -7,6 +7,7 @@ a failure is a signal, not something to re-roll.
 
 | Spec | Scenario |
 | --- | --- |
+| `home-inbox-activity.spec.ts` | Home > Inbox Activity: task events appear live and after reload, a comment item opens the task at its comment, read/unread/resolve/reopen stay in step in a second tab |
 | `auth-isolation.spec.ts` | UI login, session survives a reload, another team's user is denied (API 403/404 + UI redirect), logout invalidates the session |
 | `project-task-lifecycle.spec.ts` | Create a project and a task, edit name/description/status/priority/assignee/label, verify after reload (list + board) and via API; Board column order, the "Show Blocked" toggle and a card drag between columns |
 | `service-token-actions.spec.ts` | Settings > Webhooks > Service API Tokens at 1440px: Rotate and Revoke stay on screen while the token table overflows |
