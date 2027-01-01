@@ -75,8 +75,27 @@ const cloneShownContents = (range: Range): DocumentFragment => {
  * by its address, or the quote would not be a link.
  */
 const isShortenedLink = (link: Element, text: string): boolean =>
+  text !== '' &&
   link.textContent === text &&
   (link.getAttribute('href') ?? '').replace(/^https?:\/\//i, '') === text;
+
+/**
+ * Cuts long text. A part of an address would lead elsewhere, so an address that does not fit is left
+ * out, unless the text starts with it. "…" is kept apart from an address, or it would join it.
+ */
+const cutExcerpt = (text: string): string => {
+  // Array.from keeps surrogate pairs (emoji) whole.
+  const characters = Array.from(text);
+  if (characters.length <= MAX_EXCERPT_LENGTH) return text;
+  const cut = characters.slice(0, MAX_EXCERPT_LENGTH).join('');
+  const address = /(?:https?:\/\/|www\.)\S*$/i.exec(cut);
+  if (!address) return `${cut}…`;
+  const whole = address[0] + /^\S*/.exec(text.slice(cut.length))![0];
+  const before = cut.slice(0, address.index).trimEnd();
+  if (whole === address[0]) return `${cut} …`;
+  if (before) return `${before}…`;
+  return whole === text ? text : `${whole} …`;
+};
 
 /** Selected text as plain lines: nested quotes and hidden text are dropped, long text is cut. */
 export const getExcerpt = (range: Range): string => {
@@ -117,11 +136,7 @@ export const getExcerpt = (range: Range): string => {
     .map(line => line.trim())
     .filter(Boolean)
     .join('\n');
-  // Array.from keeps surrogate pairs (emoji) whole.
-  const characters = Array.from(lines);
-  return characters.length > MAX_EXCERPT_LENGTH
-    ? `${characters.slice(0, MAX_EXCERPT_LENGTH).join('')}…`
-    : lines;
+  return cutExcerpt(lines);
 };
 
 export type QuoteOrigin = { commentId: string; author: string } | { descriptionLabel: string };

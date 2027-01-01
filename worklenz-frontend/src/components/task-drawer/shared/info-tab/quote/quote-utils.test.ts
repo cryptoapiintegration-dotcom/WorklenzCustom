@@ -34,6 +34,26 @@ afterEach(() => {
 });
 
 describe('getExcerpt', () => {
+  it('adds nothing for an anchor without a text or an address', () => {
+    const anchors = '<a name="install"></a><a href=""></a><a href="https://example.com"></a>';
+    expect(excerptOf(`<p>Install ${anchors}steps for Linux</p>`)).toBe('Install steps for Linux');
+  });
+
+  const filler = 'a'.repeat(490);
+  const long = `https://example.com/${'x'.repeat(500)}`;
+  it.each([
+    ['leaves out an address that does not fit', `${filler} https://example.com/long`, `${filler}…`],
+    [
+      'keeps an address that ends at the limit apart from the ellipsis',
+      `${'a'.repeat(479)} https://example.com/ tail`,
+      `${'a'.repeat(479)} https://example.com/ …`,
+    ],
+    ['keeps a long address that starts the text whole', `${long} tail`, `${long} …`],
+    ['adds no ellipsis when a long address is the whole text', long, long],
+  ])('%s', (_case, text, excerpt) => {
+    expect(excerptOf(`<p>${text}</p>`)).toBe(excerpt);
+  });
+
   it('quotes a shortened link by its full address, also when only the link is selected', () => {
     const link = '<a href="https://unpkg.com/@types/node">unpkg.com/@types/node</a>';
     expect(excerptOf(`<p>see ${link} now</p>`)).toBe('see https://unpkg.com/@types/node now');

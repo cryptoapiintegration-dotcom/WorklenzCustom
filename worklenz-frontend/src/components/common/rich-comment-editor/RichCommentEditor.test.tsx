@@ -829,12 +829,16 @@ describe('RichCommentEditor', () => {
           'https://unpkg.com/@types/node',
           'https://example.com/wiki/(@Ann)',
           'https://example.com/Foo_(bar)_baz?filter[a]=*b*&amp;c=~d~e',
+          'https://example.com/file/d/1AbC_',
+          'https://example.com/home/~',
         ];
+        // Markdown would strike the first one through and make a table of the rest.
+        const literal = ['~~@Ann~~', '|a|', '|-|', '|@Ann|'];
         act(() =>
           ref.current!.insertQuote(
             buildQuoteHtml(
               { commentId: 'c-1', author: 'Bob' },
-              `@Ann (@Ann) ann@example.com\n${urls.join(' and ')} @Component`
+              `@Ann (@Ann) ann@example.com\n${urls.join(' and ')} @Component\n${literal.join('\n')}`
             )
           )
         );
@@ -856,6 +860,8 @@ describe('RichCommentEditor', () => {
         expect(links).toEqual(expect.arrayContaining(urls.map(url => [url, url])));
         expect(posted.textContent).toContain('ann@example.com');
         expect(posted.textContent).toContain('@Component');
+        expect(posted.querySelector('del, s, table')).toBeNull();
+        literal.forEach(line => expect(posted.textContent).toContain(line));
       }
     );
   });

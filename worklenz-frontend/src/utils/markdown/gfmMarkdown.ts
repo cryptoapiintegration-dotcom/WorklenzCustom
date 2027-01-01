@@ -29,6 +29,18 @@ const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]
 // A bare address as `marked` autolinks it. The group keeps the addresses in `split` results.
 const BARE_URL_REGEX = /((?:https?:\/\/|www\.)[a-z0-9-][^\s<`]*)/i;
 
+/** A bare address without the punctuation that ends the sentence around it. */
+export const trimUrlPunctuation = (url: string): string => {
+  const punctuation = url.match(/[.,;:!?)]+$/)?.[0];
+  if (!punctuation) return url;
+  // A last ")" that closes a "(" is a part of the address.
+  const closesParen = punctuation === ')' && url.split('(').length >= url.split(')').length;
+  return closesParen ? url : url.slice(0, -punctuation.length);
+};
+
+/** The line under a table header, such as "|---|:--:|". */
+const TABLE_DELIMITER_ROW = /^(?=.*[|:])[\s|:-]*-[\s|:-]*$/;
+
 /** Entities typed as text, such as "&lt;", must not be decoded when the Markdown is rendered. */
 const escapeEntityStarts = (text: string): string => text.replace(/&(?=#?\w+;)/g, '&amp;');
 
@@ -358,10 +370,18 @@ const createTurndownService = (mentionOptions?: MarkdownMentionOption[]): Turndo
   });
 
   // Typed text such as "Array<string>" or "&lt;" must not turn into HTML when the Markdown is
-  // rendered. Code blocks and inline code are not escaped by Turndown.
+  // rendered, "~~a~~" must not be struck through, and rows of "|" must not become a table. Code
+  // blocks and inline code are not escaped by Turndown.
   const escapeMarkdown = turndown.escape.bind(turndown);
-  turndown.escape = (text: string) =>
-    escapeEntityStarts(escapeMarkdown(text)).replace(/<(?=[a-z/!?])/gi, '&lt;');
+  turndown.escape = (text: string) => {
+    let escaped = escapeEntityStarts(escapeMarkdown(text))
+      .replace(/<(?=[a-z/!?])/gi, '&lt;')
+      // Turndown may have escaped the first one already; a typed backslash stays as it is.
+      .replace(/\\\\|\\?~/g, match => (match === '\\\\' ? match : '\\~'));
+    // Table cells escape "|" themselves, so the dashes are what stops a table here.
+    if (TABLE_DELIMITER_ROW.test(text)) escaped = escaped.replace(/\\?-/g, '\\-');
+    return escaped;
+  };
 
   // Зачёркивание (GFM)
   turndown.addRule('strikethrough', {
@@ -576,6 +596,19 @@ const holdBareUrls = (html: string): { html: string; urls: string[] } => {
 };
 
 /**
+ * GFM leaves a final "_", "*" or "~" out of a bare address, while a posted comment links it. Such
+ * an address is written as an explicit "<...>" link.
+ */
+const writeBareUrl = (url: string): string => {
+  const address = trimUrlPunctuation(url);
+  // An open "(" means the trimmed ")" was a part of the address, which GFM keeps.
+  const isWhole = address.split('(').length <= address.split(')').length;
+  return isWhole && /^https?:\/\/[^<>]*[_*~]$/i.test(address)
+    ? `<${address}>${url.slice(address.length)}`
+    : escapeEntityStarts(url);
+};
+
+/**
  * Конвертирует HTML комментария или описания в GFM Markdown,
  * сохраняя таблицы, чекбоксы, блоки кода, ссылки и `@mentions`.
  */
@@ -588,9 +621,7 @@ export const htmlToMarkdown = (
   const held = holdBareUrls(html);
   return service
     .turndown(held.html)
-    .replace(/\uE004(\d+)\uE005/g, (_placeholder, index) =>
-      escapeEntityStarts(held.urls[Number(index)])
-    )
+    .replace(/\uE004(\d+)\uE005/g, (_placeholder, index) => writeBareUrl(held.urls[Number(index)]))
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 };

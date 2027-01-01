@@ -226,3 +226,39 @@ describe('collapsible blocks', () => {
     );
   });
 });
+
+describe('htmlToMarkdown keeps typed text as it is', () => {
+  const roundtrip = (html: string) => {
+    const result = document.createElement('div');
+    result.innerHTML = markdownToHtml(htmlToMarkdown(html));
+    return result;
+  };
+
+  it.each([
+    'https://example.com/file/d/1AbC_',
+    'https://example.com/pkg/__init__',
+    'https://example.com/~',
+    'https://example.com/a*',
+    'https://example.com/(a_)',
+    'https://example.com/?x=1&copy=2_',
+  ])('links the whole address %s, also next to punctuation', url => {
+    const text = url.replace(/&/g, '&amp;');
+    const result = roundtrip(`<p>see ${text}. (${text}) done</p>`);
+    const links = Array.from(result.querySelectorAll('a'), a => decodeURI(a.getAttribute('href')!));
+    expect(links).toEqual([url, url]);
+    expect(result.textContent).toBe(`see ${url}. (${url}) done`);
+  });
+
+  it.each([
+    '~~a~~ and ~b~',
+    '|a|<br>|-|<br>|b|',
+    'a | b<br>--|:-:<br>c | d',
+    '~~~<br>not a code block',
+  ])('neither strikes through nor builds a table or a code block from %s', text => {
+    const result = roundtrip(`<p>${text}</p>`);
+    expect(result.querySelector('del, table, pre')).toBeNull();
+    const typed = document.createElement('p');
+    typed.innerHTML = text;
+    expect(result.textContent!.replace(/\n/g, '')).toBe(typed.textContent);
+  });
+});
