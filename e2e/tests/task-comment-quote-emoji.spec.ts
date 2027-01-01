@@ -127,11 +127,22 @@ test('a reaction from the picker and a reply with an emoji survive a reload', as
   await pickerOf(page).getByRole('button', { name: 'rocket', exact: true }).click();
   await expect(replyEditable).toHaveText('Ship it 🚀');
   await expect(replyEditable).toBeFocused();
+
+  // The unsent reply with the picked emoji survives closing and reopening the task.
+  await drawer.locator('.ant-drawer-close').click();
+  await expect(drawer).toHaveCount(0);
+  const row = page.getByTestId('virtuoso-item-list').locator('[class~="group/row"]').filter({ hasText: taskName });
+  await row.hover();
+  await row.getByRole('button', { name: /Open$/ }).click();
+  await expect(replyEditable).toHaveText('Ship it 🚀');
+
   await replyComposer.getByRole('button', { name: 'Reply', exact: true }).click();
   await expect(replyComposer).toHaveCount(0);
 
   await page.reload();
   await expect(thread.getByText('Ship it 🚀')).toBeVisible();
+  // The posted reply leaves no draft behind.
+  await expect(replyComposer).toHaveCount(0);
 });
 
 test('selected comment and description text is quoted into the composer', async ({ workspace, openAs }) => {
@@ -403,10 +414,13 @@ test('on a touch screen the comment actions fit and give way to Quote', async ({
     const words = drawer.getByText(text);
     // The drawer scrolls smoothly: without `instant` the positions below would be read on the way.
     await words.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const place = await words.boundingBox();
     await words.selectText();
     await expect(quoteButton).toBeVisible();
     await expect(barOf(words)).toBeHidden();
     await expectUncovered(quoteButton);
+    // The hidden bar keeps its box: the selected text does not move under the finger.
+    expect(await words.boundingBox()).toEqual(place);
   }
   await quoteButton.tap();
   await expect(drawer.locator('.task-comment-composer .ProseMirror blockquote')).toContainText(

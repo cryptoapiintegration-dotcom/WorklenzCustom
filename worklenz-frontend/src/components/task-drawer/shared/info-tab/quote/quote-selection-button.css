@@ -36,9 +36,11 @@
   outline-offset: 1px;
 }
 
-/* The comment's own action bar would sit under the button. */
+/* The comment's own action bar would sit under the button. It keeps its box: on touch it is part of
+   the comment's layout, and the selected text must not move. */
 .comment-wrapper.has-quote-button .comment-hover-bar {
-  display: none !important; /* the bar forces its own display */
+  visibility: hidden !important; /* the hover rules show the bar */
+  transition: none; /* hides at once, without the bar's hide delay */
 }
 
 @keyframes comment-quote-fade {
