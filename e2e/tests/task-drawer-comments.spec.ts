@@ -3,9 +3,91 @@ import { test, expect, type Actor, type Workspace } from '../support/fixtures';
 import { APP_URL } from '../support/env';
 import { detailsToggleOf, drawerOf, projectUrl, setDrawerStatus } from '../support/ui';
 
+const softly = expect.configure({ soft: true });
+
+/** Everything that makes a section chevron look the way it does: glyph, size, colour, rotation and placement. */
+function chevronOf(header: Locator) {
+  return header.evaluate((element) => {
+    const icon = element.querySelector('.anticon svg')!;
+    const box = icon.getBoundingClientRect();
+    // Measured from the drawer body: the drawer animates its width, so page coordinates from two reads can differ.
+    const drawerLeft = element.closest('.ant-drawer-body')!.getBoundingClientRect().left;
+    // The title text, not its element: the element is a line box in one header and an inline box in the other.
+    const range = document.createRange();
+    range.selectNodeContents(element.querySelector('.ant-typography')!);
+    const title = range.getBoundingClientRect();
+    const style = getComputedStyle(icon);
+    const round = (value: number) => Math.round(value * 2) / 2;
+    return {
+      glyph: icon.getAttribute('data-icon'),
+      width: round(box.width),
+      height: round(box.height),
+      color: style.color,
+      rotation: style.transform,
+      transition: style.transitionDuration,
+      left: round(box.left - drawerLeft),
+      gapToTitle: round(title.left - box.right),
+      offsetFromTitleCentre: round(box.top + box.height / 2 - (title.top + title.height / 2)),
+    };
+  });
+}
+
+/** The Details chevron must be indistinguishable from the Collapse chevrons of the neighbouring sections. */
+async function expectDetailsChevronLikeOtherSections(drawer: Locator, theme: 'light' | 'dark') {
+  const header = (title: string) => drawer.locator('.ant-collapse-header').filter({ hasText: title });
+  // Checklists is collapsed and Description is expanded when a task without checklists opens.
+  const collapsed = await chevronOf(header('Checklists'));
+  const expanded = await chevronOf(header('Description'));
+  expect(collapsed.rotation).not.toBe(expanded.rotation);
+  const details = drawer.getByRole('button', { name: 'Details', exact: true });
+
+  await softly.poll(() => chevronOf(details), { message: `${theme}: collapsed Details chevron`, timeout: 3_000 }).toEqual(collapsed);
+  await details.click();
+  await softly.poll(() => chevronOf(details), { message: `${theme}: expanded Details chevron`, timeout: 3_000 }).toEqual(expanded);
+  await details.click();
+}
+
+/** Activity Log rows: 6px of vertical padding, 30px single-line height, one unbroken rail. */
+async function expectActivityRowSpacing(rows: Locator) {
+  const geometry = await rows.evaluateAll((items) =>
+    items.map((row) => {
+      const style = getComputedStyle(row);
+      const before = getComputedStyle(row, '::before');
+      const after = getComputedStyle(row, '::after');
+      const box = row.getBoundingClientRect();
+      const avatar = row.querySelector('.wl-activity-rail')!.getBoundingClientRect();
+      return {
+        top: box.top,
+        bottom: box.bottom,
+        height: box.height,
+        textHeight: row.querySelector('.wl-activity-text')!.getBoundingClientRect().height,
+        padding: `${style.paddingTop} ${style.paddingBottom}`,
+        avatarTop: avatar.top - box.top,
+        avatarBottom: avatar.bottom - box.top,
+        railAbove: before.content === 'none' ? null : { top: parseFloat(before.top), height: parseFloat(before.height) },
+        railBelow: after.content === 'none' ? null : { top: parseFloat(after.top), bottom: parseFloat(after.bottom) },
+      };
+    }),
+  );
+  expect(geometry.length).toBeGreaterThan(2);
+
+  geometry.forEach((row, index) => {
+    softly(row.padding, `row ${index} padding`).toBe('6px 6px');
+    softly(row.height, `row ${index} height`).toBeCloseTo(Math.max(30, row.textHeight + 12), 0);
+    // The rail stops 2px short of the avatar on both sides and reaches both edges of the row.
+    if (index > 0) softly(row.railAbove, `row ${index} rail above`).toEqual({ top: 0, height: row.avatarTop - 2 });
+    else expect(row.railAbove).toBeNull();
+    if (index < geometry.length - 1) {
+      softly(row.railBelow, `row ${index} rail below`).toEqual({ top: row.avatarBottom + 2, bottom: 0 });
+      softly(geometry[index + 1].top - row.bottom, `rows ${index} and ${index + 1} are flush`).toBeCloseTo(0, 1);
+    } else expect(row.railBelow).toBeNull();
+  });
+}
+
 /**
- * Task drawer: Details section, comments with an @mention (post / edit / delete)
- * and the Activity Log tab. Everything is verified in the UI, after a reload and via the API.
+ * Task drawer: Details section (including its chevron in both themes), comments with an @mention
+ * (post / edit / delete) and the Activity Log tab (including row spacing and the rail). Behaviour is
+ * verified in the UI, after a reload and via the API.
  */
 test('drawer accordion, mention comment lifecycle and activity log', async ({ workspace, openAs }) => {
   const { owner, member } = workspace;
@@ -29,6 +111,15 @@ test('drawer accordion, mention comment lifecycle and activity log', async ({ wo
   await detailsToggle.click();
   await expect(detailsToggle).toHaveAttribute('aria-expanded', 'false');
   await expect(priorityLabel).toBeHidden();
+
+  // --- The Details chevron matches the other sections (light here, dark after the next reload) --
+  await expectDetailsChevronLikeOtherSections(drawer, 'light');
+  // The narrowest phones must keep the same chevron column.
+  await page.setViewportSize({ width: 360, height: 800 });
+  const chevronLeft = async (header: Locator) => (await chevronOf(header)).left;
+  const sectionLeft = await chevronLeft(drawer.locator('.ant-collapse-header').filter({ hasText: 'Checklists' }));
+  await softly.poll(() => chevronLeft(detailsToggle), { message: 'Details chevron column at 360px', timeout: 3_000 }).toBe(sectionLeft);
+  await page.setViewportSize({ width: 1280, height: 800 });
 
   // --- Post a comment mentioning the other team member ----------------------------------------
   const composer = drawer.locator('.rich-comment-editor-wrapper .ProseMirror[contenteditable="true"]').last();
@@ -58,10 +149,15 @@ test('drawer accordion, mention comment lifecycle and activity log', async ({ wo
   expect(stored.content).toContain('please review');
   expect(stored.mentions?.map((m) => m.user_email)).toEqual([member.email]);
 
-  // Survives a reload.
+  // Survives a reload. The reload also switches to the dark theme for the second chevron check.
+  await page.evaluate(() => window.localStorage.setItem('theme', 'dark'));
   await page.reload();
   await expect(drawer.getByRole('heading', { name: taskName })).toBeVisible();
   await expect(bubble.locator('.mentions')).toContainText(`@${member.name}`);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expectDetailsChevronLikeOtherSections(drawer, 'dark');
+  // The rest of the scenario runs in the light theme again after the next reload.
+  await page.evaluate(() => window.localStorage.setItem('theme', 'light'));
 
   // --- Edit the comment ------------------------------------------------------------------------
   await bubble.hover();
@@ -90,6 +186,7 @@ test('drawer accordion, mention comment lifecycle and activity log', async ({ wo
   await expect(statusEntry).toContainText(owner.name);
   await expect(statusEntry).toContainText('To Do');
   await expect(statusEntry).toContainText('Done');
+  await expectActivityRowSpacing(drawer.locator('ol.wl-activity > li.wl-activity-row'));
 
   const { logs } = await owner.api.getActivityLogs(taskId);
   const statusLog = logs.find((l) => l.attribute_type === 'status');

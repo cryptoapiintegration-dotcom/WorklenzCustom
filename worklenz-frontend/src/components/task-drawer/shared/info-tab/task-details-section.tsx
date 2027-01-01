@@ -96,12 +96,17 @@ const TaskDetailsSection = ({
     <section className="wl-details-section" data-mode={mode}>
       <button
         type="button"
-        className={`wl-details-toggle${isExpanded ? ' is-expanded' : ''}`}
+        className="wl-details-toggle"
         aria-expanded={isExpanded}
         aria-controls={panelId}
         onClick={toggle}
       >
-        <RightOutlined className="wl-details-toggle__chevron" aria-hidden="true" />
+        {/* Same glyph and rotation as the default Ant Design Collapse expand icon. */}
+        <RightOutlined
+          className="wl-details-toggle__chevron"
+          rotate={isExpanded ? 90 : undefined}
+          aria-hidden="true"
+        />
         <Typography.Text strong className={headingClassName}>
           {title}
         </Typography.Text>

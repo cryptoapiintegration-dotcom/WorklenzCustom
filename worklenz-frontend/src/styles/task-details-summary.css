@@ -10,7 +10,7 @@
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   width: 100%;
   height: 36px;
   padding: 0 16px;
@@ -31,16 +31,16 @@
   outline-offset: calc(-1 * var(--wl-focus-ring-width));
 }
 
+/* Size, colour, gap (above) and motion mirror the Ant Design Collapse arrow of the other drawer
+   sections; e2e/tests/task-drawer-comments.spec.ts compares the two. */
 .wl-details-toggle__chevron {
   flex: none;
-  font-size: 10px;
-  color: var(--wl-icon);
-  /* transform only: expanding / collapsing itself is instant (no height animation). */
-  transition: transform var(--wl-motion-fast) ease;
+  font-size: 12px;
 }
 
-.wl-details-toggle.is-expanded .wl-details-toggle__chevron {
-  transform: rotate(90deg);
+/* transform only: expanding / collapsing itself is instant (no height animation). */
+.wl-details-toggle__chevron svg {
+  transition: transform 0.3s;
 }
 
 /* Collapsed: the chips sit to the right of the heading and wrap inside their own column, so a
@@ -71,10 +71,6 @@
 }
 
 @media (max-width: 360px) {
-  .wl-details-toggle {
-    padding-inline: 12px;
-  }
-
   .wl-details-body {
     padding-inline: 12px;
   }
@@ -543,7 +539,7 @@
 
 /* ── Reduced motion ─────────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
-  .wl-details-toggle__chevron,
+  .wl-details-toggle__chevron svg,
   .wl-details-add,
   .wl-task-details--summary .wl-prop {
     transition: none;

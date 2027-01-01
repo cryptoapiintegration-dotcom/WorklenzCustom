@@ -51,7 +51,7 @@ AntD component tokens for sidebar menus and property controls live in `config/th
 | `--wl-chip-height` / `--wl-chip-gap` / `--wl-chip-radius` | `24px` / `6px` / `12px` (collapsed Details summary bar) |
 | `--wl-chip-pad` / `--wl-chip-pad-avatar` / `--wl-chip-icon-gap` | `0 8px 0 6px` / `0 8px 0 4px` / `4px` |
 | `--wl-chip-icon-size` / `--wl-chip-avatar-size` / `--wl-chip-max-width` | `12px` / `16px` / `180px` |
-| `--wl-activity-row-height` / `--wl-activity-row-pad-y` / `--wl-activity-rail-width` | `28px` / `5px` / `20px` (Task Drawer Activity Log) |
+| `--wl-activity-row-height` / `--wl-activity-row-pad-y` / `--wl-activity-rail-width` | `30px` / `6px` / `20px` (Task Drawer Activity Log) |
 | `--wl-activity-avatar-size` / `--wl-activity-avatar-size-inline` / `--wl-activity-dot-size` / `--wl-activity-gap` | `18px` / `14px` / `8px` / `8px` |
 | `--wl-activity-time` / `-rail` / `-add` / `-remove` / `-dot-ring` | themed (see file): muted timestamp (4.76:1 light), connector line, add and remove glyphs, dot ring |
 | `--wl-chip-bg` / `-bg-hover` / `-bg-open` / `-border` / `-border-hover` / `-border-open` | themed (see file) |
@@ -73,7 +73,7 @@ picker trigger, so one click opens its picker. The bar is the same mounted form 
 by `mode`, so there is a single set of pickers and handlers. Chips keep their full size; those that do not fit
 beside the heading at the current drawer width wrap to the next line, aligned with the first chip. In the expanded view keys are left-aligned in one column and every value ends on one right axis.
 
-**Task Drawer Activity Log (TAS-119).** Each entry is one 28px line (an `<ol>` of `<li>` rows, 5px vertical padding,
+**Task Drawer Activity Log (TAS-119).** Each entry is one 30px line (an `<ol>` of `<li>` rows, 6px vertical padding,
 no gap): an 18px actor avatar in a 20px rail, then one inline text flow `Actor action value -> value · relative time`
 (13px/18px; actor and values 500 `--wl-text`, action 400 `--wl-text-secondary`, arrow, `·` and time 12px
 `--wl-activity-time`). A 1px `--wl-activity-rail` connector runs through the avatars, from the first to the
