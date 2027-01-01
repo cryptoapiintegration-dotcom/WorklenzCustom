@@ -311,8 +311,12 @@ describe.each(["local", "s3"])("task comment attachments on %s storage", (provid
 
     it.each([
       ["png", "text/html", "image/png"],
-      ["xsl", "text/xsl", "application/octet-stream"],
-      ["unknown-type", "text/html", "application/octet-stream"],
+      ["xsl", "text/xsl", "binary/octet-stream"],
+      ["xsd", "application/xml", "binary/octet-stream"],
+      ["rng", "application/xml", "binary/octet-stream"],
+      ["xbl", "text/xml", "binary/octet-stream"],
+      ["mml", "text/mathml", "binary/octet-stream"],
+      ["unknown-type", "text/html", "binary/octet-stream"],
     ])("stores a .%s file sent as %s with the type %s", async (extension, sentType, storedType) => {
       const response = await post(route, [attachment(`file.${extension}`, PNG, sentType)]);
 

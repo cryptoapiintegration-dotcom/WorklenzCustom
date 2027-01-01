@@ -18,14 +18,17 @@ const BLOCKED_EXTENSIONS = [
 // File extensions that require special handling/sanitization
 const SANITIZE_REQUIRED = ['svg', 'xml', 'html', 'htm'];
 
+// Not application/octet-stream: SeaweedFS replaces it with a guess from the key extension.
+const OPAQUE_TYPE = "binary/octet-stream";
+
 /**
  * Object storage serves the Content-Type it was given, so it must follow the
  * checked extension and not the data URL sent by the client.
  */
 function storedContentType(extension: string): string {
-  const type = lookup(`file.${extension}`) || "application/octet-stream";
-  // Browsers run scripts embedded in XML documents.
-  return /[/+]xml$/.test(type) ? "application/octet-stream" : type;
+  const type = lookup(`file.${extension}`) || OPAQUE_TYPE;
+  // Browsers run scripts embedded in XML documents; text/mathml is markup of the same family.
+  return /[/+]xml$|\/mathml$/.test(type) ? OPAQUE_TYPE : type;
 }
 
 /**
