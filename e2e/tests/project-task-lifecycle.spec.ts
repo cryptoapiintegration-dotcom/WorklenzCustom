@@ -4,7 +4,9 @@ import {
   assignInDrawer,
   drawerOf,
   expandDetails,
+  expectNoHorizontalOverflow,
   projectUrl,
+  reloadInTheme,
   renameInDrawer,
   setDescriptionInDrawer,
   setDrawerPriority,
@@ -173,6 +175,35 @@ test('create a project and a task, edit it, move it To Do -> Doing -> Done, and 
         .poll(async () => (await owner.api.getTask(taskId, projectId)).statusName, { message: `status should be ${status}` })
         .toBe(status);
     }
+  });
+
+  await test.step('Board columns stay side by side in both themes and on a phone', async () => {
+    const headers = page.locator('.enhanced-kanban-group-header');
+    for (const { theme, width, height } of [
+      { theme: 'light', width: 1280, height: 800 },
+      { theme: 'dark', width: 1280, height: 800 },
+      { theme: 'dark', width: 375, height: 812 },
+      { theme: 'light', width: 375, height: 812 },
+    ] as const) {
+      const label = `${theme} at ${width}px`;
+      await page.setViewportSize({ width, height });
+      await reloadInTheme(page, theme);
+      await expect(headers).toHaveText(['Backlog', 'To Do', 'In Progress', 'In Review', 'QA', 'Done'].map(
+        (name) => new RegExp(`^${name} \\(\\d+\\)`),
+      ));
+      // Retried: the columns animate into place.
+      await expect(async () => {
+        const boxes = await Promise.all((await headers.all()).map(async (header) => (await header.boundingBox())!));
+        for (let i = 1; i < boxes.length; i++) {
+          expect(boxes[i].x, `${label}: column ${i + 1} starts after column ${i} ends`).toBeGreaterThanOrEqual(
+            boxes[i - 1].x + boxes[i - 1].width,
+          );
+          expect(boxes[i].y, `${label}: column ${i + 1} is in the same row`).toBeCloseTo(boxes[0].y, 0);
+        }
+        await expectNoHorizontalOverflow(page, `Board, ${label}`);
+      }).toPass({ timeout: 20_000 });
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
   });
 
   await test.step('the API agrees (second read, new session cookie jar)', async () => {

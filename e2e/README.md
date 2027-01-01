@@ -7,8 +7,9 @@ a failure is a signal, not something to re-roll.
 
 | Spec | Scenario |
 | --- | --- |
+| `home-inbox-activity.spec.ts` | Home > Inbox Activity: task events appear live and after reload, a comment item opens the task at its comment, read/unread/resolve/reopen stay in step in a second tab |
 | `auth-isolation.spec.ts` | UI login, session survives a reload, another team's user is denied (API 403/404 + UI redirect), logout invalidates the session |
-| `project-task-lifecycle.spec.ts` | Create a project and a task, edit name/description/status/priority/assignee/label, verify after reload (list + board) and via API; Board column order, the "Show Blocked" toggle and a card drag between columns |
+| `project-task-lifecycle.spec.ts` | Create a project and a task, edit name/description/status/priority/assignee/label, verify after reload (list + board) and via API; Board column order, the "Show Blocked" toggle and a card drag between columns; column geometry in both themes and at 375px |
 | `service-token-actions.spec.ts` | Settings > Webhooks > Service API Tokens at 1440px: Rotate and Revoke stay on screen while the token table overflows |
 | `subtasks-dependencies.spec.ts` | Subtask with its own assignee, `blocked_by` dependency, Done rejected while the blocker is open (UI message, reload, API), allowed once the blocker is Done; parent with a blocked subtask cannot be Done |
 | `task-comment-composer.spec.ts` | Composer takes focus from a click anywhere on its surface, Attach and the Visual/Markdown switch; an assigned comment is resolved and reopened from its top-left control and stays visible after reload |
@@ -108,11 +109,16 @@ because the backend's CORS preflight does not allow the header). See `support/fi
 
 ## CI
 
-`.github/workflows/e2e.yaml` runs on every pull request to `main`: Postgres 15 service, Node 22.12 with npm
+`.github/workflows/e2e.yaml` runs on every pull request to `main` and every push to `main`.
+Its `Playwright core flows` job runs this suite: Postgres 15 service, Node 22.12 with npm
 cache for the three lockfiles, Playwright browser cache keyed by the `@playwright/test` version (Chromium only),
 builds in parallel with the browser install, DB init, tests with 2 workers. On failure the HTML report,
 `test-results` (traces, screenshots) and the backend log are uploaded for 7 days. Step timings are printed to the
 job summary.
+
+The `Visual harness checks` job of the same workflow needs no backend: it starts one Vite dev server on port 5199
+and runs the layout, contrast and alignment scripts in `worklenz-frontend/e2e/` (`npm run test:e2e-activity-log`,
+`test:e2e-layout`, `test:e2e-icons`).
 
 ## Self-hosted UI evidence
 

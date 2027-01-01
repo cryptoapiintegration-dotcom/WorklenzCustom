@@ -3,12 +3,15 @@ name: E2E (Playwright)
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
-  group: e2e-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # Per commit on push, so a newer merge does not cancel the check of an earlier one.
+  group: e2e-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -161,3 +164,54 @@ jobs:
             e2e/build-apps.log
           retention-days: 7
           if-no-files-found: ignore
+
+  # Layout, contrast and alignment checks of static harness pages: a Vite dev server and Chromium, no backend.
+  visual-harness:
+    name: Visual harness checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: worklenz-frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.12"
+          cache: npm
+          cache-dependency-path: worklenz-frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Install Chromium
+        run: |
+          npx playwright-core install --with-deps chromium
+          echo "CHROMIUM_PATH=$(node -p "require('playwright-core').chromium.executablePath()")" >> "$GITHUB_ENV"
+
+      - name: Start the Vite dev server
+        id: vite
+        run: |
+          nohup npx vite --port 5199 --strictPort --host 127.0.0.1 > vite.log 2>&1 &
+          curl --silent --fail --retry 60 --retry-delay 1 --retry-connrefused --output /dev/null \
+            http://127.0.0.1:5199/e2e/activity-log-harness.html || { cat vite.log; exit 1; }
+
+      # Each check runs even when an earlier one failed, so one run reports all of them.
+      - name: Activity Log checks
+        if: ${{ !cancelled() && steps.vite.outcome == 'success' }}
+        run: npm run test:e2e-activity-log
+
+      - name: Task Details layout checks
+        if: ${{ !cancelled() && steps.vite.outcome == 'success' }}
+        run: npm run test:e2e-layout
+
+      - name: Icon centering checks
+        if: ${{ !cancelled() && steps.vite.outcome == 'success' }}
+        run: npm run test:e2e-icons
+
+      - name: Print the Vite log
+        if: ${{ failure() }}
+        run: cat vite.log

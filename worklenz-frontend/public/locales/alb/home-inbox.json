@@ -1,8 +1,14 @@
 {
   "title": "Kutia hyrëse",
-  "subtitle": "Të gjitha mesazhet nëpër ekipe dhe projekte",
+  "subtitles": {
+    "activity": "Çfarë ndodhi në detyrat tuaja",
+    "all": "Të gjitha bisedat nga ekipet dhe projektet",
+    "projects": "Bisedat e projekteve tuaja",
+    "clients": "Bisedat me klientët tuaj"
+  },
   "tabs": {
-    "all": "Të gjitha",
+    "activity": "Aktiviteti",
+    "all": "Të gjitha bisedat",
     "projects": "Projekte",
     "clients": "Klientë"
   },
@@ -13,6 +19,10 @@
   "noConversations": "Nuk u gjetën biseda",
   "noConversationsYet": "Ende pa biseda",
   "startFirstChat": "Filloni një bisedë me një projekt ose klient për ta parë këtu.",
+  "noProjectChatsYet": "Ende nuk ka biseda projektesh",
+  "startFirstProjectChat": "Filloni një bisedë në një projekt për ta parë këtu.",
+  "noClientChatsYet": "Ende nuk ka biseda me klientë",
+  "startFirstClientChat": "Filloni një bisedë me një klient për ta parë këtu.",
   "clearSearch": "Pastro kërkimin",
   "noProjectsFound": "Nuk u gjetën projekte",
   "noClientsFound": "Nuk u gjetën klientë",
@@ -34,5 +44,20 @@
   "clientChatLockedBody": "Bisedimi me klientët tuaj direkt nga Kutia hyrëse është i disponueshëm në planin Business.",
   "upgradeNow": "Bëj upgrade tani",
   "today": "Sot",
-  "edited": "(e modifikuar)"
+  "edited": "(e modifikuar)",
+  "activity": {
+    "emptyTitle": "Ende nuk ka aktivitet detyrash",
+    "emptyDescription": "Caktimet, ndryshimet e statusit, përmendjet, komentet dhe bllokuesit në detyrat tuaja shfaqen këtu.",
+    "loadFailed": "Aktiviteti juaj nuk mund të ngarkohej.",
+    "retry": "Provo përsëri",
+    "loadMore": "Ngarko më shumë",
+    "markRead": "Shëno si të lexuar",
+    "markUnread": "Shëno si të palexuar",
+    "unread": "E palexuar",
+    "resolved": "E zgjidhur"
+  },
+  "chats": {
+    "loadFailed": "Bisedat tuaja nuk mund të ngarkoheshin.",
+    "retry": "Provo përsëri"
+  }
 }

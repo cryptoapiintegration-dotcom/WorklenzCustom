@@ -3,7 +3,7 @@ import { API_BASE_URL } from '@/shared/constants';
 import { IServerResponse } from '@/types/common.types';
 import { toQueryString } from '@/utils/toQueryString';
 
-import { IMyTask } from '@/types/home/my-tasks.types';
+import { IInboxActivityPage } from '@/types/home/inbox.types';
 import { IWorklenzNotification } from '@/types/notifications/notifications.types';
 
 const rootUrl = `${API_BASE_URL}/notifications`;
@@ -19,6 +19,26 @@ export const notificationsApiService = {
 
   updateNotification: async (id: string): Promise<IServerResponse<any>> => {
     const response = await apiClient.put<IServerResponse<any>>(`${rootUrl}/${id}`);
+    return response.data;
+  },
+
+  markNotificationUnread: async (id: string): Promise<IServerResponse<any>> => {
+    const response = await apiClient.put<IServerResponse<any>>(`${rootUrl}/${id}/unread`);
+    return response.data;
+  },
+
+  getActivity: async (cursor?: string): Promise<IServerResponse<IInboxActivityPage>> => {
+    const q = toQueryString({ cursor });
+    const response = await apiClient.get<IServerResponse<IInboxActivityPage>>(
+      `${rootUrl}/activity${q}`
+    );
+    return response.data;
+  },
+
+  getActivityUnreadCount: async (): Promise<IServerResponse<number>> => {
+    const response = await apiClient.get<IServerResponse<number>>(
+      `${rootUrl}/activity/unread-count`
+    );
     return response.data;
   },
 

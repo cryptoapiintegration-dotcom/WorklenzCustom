@@ -1,8 +1,14 @@
 {
   "title": "Posta in arrivo",
-  "subtitle": "Tutti i messaggi di team e progetti",
+  "subtitles": {
+    "activity": "Cosa è successo nelle tue attività",
+    "all": "Tutte le chat di team e progetti",
+    "projects": "Chat dei tuoi progetti",
+    "clients": "Chat con i tuoi clienti"
+  },
   "tabs": {
-    "all": "Tutti",
+    "activity": "Attività",
+    "all": "Tutte le chat",
     "projects": "Progetti",
     "clients": "Clienti"
   },
@@ -13,6 +19,10 @@
   "noConversations": "Nessuna conversazione trovata",
   "noConversationsYet": "Nessuna conversazione",
   "startFirstChat": "Avvia una conversazione con un progetto o un cliente per visualizzarla qui.",
+  "noProjectChatsYet": "Ancora nessuna chat di progetto",
+  "startFirstProjectChat": "Avvia una conversazione in un progetto per vederla qui.",
+  "noClientChatsYet": "Ancora nessuna chat con i clienti",
+  "startFirstClientChat": "Avvia una conversazione con un cliente per vederla qui.",
   "clearSearch": "Cancella ricerca",
   "noProjectsFound": "Nessun progetto trovato",
   "noClientsFound": "Nessun cliente trovato",
@@ -34,5 +44,20 @@
   "clientChatLockedBody": "La chat con i clienti dalla posta in arrivo è disponibile con il piano Business.",
   "upgradeNow": "Passa a un piano superiore",
   "today": "Oggi",
-  "edited": "(modificato)"
+  "edited": "(modificato)",
+  "activity": {
+    "emptyTitle": "Ancora nessuna attività sui task",
+    "emptyDescription": "Qui compaiono assegnazioni, cambi di stato, menzioni, commenti e blocchi delle tue attività.",
+    "loadFailed": "Impossibile caricare le attività.",
+    "retry": "Riprova",
+    "loadMore": "Carica altro",
+    "markRead": "Segna come letto",
+    "markUnread": "Segna come non letto",
+    "unread": "Non letto",
+    "resolved": "Risolto"
+  },
+  "chats": {
+    "loadFailed": "Impossibile caricare le chat.",
+    "retry": "Riprova"
+  }
 }

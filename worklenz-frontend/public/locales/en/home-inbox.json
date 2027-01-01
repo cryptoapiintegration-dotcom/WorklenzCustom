@@ -1,8 +1,14 @@
 {
   "title": "Inbox",
-  "subtitle": "All messages across teams & projects",
+  "subtitles": {
+    "activity": "What happened on your tasks",
+    "all": "All chats across teams & projects",
+    "projects": "Chats of your projects",
+    "clients": "Chats with your clients"
+  },
   "tabs": {
-    "all": "All",
+    "activity": "Activity",
+    "all": "All chats",
     "projects": "Projects",
     "clients": "Clients"
   },
@@ -13,6 +19,10 @@
   "noConversations": "No conversations found",
   "noConversationsYet": "No conversations yet",
   "startFirstChat": "Start a conversation with a project or client to see it here.",
+  "noProjectChatsYet": "No project chats yet",
+  "startFirstProjectChat": "Start a conversation in a project to see it here.",
+  "noClientChatsYet": "No client chats yet",
+  "startFirstClientChat": "Start a conversation with a client to see it here.",
   "clearSearch": "Clear search",
   "noProjectsFound": "No projects found",
   "noClientsFound": "No clients found",
@@ -34,5 +44,20 @@
   "clientChatLockedBody": "Chat with your clients directly from the Inbox is available on the Business plan.",
   "upgradeNow": "Upgrade Now",
   "today": "Today",
-  "edited": "(edited)"
+  "edited": "(edited)",
+  "activity": {
+    "emptyTitle": "No task activity yet",
+    "emptyDescription": "Assignments, status changes, mentions, comments and blockers on your tasks appear here.",
+    "loadFailed": "Couldn't load your activity.",
+    "retry": "Retry",
+    "loadMore": "Load more",
+    "markRead": "Mark as read",
+    "markUnread": "Mark as unread",
+    "unread": "Unread",
+    "resolved": "Resolved"
+  },
+  "chats": {
+    "loadFailed": "Couldn't load your chats.",
+    "retry": "Retry"
+  }
 }

@@ -1,8 +1,14 @@
 {
   "title": "Skrzynka odbiorcza",
-  "subtitle": "Wszystkie wiadomości między zespołami i projektami",
+  "subtitles": {
+    "activity": "Co się wydarzyło w Twoich zadaniach",
+    "all": "Wszystkie czaty z zespołów i projektów",
+    "projects": "Czaty Twoich projektów",
+    "clients": "Czaty z Twoimi klientami"
+  },
   "tabs": {
-    "all": "Wszystko",
+    "activity": "Aktywność",
+    "all": "Wszystkie czaty",
     "projects": "Projekty",
     "clients": "Klienci"
   },
@@ -13,6 +19,10 @@
   "noConversations": "Nie znaleziono rozmów",
   "noConversationsYet": "Nie ma jeszcze żadnych rozmów",
   "startFirstChat": "Rozpocznij rozmowę z projektem lub klientem, aby zobaczyć go tutaj.",
+  "noProjectChatsYet": "Brak czatów projektowych",
+  "startFirstProjectChat": "Rozpocznij rozmowę w projekcie, aby zobaczyć ją tutaj.",
+  "noClientChatsYet": "Brak czatów z klientami",
+  "startFirstClientChat": "Rozpocznij rozmowę z klientem, aby zobaczyć ją tutaj.",
   "clearSearch": "Wyczyść wyszukiwanie",
   "noProjectsFound": "Nie znaleziono projektów",
   "noClientsFound": "Nie znaleziono klientów",
@@ -34,5 +44,20 @@
   "clientChatLockedBody": "Czat z klientami bezpośrednio ze skrzynki odbiorczej jest dostępny w planie Biznes.",
   "upgradeNow": "Uaktualnij teraz",
   "today": "Dzisiaj",
-  "edited": "(edytowano)"
+  "edited": "(edytowano)",
+  "activity": {
+    "emptyTitle": "Brak aktywności w zadaniach",
+    "emptyDescription": "Tutaj pojawiają się przypisania, zmiany statusu, wzmianki, komentarze i blokady w Twoich zadaniach.",
+    "loadFailed": "Nie udało się wczytać aktywności.",
+    "retry": "Spróbuj ponownie",
+    "loadMore": "Wczytaj więcej",
+    "markRead": "Oznacz jako przeczytane",
+    "markUnread": "Oznacz jako nieprzeczytane",
+    "unread": "Nieprzeczytane",
+    "resolved": "Rozwiązane"
+  },
+  "chats": {
+    "loadFailed": "Nie udało się wczytać czatów.",
+    "retry": "Spróbuj ponownie"
+  }
 }

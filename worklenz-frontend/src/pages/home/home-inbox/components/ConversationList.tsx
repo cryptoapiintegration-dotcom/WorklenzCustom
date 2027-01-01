@@ -12,12 +12,18 @@ interface ConversationListProps {
   selectedId: string | null;
   pinnedIds: string[];
   loading: boolean;
+  /** A chat list behind this tab could not be loaded, so what is shown may be incomplete. */
+  failed: boolean;
+  onRetry: () => void;
   search: string;
   showCategoryTag?: boolean;
   onSearchChange: (value: string) => void;
   onSelect: (conversation: InboxConversation) => void;
   onTogglePin: (conversationId: string) => void;
   onNewChat: () => void;
+  /** Says what the tab holds, shown when it holds nothing. */
+  emptyTitle: string;
+  emptyDescription: string;
 }
 
 const ConversationList: React.FC<ConversationListProps> = ({
@@ -25,15 +31,36 @@ const ConversationList: React.FC<ConversationListProps> = ({
   selectedId,
   pinnedIds,
   loading,
+  failed,
+  onRetry,
   search,
   showCategoryTag,
   onSearchChange,
   onSelect,
   onTogglePin,
   onNewChat,
+  emptyTitle,
+  emptyDescription,
 }) => {
   const { t } = useTranslation('home-inbox');
   const themeMode = useAppSelector(state => state.themeReducer.mode);
+
+  const loadError = (
+    <Flex
+      vertical
+      align="center"
+      gap={10}
+      style={{ padding: 24, textAlign: 'center' }}
+      role="alert"
+    >
+      <Typography.Text type="secondary">
+        {t('chats.loadFailed', { defaultValue: "Couldn't load your chats." })}
+      </Typography.Text>
+      <Button size="small" onClick={onRetry}>
+        {t('chats.retry', { defaultValue: 'Retry' })}
+      </Button>
+    </Flex>
+  );
 
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
@@ -66,8 +93,16 @@ const ConversationList: React.FC<ConversationListProps> = ({
           <Flex align="center" justify="center" style={{ padding: 24 }}>
             <Spin />
           </Flex>
+        ) : failed && conversations.length === 0 ? (
+          loadError
         ) : conversations.length === 0 ? (
-          <Flex vertical align="center" justify="center" gap={10} style={{ padding: 24, textAlign: 'center' }}>
+          <Flex
+            vertical
+            align="center"
+            justify="center"
+            gap={10}
+            style={{ padding: 24, textAlign: 'center' }}
+          >
             {search ? (
               <>
                 <Typography.Text type="secondary">
@@ -79,13 +114,9 @@ const ConversationList: React.FC<ConversationListProps> = ({
               </>
             ) : (
               <>
-                <Typography.Text strong>
-                  {t('noConversationsYet', { defaultValue: 'No conversations yet' })}
-                </Typography.Text>
+                <Typography.Text strong>{emptyTitle}</Typography.Text>
                 <Typography.Text type="secondary" style={{ fontSize: 12, maxWidth: 220 }}>
-                  {t('startFirstChat', {
-                    defaultValue: 'Start a conversation with a project or client to see it here.',
-                  })}
+                  {emptyDescription}
                 </Typography.Text>
                 <Button size="small" type="primary" icon={<PlusOutlined />} onClick={onNewChat}>
                   {t('newChat', { defaultValue: 'New chat' })}
@@ -94,17 +125,20 @@ const ConversationList: React.FC<ConversationListProps> = ({
             )}
           </Flex>
         ) : (
-          conversations.map(conversation => (
-            <ConversationListItem
-              key={conversation.id}
-              conversation={conversation}
-              isActive={selectedId === conversation.id}
-              isPinned={pinnedIds.includes(conversation.id)}
-              showCategoryTag={showCategoryTag}
-              onClick={() => onSelect(conversation)}
-              onTogglePin={() => onTogglePin(conversation.id)}
-            />
-          ))
+          <>
+            {failed && loadError}
+            {conversations.map(conversation => (
+              <ConversationListItem
+                key={conversation.id}
+                conversation={conversation}
+                isActive={selectedId === conversation.id}
+                isPinned={pinnedIds.includes(conversation.id)}
+                showCategoryTag={showCategoryTag}
+                onClick={() => onSelect(conversation)}
+                onTogglePin={() => onTogglePin(conversation.id)}
+              />
+            ))}
+          </>
         )}
       </div>
     </div>

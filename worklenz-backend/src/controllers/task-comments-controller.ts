@@ -12,6 +12,7 @@ import {
   notifyCommentAssigned,
   notifyNewComment,
 } from "../services/notifications/task-event-notifications.service";
+import { emitNotificationState } from "../services/notifications/inbox-activity.service";
 import { decodeHtmlEntities, escapeRegExp, htmlToPlainText, humanFileSize, log_error, megabytesToBytes, sanitizeCommentContent, sanitizePlainText, toActivityLogPlainText } from "../shared/utils";
 import { HTML_TAG_REGEXP } from "../shared/constants";
 import { getBaseUrl } from "../cron_jobs/helpers";
@@ -942,6 +943,17 @@ export default class TaskCommentsController extends WorklenzControllerBase {
           `UPDATE tasks SET updated_at = GREATEST(updated_at, statement_timestamp()) WHERE id = $1;`,
           [row.task_id]
         );
+        if (row.assignee_id) {
+          // The assignee's items about the comment are done with the thread, and open again with it.
+          // Any type: a comment that also mentions the assignee gives them the mention row only.
+          await client.query(
+            `UPDATE user_notifications
+             SET read = $3
+             WHERE comment_id = $1
+               AND user_id = $2;`,
+            [commentId, row.assignee_id, resolve]
+          );
+        }
         changed = true;
       }
 
@@ -958,6 +970,9 @@ export default class TaskCommentsController extends WorklenzControllerBase {
 
     if (changed && row) {
       this.emitTaskCommentsUpdated(row.project_id, row.task_id);
+      if (row.assignee_id) {
+        await this.emitCommentNotificationState(commentId, resolve);
+      }
       await this.emitCommentThreadEvent(
         req,
         resolve ? WEBHOOK_EVENTS.TASK_COMMENT_RESOLVED : WEBHOOK_EVENTS.TASK_COMMENT_REOPENED,
@@ -985,6 +1000,27 @@ export default class TaskCommentsController extends WorklenzControllerBase {
 
     const view = await TaskCommentsController.getTaskComments(row.task_id, commentId);
     return res.status(200).send(new ServerResponse(true, view.rows[0] ?? null));
+  }
+
+  /** Updates the "Resolved" mark and read state in every open tab of the comment's recipients. */
+  private static async emitCommentNotificationState(commentId: string, resolved: boolean): Promise<void> {
+    // The change is already committed: a failure here must not stop the webhook that follows.
+    try {
+      const result = await db.query(
+        `SELECT id, user_id, read FROM user_notifications WHERE comment_id = $1;`,
+        [commentId]
+      );
+      const rows = result.rows as { id: string; user_id: string; read: boolean }[];
+      for (const userId of new Set(rows.map(row => row.user_id))) {
+        emitNotificationState(userId, {
+          changes: rows
+            .filter(row => row.user_id === userId)
+            .map(({ id, read }) => ({ id, read, resolved })),
+        });
+      }
+    } catch (error) {
+      log_error(error);
+    }
   }
 
   @HandleExceptions()
@@ -1150,15 +1186,17 @@ export default class TaskCommentsController extends WorklenzControllerBase {
          DO UPDATE SET last_read_at = GREATEST(task_comment_reads.last_read_at, EXCLUDED.last_read_at)
          RETURNING last_read_at
        )
-       SELECT last_read_at, (SELECT COUNT(*)::INTEGER FROM notified) AS notifications_read
+       SELECT last_read_at, ARRAY(SELECT id::TEXT FROM notified) AS read_notification_ids
        FROM watermark;`,
       [taskId, userId, threadRootId, readUntil]
     );
     const [row] = result.rows;
 
-    // Lets the caller's open tabs refresh the notification bell.
-    if (row.notifications_read) {
+    // Lets the caller's open tabs refresh the notification bell and patch the Inbox Activity rows.
+    const readIds: string[] = row.read_notification_ids;
+    if (readIds.length) {
       IO.emitToRoom(`user:${userId}`, SocketEvents.NOTIFICATIONS_READ);
+      emitNotificationState(userId, { changes: readIds.map((id) => ({ id, read: true })) });
     }
 
     return res.status(200).send(

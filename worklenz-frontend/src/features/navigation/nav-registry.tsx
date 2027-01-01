@@ -68,6 +68,7 @@ export const HOME_NAV_SURFACE: NavSurface = {
           key: 'inbox',
           label: { i18nNs: 'home-sidebar', i18nKey: 'inbox', defaultValue: 'Inbox' },
           icon: <InboxOutlined />,
+          badgeSelector: state => state.notificationReducer.unreadActivityCount,
         },
         {
           key: 'log-time',
