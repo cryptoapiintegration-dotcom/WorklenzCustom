@@ -38,7 +38,7 @@ import { TFunction } from 'i18next';
 import { formatDate } from '@/utils/dateUtils';
 import SingleAvatar from '@/components/common/single-avatar/single-avatar';
 import { sanitizeCommentContent } from '@/utils/sanitizeInput';
-import { linkifyUrls } from './commentContentUtils';
+import { formatCommentContent } from './commentContentUtils';
 import { keepCardBarReachable } from './keep-card-bar-reachable';
 import { buildCommentThreads, ICommentThread } from './comment-threads';
 import {
@@ -96,120 +96,6 @@ const formatDateForSeparator = (date: string, t?: TFunction) => {
  */
 const isDifferentDay = (date1: string, date2: string) => {
   return !dayjs(date1).isSame(dayjs(date2), 'day');
-};
-
-/**
- * Checks whether HTML content already includes processed mention spans.
- *
- * @param content - HTML comment string to check
- * @returns True if mention spans are detected, false otherwise
- */
-const hasProcessedMentions = (content: string): boolean => {
-  return content.includes('<span class="mentions">');
-};
-
-/**
- * Highlights known member mention names as formatted mention spans within comment HTML.
- *
- * @param content - Raw or sanitized comment text
- * @param knownNames - List of member names known to be mentioned
- * @returns Comment HTML with mention names wrapped in mention spans
- */
-export const processMentions = (content: string, knownNames?: string[]) => {
-  if (!content) return '';
-  if (hasProcessedMentions(content)) return content;
-
-  if (knownNames && knownNames.length > 0) {
-    const uniqueNames = Array.from(new Set(knownNames.filter(Boolean))).sort((a, b) => b.length - a.length);
-    if (uniqueNames.length === 0) return content;
-
-    const regex = new RegExp(
-      `(^|[\\s(>])@(${uniqueNames.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?=\\s|[.,;:!?)]|$)`,
-      'g'
-    );
-
-    if (typeof document !== 'undefined') {
-      const tpl = document.createElement('template');
-      tpl.innerHTML = content;
-      const walker = document.createTreeWalker(tpl.content, NodeFilter.SHOW_TEXT);
-      const textNodes: Text[] = [];
-      let current = walker.nextNode();
-      while (current) {
-        const parentEl = current.parentElement;
-        const isIgnored = parentEl?.closest('code, pre, a, span.mention, span.mentions, [data-type="mention"]');
-        if (!isIgnored && current.textContent?.includes('@')) {
-          textNodes.push(current as Text);
-        }
-        current = walker.nextNode();
-      }
-
-      for (const textNode of textNodes) {
-        const text = textNode.textContent || '';
-        regex.lastIndex = 0;
-        if (!regex.test(text)) continue;
-
-        regex.lastIndex = 0;
-        const fragment = document.createDocumentFragment();
-        let lastIndex = 0;
-        let match: RegExpExecArray | null;
-
-        while ((match = regex.exec(text)) !== null) {
-          const prefix = match[1];
-          const matchedName = match[2];
-          const matchStart = match.index + prefix.length;
-          if (matchStart > lastIndex) {
-            fragment.appendChild(document.createTextNode(text.slice(lastIndex, matchStart)));
-          }
-
-          const span = document.createElement('span');
-          span.className = 'mentions';
-          span.textContent = `@${matchedName}`;
-          fragment.appendChild(span);
-
-          lastIndex = match.index + match[0].length;
-        }
-
-        if (lastIndex < text.length) {
-          fragment.appendChild(document.createTextNode(text.slice(lastIndex)));
-        }
-
-        textNode.parentNode?.replaceChild(fragment, textNode);
-      }
-
-      return tpl.innerHTML;
-    }
-
-    let result = content;
-    for (const name of uniqueNames) {
-      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const fallbackRegex = new RegExp(`@${escaped}(?=\\s|[.,;:!?)]|$)`, 'g');
-      result = result.replace(fallbackRegex, `<span class="mentions">@${name}</span>`);
-    }
-    return result;
-  }
-
-  return content;
-};
-
-/**
- * Sanitizes and formats comment content for display, resolving mentions and links.
- *
- * @param content - Stored comment content string
- * @param knownNames - Optional list of mentioned member names
- * @returns Sanitized, linkified, and mention-highlighted HTML string
- */
-const processContent = (content: string, knownNames?: string[]) => {
-  if (!content) return '';
-
-  let processed = sanitizeCommentContent(content);
-
-  if (!hasProcessedMentions(processed)) {
-    processed = processMentions(processed, knownNames);
-  }
-
-  processed = linkifyUrls(processed);
-
-  return processed;
 };
 
 const ACTION_ERROR_TIMEOUT_MS = 8000;
@@ -378,25 +264,11 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
           sortedComments.forEach(comment => {
             if (comment.content) {
               comment.raw_content = comment.content;
-              // Primary: use the mentions array from backend
-              let knownNames: string[] | undefined = (comment as any).mentions
-                ?.map((m: any) => m.user_name || m.name)
-                .filter(Boolean) as string[] | undefined;
-
-              // Fallback: if mentions array is missing/empty, extract @names
-              // directly from raw content to handle the post-edit case where
-              // the backend may not return the mentions array populated
-              if (!knownNames || knownNames.length === 0) {
-                const extracted = Array.from(
-                  comment.content.matchAll(/@(\w+)/g),
-                  m => m[1]
-                );
-                if (extracted.length > 0) {
-                  knownNames = extracted;
-                }
-              }
-
-              comment.content = processContent(comment.content, knownNames);
+              // The read API returns mentions as { user_name, user_email }.
+              const mentions = comment.mentions as { user_name?: string; name?: string }[] | undefined;
+              comment.content = formatCommentContent(comment.content, {
+                mentionNames: mentions?.map(m => m.user_name || m.name || '').filter(Boolean),
+              });
             }
             if (!comment.task_id) {
               comment.task_id = taskId;
@@ -650,7 +522,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
   /** Opens the inline editor with the comment's HTML and preserves existing mentions. */
   const startEdit = (item: ITaskCommentViewModel) => {
     setEditingCommentId(item.id || null);
-    setEditContent(item.raw_content ?? item.content ?? '');
+    setEditContent(formatCommentContent(item.raw_content ?? '', { forEditor: true }));
     const rawMentions = (
       item as {
         mentions?: Array<{
@@ -692,7 +564,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
 
     if (!item.id || !resolvedTaskId || !editContent.trim()) return;
 
-    const originalContent = item.raw_content ?? item.content ?? '';
+    const originalContent = formatCommentContent(item.raw_content ?? '', { forEditor: true });
     if (editContent.trim() === originalContent.trim()) {
       cancelEdit();
       return;
@@ -1116,6 +988,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
               fontStyle: 'italic',
               color: themeWiseColor(colors.lightGray, colors.deepLightGray, themeMode),
               margin: 0,
+              fontSize: 13,
             }}
           >
             {t('taskInfoTab.comments.messageDeleted', {

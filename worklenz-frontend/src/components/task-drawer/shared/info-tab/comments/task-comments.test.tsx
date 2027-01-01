@@ -88,7 +88,8 @@ vi.mock('@/components/common/rich-comment-editor', () => ({
   ),
 }));
 
-import TaskComments, { processMentions } from './task-comments';
+import TaskComments from './task-comments';
+import { processMentions } from './commentContentUtils';
 
 const dummyT = ((_k: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? _k) as any;
 

@@ -125,13 +125,10 @@ describe("comment read API", () => {
     return res.send.mock.calls[0][0].body[0] as { content: string };
   };
 
-  it("leaves the newlines of a comment with a collapsible block alone", async () => {
-    const content = "<details>\n<summary>Log</summary>\n\n<pre><code>a\nb\n</code></pre>\n</details>";
-
+  it.each([
+    ["a collapsible block", "<details>\n<summary>Log</summary>\n\n<pre><code>a\nb\n</code></pre>\n</details>"],
+    ["plain text", "first\nsecond"],
+  ])("returns the newlines of %s as stored", async (_name, content) => {
     expect((await read(content)).content).toBe(content);
-  });
-
-  it("still turns newlines into breaks for other comments", async () => {
-    expect((await read("first\nsecond")).content).toBe("first</br>second");
   });
 });

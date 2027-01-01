@@ -1,6 +1,10 @@
-import { marked } from 'marked';
+import { Marked, marked } from 'marked';
 import TurndownService from 'turndown';
-import { sanitizeCommentContent, sanitizeRichTextDescription } from '../sanitizeInput';
+import {
+  RICH_TEXT_URI_REGEX,
+  sanitizeCommentContent,
+  sanitizeRichTextDescription,
+} from '../sanitizeInput';
 
 export type MarkdownTarget = 'comment' | 'description';
 
@@ -226,6 +230,38 @@ const restoreMentionsInDom = (root: ParentNode, mentionOptions: MarkdownMentionO
   }
 };
 
+const UNSAFE_URI_REGEX = /^(?:(?:javascript|vbscript|data):|[/\\]{2})/i;
+
+/**
+ * Comments cannot hold images, and the sanitizer drops addresses it does not allow. Both would
+ * lose the address, also on saving an edit: an image becomes a link, and a link or image with a
+ * disallowed address stays as written. A link that would run script or leave for another host
+ * without saying so (`//host`) keeps only its label.
+ */
+const commentMarked = new Marked({
+  renderer: {
+    link({ href, raw }) {
+      if (RICH_TEXT_URI_REGEX.test(href) || UNSAFE_URI_REGEX.test(href)) return false;
+      return this.text({ type: 'text', raw, text: raw });
+    },
+    image({ href, title, raw, text }) {
+      if (!RICH_TEXT_URI_REGEX.test(href)) return this.text({ type: 'text', raw, text: raw });
+      const label = text || href;
+      const tokens = [{ type: 'text' as const, raw: label, text: label }];
+      return this.link({ type: 'link', href, title, raw, text: label, tokens });
+    },
+  },
+  walkTokens(token) {
+    if (token.type !== 'link') return;
+    // A linked image (a badge) keeps the link around it, so only its label is left inside.
+    token.tokens = token.tokens?.map(child =>
+      child.type === 'image'
+        ? { type: 'text', raw: child.raw, text: child.text || child.href }
+        : child
+    );
+  },
+});
+
 /**
  * Конвертирует GFM Markdown в санитизированный HTML для комментариев или описаний.
  */
@@ -237,7 +273,8 @@ export const markdownToHtml = (
   const trimmed = typeof markdown === 'string' ? markdown.trim() : '';
   if (!trimmed) return '';
 
-  const rendered = marked.parse(trimmed, { gfm: true, breaks: true, async: false });
+  const parser = target === 'comment' ? commentMarked : marked;
+  const rendered = parser.parse(trimmed, { gfm: true, breaks: true, async: false });
   let rawHtml = typeof rendered === 'string' ? rendered.trim() : escapeHtml(trimmed);
 
   if (typeof document !== 'undefined') {

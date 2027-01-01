@@ -49,6 +49,7 @@ import {
   NO_PRIORITY_GROUP_NAME,
   splitPriorityFilter,
 } from "../shared/priority-filter";
+import { resolveLatestCommentMentions } from "../shared/comment-mentions";
 import {hasForeignMember} from "../middlewares/verify-workspace-refs";
 
 /** Internal map key for the synthetic Backlog group; avoids colliding with a phase named "Unmapped". */
@@ -1322,6 +1323,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
     );
 
     const result = await db.query(q, params);
+    await resolveLatestCommentMentions(result.rows);
     const tasks = [...result.rows];
 
     const groups = await this.getGroups(groupBy, req.params.id);
@@ -1455,6 +1457,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
       assigneeScope
     );
     const result = await db.query(q, params);
+    await resolveLatestCommentMentions(result.rows);
 
     let data: any[] = [];
 
@@ -2632,6 +2635,7 @@ export default class TasksControllerV2 extends TasksControllerBase {
         }
       })(),
     ]);
+    await resolveLatestCommentMentions(result.rows);
     const tasks = [...result.rows];
 
     // Create priority value to name mapping
