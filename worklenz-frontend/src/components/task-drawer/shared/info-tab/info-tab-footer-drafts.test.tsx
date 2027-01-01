@@ -2,12 +2,18 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
+const BOB = vi.hoisted(() => ({
+  team_member_id: 'tm-2',
+  user_id: 'user-2',
+  name: 'Bob',
+  email: 'bob@example.com',
+}));
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   dispatch: (() => undefined) as unknown as ReturnType<typeof Function>,
   taskId: 'task-1' as string | null,
   userId: 'user-1',
-  members: [{ team_member_id: 'tm-2', user_id: 'user-2', name: 'Bob', email: 'bob@example.com' }],
+  members: [] as (typeof BOB)[],
 }));
 
 vi.mock('react-i18next', async importOriginal => {
@@ -89,6 +95,7 @@ describe('InfoTabFooter drafts', () => {
     localStorage.clear();
     mocks.taskId = 'task-1';
     mocks.userId = 'user-1';
+    mocks.members = [BOB];
     mocks.create.mockResolvedValue({ done: true });
   });
 
@@ -143,6 +150,51 @@ describe('InfoTabFooter drafts', () => {
       expect.objectContaining({ content: '<p>survives reload</p>', assignee_id: 'user-2' })
     );
     expect(localStorage.getItem(storageKey())).toBeNull();
+  });
+
+  const draftForBobAndReload = async () => {
+    const first = render(<InfoTabFooter />);
+    await type('for Bob');
+    await userEvent.click(screen.getByRole('button', { name: /assign/i }));
+    await userEvent.click(await screen.findByText('Bob'));
+    reload(first.unmount);
+  };
+  const chip = () => screen.queryByTestId('comment-assignee-chip');
+
+  it.each([
+    { list: 'is unavailable', members: [], shown: true },
+    {
+      list: 'no longer has them',
+      members: [{ ...BOB, user_id: 'user-3', name: 'Carol' }],
+      shown: false,
+    },
+  ])(
+    'sends the restored assignee only if shown, when the member list $list',
+    async ({ members, shown }) => {
+      await draftForBobAndReload();
+      mocks.members = members;
+
+      render(<InfoTabFooter />);
+      await composer();
+      expect(Boolean(chip())).toBe(shown);
+      await userEvent.click(commentButton());
+
+      await waitFor(() => expect(mocks.create).toHaveBeenCalled());
+      expect(mocks.create.mock.calls[0][0].assignee_id).toBe(shown ? 'user-2' : undefined);
+    }
+  );
+
+  it('lets the user remove an assignee while the member list is unavailable', async () => {
+    await draftForBobAndReload();
+    mocks.members = [];
+
+    render(<InfoTabFooter />);
+    await userEvent.click(await screen.findByRole('button', { name: /remove assignee/i }));
+    expect(chip()).not.toBeInTheDocument();
+    await userEvent.click(commentButton());
+
+    await waitFor(() => expect(mocks.create).toHaveBeenCalled());
+    expect(mocks.create.mock.calls[0][0]).not.toHaveProperty('assignee_id');
   });
 
   it('restores a mention after a reload and sends it', async () => {

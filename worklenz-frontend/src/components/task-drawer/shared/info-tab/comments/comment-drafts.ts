@@ -9,12 +9,16 @@ import { useCallback, useSyncExternalStore } from 'react';
 import debounce from 'lodash-es/debounce';
 import logger from '@/utils/errorLogger';
 import { ITaskAttachment } from '@/types/tasks/task-attachment-view-model';
+import type { ICommentAssigneeOption } from './comment-thread-parts';
+
+/** What the assignee chip shows, so it does not depend on the member list being loaded. */
+export type ICommentDraftAssignee = Pick<ICommentAssigneeOption, 'id' | 'name' | 'avatar_url'>;
 
 export interface ICommentDraft {
   html: string;
   text: string;
   mentions: { team_member_id: string; name: string }[];
-  assigneeId: string | null;
+  assignee: ICommentDraftAssignee | null;
   /** Kept in memory only. */
   attachments: ITaskAttachment[];
 }
@@ -23,7 +27,7 @@ export const EMPTY_COMMENT_DRAFT: ICommentDraft = {
   html: '',
   text: '',
   mentions: [],
-  assigneeId: null,
+  assignee: null,
   attachments: [],
 };
 
@@ -79,19 +83,19 @@ const writeStorage = (key: string, value: string | null) => {
 const parseDraft = (raw: string | null): ICommentDraft => {
   if (!raw) return EMPTY_COMMENT_DRAFT;
   try {
-    const { html, text, mentions, assigneeId } = JSON.parse(raw);
+    const { html, text, mentions, assignee } = JSON.parse(raw);
     if (typeof html !== 'string' || typeof text !== 'string' || !Array.isArray(mentions)) {
       return EMPTY_COMMENT_DRAFT;
     }
-    return { html, text, mentions, assigneeId: assigneeId ?? null, attachments: [] };
+    return { html, text, mentions, assignee: assignee ?? null, attachments: [] };
   } catch (error) {
     logger.error('Ignoring a corrupted comment draft', error);
     return EMPTY_COMMENT_DRAFT;
   }
 };
 
-const serializeDraft = ({ html, text, mentions, assigneeId }: ICommentDraft): string | null =>
-  html || assigneeId ? JSON.stringify({ html, text, mentions, assigneeId }) : null;
+const serializeDraft = ({ html, text, mentions, assignee }: ICommentDraft): string | null =>
+  html || assignee ? JSON.stringify({ html, text, mentions, assignee }) : null;
 
 const saveUnsaved = debounce(
   () => {

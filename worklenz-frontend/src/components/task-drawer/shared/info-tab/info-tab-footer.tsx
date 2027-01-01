@@ -98,14 +98,14 @@ const InfoTabFooter = () => {
     html: commentValue,
     text: commentText,
     mentions: selectedMembers,
-    assigneeId,
+    assignee: draftAssignee,
     attachments: selectedFiles,
   } = useCommentDraft(draftKey);
   const sending = useCommentSending(draftKey);
   const [readingFiles, setReadingFiles] = useState<boolean>(false);
   const uploading = readingFiles || sending;
   const characterLength = commentText.trim().length;
-  const hasDraft = Boolean(commentValue || assigneeId || selectedFiles.length);
+  const hasDraft = Boolean(commentValue || draftAssignee || selectedFiles.length);
   const isCommentBoxExpand = hasDraft || (!!selectedTaskId && openedTaskId === selectedTaskId);
   const expandComposer = () => setOpenedTaskId(selectedTaskId);
 
@@ -243,7 +243,21 @@ const InfoTabFooter = () => {
     }
     return list;
   }, [projectMembersList]);
-  const selectedAssignee = assigneeOptions.find(o => o.id === assigneeId) ?? null;
+  // The chip and the request both use this value. With no member list (offline, failed request) the
+  // drafted assignee stands; a loaded list without them means they have left the project.
+  const selectedAssignee =
+    assigneeOptions.length === 0
+      ? draftAssignee
+      : (assigneeOptions.find(o => o.id === draftAssignee?.id) ?? null);
+
+  const selectAssignee = (id: string | null) => {
+    const option = assigneeOptions.find(o => o.id === id);
+    updateCommentDraft(draftKey, {
+      assignee: option
+        ? { id: option.id, name: option.name, avatar_url: option.avatar_url }
+        : null,
+    });
+  };
 
   /** Stores comment HTML and mentions, using plain-text length to enable submission. */
   const handleCommentChange = useCallback(
@@ -309,10 +323,7 @@ const InfoTabFooter = () => {
           str => JSON.parse(str)
         ),
         attachments: selectedFiles,
-        // A restored assignee may have left the project; send only what the chip can show.
-        ...(assigneeId && canAssignComments && (selectedAssignee || assigneeOptions.length === 0)
-          ? { assignee_id: assigneeId }
-          : {}),
+        ...(selectedAssignee && canAssignComments ? { assignee_id: selectedAssignee.id } : {}),
       };
 
       const res = await taskCommentsApiService.create(body);
@@ -346,10 +357,8 @@ const InfoTabFooter = () => {
   }, [
     draftKey,
     selectedAssignee,
-    assigneeOptions,
     commentValue,
     selectedMembers,
-    assigneeId,
     canAssignComments,
     selectedFiles,
     selectedTaskId,
@@ -555,12 +564,12 @@ const InfoTabFooter = () => {
           {canAssignComments && (
             <AssigneePicker
               options={assigneeOptions}
-              selectedId={assigneeId}
+              selectedId={selectedAssignee?.id ?? null}
               currentUserId={currentSession?.id}
               t={t}
               placement="topRight"
               disabled={uploading}
-              onSelect={id => updateCommentDraft(draftKey, { assigneeId: id })}
+              onSelect={selectAssignee}
             >
               {selectedAssignee ? (
                 <AssigneeChip
@@ -571,7 +580,7 @@ const InfoTabFooter = () => {
                   onClear={() => {
                     // Without this, clearing the only thing in a restored draft collapses the box.
                     expandComposer();
-                    updateCommentDraft(draftKey, { assigneeId: null });
+                    selectAssignee(null);
                   }}
                 />
               ) : undefined}

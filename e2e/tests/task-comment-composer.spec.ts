@@ -257,3 +257,37 @@ test('unsent comment and reply drafts survive tab switches, reopening and reload
   await expect(composer).toHaveText('');
   await expect(reply).toHaveCount(0);
 });
+
+test('a drafted assignee stays on screen when the member list fails to load', async ({ workspace, openAs }) => {
+  const { owner } = workspace;
+  const projectId = owner.seedProjectId;
+  const taskName = 'Draft assignee task';
+  const taskId = await owner.api.createTask(projectId, taskName, { status: 'To Do' });
+
+  const page = await openAs(owner);
+  await page.goto(projectUrl(projectId, taskId));
+  const drawer = drawerOf(page);
+  const heading = drawer.getByRole('heading', { name: taskName });
+  await expect(heading).toBeVisible();
+
+  const composer = drawer.locator('.task-comment-composer .ProseMirror');
+  await composer.click();
+  await page.keyboard.type('for the owner');
+  await drawer.getByRole('button', { name: /Assign$/ }).click();
+  await page.getByRole('option').filter({ hasText: owner.name }).click();
+  const chip = drawer.locator('.composer-actions').getByTestId('comment-assignee-chip');
+  await expect(chip).toContainText(owner.name);
+
+  await page.route(`**/api/v1/project-members/${projectId}`, route => route.fulfill({ status: 500 }));
+  await page.reload();
+  await expect(heading).toBeVisible();
+  await expect(composer).toHaveText('for the owner');
+  await expect(chip).toContainText(owner.name);
+
+  const sent = page.waitForRequest(
+    request => request.method() === 'POST' && request.url().endsWith('/api/v1/task-comments')
+  );
+  await drawer.getByRole('button', { name: 'Comment', exact: true }).click();
+  expect((await sent).postDataJSON().assignee_id).toBe(owner.userId);
+  await expect(composer).toHaveText('');
+});
