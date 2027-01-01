@@ -272,6 +272,43 @@ describe.each(["local", "s3"])("task comment attachments on %s storage", (provid
     expect(fs.existsSync(path.join(storageRoot, "storage"))).toBe(false);
   });
 
+  const expectNothingStored = () => {
+    expect(db.connect).not.toHaveBeenCalled();
+    expect(s3Send).not.toHaveBeenCalled();
+    expect(fs.existsSync(path.join(storageRoot, "storage"))).toBe(false);
+  };
+
+  describe.each(["", "/attachment"] as const)("file names on POST /task-comments%s", (route) => {
+    it.each(["x.js/", "x.js\\", "x.html/", "x.svg/", ["x.js"]])("rejects the file name %j", async (fileName) => {
+      const response = await post(route, [attachment(fileName as string, Buffer.from("alert(1)"), "text/javascript")]);
+
+      expect(response.body).toMatchObject({ done: false, message: "Attachment file name is not allowed." });
+      expectNothingStored();
+    });
+
+    it.each(["mjs", "ecma", "shtml", "xhtml", "xht", "MJS"])("rejects .%s files", async (extension) => {
+      const response = await post(route, [attachment(`x.${extension}`, Buffer.from("alert(1)"), "text/plain")]);
+
+      expect(response.body).toMatchObject({
+        done: false,
+        message: `File type .${extension.toLowerCase()} is not allowed for security reasons.`,
+      });
+      expectNothingStored();
+    });
+
+    it.each([
+      ["png", "text/html", "image/png"],
+      ["xsl", "text/xsl", "application/octet-stream"],
+      ["unknown-type", "text/html", "application/octet-stream"],
+    ])("stores a .%s file sent as %s with the type %s", async (extension, sentType, storedType) => {
+      const response = await post(route, [attachment(`file.${extension}`, PNG, sentType)]);
+
+      expect(response.body.done).toBe(true);
+      expect(uploadedBytes(keyOf(1, extension))).toEqual(PNG);
+      if (provider === "s3") expect(s3Send.mock.calls[0][0].input.ContentType).toBe(storedType);
+    });
+  });
+
   it.each(["", "/attachment"] as const)("strips scripts from SVG on POST /task-comments%s", async (route) => {
     const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script><rect/></svg>');
 

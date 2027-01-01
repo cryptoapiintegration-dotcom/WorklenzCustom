@@ -1,4 +1,5 @@
 import { NextFunction } from "express";
+import { lookup } from "mime-types";
 
 import { IWorkLenzRequest } from "../../interfaces/worklenz-request";
 import { IWorkLenzResponse } from "../../interfaces/worklenz-response";
@@ -9,11 +10,23 @@ import { sanitizeSVG } from "../../shared/utils";
 const BLOCKED_EXTENSIONS = [
   'exe', 'bat', 'cmd', 'com', 'pif', 'scr', 'vbs', 'js', 'jar',
   'app', 'deb', 'rpm', 'dmg', 'pkg', 'sh', 'ps1', 'dll', 'msi',
-  'hta', 'cpl', 'msc', 'vb', 'wsf', 'wsh', 'scf', 'lnk', 'inf'
+  'hta', 'cpl', 'msc', 'vb', 'wsf', 'wsh', 'scf', 'lnk', 'inf',
+  // Served as scripts or unsanitized HTML
+  'mjs', 'ecma', 'shtml', 'xhtml', 'xht'
 ];
 
 // File extensions that require special handling/sanitization
 const SANITIZE_REQUIRED = ['svg', 'xml', 'html', 'htm'];
+
+/**
+ * Object storage serves the Content-Type it was given, so it must follow the
+ * checked extension and not the data URL sent by the client.
+ */
+function storedContentType(extension: string): string {
+  const type = lookup(`file.${extension}`) || "application/octet-stream";
+  // Browsers run scripts embedded in XML documents.
+  return /[/+]xml$/.test(type) ? "application/octet-stream" : type;
+}
 
 /**
  * Rejects dangerous file types and sanitizes markup files in place.
@@ -23,6 +36,12 @@ export function checkAttachmentFiles(attachments: any[]): ServerResponse<null> |
   for (const attachment of attachments) {
     if (!attachment?.file_name) {
       return new ServerResponse(false, null, "Attachment file name is required!");
+    }
+
+    // A path separator hides the real extension: local storage saves "x.js/" as "x.js".
+    if (typeof attachment.file_name !== "string" || /[/\\]/.test(attachment.file_name)) {
+      return new ServerResponse(false, null, "Attachment file name is not allowed.")
+        .withTitle("Upload blocked!");
     }
 
     // Extract and validate file extension
@@ -51,6 +70,9 @@ export function checkAttachmentFiles(attachments: any[]): ServerResponse<null> |
         return new ServerResponse(false, null, `Failed to sanitize ${fileExtension.toUpperCase()} file. The file may be corrupted or contain invalid content.`)
           .withTitle("Upload failed!");
       }
+    } else if (typeof attachment.file === "string" && attachment.file.startsWith("data:")) {
+      const payload = attachment.file.replace(/^data:[^,]*,/, "");
+      attachment.file = `data:${storedContentType(fileExtension)};base64,${payload}`;
     }
   }
 
