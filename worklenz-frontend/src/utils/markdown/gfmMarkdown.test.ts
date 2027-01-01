@@ -196,6 +196,17 @@ describe('gfmMarkdown', () => {
     expect(html).not.toContain('contenteditable="true"');
     expect(html).toContain('<label contenteditable="false">Ok</label>');
   });
+
+  it('keeps typed tags and entities as text through Markdown', () => {
+    const text = 'Use Array<string> in <div> wrappers, a < b, R&D and a literal &lt; entity';
+    const source = document.createElement('p');
+    source.textContent = text;
+
+    const rendered = document.createElement('div');
+    rendered.innerHTML = markdownToHtml(htmlToMarkdown(source.outerHTML), { target: 'comment' });
+
+    expect(rendered.textContent?.trim()).toBe(text);
+  });
 });
 
 describe('collapsible blocks', () => {
@@ -213,5 +224,55 @@ describe('collapsible blocks', () => {
     expect(markdown).toBe(
       '<details open>\n<summary><strong>S</strong></summary>\n\n*body*\n\n</details>\n\nafter'
     );
+  });
+});
+
+describe('htmlToMarkdown keeps typed text as it is', () => {
+  const roundtrip = (html: string) => {
+    const result = document.createElement('div');
+    result.innerHTML = markdownToHtml(htmlToMarkdown(html));
+    return result;
+  };
+
+  it.each([
+    'https://example.com/file/d/1AbC_',
+    'https://example.com/pkg/__init__',
+    'https://example.com/~',
+    'https://example.com/a*',
+    'https://example.com/(a_)',
+    'https://example.com/?x=1&copy=2_',
+    'www.example.com/file/d/1AbC_',
+    'www.example.com/__init__',
+    'www.example.com/~',
+    'www.example.com/a*',
+    'www.example.com/(a_)',
+    'www.example.com/?x=1&copy=2_',
+  ])('links the whole address %s, also next to punctuation', url => {
+    const text = url.replace(/&/g, '&amp;');
+    const result = roundtrip(`<p>see ${text}. (${text}) done</p>`);
+    const links = Array.from(result.querySelectorAll('a'), a => decodeURI(a.getAttribute('href')!));
+    const href = url.startsWith('www.') ? `http://${url}` : url;
+    expect(links).toEqual([href, href]);
+    expect(result.textContent).toBe(`see ${url}. (${url}) done`);
+  });
+
+  it.each(['awww.so_cute_', 'me@www.example.com_', 'really!www.example.com_'])(
+    'makes no link or image of the "www." inside %s',
+    text => {
+      expect(htmlToMarkdown(`<p>${text}</p>`)).not.toContain('](');
+    }
+  );
+
+  it.each([
+    '~~a~~ and ~b~',
+    '|a|<br>|-|<br>|b|',
+    'a | b<br>--|:-:<br>c | d',
+    '~~~<br>not a code block',
+  ])('neither strikes through nor builds a table or a code block from %s', text => {
+    const result = roundtrip(`<p>${text}</p>`);
+    expect(result.querySelector('del, table, pre')).toBeNull();
+    const typed = document.createElement('p');
+    typed.innerHTML = text;
+    expect(result.textContent!.replace(/\n/g, '')).toBe(typed.textContent);
   });
 });

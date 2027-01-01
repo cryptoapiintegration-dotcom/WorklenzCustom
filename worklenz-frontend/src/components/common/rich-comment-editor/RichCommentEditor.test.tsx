@@ -13,7 +13,10 @@ vi.mock('react-i18next', () => ({
 }));
 
 import { AlignedTableCell, AlignedTableHeader, getRichCommentCssVars, MarkdownLink, RichCommentEditor, SAFE_URL_REGEX } from './RichCommentEditor';
-import type { RichCommentEditorProps } from './RichCommentEditor';
+import type { RichCommentEditorHandle, RichCommentEditorProps } from './RichCommentEditor';
+import { createRef } from 'react';
+import { act } from '@testing-library/react';
+import { buildQuoteHtml } from '@/components/task-drawer/shared/info-tab/quote/quote-utils';
 import { Table, TableRow } from '@tiptap/extension-table';
 import { Drawer, theme } from 'antd';
 
@@ -413,6 +416,22 @@ describe('RichCommentEditor', () => {
     expect(await screen.findByText('80/100')).not.toHaveClass('is-over');
   });
 
+  it('inserts an emoji from the picker at the cursor', async () => {
+    const onChange = vi.fn();
+    render(<RichCommentEditor controlled value="<p>Done</p>" onChange={onChange} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Insert emoji' }));
+    const picker = await screen.findByRole('dialog', { name: 'Emoji picker' });
+    await userEvent.click(await within(picker).findByRole('button', { name: /^(\u{1F44D}|thumbs up)$/u }));
+
+    await waitFor(() =>
+      expect(onChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ html: expect.stringContaining('\u{1F44D}') })
+      )
+    );
+    expect(screen.getByRole('textbox')).toHaveFocus();
+  });
+
   describe('focus from anywhere in the card', () => {
     const renderEditor = (props: Partial<RichCommentEditorProps> = {}) =>
       render(<RichCommentEditor ariaLabel="Task comment" onChange={vi.fn()} {...props} />);
@@ -544,6 +563,7 @@ describe('RichCommentEditor', () => {
     it.each([
       [420, ['Bold', 'Strikethrough', 'Link', 'Bullet list'], ['Numbered list', 'Checklist']],
       [340, ['Bold', 'Bullet list'], ['Strikethrough', 'Link', 'Numbered list', 'Checklist']],
+      [280, [], ['Bold', 'Italic', 'Bullet list', 'Link']],
     ])('moves actions under More at %ipx', async (width, inBar, inMenu) => {
       stubWidth(width);
       render(<RichCommentEditor />);
@@ -560,6 +580,18 @@ describe('RichCommentEditor', () => {
       for (const name of inMenu) {
         expect(await screen.findByRole('button', { name })).toBeInTheDocument();
       }
+    });
+
+    it('moves actions out of the bar earlier for the wider touch buttons', async () => {
+      stubWidth(342);
+      vi.spyOn(window, 'matchMedia').mockImplementation(
+        query => ({ matches: query === '(pointer: coarse)' }) as MediaQueryList
+      );
+      render(<RichCommentEditor />);
+      const toolbar = await screen.findByRole('toolbar', { name: 'Formatting' });
+
+      expect(within(toolbar).queryByRole('button', { name: 'Bold' })).not.toBeInTheDocument();
+      expect(within(toolbar).queryByRole('button', { name: 'Italic' })).not.toBeInTheDocument();
     });
   });
 
@@ -730,6 +762,108 @@ describe('RichCommentEditor', () => {
       pressEscape();
       expect(onClose).toHaveBeenCalledTimes(1);
     });
+  });
+
+  describe('insertQuote', () => {
+    const quote =
+      '<blockquote><p><a href="/worklenz/c/c-1">Bob</a></p><p>first<br>second</p></blockquote>';
+
+    const renderWithHandle = async (value: string) => {
+      const ref = createRef<RichCommentEditorHandle>();
+      const onChange = vi.fn();
+      render(<RichCommentEditor ref={ref} value={value} onChange={onChange} />);
+      const editor = await screen.findByRole('textbox');
+      return { ref, onChange, editor };
+    };
+
+    it.each([
+      ['an empty draft', '', /^<blockquote/],
+      ['a draft', '<p>draft</p>', /^<p>draft<\/p><blockquote/],
+      ['a draft ending in an empty line', '<p>draft</p><p></p>', /^<p>draft<\/p><blockquote/],
+    ])('appends the quote and an empty line to %s', async (_case, value, start) => {
+      const { ref, onChange } = await renderWithHandle(value);
+      act(() => ref.current!.insertQuote(quote));
+
+      const { html } = onChange.mock.lastCall![0];
+      expect(html).toMatch(start);
+      expect(html).toContain('href="/worklenz/c/c-1"');
+      expect(html).toContain('first<br>second</p></blockquote><p></p>');
+      expect(html.endsWith('</blockquote><p></p>')).toBe(true);
+    });
+
+    it('appends "> " lines in Markdown mode and keeps the relative link', async () => {
+      const { ref, onChange } = await renderWithHandle('<p>draft</p>');
+      await userEvent.click(screen.getByRole('button', { name: 'Markdown' }));
+      act(() => ref.current!.insertQuote(quote));
+
+      const textarea = screen.getByRole<HTMLTextAreaElement>('textbox');
+      expect(textarea.value).toBe('draft\n\n> [Bob](/worklenz/c/c-1)\n> first\n> second\n\n');
+      expect(textarea).toHaveFocus();
+      expect(onChange.mock.lastCall![0].html).toContain('href="/worklenz/c/c-1"');
+    });
+
+    it('keeps quoted angle brackets in Markdown mode', async () => {
+      const { ref, onChange } = await renderWithHandle('');
+      await userEvent.click(screen.getByRole('button', { name: 'Markdown' }));
+      act(() =>
+        ref.current!.insertQuote(
+          quote.replace('first<br>second', 'Array&lt;string&gt; in &lt;div&gt;')
+        )
+      );
+
+      const posted = document.createElement('div');
+      posted.innerHTML = onChange.mock.lastCall![0].html;
+      expect(posted.textContent).toContain('Array<string> in <div>');
+    });
+
+    it.each(['Visual', 'Markdown'])(
+      'keeps a quoted member name as text and links intact in %s mode',
+      async mode => {
+        const ref = createRef<RichCommentEditorHandle>();
+        const onChange = vi.fn();
+        const members = [{ id: 'u-1', name: 'Ann' }];
+        render(<RichCommentEditor ref={ref} mentionOptions={members} onChange={onChange} />);
+        await screen.findByRole('textbox');
+        await userEvent.click(screen.getByRole('button', { name: mode }));
+        const urls = [
+          'https://unpkg.com/@types/node',
+          'https://example.com/wiki/(@Ann)',
+          'https://example.com/Foo_(bar)_baz?filter[a]=*b*&amp;c=~d~e',
+          'https://example.com/file/d/1AbC_',
+          'https://example.com/home/~',
+        ];
+        // Markdown would strike the first one through and make a table of the rest.
+        const literal = ['~~@Ann~~', '|a|', '|-|', '|@Ann|'];
+        act(() =>
+          ref.current!.insertQuote(
+            buildQuoteHtml(
+              { commentId: 'c-1', author: 'Bob' },
+              `@Ann (@Ann) ann@example.com\n${urls.join(' and ')} @Component\n${literal.join('\n')}`
+            )
+          )
+        );
+        if (mode === 'Visual') {
+          // A later edit in Markdown mode converts the same text.
+          await userEvent.click(screen.getByRole('button', { name: 'Markdown' }));
+          await userEvent.type(screen.getByRole('textbox'), ' done');
+        }
+
+        const { html, mentions } = onChange.mock.lastCall![0];
+        const posted = document.createElement('div');
+        posted.innerHTML = html;
+        expect(mentions).toEqual([]);
+        // Brackets are percent-encoded in an href, which leaves the address the same.
+        const links = Array.from(posted.querySelectorAll('a'), a => [
+          a.textContent,
+          decodeURI(a.getAttribute('href')!),
+        ]);
+        expect(links).toEqual(expect.arrayContaining(urls.map(url => [url, url])));
+        expect(posted.textContent).toContain('ann@example.com');
+        expect(posted.textContent).toContain('@Component');
+        expect(posted.querySelector('del, s, table')).toBeNull();
+        literal.forEach(line => expect(posted.textContent).toContain(line));
+      }
+    );
   });
 });
 

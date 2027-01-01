@@ -215,5 +215,28 @@
   "horizontalRule": "Разделитель",
   "clearFormatting": "Очистить форматирование",
   "remove": "Удалить",
-  "noPriority": "Без приоритета"
+  "noPriority": "Без приоритета",
+  "emoji": {
+    "addReaction": "Добавить реакцию",
+    "insert": "Вставить эмодзи",
+    "picker": "Выбор эмодзи",
+    "search": "Поиск эмодзи",
+    "searchResults": "Результаты поиска",
+    "noResults": "Эмодзи не найдены",
+    "noResultsHint": "Попробуйте другое слово.",
+    "clearSearch": "Очистить поиск",
+    "loadFailed": "Не удалось загрузить эмодзи.",
+    "category": {
+      "common": "Частые",
+      "smileys": "Смайлики",
+      "people": "Люди",
+      "nature": "Животные и природа",
+      "food": "Еда и напитки",
+      "travel": "Путешествия и места",
+      "activities": "Занятия",
+      "objects": "Предметы",
+      "symbols": "Символы",
+      "flags": "Флаги"
+    }
+  }
 }

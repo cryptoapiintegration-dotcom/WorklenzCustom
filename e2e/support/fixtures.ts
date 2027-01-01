@@ -1,5 +1,5 @@
 import { test as base, expect, request as playwrightRequest } from '@playwright/test';
-import type { Browser, BrowserContext, Page, TestInfo } from '@playwright/test';
+import type { Browser, BrowserContext, BrowserContextOptions, Page, TestInfo } from '@playwright/test';
 import path from 'node:path';
 import { ApiClient } from './api';
 import { API_URL, APP_URL, PASSWORD, runId } from './env';
@@ -37,7 +37,10 @@ interface Fixtures {
   /** Owner + a member of the owner's team. */
   workspace: Workspace;
   /** Opens an authenticated page for `actor` (session cookies preloaded, cookie banner disabled). */
-  openAs: (actor: Actor, options?: { viewport?: { width: number; height: number } }) => Promise<Page>;
+  openAs: (
+    actor: Actor,
+    options?: Pick<BrowserContextOptions, 'viewport' | 'hasTouch' | 'isMobile' | 'serviceWorkers'>,
+  ) => Promise<Page>;
 }
 
 /** Pre-seeds cookie consent so the banner never covers the UI under test (as scripts/test-e2e.js does). */
@@ -72,17 +75,20 @@ export async function presentClientIp(context: BrowserContext): Promise<void> {
 
 export async function newAppContext(
   browser: Browser,
-  options: { storageState?: StorageState; viewport?: { width: number; height: number }; theme?: 'light' | 'dark' } = {},
+  options: Pick<BrowserContextOptions, 'viewport' | 'hasTouch' | 'isMobile' | 'serviceWorkers'> & {
+    storageState?: StorageState;
+    theme?: 'light' | 'dark';
+  } = {},
 ): Promise<BrowserContext> {
+  const { theme, ...contextOptions } = options;
   const context = await browser.newContext({
     baseURL: APP_URL,
-    storageState: options.storageState,
-    viewport: options.viewport ?? { width: 1280, height: 800 },
+    ...contextOptions,
+    viewport: contextOptions.viewport ?? { width: 1280, height: 800 },
   });
   await disableCookieBanner(context);
   await presentClientIp(context);
-  if (options.theme) {
-    const theme = options.theme;
+  if (theme) {
     await context.addInitScript((value) => window.localStorage.setItem('theme', value), theme);
   }
   return context;
@@ -199,7 +205,7 @@ export const test = base.extend<Fixtures>({
         await bootstrap.close();
         browserStates.set(actor, state);
       }
-      const context = await newAppContext(browser, { storageState: state, viewport: options?.viewport });
+      const context = await newAppContext(browser, { storageState: state, ...options });
       contexts.push(context);
       return context.newPage();
     });

@@ -153,6 +153,8 @@
       "deleteFailed": "Nuk mund të fshihej bashkëngjitja"
     },
     "comments": {
+      "quote": "Cito",
+      "quoteDescription": "Përshkrimi i detyrës",
       "title": "Komentet",
       "addComment": "+ Shto koment të ri",
       "noComments": "Ende pa komente. Bëhu i pari që komentoni!",

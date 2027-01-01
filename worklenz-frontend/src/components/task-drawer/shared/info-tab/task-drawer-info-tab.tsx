@@ -32,6 +32,7 @@ import {
 import taskAttachmentsApiService from '@/api/tasks/task-attachments.api.service';
 import AttachmentsGrid from './attachments/attachments-grid';
 import TaskComments from './comments/task-comments';
+import QuoteSelectionButton from './quote/quote-selection-button';
 import { TaskAttachmentUploadItem } from './attachments/upload-progress';
 import { ITaskViewModel } from '@/types/tasks/task.types';
 import TaskDrawerCustomFields from './details/task-drawer-custom-fields/task-drawer-custom-fields';
@@ -778,6 +779,7 @@ const TaskDrawerInfoTab = ({ t, canCreateTask, isGuest }: TaskDrawerInfoTabProps
           activeKey={collapseActiveKeys}
           onChange={keys => setCollapseActiveKeys(keys as string[])}
         />
+        <QuoteSelectionButton taskId={selectedTaskId} />
       </div>
     </Skeleton>
   );

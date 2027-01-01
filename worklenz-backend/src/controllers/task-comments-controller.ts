@@ -15,6 +15,7 @@ import {
 import { emitNotificationState } from "../services/notifications/inbox-activity.service";
 import { decodeHtmlEntities, escapeRegExp, htmlToPlainText, humanFileSize, log_error, megabytesToBytes, sanitizeCommentContent, sanitizePlainText, toActivityLogPlainText } from "../shared/utils";
 import { HTML_TAG_REGEXP } from "../shared/constants";
+import { normalizeReaction } from "../shared/task-comment-reactions";
 import { getBaseUrl } from "../cron_jobs/helpers";
 import { ICommentEmailNotification } from "../interfaces/comment-email-notification";
 import { sendTaskComment } from "../shared/email-notifications";
@@ -1580,14 +1581,14 @@ export default class TaskCommentsController extends WorklenzControllerBase {
   @HandleExceptions()
   public static async updateReaction(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
     const { id } = req.params;
-    const { reaction_type, task_id } = req.query;
+    const { task_id } = req.query;
 
-    const validReactionTypes = ['like', 'love', 'celebrate', 'support', 'insightful', 'curious'];
-    if (!validReactionTypes.includes(reaction_type as string)) {
+    const reaction_type = normalizeReaction(req.query.reaction_type);
+    if (!reaction_type) {
       return res.status(400).send(new ServerResponse(false, null, "Invalid reaction type"));
     }
 
-    const existingReaction = await this.checkIfAlreadyExists(id, req.user?.team_member_id, reaction_type as string);
+    const existingReaction = await this.checkIfAlreadyExists(id, req.user?.team_member_id, reaction_type);
     let projectId: string | undefined;
 
     if (existingReaction === reaction_type) {

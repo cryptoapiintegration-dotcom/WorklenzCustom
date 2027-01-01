@@ -1,14 +1,16 @@
 import {
   useEffect,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
   type CSSProperties,
   type MouseEvent,
   type ReactNode,
+  type Ref,
   type RefObject,
 } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import {
   BoldOutlined,
@@ -43,7 +45,13 @@ import {
   pasteHtmlIntoTitle,
   pastedContentOptions,
 } from './extensions/details';
-import { htmlToMarkdown, looksLikeMarkdown, markdownToHtml } from '@/utils/markdown';
+import EmojiPickerButton from '@/components/common/emoji-picker/emoji-picker-button';
+import {
+  htmlToMarkdown,
+  keepNamesAsText,
+  looksLikeMarkdown,
+  markdownToHtml,
+} from '@/utils/markdown';
 import './rich-comment-editor.css';
 
 export interface MentionMemberOption {
@@ -58,7 +66,13 @@ export interface RichCommentChange {
   mentions: MentionMemberOption[];
 }
 
+export interface RichCommentEditorHandle {
+  /** Appends a quote at the end of the draft and leaves the cursor on an empty line below it. */
+  insertQuote: (html: string) => void;
+}
+
 export interface RichCommentEditorProps {
+  ref?: Ref<RichCommentEditorHandle>;
   value?: string;
   controlled?: boolean;
   onChange?: (change: RichCommentChange) => void;
@@ -98,9 +112,19 @@ interface SuggestionState {
 const MAX_SUGGESTIONS = 8;
 /** The character counter appears from this share of maxLength. */
 const COUNTER_THRESHOLD = 0.8;
-/** Card widths below which formatting actions move from the bar into the More menu. */
-const NARROW_BAR_WIDTH = 440;
-const PHONE_BAR_WIDTH = 360;
+/**
+ * Card widths below which formatting actions move from the bar into the More menu:
+ * narrow - numbered list and checklist; phone - also strikethrough and link; tiny - also bullet
+ * list; micro - also bold and italic.
+ */
+const BAR_WIDTHS = { narrow: 470, phone: 400, tiny: 340, micro: 300 };
+/** Touch buttons are wider, so actions leave the bar earlier. */
+const TOUCH_BAR_WIDTHS = { narrow: 600, phone: 485, tiny: 400, micro: 356 };
+
+const getBarWidths = () =>
+  window.matchMedia?.('(pointer: coarse)').matches ? TOUCH_BAR_WIDTHS : BAR_WIDTHS;
+/** Below this width the character counter moves from the bar to a row under the card. */
+const COUNTER_IN_BAR_WIDTH = 540;
 /** Parts of the card that keep their own mouse behaviour; everything else focuses the writing area. */
 const INTERACTIVE_SURFACE_SELECTOR = [
   'button',
@@ -353,6 +377,7 @@ const toPlainTextFromHtml = (html: string): string => {
 };
 
 export const RichCommentEditor = ({
+  ref,
   value = '',
   controlled = false,
   onChange,
@@ -718,6 +743,57 @@ export const RichCommentEditor = ({
     });
   };
 
+  /** Replaces a range of the Markdown source, keeping the textarea's native undo history. */
+  const replaceMarkdown = (text: string, from: number, to: number) => {
+    // The textarea is not mounted while the preview is shown.
+    flushSync(() => setIsMarkdownPreview(false));
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.focus();
+    textarea.setSelectionRange(from, to);
+    if (!document.execCommand?.('insertText', false, text)) {
+      handleMarkdownChange(markdownText.slice(0, from) + text + markdownText.slice(to));
+    }
+  };
+
+  /** Puts the emoji at the cursor and returns the focus to the writing area. */
+  const insertEmoji = (emoji: string) => {
+    if (!editor || disabled) return;
+    if (editorMode === 'markdown') {
+      // The textarea keeps its selection while the picker has the focus.
+      const from = textareaRef.current?.selectionStart ?? markdownText.length;
+      const to = textareaRef.current?.selectionEnd ?? markdownText.length;
+      replaceMarkdown(emoji, from, to);
+      return;
+    }
+    editor.chain().focus().insertContent(emoji).run();
+  };
+
+  useImperativeHandle(ref, () => ({
+    insertQuote: (source: string) => {
+      if (!editor || disabled) return;
+      // A quote mentions nobody, neither now nor when the comment is edited in Markdown.
+      const options = mergeMentionOptions(optionsRef.current, sourceMentionsRef.current);
+      const html = keepNamesAsText(source, options);
+      if (editorMode === 'markdown') {
+        // One paragraph, so that every line of the quote is a plain "> " line.
+        const quote = htmlToMarkdown(html.replace('</p><p>', '<br>')).replace(/ {2}\n/g, '\n');
+        const draft = markdownText.trimEnd();
+        replaceMarkdown(`${draft ? '\n\n' : ''}${quote}\n\n`, draft.length, markdownText.length);
+        return;
+      }
+      const { doc } = editor.state;
+      const last = doc.lastChild;
+      const isEmptyLine = last?.type.name === 'paragraph' && last.content.size === 0;
+      const end = doc.content.size;
+      editor
+        .chain()
+        .insertContentAt({ from: isEmptyLine ? end - last.nodeSize : end, to: end }, `${html}<p></p>`)
+        .focus('end')
+        .run();
+    },
+  }));
+
   const previewHtml = useMemo(() => {
     if (editorMode !== 'markdown' || !isMarkdownPreview) return '';
     const mergedOptions = mergeMentionOptions(mentionOptions, sourceMentionsRef.current);
@@ -775,13 +851,20 @@ export const RichCommentEditor = ({
     </Tooltip>
   ) : null;
 
-  return (
+  const counter = showCounter ? (
+    <span className={`rich-comment-counter${isOverLimit ? ' is-over' : ''}`}>
+      {charCount}/{maxLength}
+    </span>
+  ) : null;
+  const isCounterBelow = width > 0 && width < COUNTER_IN_BAR_WIDTH;
+
+  const card = (
     <div
       ref={wrapperRef}
       className={`rich-comment-editor-wrapper ${disabled ? 'is-disabled' : ''} ${
         collapsed ? 'is-collapsed' : ''
       } ${isOverLimit ? 'has-error' : ''} ${
-        width > 0 && width < NARROW_BAR_WIDTH ? 'is-narrow' : ''
+        width > 0 && width < getBarWidths().narrow ? 'is-narrow' : ''
       } ${className}`}
       style={{ ...cssVars, ...style }}
       onMouseDown={handleSurfaceMouseDown}
@@ -839,13 +922,16 @@ export const RichCommentEditor = ({
               onModeChange={handleModeSwitch}
               onTogglePreview={() => setIsMarkdownPreview(prev => !prev)}
               attachButton={attachButton}
-              counter={
-                showCounter ? (
-                  <span className={`rich-comment-counter${isOverLimit ? ' is-over' : ''}`}>
-                    {charCount}/{maxLength}
-                  </span>
-                ) : null
+              emojiButton={
+                <EmojiPickerButton
+                  className="rich-comment-bar-btn"
+                  label={t('emoji.insert', { defaultValue: 'Insert emoji' })}
+                  disabled={disabled}
+                  onSelect={insertEmoji}
+                  restoreFocusOnSelect={false}
+                />
               }
+              counter={isCounterBelow ? null : counter}
             />
           )}
 
@@ -887,14 +973,25 @@ export const RichCommentEditor = ({
         )}
     </div>
   );
+
+  return (
+    <>
+      {card}
+      {!collapsed && isCounterBelow && counter && (
+        <div className="rich-comment-counter-row" style={cssVars}>
+          {counter}
+        </div>
+      )}
+    </>
+  );
 };
 
 /**
- * Renders the inline SVG quote icon for the blockquote formatting action.
+ * Renders the inline SVG quote icon.
  *
  * @returns The SVG icon element
  */
-const QuoteGlyph = () => (
+export const QuoteGlyph = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <path d="M14.017 21v-7.391c0-5.704 3.731-9.57 8.983-10.609l.995 2.151c-2.432.917-3.995 3.638-3.995 5.849h4v10h-9.983zm-14.017 0v-7.391c0-5.704 3.748-9.57 9-10.609l.996 2.151c-2.433.917-3.996 3.638-3.996 5.849h3.983v10h-9.983z" />
   </svg>
@@ -939,6 +1036,7 @@ const Toolbar = ({
   onModeChange,
   onTogglePreview,
   attachButton,
+  emojiButton,
   counter,
 }: {
   editor: Editor;
@@ -949,6 +1047,7 @@ const Toolbar = ({
   onModeChange: (mode: 'visual' | 'markdown') => void;
   onTogglePreview: () => void;
   attachButton: ReactNode;
+  emojiButton: ReactNode;
   counter: ReactNode;
 }) => {
   const { t } = useTranslation('common');
@@ -970,8 +1069,11 @@ const Toolbar = ({
     }),
   });
 
-  const isNarrow = width > 0 && width < NARROW_BAR_WIDTH;
-  const isPhone = width > 0 && width < PHONE_BAR_WIDTH;
+  const barWidths = getBarWidths();
+  const isNarrow = width > 0 && width < barWidths.narrow;
+  const isPhone = width > 0 && width < barWidths.phone;
+  const isTiny = width > 0 && width < barWidths.tiny;
+  const isMicro = width > 0 && width < barWidths.micro;
 
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
@@ -1045,7 +1147,9 @@ const Toolbar = ({
   };
 
   const overflowActions = [
+    ...(isMicro ? [bold, italic] : []),
     ...(isPhone ? [strike] : []),
+    ...(isTiny ? [bulletList] : []),
     ...(isNarrow ? [orderedList, taskList] : []),
     codeBlock,
     quote,
@@ -1115,10 +1219,13 @@ const Toolbar = ({
           role="group"
           aria-label={moreLabel}
         >
+          {isMicro && btn(bold, closeMore)}
+          {isMicro && btn(italic, closeMore)}
           {isPhone && btn(strike, closeMore)}
           {isPhone && (
             <LinkControl editor={editor} isActive={active.link} disabled={disabled} onDone={closeMore} />
           )}
+          {isTiny && btn(bulletList, closeMore)}
           {isNarrow && btn(orderedList, closeMore)}
           {isNarrow && btn(taskList, closeMore)}
           {btn(codeBlock, closeMore)}
@@ -1154,15 +1261,16 @@ const Toolbar = ({
   return (
     <div className="rich-comment-toolbar" role="toolbar" aria-label={t('formatting', { defaultValue: 'Formatting' })}>
       {attachButton}
-      {attachButton && <div className="rich-comment-toolbar-divider" />}
+      {emojiButton}
+      <div className="rich-comment-toolbar-divider" />
       {editorMode === 'visual' ? (
         <>
-          {btn(bold)}
-          {btn(italic)}
+          {!isMicro && btn(bold)}
+          {!isMicro && btn(italic)}
           {!isPhone && btn(strike)}
           {!isPhone && <LinkControl editor={editor} isActive={active.link} disabled={disabled} />}
-          <div className="rich-comment-toolbar-divider" />
-          {btn(bulletList)}
+          {!isMicro && <div className="rich-comment-toolbar-divider" />}
+          {!isTiny && btn(bulletList)}
           {!isNarrow && btn(orderedList)}
           {!isNarrow && btn(taskList)}
           {moreButton}

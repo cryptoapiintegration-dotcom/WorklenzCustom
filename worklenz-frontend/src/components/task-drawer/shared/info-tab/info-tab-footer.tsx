@@ -18,7 +18,13 @@ import { fromNow, formatDate } from '@/utils/dateUtils';
 import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
 import { useAuthService } from '@/hooks/useAuth';
 import { hasBusinessFeatureAccess } from '@/utils/subscription-utils';
-import { RichCommentEditor, RichCommentChange, MentionMemberOption } from '@/components/common/rich-comment-editor';
+import {
+  RichCommentEditor,
+  RichCommentChange,
+  MentionMemberOption,
+  RichCommentEditorHandle,
+} from '@/components/common/rich-comment-editor';
+import { QUOTE_EVENT, QuoteEventDetail } from './quote/quote-utils';
 import { useAppSumoTracking } from '@/hooks/useAppSumoTracking';
 import { AppSumoUpsellEvents } from '@/types/mixpanel-events.types';
 import { AssigneeChip, AssigneePicker, ICommentAssigneeOption } from './comments/comment-thread-parts';
@@ -112,6 +118,7 @@ const InfoTabFooter = () => {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<RichCommentEditorHandle>(null);
   // Index of the removed chip: focus moves to its successor, or to the paperclip.
   const removedChipRef = useRef<number | null>(null);
 
@@ -480,6 +487,17 @@ const InfoTabFooter = () => {
     ) : null;
 
   useEffect(() => {
+    const handleQuote = (event: Event) => {
+      const { taskId, html } = (event as CustomEvent<QuoteEventDetail>).detail;
+      if (taskId !== selectedTaskId || isCommentSending(draftKey)) return;
+      setOpenedTaskId(selectedTaskId);
+      editorRef.current?.insertQuote(html);
+    };
+    document.addEventListener(QUOTE_EVENT, handleQuote);
+    return () => document.removeEventListener(QUOTE_EVENT, handleQuote);
+  }, [selectedTaskId, draftKey]);
+
+  useEffect(() => {
     void getMembers();
   }, [getMembers]);
 
@@ -528,6 +546,7 @@ const InfoTabFooter = () => {
         {/* A new editor per task: its undo history must not carry text into another task. */}
         <RichCommentEditor
           key={draftKey}
+          ref={editorRef}
           placeholder={t('taskInfoTab.comments.addCommentPlaceholder', {
             defaultValue: 'Add a comment...',
           })}

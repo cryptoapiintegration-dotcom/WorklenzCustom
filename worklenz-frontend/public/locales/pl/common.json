@@ -199,5 +199,28 @@
   "horizontalRule": "Linia pozioma",
   "clearFormatting": "Wyczyść formatowanie",
   "remove": "Usuń",
-  "noPriority": "Brak priorytetu"
+  "noPriority": "Brak priorytetu",
+  "emoji": {
+    "addReaction": "Dodaj reakcję",
+    "insert": "Wstaw emoji",
+    "picker": "Wybór emoji",
+    "search": "Szukaj emoji",
+    "searchResults": "Wyniki wyszukiwania",
+    "noResults": "Nie znaleziono emoji",
+    "noResultsHint": "Spróbuj innego słowa.",
+    "clearSearch": "Wyczyść wyszukiwanie",
+    "loadFailed": "Nie udało się wczytać emoji.",
+    "category": {
+      "common": "Częste",
+      "smileys": "Buźki",
+      "people": "Ludzie",
+      "nature": "Zwierzęta i przyroda",
+      "food": "Jedzenie i napoje",
+      "travel": "Podróże i miejsca",
+      "activities": "Aktywności",
+      "objects": "Przedmioty",
+      "symbols": "Symbole",
+      "flags": "Flagi"
+    }
+  }
 }

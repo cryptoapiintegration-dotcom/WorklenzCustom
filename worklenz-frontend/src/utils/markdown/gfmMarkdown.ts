@@ -26,6 +26,24 @@ const SAFE_COLOR_REGEX = /^(?:#(?:[0-9a-f]{3,4}){1,2}|rgba?\([^)]+\)|hsla?\([^)]
 
 const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+// A bare address as `marked` autolinks it. The group keeps the addresses in `split` results.
+const BARE_URL_REGEX = /((?:https?:\/\/|www\.)[a-z0-9-][^\s<`]*)/i;
+
+/** A bare address without the punctuation that ends the sentence around it. */
+export const trimUrlPunctuation = (url: string): string => {
+  const punctuation = url.match(/[.,;:!?)]+$/)?.[0];
+  if (!punctuation) return url;
+  // A last ")" that closes a "(" is a part of the address.
+  const closesParen = punctuation === ')' && url.split('(').length >= url.split(')').length;
+  return closesParen ? url : url.slice(0, -punctuation.length);
+};
+
+/** The line under a table header, such as "|---|:--:|". */
+const TABLE_DELIMITER_ROW = /^(?=.*[|:])[\s|:-]*-[\s|:-]*$/;
+
+/** Entities typed as text, such as "&lt;", must not be decoded when the Markdown is rendered. */
+const escapeEntityStarts = (text: string): string => text.replace(/&(?=#?\w+;)/g, '&amp;');
+
 const escapeHtml = (value: string): string =>
   value
     .replace(/&/g, '&amp;')
@@ -155,6 +173,39 @@ export const normalizeTaskListsInDom = (root: ParentNode): void => {
   }
 };
 
+/** Where `@Name` in a text node means a mention of one of these members; longest names first. */
+const mentionPattern = (sorted: MarkdownMentionOption[]): RegExp =>
+  new RegExp(
+    `(^|[\\s(>])@(${sorted.map(m => escapeRegex(m.name)).join('|')})(?=\\s|[.,;:!?)]|$)`,
+    'gi'
+  );
+
+const byNameLength = (mentionOptions: MarkdownMentionOption[]): MarkdownMentionOption[] =>
+  mentionOptions.filter(m => m.name?.trim()).sort((a, b) => b.name.length - a.name.length);
+
+/**
+ * Puts a word joiner after "@" wherever Markdown conversion would turn the text into a mention, so
+ * that a quoted name stays text. Any other "@", as in links and package names, is left as it is.
+ * Bare addresses are skipped: they become links, and link text is never turned into a mention.
+ */
+export const keepNamesAsText = (html: string, mentionOptions: MarkdownMentionOption[]): string => {
+  const sorted = byNameLength(mentionOptions);
+  if (sorted.length === 0) return html;
+
+  const pattern = mentionPattern(sorted);
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    node.data = node.data
+      .split(BARE_URL_REGEX)
+      .map((part, index) => (index % 2 ? part : part.replace(pattern, '$1@\u2060$2')))
+      .join('');
+  }
+  return template.innerHTML;
+};
+
 /**
  * Восстанавливает `@Name` в HTML как TipTap mention-ноды (`span.mention`),
  * пропуская `<code>`, `<pre>`, `<a>` и уже существующие mention-теги.
@@ -162,9 +213,7 @@ export const normalizeTaskListsInDom = (root: ParentNode): void => {
 const restoreMentionsInDom = (root: ParentNode, mentionOptions: MarkdownMentionOption[]): void => {
   if (mentionOptions.length === 0) return;
 
-  const sorted = [...mentionOptions]
-    .filter(m => m.name?.trim())
-    .sort((a, b) => b.name.length - a.name.length);
+  const sorted = byNameLength(mentionOptions);
   if (sorted.length === 0) return;
 
   const byLowerName = new Map<string, MarkdownMentionOption>();
@@ -172,10 +221,7 @@ const restoreMentionsInDom = (root: ParentNode, mentionOptions: MarkdownMentionO
     byLowerName.set(item.name.toLowerCase(), item);
   }
 
-  const pattern = new RegExp(
-    `(^|[\\s(>])@(${sorted.map(m => escapeRegex(m.name)).join('|')})(?=\\s|[.,;:!?)]|$)`,
-    'gi'
-  );
+  const pattern = mentionPattern(sorted);
 
   const doc = root.ownerDocument || document;
   const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -322,6 +368,20 @@ const createTurndownService = (mentionOptions?: MarkdownMentionOption[]): Turndo
     emDelimiter: '*',
     strongDelimiter: '**',
   });
+
+  // Typed text such as "Array<string>" or "&lt;" must not turn into HTML when the Markdown is
+  // rendered, "~~a~~" must not be struck through, and rows of "|" must not become a table. Code
+  // blocks and inline code are not escaped by Turndown.
+  const escapeMarkdown = turndown.escape.bind(turndown);
+  turndown.escape = (text: string) => {
+    let escaped = escapeEntityStarts(escapeMarkdown(text))
+      .replace(/<(?=[a-z/!?])/gi, '&lt;')
+      // Turndown may have escaped the first one already; a typed backslash stays as it is.
+      .replace(/\\\\|\\?~/g, match => (match === '\\\\' ? match : '\\~'));
+    // Table cells escape "|" themselves, so the dashes are what stops a table here.
+    if (TABLE_DELIMITER_ROW.test(text)) escaped = escaped.replace(/\\?-/g, '\\-');
+    return escaped;
+  };
 
   // Зачёркивание (GFM)
   turndown.addRule('strikethrough', {
@@ -513,6 +573,53 @@ const createTurndownService = (mentionOptions?: MarkdownMentionOption[]): Turndo
 const sharedTurndown = createTurndownService();
 
 /**
+ * Takes bare addresses out of the text before Markdown escaping: GFM links an address together with
+ * the backslashes inside it, which changes where the link leads. Link text and code keep the usual
+ * rules, and so do table cells and summaries, whose text is not written as plain Markdown.
+ */
+const holdBareUrls = (html: string): { html: string; urls: string[] } => {
+  const urls: string[] = [];
+  if (!BARE_URL_REGEX.test(html)) return { html, urls };
+
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    if (node.parentElement?.closest('a, code, pre, td, th, summary')) continue;
+    node.data = node.data
+      .split(BARE_URL_REGEX)
+      .map((part, index) => (index % 2 ? `\uE004${urls.push(part) - 1}\uE005` : part))
+      .join('');
+  }
+  return { html: template.innerHTML, urls };
+};
+
+/**
+ * GFM leaves a final "_", "*" or "~" out of a bare address. Such an address is written as an
+ * explicit link: "<...>", or "[...](http://...)" for one without a scheme. A "www." inside a longer
+ * word is not an address to GFM and stays as typed.
+ */
+const writeBareUrl = (
+  url: string,
+  preceding: string,
+  escapeText: (text: string) => string
+): string => {
+  const address = trimUrlPunctuation(url);
+  // An open "(" means the trimmed ")" was a part of the address, which GFM keeps.
+  const isWhole = address.split('(').length <= address.split(')').length;
+  if (isWhole && /^[^<>]*[_*~]$/.test(address)) {
+    const rest = url.slice(address.length);
+    if (/^http/i.test(address)) return `<${address}>${rest}`;
+    if (/^$|[\s(*_~]/.test(preceding)) {
+      const destination = escapeEntityStarts(address.replace(/[\\()]/g, '\\$&'));
+      return `[${escapeText(address)}](http://${destination})${rest}`;
+    }
+  }
+  return escapeEntityStarts(url);
+};
+
+/**
  * Конвертирует HTML комментария или описания в GFM Markdown,
  * сохраняя таблицы, чекбоксы, блоки кода, ссылки и `@mentions`.
  */
@@ -522,7 +629,16 @@ export const htmlToMarkdown = (
 ): string => {
   if (!html || !html.trim()) return '';
   const service = options.mentionOptions ? createTurndownService(options.mentionOptions) : sharedTurndown;
-  return service.turndown(html).replace(/\n{3,}/g, '\n\n').trim();
+  const held = holdBareUrls(html);
+  return service
+    .turndown(held.html)
+    .replace(/\uE004(\d+)\uE005/g, (_placeholder, index, offset: number, markdown: string) =>
+      writeBareUrl(held.urls[Number(index)], markdown.charAt(offset - 1), text =>
+        service.escape(text)
+      )
+    )
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 };
 
 /**

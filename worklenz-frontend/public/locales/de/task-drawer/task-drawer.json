@@ -153,6 +153,8 @@
       "deleteFailed": "Anhang konnte nicht gelöscht werden"
     },
     "comments": {
+      "quote": "Zitieren",
+      "quoteDescription": "Aufgabenbeschreibung",
       "title": "Kommentare",
       "addComment": "+ Neuen Kommentar hinzufügen",
       "noComments": "Noch keine Kommentare. Seien Sie der Erste, der kommentiert!",

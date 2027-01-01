@@ -1,5 +1,5 @@
 import { marked } from 'marked';
-import { markdownToHtml } from '@/utils/markdown';
+import { markdownToHtml, trimUrlPunctuation } from '@/utils/markdown';
 import { sanitizeCommentContent } from '@/utils/sanitizeInput';
 
 /**
@@ -40,16 +40,7 @@ export const linkifyUrls = (content: string): string => {
     let match: RegExpExecArray | null;
 
     while ((match = URL_REGEX.exec(text)) !== null) {
-      let rawUrl = match[0];
-      // Отсекаем завершающую пунктуацию, не являющуюся частью URL
-      const trailingPunct = rawUrl.match(/[.,;:!?)]+$/);
-      if (trailingPunct) {
-        const openParens = (rawUrl.match(/\(/g) || []).length;
-        const closeParens = (rawUrl.match(/\)/g) || []).length;
-        if (!(trailingPunct[0] === ')' && openParens >= closeParens)) {
-          rawUrl = rawUrl.slice(0, -trailingPunct[0].length);
-        }
-      }
+      const rawUrl = trimUrlPunctuation(match[0]);
 
       if (match.index > lastIndex) {
         fragment.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));

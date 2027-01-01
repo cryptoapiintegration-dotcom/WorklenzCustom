@@ -153,6 +153,8 @@
       "deleteFailed": "Nie udało się usunąć załącznika"
     },
     "comments": {
+      "quote": "Cytuj",
+      "quoteDescription": "Opis zadania",
       "title": "Komentarze",
       "addComment": "+ Dodaj nowy komentarz",
       "noComments": "Nie ma jeszcze żadnych komentarzy. Bądź pierwszą osobą, która skomentuje!",

@@ -153,6 +153,8 @@
       "deleteFailed": "Failed to delete attachment"
     },
     "comments": {
+      "quote": "Quote",
+      "quoteDescription": "Task description",
       "title": "Comments",
       "addComment": "+ Add new comment",
       "noComments": "No comments yet. Be the first to comment!",

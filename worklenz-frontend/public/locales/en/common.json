@@ -195,5 +195,28 @@
   "horizontalRule": "Divider",
   "clearFormatting": "Clear formatting",
   "remove": "Remove",
-  "noPriority": "No priority"
+  "noPriority": "No priority",
+  "emoji": {
+    "addReaction": "Add reaction",
+    "insert": "Insert emoji",
+    "picker": "Emoji picker",
+    "search": "Search emoji",
+    "searchResults": "Search results",
+    "noResults": "No emoji found",
+    "noResultsHint": "Try a different word.",
+    "clearSearch": "Clear search",
+    "loadFailed": "Couldn't load emoji.",
+    "category": {
+      "common": "Common",
+      "smileys": "Smileys",
+      "people": "People",
+      "nature": "Animals & nature",
+      "food": "Food & drink",
+      "travel": "Travel & places",
+      "activities": "Activities",
+      "objects": "Objects",
+      "symbols": "Symbols",
+      "flags": "Flags"
+    }
+  }
 }

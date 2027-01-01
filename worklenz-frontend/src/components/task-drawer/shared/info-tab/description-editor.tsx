@@ -1312,6 +1312,9 @@ const DescriptionEditor = ({
               if (isLongContent && !summary.closest('details')?.open) setIsExpanded(true);
               return;
             }
+            // A drag that selects text (to quote it) is not a click into the editor.
+            const selection = window.getSelection();
+            if (selection?.toString() && event.currentTarget.contains(selection.anchorNode)) return;
             handleOpenEditor();
           }}
           onMouseEnter={() => !isGuest && setIsHovered(true)}
@@ -1331,6 +1334,7 @@ const DescriptionEditor = ({
               <div
                 ref={previewContentRef}
                 className="description-content"
+                data-quote-source="description"
                 dangerouslySetInnerHTML={{ __html: sanitizedPreviewHtml }}
                 style={
                   isLongContent && !isExpanded

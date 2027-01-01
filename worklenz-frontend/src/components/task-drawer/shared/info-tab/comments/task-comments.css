@@ -373,7 +373,7 @@
 /* ─── Quick emoji reactions in the hover bar ─────────────────────────────── */
 
 .quick-reactions {
-  display: inline-flex !important;
+  display: inline-flex;
   flex-direction: row !important;
   align-items: center !important;
   flex-shrink: 0 !important;
@@ -385,10 +385,10 @@
   font-size: 17px;
   cursor: pointer;
   padding: 3px 5px;
+  border: 0;
   border-radius: 6px;
-  transition:
-    transform 0.15s,
-    background-color 0.15s;
+  background: transparent;
+  transition: background-color 0.15s;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -396,24 +396,25 @@
 }
 
 .quick-emoji:hover {
-  transform: scale(1.25);
-}
-
-.theme-light .quick-emoji:hover {
-  background-color: #f0f2f5;
-}
-
-.theme-dark .quick-emoji:hover {
-  background-color: #3a3a3a;
+  background-color: var(--wl-fill-hover);
 }
 
 /* Already-reacted emoji — subtle highlight */
 .quick-emoji.reacted-emoji {
-  background-color: #e6f4ff;
+  background-color: var(--wl-fill-selected);
 }
 
-.theme-dark .quick-emoji.reacted-emoji {
-  background-color: #1e3a5f;
+.quick-emoji:focus-visible,
+.reaction:focus-visible {
+  outline: 2px solid var(--wl-focus-ring);
+  outline-offset: 1px;
+}
+
+.ant-comment .comment-hover-bar.is-picker-open,
+.comment-wrapper > .comment-hover-bar.is-picker-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 
 /* ─── Divider between reactions and action icon buttons ──────────────────── */
@@ -457,45 +458,46 @@
   margin-top: 6px;
 }
 
-.reaction {
-  padding: 2px 8px;
-  border-radius: 12px;
-  font-size: 12px;
-  cursor: pointer;
-  transition: all 0.15s;
+.reaction,
+.reaction-add.ant-btn {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  justify-content: center;
+  height: 24px;
+  border: 1px solid var(--wl-chip-border);
+  border-radius: 12px;
+  background-color: var(--wl-chip-bg);
+  cursor: pointer;
+}
+
+.reaction {
+  gap: 4px;
+  padding: 0 8px;
+  color: var(--wl-text);
+  font-size: 12px;
+  font-weight: 500;
   user-select: none;
 }
 
-.reaction.theme-light {
-  background-color: #f5f5f5;
-  border: 1px solid #d9d9d9;
-  color: #595959;
+.reaction-emoji {
+  font-size: 14px;
 }
 
-.reaction.theme-dark {
-  background-color: #262626;
-  border: 1px solid #434343;
-  color: #d1d0d3;
+.reaction-add.ant-btn {
+  width: 28px;
+  min-width: 28px;
+  color: var(--wl-icon);
 }
 
-.reaction.reacted.theme-light {
-  background-color: #e6f4ff;
-  border-color: #91caff;
-  color: #0958d9;
+.reaction:hover,
+.reaction-add.ant-btn:hover {
+  background-color: var(--wl-chip-bg-hover);
 }
 
-.reaction.reacted.theme-dark {
-  background-color: #1e3a5f;
-  border-color: #2a4a6d;
-  color: #69b1ff;
-}
-
-.reaction:hover {
-  transform: scale(1.05);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+.reaction.reacted {
+  border-color: var(--wl-focus-ring);
+  background-color: var(--wl-fill-selected);
+  color: var(--wl-selected-text);
 }
 
 /* ─── Comment Edit UI ───────────────────────────────────────────────────── */
@@ -614,6 +616,53 @@
 }
 
 
+/* Quotes look the same in posted comments and in the composer. */
+.task-view-comments .rich-comment-rendered blockquote,
+.task-view-comments .rich-comment-content blockquote,
+.task-comment-composer .rich-comment-rendered blockquote,
+.task-comment-composer .rich-comment-content blockquote {
+  margin: 0 0 6px;
+  padding: 4px 10px;
+  border-left: 3px solid var(--wl-field-border);
+  border-radius: 0 6px 6px 0;
+  background-color: var(--wl-fill-hover);
+  color: var(--wl-text-secondary);
+  font-size: 13px;
+  font-style: normal;
+  opacity: 1;
+}
+
+/* The doubled class outranks the paragraph spacing of rendered comments. */
+.task-view-comments .rich-comment-rendered.rich-comment-rendered blockquote p,
+.task-view-comments blockquote p,
+.task-comment-composer blockquote p {
+  margin: 0;
+}
+
+/* The author line of a quoted comment. */
+.task-view-comments blockquote > p:first-of-type > a:first-child[href^='/worklenz/c/'],
+.task-comment-composer blockquote > p:first-of-type > a:first-child[href^='/worklenz/c/'] {
+  display: block;
+  overflow: hidden;
+  color: var(--wl-selected-text);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-view-comments blockquote > p:first-of-type > a:first-child[href^='/worklenz/c/']:hover,
+.task-comment-composer blockquote > p:first-of-type > a:first-child[href^='/worklenz/c/']:hover {
+  text-decoration: underline;
+}
+
+/* Markdown drafts keep the author and the text in one paragraph. */
+.task-view-comments blockquote > p:first-of-type > a:first-child[href^='/worklenz/c/'] + br,
+.task-comment-composer blockquote > p:first-of-type > a:first-child[href^='/worklenz/c/'] + br {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* No fading, but the show and hide delays stay: they are not motion */
   .comment-hover-bar {
@@ -727,6 +776,15 @@
 /* Reply composer: the editor draws its own frame. */
 .comment-reply-composer {
   margin-top: 8px;
+}
+
+/* Under a reply on a phone the card is too narrow for one row: the mode switch goes below. */
+.comment-reply-composer .rich-comment-toolbar {
+  flex-wrap: wrap;
+}
+
+.comment-reply-composer .rich-comment-mode-switch {
+  margin-left: auto;
 }
 
 .comment-reply-composer-header {
@@ -1108,19 +1166,24 @@ button.comment-resolve-check[aria-disabled='true'] {
   height: 4px;
 }
 
-/* Touch: the always-visible bar sits under the body instead of covering the text above. */
+/* Touch: the always-visible bar sits under the body instead of covering the author name, the time
+   and the text above. */
 @media (hover: none), (pointer: coarse) {
-  .comment-card-item > .comment-wrapper {
+  .comment-wrapper {
     display: flex;
     flex-direction: column;
   }
 
-  .comment-card-item > .comment-wrapper > .comment-hover-bar {
+  .comment-wrapper > .comment-hover-bar {
     position: static;
     order: 1;
     align-self: flex-start;
-    margin: 4px 0 0 var(--comment-card-indent);
+    margin: 4px 0 0 var(--comment-card-indent, 0px);
     box-shadow: none;
+  }
+
+  .current-user-comment .comment-wrapper > .comment-hover-bar {
+    align-self: flex-end;
   }
 }
 

@@ -72,7 +72,9 @@ export interface ITaskCommentReadState {
   last_read_at: string;
 }
 
-export type ReactionType = 'like' | 'love' | 'celebrate' | 'support' | 'insightful' | 'curious';
+export type ReactionKey = 'like' | 'love' | 'celebrate' | 'support' | 'insightful' | 'curious';
+/** A stored reaction: one of the named keys, or the emoji itself. */
+export type ReactionType = ReactionKey | (string & {});
 
 export interface IReactionDetails {
   count: number;

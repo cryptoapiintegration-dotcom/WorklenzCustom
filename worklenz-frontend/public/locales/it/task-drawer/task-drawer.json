@@ -153,6 +153,8 @@
       "deleteFailed": "Impossibile eliminare l'allegato"
     },
     "comments": {
+      "quote": "Cita",
+      "quoteDescription": "Descrizione dell'attività",
       "title": "Commenti",
       "addComment": "+ Aggiungi nuovo commento",
       "noComments": "Nessun commento ancora Sii il primo a commentare!",

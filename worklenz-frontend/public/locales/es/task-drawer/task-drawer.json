@@ -153,6 +153,8 @@
       "deleteFailed": "No se pudo eliminar el adjunto"
     },
     "comments": {
+      "quote": "Citar",
+      "quoteDescription": "Descripción de la tarea",
       "title": "Comentarios",
       "addComment": "+ Añadir nuevo comentario",
       "noComments": "Aún no hay comentarios. ¡Sé el primero en comentar!",
