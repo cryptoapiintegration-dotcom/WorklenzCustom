@@ -345,6 +345,8 @@ test('a quote opens the quoted reply and follows its deletion, also when posted 
   const visual = drawer.locator('.comment-wrapper').filter({ hasText: 'See above' }).locator('blockquote');
   await expect(posted.locator('a')).toHaveCSS('display', 'block');
   expect((await posted.boundingBox())!.height).toBe((await visual.boundingBox())!.height);
+  await expect(visual).toHaveCSS('opacity', '1');
+  await expect(visual.locator('p').first()).toHaveCSS('margin-bottom', '0px');
 
   await posted.locator('a').click();
   await expect(reply).toHaveAttribute('style', /rgba/);
@@ -357,11 +359,13 @@ test('a quote opens the quoted reply and follows its deletion, also when posted 
   await expect(posted).toContainText('This message was deleted');
   await expect(posted).not.toContainText('First reply');
 
-  // A quoted name stays text: posting from Markdown mentions nobody, and neither does editing there.
+  // A quoted name stays text: posting mentions nobody, and neither does editing in Markdown. A quoted
+  // link keeps its address, also with "@" or underscores in it.
+  const link = 'https://unpkg.com/@types/node/__tests__/package.json';
   const reader = (await member.api.session()).user as { team_member_id: string };
   await owner.api.must('POST', '/api/v1/task-comments', {
     task_id: taskId,
-    content: `<p>@${member.name} please check the build</p>`,
+    content: `<p>@${member.name} please check the build at ${link} today</p>`,
     mentions: [{ team_member_id: reader.team_member_id, name: member.name }],
     attachments: [],
   });
@@ -375,7 +379,8 @@ test('a quote opens the quoted reply and follows its deletion, also when posted 
   };
   await composer.locator('.ProseMirror[contenteditable="true"]').click();
   await composer.getByRole('button', { name: 'Markdown', exact: true }).click();
-  await drawer.getByText('please check the build').click({ clickCount: 3 });
+  const named = drawer.locator('p').filter({ hasText: 'please check the build' }).first();
+  await named.selectText();
   await drawer.getByRole('button', { name: 'Quote', exact: true }).click();
   await page.keyboard.type('Done');
   const posting = sentMentions('POST');
@@ -392,6 +397,21 @@ test('a quote opens the quoted reply and follows its deletion, also when posted 
   const saving = sentMentions('PUT');
   await editor.getByRole('button', { name: 'Save', exact: true }).click();
   expect(await saving).toEqual([]);
+
+  await composer.locator('.ProseMirror[contenteditable="true"], textarea').first().click();
+  await composer.getByRole('button', { name: 'Visual', exact: true }).click();
+  await named.selectText();
+  await drawer.getByRole('button', { name: 'Quote', exact: true }).click();
+  await page.keyboard.type('Copied in Visual');
+  const copying = sentMentions('POST');
+  await drawer.getByRole('button', { name: 'Comment', exact: true }).click();
+  expect(await copying).toEqual([]);
+
+  await page.reload();
+  for (const text of ['Done twice', 'Copied in Visual']) {
+    const comment = drawer.locator('.comment-wrapper').filter({ hasText: text });
+    await expect(comment.locator('blockquote a').last()).toHaveAttribute('href', link);
+  }
 });
 
 test('on a touch screen the comment actions fit and give way to Quote', async ({
