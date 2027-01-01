@@ -12,6 +12,8 @@ import {
   notifyCommentAssigned,
   notifyNewComment,
 } from "../services/notifications/task-event-notifications.service";
+import { emitNotificationState } from "../services/notifications/inbox-activity.service";
+import { NotificationTypes } from "../services/notifications/notification-types";
 import { decodeHtmlEntities, escapeRegExp, htmlToPlainText, humanFileSize, log_error, megabytesToBytes, sanitizeCommentContent, sanitizePlainText, toActivityLogPlainText } from "../shared/utils";
 import { HTML_TAG_REGEXP, S3_URL } from "../shared/constants";
 import { getBaseUrl } from "../cron_jobs/helpers";
@@ -941,6 +943,17 @@ export default class TaskCommentsController extends WorklenzControllerBase {
           `UPDATE tasks SET updated_at = GREATEST(updated_at, statement_timestamp()) WHERE id = $1;`,
           [row.task_id]
         );
+        if (row.assignee_id) {
+          // The assignee's "assigned you a comment" item is done with the thread, and open again with it.
+          await client.query(
+            `UPDATE user_notifications
+             SET read = $3
+             WHERE comment_id = $1
+               AND user_id = $2
+               AND notification_type_key = $4;`,
+            [commentId, row.assignee_id, resolve, NotificationTypes.COMMENT_ASSIGNED]
+          );
+        }
         changed = true;
       }
 
@@ -957,6 +970,9 @@ export default class TaskCommentsController extends WorklenzControllerBase {
 
     if (changed && row) {
       this.emitTaskCommentsUpdated(row.project_id, row.task_id);
+      if (row.assignee_id) {
+        await this.emitCommentNotificationState(commentId, resolve);
+      }
       await this.emitCommentThreadEvent(
         req,
         resolve ? WEBHOOK_EVENTS.TASK_COMMENT_RESOLVED : WEBHOOK_EVENTS.TASK_COMMENT_REOPENED,
@@ -984,6 +1000,22 @@ export default class TaskCommentsController extends WorklenzControllerBase {
 
     const view = await TaskCommentsController.getTaskComments(row.task_id, commentId);
     return res.status(200).send(new ServerResponse(true, view.rows[0] ?? null));
+  }
+
+  /** Updates the "Resolved" mark and read state in every open tab of the comment's recipients. */
+  private static async emitCommentNotificationState(commentId: string, resolved: boolean): Promise<void> {
+    const result = await db.query(
+      `SELECT id, user_id, read FROM user_notifications WHERE comment_id = $1;`,
+      [commentId]
+    );
+    const rows = result.rows as { id: string; user_id: string; read: boolean }[];
+    for (const userId of new Set(rows.map(row => row.user_id))) {
+      emitNotificationState(userId, {
+        changes: rows
+          .filter(row => row.user_id === userId)
+          .map(({ id, read }) => ({ id, read, resolved })),
+      });
+    }
   }
 
   @HandleExceptions()

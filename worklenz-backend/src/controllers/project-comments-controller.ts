@@ -253,8 +253,9 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
           projectId
         });
       }
-      if (member.id !== req.user?.id && member.socket_id) {
-        IO.emit(SocketEvents.NEW_PROJECT_COMMENT_RECEIVED, member.socket_id, newCommentPayload);
+      // The user room reaches every open tab; users.socket_id only names the newest one.
+      if (member.id !== req.user?.id) {
+        IO.emitToRoom(`user:${member.id}`, SocketEvents.NEW_PROJECT_COMMENT_RECEIVED, newCommentPayload);
       }
       if (member.email_notifications_enabled && !mentionedUserIds.has(member.id))
         await this.sendMail({

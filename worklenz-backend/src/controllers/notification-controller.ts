@@ -6,6 +6,15 @@ import { ServerResponse } from "../models/server-response";
 import WorklenzControllerBase from "./worklenz-controller-base";
 import HandleExceptions from "../decorators/handle-exceptions";
 import { getColor } from "../shared/utils";
+import {
+  decodeActivityCursor,
+  emitNotificationState,
+  getActivityPage,
+  getActivityUnreadCount,
+} from "../services/notifications/inbox-activity.service";
+
+const ACTIVITY_DEFAULT_LIMIT = 30;
+const ACTIVITY_MAX_LIMIT = 100;
 
 // Set once the un.release_id column is found missing (Postgres 42703 =
 // undefined_column) so later requests skip straight to the fallback query
@@ -105,6 +114,33 @@ export default class NotificationController extends WorklenzControllerBase {
     return res.status(200).send(new ServerResponse(true, result.rows));
   }
 
+  /** Home Inbox "Activity": task notifications the user can still open, newest first. */
+  @HandleExceptions()
+  public static async getActivity(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const teamId = req.mcpAuth?.teamId ?? req.user?.team_id;
+    const requested = Math.trunc(Number(req.query.limit)) || ACTIVITY_DEFAULT_LIMIT;
+    const limit = Math.max(1, Math.min(ACTIVITY_MAX_LIMIT, requested));
+
+    let cursor = null;
+    if (req.query.cursor !== undefined) {
+      cursor = decodeActivityCursor(String(req.query.cursor));
+      if (!cursor) return res.status(400).send(new ServerResponse(false, null, "Invalid cursor"));
+    }
+
+    if (!req.user || !teamId) {
+      return res.status(200).send(new ServerResponse(true, { items: [], next_cursor: null }));
+    }
+    const page = await getActivityPage(req.user, teamId, limit, cursor);
+    return res.status(200).send(new ServerResponse(true, page));
+  }
+
+  @HandleExceptions()
+  public static async getActivityUnreadCount(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    const teamId = req.mcpAuth?.teamId ?? req.user?.team_id;
+    const count = req.user && teamId ? await getActivityUnreadCount(req.user, teamId) : 0;
+    return res.status(200).send(new ServerResponse(true, count));
+  }
+
   @HandleExceptions()
   public static async getSettings(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
     const q = `
@@ -179,13 +215,25 @@ export default class NotificationController extends WorklenzControllerBase {
 
   @HandleExceptions()
   public static async update(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    return this.setRead(req, res, true);
+  }
+
+  @HandleExceptions()
+  public static async unread(req: IWorkLenzRequest, res: IWorkLenzResponse): Promise<IWorkLenzResponse> {
+    return this.setRead(req, res, false);
+  }
+
+  private static async setRead(req: IWorkLenzRequest, res: IWorkLenzResponse, read: boolean): Promise<IWorkLenzResponse> {
     const q = `
       UPDATE user_notifications
-      SET read = TRUE
+      SET read = $3
       WHERE id = $1
         AND user_id = $2;
     `;
-    const result = await db.query(q, [req.params.id, req.user?.id]);
+    const result = await db.query(q, [req.params.id, req.user?.id, read]);
+    if (result.rowCount) {
+      emitNotificationState(req.user?.id as string, { changes: [{ id: req.params.id, read }] });
+    }
     return res.status(200).send(new ServerResponse(true, result.rows));
   }
 
@@ -198,6 +246,9 @@ export default class NotificationController extends WorklenzControllerBase {
           AND user_id = $2
     `;
     const result = await db.query(q, [req.params.id, req.user?.id]);
+    if (result.rowCount) {
+      emitNotificationState(req.user?.id as string, { changes: [{ id: req.params.id, deleted: true }] });
+    }
     return res.status(200).send(new ServerResponse(true, result.rows));
   }
 
@@ -210,6 +261,9 @@ export default class NotificationController extends WorklenzControllerBase {
           AND read IS FALSE;
     `;
     const result = await db.query(q, [req.user?.id]);
+    if (result.rowCount) {
+      emitNotificationState(req.user?.id as string, { all_read: true });
+    }
     return res.status(200).send(new ServerResponse(true, result.rows));
   }
 }
