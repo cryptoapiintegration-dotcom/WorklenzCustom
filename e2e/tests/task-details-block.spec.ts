@@ -3,7 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import type { Actor } from '../support/fixtures';
 import { API_URL } from '../support/env';
-import { drawerOf, projectUrl } from '../support/ui';
+import { contrast, drawerOf, expectFitsDrawer, projectUrl, reloadInTheme } from '../support/ui';
 
 /**
  * Collapsible <details>/<summary> blocks created through the REST API with a service token:
@@ -118,6 +118,28 @@ async function expectToggles(details: Locator, page: Page) {
   await expect(details).not.toHaveAttribute('open');
 }
 
+/** A closed block takes less room than an open one. */
+async function expectShorterClosed(details: Locator) {
+  const height = async () => (await details.boundingBox())!.height;
+  await expect(details).not.toHaveAttribute('open');
+  const closed = await height();
+  await details.locator('summary').click();
+  await expect.poll(height).toBeGreaterThan(closed);
+  await details.locator('summary').click();
+  await expect.poll(height).toBeCloseTo(closed, 0);
+}
+
+/** The border colour of a block, and the one its theme token gives there. */
+function borderColors(details: Locator, token: string) {
+  return details.evaluate((element, name) => {
+    const probe = element.appendChild(document.createElement('span'));
+    probe.style.color = `var(${name})`;
+    const expected = getComputedStyle(probe).color;
+    probe.remove();
+    return { actual: getComputedStyle(element).borderTopColor, expected };
+  }, token);
+}
+
 test('collapsible blocks from the API toggle, survive UI edits and a reload', async ({
   workspace,
   openAs,
@@ -165,6 +187,9 @@ test('collapsible blocks from the API toggle, survive UI edits and a reload', as
 
   const comment = drawer.locator('.rich-comment-rendered');
   await expectToggles(block(comment, 'Comment log'), page);
+  await expectShorterClosed(buildLog);
+  await expectShorterClosed(block(comment, 'Comment log'));
+  await expect(editorSave).toHaveCount(0);
 
   // --- Edit the description in the visual editor ------------------------------------------------
   const saveDescription = async (edit?: () => Promise<void>) => {
@@ -296,6 +321,39 @@ test('collapsible blocks from the API toggle, survive UI edits and a reload', as
 
   await page.reload();
   await expectToggles(block(comment, 'Comment log edited'), page);
+
+  // --- Dark theme and phone ---------------------------------------------------------------------
+  const blocks = [
+    { details: buildLog, token: '--de-border' },
+    { details: block(comment, 'Comment log edited'), token: '--rce-border' },
+  ];
+  const lightBorders: string[] = [];
+  for (const { details, token } of blocks) {
+    await expect(details).toBeVisible();
+    lightBorders.push((await borderColors(details, token)).actual);
+  }
+  await reloadInTheme(page, 'dark');
+  for (const [index, { details, token }] of blocks.entries()) {
+    await expect(details).toBeVisible();
+    await expect
+      .poll(async () => {
+        const { actual, expected } = await borderColors(details, token);
+        return actual === expected && actual !== lightBorders[index];
+      }, { message: `border follows ${token} in the dark theme` })
+      .toBe(true);
+    await expect.poll(() => contrast(details.locator('summary'))).toBeGreaterThanOrEqual(4.5);
+  }
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.reload();
+  for (const { details } of blocks) {
+    await expectShorterClosed(details);
+    await details.locator('summary').click();
+    await expect(details).toHaveAttribute('open');
+    await expectFitsDrawer(page, [details], 'open block at 375px');
+    await details.locator('summary').click();
+    await expect(details).not.toHaveAttribute('open');
+  }
 
   await api.dispose();
 });

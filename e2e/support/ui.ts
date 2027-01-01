@@ -117,3 +117,93 @@ export async function addLabelInDrawer(page: Page, label: string): Promise<void>
 function visibleSearchBox(page: Page) {
   return page.locator('input[placeholder="Search or create"]:visible');
 }
+
+export type Theme = 'light' | 'dark';
+
+/** Stores the theme the way the app does and reloads into it. */
+export async function reloadInTheme(page: Page, theme: Theme): Promise<void> {
+  await page.evaluate(value => window.localStorage.setItem('theme', value), theme);
+  await page.reload();
+  await expect(page.locator('html')).toHaveClass(new RegExp(`(^|\\s)${theme}(\\s|$)`));
+}
+
+export async function expectNoHorizontalOverflow(page: Page, label: string): Promise<void> {
+  const metrics = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(metrics.scrollWidth, `${label}: horizontal overflow (scrollWidth ${metrics.scrollWidth} > clientWidth ${metrics.clientWidth})`).toBeLessThanOrEqual(
+    metrics.clientWidth,
+  );
+}
+
+/** Every target lies inside the task drawer, and nothing around it overflows sideways. */
+export async function expectFitsDrawer(page: Page, targets: Locator[], label: string): Promise<void> {
+  const panel = drawerOf(page).locator('.ant-drawer-content-wrapper');
+  // Retried as a whole: the drawer slides in and its content re-lays out after a viewport change.
+  await expect(async () => {
+    const drawer = (await panel.boundingBox())!;
+    expect(drawer.x, `${label}: drawer left edge`).toBeGreaterThanOrEqual(-0.5);
+    expect(drawer.x + drawer.width, `${label}: drawer right edge`).toBeLessThanOrEqual(page.viewportSize()!.width + 0.5);
+    for (const target of targets) {
+      const box = (await target.boundingBox())!;
+      expect(box.x, `${label}: ${target} left edge`).toBeGreaterThanOrEqual(drawer.x - 0.5);
+      expect(box.x + box.width, `${label}: ${target} right edge`).toBeLessThanOrEqual(drawer.x + drawer.width + 0.5);
+      const overflowing = await target.evaluate(element => {
+        const found: string[] = [];
+        for (let node: Element | null = element; node && !node.matches('.ant-drawer-content-wrapper'); node = node.parentElement) {
+          if (getComputedStyle(node).overflowX !== 'visible' && node.scrollWidth > node.clientWidth) {
+            found.push(`${node.className}: ${node.scrollWidth} > ${node.clientWidth}`);
+          }
+        }
+        return found;
+      });
+      expect(overflowing, `${label}: overflow around ${target}`).toEqual([]);
+    }
+    await expectNoHorizontalOverflow(page, label);
+  }).toPass({ timeout: 20_000 });
+}
+
+/**
+ * WCAG contrast of every matched element that has text of its own, against the backgrounds painted
+ * behind it. A canvas does the compositing, so translucent text and backgrounds count as they look.
+ */
+export function textContrasts(targets: Locator): Promise<Array<{ text: string; ratio: number }>> {
+  return targets.evaluateAll(elements => {
+    const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    const paint = (color: string) => {
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+    };
+    const luminance = () => {
+      const [r, g, b] = Array.from(context.getImageData(0, 0, 1, 1).data, value => {
+        const part = value / 255;
+        return part <= 0.03928 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    return elements.flatMap(element => {
+      const text = Array.from(element.childNodes)
+        .filter(node => node.nodeType === Node.TEXT_NODE)
+        .map(node => node.textContent)
+        .join('')
+        .trim();
+      if (!text || !element.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return [];
+      const backgrounds: string[] = [];
+      for (let node: Element | null = element; node; node = node.parentElement) {
+        backgrounds.unshift(getComputedStyle(node).backgroundColor);
+      }
+      paint('#fff');
+      backgrounds.forEach(paint);
+      const behind = luminance();
+      paint(getComputedStyle(element).color);
+      const front = luminance();
+      return [{ text, ratio: (Math.max(front, behind) + 0.05) / (Math.min(front, behind) + 0.05) }];
+    });
+  });
+}
+
+/** Contrast of the text of one element; 0 while there is none. */
+export async function contrast(target: Locator): Promise<number> {
+  return (await textContrasts(target))[0]?.ratio ?? 0;
+}

@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
-import { drawerOf, projectUrl } from '../support/ui';
+import { APP_URL } from '../support/env';
+import { contrast, drawerOf, expectFitsDrawer, projectUrl, reloadInTheme } from '../support/ui';
 
 /**
  * Task drawer comments: the composer takes the cursor from a click anywhere on its surface, its bottom
@@ -40,27 +41,6 @@ async function expectHiddenLines(block: Locator) {
   await expect(block.locator('p')).toBeVisible();
   expect(await block.locator('p').innerText()).toBe('hidden first\nhidden second');
   expect(await block.locator('pre').innerText()).toBe('a\nb');
-}
-
-/** WCAG contrast of an element's text against the nearest painted background behind it. */
-function contrast(target: Locator) {
-  return target.evaluate(element => {
-    const channels = (color: string) => color.match(/[\d.]+/g)!.map(Number);
-    let painted = element;
-    while (channels(getComputedStyle(painted).backgroundColor)[3] === 0) painted = painted.parentElement!;
-    const luminance = (color: string) => {
-      const [r, g, b] = channels(color).map(value => {
-        const part = value / 255;
-        return part <= 0.03928 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
-    const [high, low] = [
-      luminance(getComputedStyle(element).color),
-      luminance(getComputedStyle(painted).backgroundColor),
-    ].sort((a, b) => b - a);
-    return (high + 0.05) / (low + 0.05);
-  });
 }
 
 /** Clicks a point of the page given relative to the top-left corner of `target`. */
@@ -402,7 +382,7 @@ test('Escape closes only the More menu and leaves the task drawer open', async (
   await expectEscapeClosesOnlyTheMenu(thread.locator('.comment-reply-composer'));
 });
 
-test('unsent comment and reply drafts survive tab switches, reopening and reload', async ({ workspace, openAs }) => {
+test('unsent comment and reply drafts survive tab switches, reopening, reload and a failed send', async ({ workspace, openAs }) => {
   const { owner } = workspace;
   const projectId = owner.seedProjectId;
   const taskName = 'Draft persistence task';
@@ -451,16 +431,89 @@ test('unsent comment and reply drafts survive tab switches, reopening and reload
   await expect(heading).toBeVisible();
   await expectDrafts();
 
-  // A sent draft is gone for good.
-  await drawer.getByRole('button', { name: 'Comment', exact: true }).click();
+  // The restored composers, with everything they hold, stay inside the drawer in both themes and on a phone.
+  const composers = drawer.locator('.task-comment-composer, .composer-actions, .comment-reply-composer');
+  for (const { theme, width } of [
+    { theme: 'light', width: 1280 },
+    { theme: 'dark', width: 1280 },
+    { theme: 'dark', width: 375 },
+    { theme: 'light', width: 375 },
+  ] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    await reloadInTheme(page, theme);
+    await expectDrafts();
+    await expect(composers).toHaveCount(3);
+    await expectFitsDrawer(
+      page,
+      [...(await composers.all()), ...(await composers.locator('button:visible').all())],
+      `${theme} at ${width}px`
+    );
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.reload();
+  await expectDrafts();
+
+  // A send that fails, with a server error or without a network, keeps the text and the file for a retry.
+  const replyComposer = thread.locator('.comment-reply-composer');
+  await drawer
+    .getByTestId('composer-file-input')
+    .setInputFiles({ name: 'comment.txt', mimeType: 'text/plain', buffer: Buffer.from('comment file') });
+  await replyComposer
+    .getByTestId('reply-file-input')
+    .setInputFiles({ name: 'reply.txt', mimeType: 'text/plain', buffer: Buffer.from('reply file') });
+  const expectKept = async () => {
+    await expectDrafts();
+    await expect(drawer.locator('.task-comment-composer .composer-file-chip')).toContainText('comment.txt');
+    await expect(replyComposer.locator('.comment-reply-files')).toContainText('reply.txt');
+  };
+  // A send refused at once can leave Ant Design's zero-width spinner in the button, named "loading",
+  // so the name allows it and the end of sending is read from the button state.
+  const send = drawer.getByRole('button', { name: /^(loading )?Comment$/ });
+  const sendReply = replyComposer.getByRole('button', { name: /^(loading )?Reply$/ });
+
+  let outage: 'server error' | 'offline' | null = 'server error';
+  let refused = 0;
+  await page.route('**/api/v1/task-comments', route => {
+    if (route.request().method() !== 'POST' || !outage) return route.fallback();
+    refused += 1;
+    if (outage === 'offline') return route.abort('internetdisconnected');
+    return route.fulfill({
+      status: 500,
+      headers: { 'access-control-allow-origin': APP_URL, 'access-control-allow-credentials': 'true' },
+      json: { done: false, message: 'The comment store is down' },
+    });
+  });
+  for (const [failure, message] of [
+    ['server error', 'The comment store is down'],
+    ['offline', 'Failed to save comment. Please try again.'],
+  ] as const) {
+    outage = failure;
+    const before = refused;
+    await send.click();
+    await expect(page.locator('.ant-message-error').filter({ hasText: message })).toBeVisible();
+    await expect(send).not.toHaveClass(/ant-btn-loading/);
+    await sendReply.click();
+    await expect.poll(() => refused).toBe(before + 2);
+    await expect(replyComposer.getByRole('alert')).toHaveText(/Failed to send reply/);
+    await expect(sendReply).not.toHaveClass(/ant-btn-loading/);
+    await expectKept();
+  }
+
+  // The retry goes through, and a sent draft is gone for good.
+  outage = null;
+  await send.click();
   await expect(composer).toHaveText('');
-  await thread.locator('.comment-reply-composer').getByRole('button', { name: 'Reply', exact: true }).click();
+  await expect(drawer.locator('.composer-file-chip')).toHaveCount(0);
+  await sendReply.click();
   await expect(reply).toHaveCount(0);
   await page.reload();
   await expect(heading).toBeVisible();
   await expect(thread).toContainText('unsent reply');
   await expect(composer).toHaveText('');
   await expect(reply).toHaveCount(0);
+  const stored = (await owner.api.getComments(taskId)).map(comment => comment.content);
+  expect(stored.filter(content => content.includes('unsent comment'))).toHaveLength(1);
+  expect(stored.filter(content => content.includes('unsent reply'))).toHaveLength(1);
 });
 
 test('a drafted assignee stays on screen when the member list fails to load', async ({ workspace, openAs }) => {
@@ -479,7 +532,11 @@ test('a drafted assignee stays on screen when the member list fails to load', as
   await composer.click();
   await page.keyboard.type('for the owner');
   await drawer.getByRole('button', { name: /Assign$/ }).click();
-  await page.getByRole('option').filter({ hasText: owner.name }).click();
+  const picker = page.locator('.comment-assignee-popover');
+  await expect(picker).toBeVisible();
+  // The popover moves while it zooms in, and a click made then can miss the option.
+  await expect(page.locator('.comment-assignee-popover[class*="ant-zoom-"]')).toHaveCount(0);
+  await picker.getByRole('option').filter({ hasText: owner.name }).click();
   const chip = drawer.locator('.composer-actions').getByTestId('comment-assignee-chip');
   await expect(chip).toContainText(owner.name);
 
