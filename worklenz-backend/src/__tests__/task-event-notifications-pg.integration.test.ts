@@ -622,6 +622,89 @@ integration("task event notifications (PostgreSQL)", () => {
 
       expect(await summary()).toEqual(["assignee TASK_UNBLOCKED Blocked"]);
     });
+
+    /**
+     * Holds `lock` in a third transaction, starts `first` and then `second`, and releases the lock
+     * once both wait (or the second has finished), so the two writers meet in a known order.
+     */
+    const race = async (lock: [string, unknown[]], first: () => Promise<unknown>, second: () => Promise<unknown>) => {
+      const holder = await db.pool.connect();
+      // A deadlock victim among the notification statements only logs its error.
+      const errors = jest.spyOn(console, "error");
+      try {
+        await holder.query("BEGIN");
+        const [{ pid }] = (await holder.query("SELECT pg_backend_pid() AS pid;")).rows;
+        await holder.query(...lock);
+        // Those waiting for the holder, and those waiting for them.
+        const waiting = async (): Promise<number> =>
+          (
+            await query(
+              `WITH direct AS (SELECT pid FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))
+               SELECT COUNT(*)::INT AS n FROM pg_stat_activity a
+               WHERE EXISTS (SELECT 1 FROM direct d WHERE d.pid = a.pid OR d.pid = ANY(pg_blocking_pids(a.pid)));`,
+              [pid]
+            )
+          )[0].n;
+        const until = async (reached: () => Promise<boolean>) => {
+          const deadline = Date.now() + 5_000;
+          while (!(await reached())) {
+            if (Date.now() > deadline) throw new Error("the writers did not reach their locks");
+            await new Promise(resolve => setTimeout(resolve, 20));
+          }
+        };
+
+        const started = first();
+        await until(async () => (await waiting()) >= 1);
+        let finished = false;
+        const other = second().finally(() => (finished = true));
+        await until(async () => finished || (await waiting()) >= 2);
+        await holder.query("COMMIT");
+        await Promise.all([started, other]);
+        expect(errors.mock.calls.filter(([error]) => (error as any)?.code === "40P01")).toEqual([]);
+      } finally {
+        errors.mockRestore();
+        await holder.query("ROLLBACK");
+        holder.release();
+      }
+    };
+
+    const remove = (taskId: string) => call(TasksController.deleteById, request({ params: { id: taskId } }));
+
+    it("does not deadlock a deletion with a completion of the same blocker", async () => {
+      const { blocker, blocked } = await pair();
+      await depend(blocked, blocker);
+
+      // Stops the deletion at the blocker's row, which a status change can still lock.
+      await race(
+        ["SELECT id FROM tasks WHERE id = $1 FOR KEY SHARE;", [blocker]],
+        () => remove(blocker),
+        () => socketStatus(blocker, "done")
+      );
+
+      expect(await summary()).toEqual(["assignee TASK_UNBLOCKED Blocked"]);
+    });
+
+    it("does not deadlock the deletion of a blocked task with a completion of its blocker", async () => {
+      // The blocker blocks two tasks, and one of them also blocks the other. Advisory locks are
+      // taken in id order, so the task that stays blocked by the deleted one gets the lower id.
+      const blocker = await createTask("Blocker");
+      const [stays, removed] = [await createTask("One"), await createTask("Two")].sort();
+      await assign(stays, "assignee", "actor");
+      // The completion writes a row about the task being deleted, which needs that task's row.
+      await assign(removed, "other", "actor");
+      await depend(removed, blocker);
+      await depend(stays, blocker);
+      await depend(stays, removed);
+
+      // Stops the completion between the two advisory locks.
+      await race(
+        ["SELECT pg_advisory_xact_lock(hashtext('task_blockers'), hashtext($1));", [removed]],
+        () => socketStatus(blocker, "done"),
+        () => remove(removed)
+      );
+
+      expect((await rows()).map(row => `${row.who} ${row.type}`)).toEqual(["assignee TASK_UNBLOCKED"]);
+    });
   });
 
   describe("assignment", () => {
@@ -974,6 +1057,84 @@ integration("task event notifications (PostgreSQL)", () => {
       await reset();
       const both = await comment(task, "actor", { assignee: "other", mentions: ["other"] });
       expect(await byComment()).toEqual([`assignee COMMENT_ADDED ${both}`, `other TASK_COMMENT_MENTION ${both}`]);
+    });
+
+    describe("people who cannot open the task", () => {
+      afterEach(async () => {
+        await query("UPDATE projects SET restrict_tasks_to_assignee = FALSE WHERE id = $1;", [projectId]);
+        await query("UPDATE team_members SET active = TRUE WHERE team_id = $1;", [teamId]);
+        for (const person of people) {
+          await query(
+            `INSERT INTO project_members (id, team_member_id, project_access_level_id, project_id, role_id)
+             SELECT $1, $2, (SELECT id FROM project_access_levels WHERE key = 'MEMBER'), $3,
+                    (SELECT role_id FROM team_members WHERE id = $2)
+             ON CONFLICT DO NOTHING;`,
+            [projectMembers[person], members[person], projectId]
+          );
+        }
+      });
+
+      it("writes no row for somebody removed from the project", async () => {
+        const task = await createTask("Task");
+        await assign(task, "assignee", "assigner");
+        const root = await comment(task, "author");
+        await query("DELETE FROM project_members WHERE id = ANY($1::uuid[]);", [
+          [projectMembers.assigner, projectMembers.author],
+        ]);
+        await reset();
+
+        await socketStatus(task, "doing");
+        expect(await summary()).toEqual(["assignee TASK_TRANSITION Task"]);
+
+        await reset();
+        const reply = await comment(task, "actor", { parent: root, mentions: ["author"] });
+        expect(await byComment()).toEqual([`assignee COMMENT_ADDED ${reply}`]);
+
+        // The API accepts any active team member as a comment's assignee.
+        await reset();
+        const assigned = await comment(task, "actor", { assignee: "assigner" });
+        expect(await byComment()).toEqual([`assignee COMMENT_ADDED ${assigned}`]);
+      });
+
+      it("keeps a restricted task from assigners and thread participants, unless addressed", async () => {
+        await query("UPDATE projects SET restrict_tasks_to_assignee = TRUE WHERE id = $1;", [projectId]);
+        const task = await createTask("Task");
+        await assign(task, "assignee", "assigner");
+        const root = await comment(task, "author");
+        await reset();
+
+        await socketStatus(task, "doing");
+        expect(await summary()).toEqual(["assignee TASK_TRANSITION Task"]);
+
+        // A mention or an assigned comment opens the task for its addressee.
+        await reset();
+        const reply = await comment(task, "actor", { parent: root, mentions: ["other"] });
+        expect(await byComment()).toEqual([`assignee COMMENT_ADDED ${reply}`, `other TASK_COMMENT_MENTION ${reply}`]);
+
+        await reset();
+        const assigned = await comment(task, "actor", { assignee: "replier" });
+        expect(await byComment()).toEqual([`assignee COMMENT_ADDED ${assigned}`, `replier COMMENT_ASSIGNED ${assigned}`]);
+
+        // An assignee of a subtask sees the parent.
+        await assign(await createTask("Subtask", "todo", task), "assigner", "actor");
+        await reset();
+        await socketStatus(task, "done");
+        expect(await summary()).toEqual(["assignee TASK_TRANSITION Task", "assigner TASK_TRANSITION Task"]);
+      });
+
+      it("writes no row for a deactivated assignee", async () => {
+        const task = await createTask("Task");
+        await assign(task, "assignee", "actor");
+        await assign(task, "other", "actor");
+        await query("UPDATE team_members SET active = FALSE WHERE id = $1;", [members.other]);
+
+        await socketStatus(task, "doing");
+        expect(await summary()).toEqual(["assignee TASK_TRANSITION Task"]);
+
+        await reset();
+        const id = await comment(task, "actor");
+        expect(await byComment()).toEqual([`assignee COMMENT_ADDED ${id}`]);
+      });
     });
 
     it("writes only PROJECT_COMMENT_MENTION for somebody mentioned in the project chat", async () => {

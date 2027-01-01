@@ -296,6 +296,36 @@ export const buildMultiProjectAssigneeEditExpression = (
 };
 
 /**
+ * SQL boolean: assignee-scope lets the user see the task. Assumes `p` is the projects alias.
+ * It does not check that the user can open the project at all. The expressions must not use an
+ * alias that the subqueries declare themselves (tm, pm, ta, st), which would shadow it.
+ */
+export const buildTaskVisibleToUserSql = (
+  taskIdExpression: string,
+  userIdExpression: string
+): string => `(
+  ${buildUnrestrictedProjectAccessSql(userIdExpression)}
+  OR (
+    ${taskIdExpression} IN (
+      SELECT ta.task_id
+      FROM tasks_assignees ta
+      JOIN team_members tm ON tm.id = ta.team_member_id
+      WHERE tm.user_id = ${userIdExpression}
+        AND tm.team_id = p.team_id
+    )
+    OR ${taskIdExpression} IN (
+      SELECT st.parent_task_id
+      FROM tasks st
+      JOIN tasks_assignees ta ON ta.task_id = st.id
+      JOIN team_members tm ON tm.id = ta.team_member_id
+      WHERE st.parent_task_id IS NOT NULL
+        AND tm.user_id = ${userIdExpression}
+        AND tm.team_id = p.team_id
+    )
+  )
+)`;
+
+/**
  * Multi-project filter (home calendar, team quick-search).
  * Assumes `p` is the projects alias and `$userIdParam` is the requester's user id.
  * Session Owner/Admin/Team Lead/Guest callers should skip this (pass isSessionPrivileged=true).
@@ -308,28 +338,7 @@ export const buildMultiProjectAssigneeScopeClause = (
 ): string => {
   if (isSessionPrivileged) return "";
 
-  const u = `$${userIdParamIndex}::UUID`;
-  return `AND (
-    ${buildUnrestrictedProjectAccessSql(u)}
-    OR (
-      ${taskIdExpression} IN (
-        SELECT ta.task_id
-        FROM tasks_assignees ta
-        JOIN team_members tm ON tm.id = ta.team_member_id
-        WHERE tm.user_id = ${u}
-          AND tm.team_id = p.team_id
-      )
-      OR ${taskIdExpression} IN (
-        SELECT st.parent_task_id
-        FROM tasks st
-        JOIN tasks_assignees ta ON ta.task_id = st.id
-        JOIN team_members tm ON tm.id = ta.team_member_id
-        WHERE st.parent_task_id IS NOT NULL
-          AND tm.user_id = ${u}
-          AND tm.team_id = p.team_id
-      )
-    )
-  )`;
+  return `AND ${buildTaskVisibleToUserSql(taskIdExpression, `$${userIdParamIndex}::UUID`)}`;
 };
 
 /**
