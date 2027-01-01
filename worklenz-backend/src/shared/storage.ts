@@ -838,6 +838,11 @@ export async function createPresignedUploadUrl(
 export const MAX_DIRECT_SVG_BYTES = 10 * 1024 * 1024;
 
 async function readObjectStart(key: string, length: number): Promise<Buffer> {
+  if (STORAGE_PROVIDER === "local") {
+    const file = await getObjectBuffer(key);
+    if (!file) throw new Error(`Cannot read the uploaded object: ${key}`);
+    return file.subarray(0, length);
+  }
   if (STORAGE_PROVIDER === "azure") {
     if (!azureContainerClient) throw new Error("Azure Blob Storage not configured properly");
     return azureContainerClient.getBlockBlobClient(key).downloadToBuffer(0, length);
@@ -849,6 +854,9 @@ async function readObjectStart(key: string, length: number): Promise<Buffer> {
 }
 
 async function setObjectContentType(key: string, contentType: string): Promise<void> {
+  // Local storage keeps no content type: the static server derives it from the extension.
+  if (STORAGE_PROVIDER === "local") return;
+
   if (STORAGE_PROVIDER === "azure") {
     if (!azureContainerClient) throw new Error("Azure Blob Storage not configured properly");
     await azureContainerClient.getBlockBlobClient(key).setHTTPHeaders({ blobContentType: contentType });

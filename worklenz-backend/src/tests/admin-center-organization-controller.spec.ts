@@ -1,7 +1,7 @@
 import AdminCenterOrganizationController from "../controllers/admin-center/admin-center-organization-controller";
 import db from "../config/db";
 import { createMockRequest, createMockResponse } from "./utils/express-mock";
-import { uploadBase64, getOrganizationLogoKey, deleteObject, getRootDir } from "../shared/storage";
+import { uploadUserBase64, getOrganizationLogoKey, deleteObject, getRootDir } from "../shared/storage";
 import { logAuditEvent, actorFromSessionUser } from "../services/audit-log.service";
 import { AUDIT_EVENT_TYPE } from "../shared/audit-log-constants";
 
@@ -10,7 +10,7 @@ jest.mock("../config/db", () => ({
 }));
 
 jest.mock("../shared/storage", () => ({
-  uploadBase64: jest.fn(),
+  uploadUserBase64: jest.fn(),
   getOrganizationLogoKey: jest.fn(),
   deleteObject: jest.fn(),
   getRootDir: jest.fn().mockReturnValue("test-env"),
@@ -26,7 +26,7 @@ jest.mock("../services/audit-log.service", () => ({
 }));
 
 const mockQuery = db.query as jest.Mock;
-const mockUploadBase64 = uploadBase64 as jest.Mock;
+const mockUploadUserBase64 = uploadUserBase64 as jest.Mock;
 const mockGetOrganizationLogoKey = getOrganizationLogoKey as jest.Mock;
 const mockDeleteObject = deleteObject as jest.Mock;
 const mockLogAuditEvent = logAuditEvent as jest.Mock;
@@ -282,7 +282,7 @@ describe("AdminCenterOrganizationController", () => {
       expect(res.body.message).toBe("Logo data is required");
     });
 
-    it("returns 400 for invalid image format prefix", async () => {
+    it("returns 400 for data that is not an image", async () => {
       mockQuery.mockResolvedValueOnce({ rows: [{ id: "org-1" }] });
 
       const req = createMockRequest({
@@ -294,7 +294,7 @@ describe("AdminCenterOrganizationController", () => {
       await AdminCenterOrganizationController.uploadOrganizationLogo(req, res);
 
       expect(res.statusCode).toBe(400);
-      expect(res.body.message).toBe("Invalid image format");
+      expect(res.body.message).toContain("Only PNG, JPG, JPEG, and WEBP");
     });
 
     it("returns 400 for unsupported mime type (e.g. gif)", async () => {
@@ -335,7 +335,7 @@ describe("AdminCenterOrganizationController", () => {
         .mockResolvedValueOnce({ rows: [] }); // sync client_portal_settings
 
       mockGetOrganizationLogoKey.mockReturnValue("organization-logos/test-env/org-1.png");
-      mockUploadBase64.mockResolvedValueOnce("https://s3.amazonaws.com/new-logo.png");
+      mockUploadUserBase64.mockResolvedValueOnce("https://s3.amazonaws.com/new-logo.png");
 
       const req = createMockRequest({ user: mockUser, body: { logoData: validBase64 } });
       const res = createMockResponse();
@@ -343,7 +343,7 @@ describe("AdminCenterOrganizationController", () => {
       await AdminCenterOrganizationController.uploadOrganizationLogo(req, res);
 
       expect(mockDeleteObject).toHaveBeenCalled();
-      expect(mockUploadBase64).toHaveBeenCalledWith(validBase64, "organization-logos/test-env/org-1.png");
+      expect(mockUploadUserBase64).toHaveBeenCalledWith(validBase64, "organization-logos/test-env/org-1.png");
       expect(res.statusCode).toBe(200);
       expect(res.body.done).toBe(true);
       expect(res.body.body).toEqual({ logo_url: "https://s3.amazonaws.com/new-logo.png" });
@@ -355,7 +355,7 @@ describe("AdminCenterOrganizationController", () => {
         .mockResolvedValueOnce({ rows: [{ logo_url: null }] });
 
       mockGetOrganizationLogoKey.mockReturnValue("organization-logos/test-env/org-1.png");
-      mockUploadBase64.mockResolvedValueOnce(null);
+      mockUploadUserBase64.mockResolvedValueOnce(null);
 
       const req = createMockRequest({ user: mockUser, body: { logoData: validBase64 } });
       const res = createMockResponse();

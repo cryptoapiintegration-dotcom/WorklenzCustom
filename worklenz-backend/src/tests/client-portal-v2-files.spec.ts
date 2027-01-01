@@ -7,6 +7,7 @@ jest.mock("../config/db", () => ({
   default: { query: (...args: unknown[]) => mockQuery(...args), pool: { connect: () => mockPoolConnect() } },
 }));
 jest.mock("../shared/storage", () => ({
+  applyStoredContentType: jest.fn(async (_key: string, size: number) => size),
   createPresignedUploadUrl: jest.fn(async () => "https://storage.test/put"),
   createPresignedUrlWithClient: jest.fn(),
   deleteObject: jest.fn(),

@@ -20,7 +20,7 @@ jest.mock("../shared/email", () => ({
 
 jest.mock("../shared/storage", () => ({
   __esModule: true,
-  uploadBase64: jest.fn(async () => "https://files.example.com/proof.png"),
+  uploadUserBase64: jest.fn(async () => "https://files.example.com/proof.png"),
   getClientPortalStorageKey: jest.fn(() => "test/proof.png"),
   generateUniqueFilename: jest.fn(() => "proof_1.png"),
 }));

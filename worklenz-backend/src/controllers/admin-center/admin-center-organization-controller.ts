@@ -209,19 +209,19 @@ export default class AdminCenterOrganizationController extends WorklenzControlle
       return res.status(400).send(new ServerResponse(false, null, "Logo data is required"));
     }
 
+    // Validate file size (assuming base64 data)
+    const fileSizeBytes = Math.floor((logoData.length * 3) / 4);
+    const maxSizeBytes = 5 * 1024 * 1024; // 5MB limit
+    if (fileSizeBytes > maxSizeBytes) {
+      return res.status(400).send(new ServerResponse(false, null, "Logo file size must be less than 5MB"));
+    }
+
     // The logo has no file name, so its bytes say which image it is.
     const fileExtension = typeof logoData === "string"
       ? detectImageExtension(decodeBase64Payload(logoData), ["png", "jpeg", "webp"])
       : null;
     if (!fileExtension) {
       return res.status(400).send(new ServerResponse(false, null, "Only PNG, JPG, JPEG, and WEBP images are allowed"));
-    }
-
-    // Validate file size (assuming base64 data)
-    const fileSizeBytes = Math.floor((logoData.length * 3) / 4);
-    const maxSizeBytes = 5 * 1024 * 1024; // 5MB limit
-    if (fileSizeBytes > maxSizeBytes) {
-      return res.status(400).send(new ServerResponse(false, null, "Logo file size must be less than 5MB"));
     }
 
     // Get old logo URL to delete it
