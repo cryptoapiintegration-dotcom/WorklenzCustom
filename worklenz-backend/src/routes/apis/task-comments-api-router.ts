@@ -5,6 +5,7 @@ import TaskCommentsController from "../../controllers/task-comments-controller";
 import idParamValidator from "../../middlewares/validators/id-param-validator";
 import taskCommentBodyValidator from "../../middlewares/validators/task-comment-body-validator";
 import taskCommentThreadFieldsValidator from "../../middlewares/validators/task-comment-thread-fields-validator";
+import taskCommentReadValidator from "../../middlewares/validators/task-comment-read-validator";
 import taskCommentAttachmentValidator from "../../middlewares/validators/task-comment-attachment-validator";
 import safeControllerFunction from "../../shared/safe-controller-function";
 import verifyTaskAccess, {commentExistsOr404, rejectGuestViaComment, verifyTaskAccessViaComment, verifyTaskAccessViaCommentAttachment, verifyNonGuestTaskAccess, verifyTaskRolePermission} from "../../middlewares/verify-task-access";
@@ -23,6 +24,8 @@ taskCommentsApiRouter.patch("/:id/reopen", ...threadActionGuards, safeController
 taskCommentsApiRouter.get("/download", verifyTaskAccessViaCommentAttachment('query', 'id'), safeControllerFunction(TaskCommentsController.download));
 taskCommentsApiRouter.get("/resolve/:id", idParamValidator, verifyTaskAccessViaComment('params', 'id'), safeControllerFunction(TaskCommentsController.resolveShortLink));
 taskCommentsApiRouter.get("/:id", idParamValidator, verifyTaskAccess('params', 'id'), safeControllerFunction(TaskCommentsController.getByTaskId));
+// Session only: the route is deliberately absent from the MCP allowlist.
+taskCommentsApiRouter.post("/:id/read", idParamValidator, taskCommentReadValidator, verifyTaskAccess('params', 'id', {allowReadOnlyViewers: true}), safeControllerFunction(TaskCommentsController.markRead));
 taskCommentsApiRouter.delete("/attachment/:id/:taskId", idParamValidator, verifyNonGuestTaskAccess('params', 'taskId', PROJECT_ROLE_PERMISSIONS.COMMENT), safeControllerFunction(TaskCommentsController.deleteAttachmentById));
 
 taskCommentsApiRouter.delete("/:id/:taskId", idParamValidator, verifyTaskAccess('params', 'taskId'), verifyTaskRolePermission('params', 'taskId', PROJECT_ROLE_PERMISSIONS.COMMENT), safeControllerFunction(TaskCommentsController.deleteById));

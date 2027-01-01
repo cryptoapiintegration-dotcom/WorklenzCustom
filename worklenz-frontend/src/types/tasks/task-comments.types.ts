@@ -51,11 +51,25 @@ export interface ITaskCommentViewModel extends ITaskComment {
   edit?: boolean;
   is_edited?: boolean;
   is_deleted?: boolean;
+  /** Present for session requests to the comment list only. */
+  is_unread?: boolean;
   member_name?: string;
   team_member_id?: string;
   avatar_url?: string;
   reactions?: ITaskCommentReaction;
   attachments?: ITaskAttachmentViewModel[];
+}
+
+export interface ITaskCommentReadRequest {
+  /** Root comment id to mark that thread's replies; null or omitted marks the root comments. */
+  thread_root_id?: string | null;
+  /** `created_at` of the newest comment shown; omitted means now. */
+  read_until?: string;
+}
+
+export interface ITaskCommentReadState {
+  thread_root_id: string | null;
+  last_read_at: string;
 }
 
 export type ReactionType = 'like' | 'love' | 'celebrate' | 'support' | 'insightful' | 'curious';

@@ -132,4 +132,7 @@ export enum SocketEvents {
 
   // Session was revoked by a password change; force the client to sign out.
   SESSION_REVOKED,
+
+  // The user's comment notifications were read by viewing comments; refresh the notification bell.
+  NOTIFICATIONS_READ,
 }
