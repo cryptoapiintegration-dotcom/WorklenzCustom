@@ -55,5 +55,9 @@
     "markUnread": "Shëno si të palexuar",
     "unread": "E palexuar",
     "resolved": "E zgjidhur"
+  },
+  "chats": {
+    "loadFailed": "Bisedat tuaja nuk mund të ngarkoheshin.",
+    "retry": "Provo përsëri"
   }
 }

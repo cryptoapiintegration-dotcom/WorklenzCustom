@@ -55,5 +55,9 @@
     "markUnread": "Marcar como não lido",
     "unread": "Não lido",
     "resolved": "Resolvido"
+  },
+  "chats": {
+    "loadFailed": "Não foi possível carregar as suas conversas.",
+    "retry": "Tentar novamente"
   }
 }

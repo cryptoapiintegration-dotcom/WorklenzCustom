@@ -55,5 +55,9 @@
     "markUnread": "Als ungelesen markieren",
     "unread": "Ungelesen",
     "resolved": "Erledigt"
+  },
+  "chats": {
+    "loadFailed": "Ihre Chats konnten nicht geladen werden.",
+    "retry": "Erneut versuchen"
   }
 }

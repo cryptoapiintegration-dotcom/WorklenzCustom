@@ -55,5 +55,9 @@
     "markUnread": "标记为未读",
     "unread": "未读",
     "resolved": "已解决"
+  },
+  "chats": {
+    "loadFailed": "无法加载您的聊天。",
+    "retry": "重试"
   }
 }

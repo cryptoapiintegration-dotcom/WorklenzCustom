@@ -63,6 +63,7 @@ export const useInboxConversations = ({ threadVisible }: { threadVisible: boolea
 
   const [projectRows, setProjectRows] = useState<InboxConversation[]>([]);
   const [loadingProjects, setLoadingProjects] = useState(true);
+  const [projectsFailed, setProjectsFailed] = useState(false);
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pinnedIds, setPinnedIds] = useState<string[]>(() => loadPinnedIds(userId));
@@ -81,12 +82,15 @@ export const useInboxConversations = ({ threadVisible }: { threadVisible: boolea
   const {
     data: apiChatsData,
     isLoading: isLoadingChats,
+    isError: isChatsError,
     refetch: refetchClients,
   } = useGetOrganizationChatsQuery({}, { refetchOnMountOrArgChange: true });
+  const clientsFailed = isChatsError || (apiChatsData as { done?: boolean })?.done === false;
 
   const fetchProjectConversations = useCallback(async () => {
     try {
       const res = await projectCommentsApiService.getInboxConversations();
+      setProjectsFailed(!res.done);
       if (res.done) {
         const serverRows = (res.body || []).map(toProjectConversation);
         const serverIds = new Set(serverRows.map(r => r.id));
@@ -99,7 +103,8 @@ export const useInboxConversations = ({ threadVisible }: { threadVisible: boolea
         setProjectRows([...drafts, ...serverRows]);
       }
     } catch {
-      // list keeps its previous state; a later socket event retriggers the fetch
+      // The list keeps the rows it has and says that loading failed.
+      setProjectsFailed(true);
     } finally {
       setLoadingProjects(false);
     }
@@ -108,6 +113,15 @@ export const useInboxConversations = ({ threadVisible }: { threadVisible: boolea
   useEffect(() => {
     void fetchProjectConversations();
   }, [fetchProjectConversations]);
+
+  /** Loads again whichever of the two chat sources failed. */
+  const retryFailed = useCallback(() => {
+    if (projectsFailed) {
+      if (projectRowsRef.current.length === 0) setLoadingProjects(true);
+      void fetchProjectConversations();
+    }
+    if (clientsFailed) void refetchClients();
+  }, [projectsFailed, clientsFailed, fetchProjectConversations, refetchClients]);
 
   const markRead = useCallback((projectId: string) => {
     setProjectRows(prev =>
@@ -345,6 +359,9 @@ export const useInboxConversations = ({ threadVisible }: { threadVisible: boolea
     projectBadge,
     clientBadge,
     loading: loadingProjects || isLoadingChats,
+    projectsFailed,
+    clientsFailed,
+    retryFailed,
     search,
     setSearch,
     pinnedIds,

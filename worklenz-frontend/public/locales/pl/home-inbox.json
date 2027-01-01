@@ -55,5 +55,9 @@
     "markUnread": "Oznacz jako nieprzeczytane",
     "unread": "Nieprzeczytane",
     "resolved": "Rozwiązane"
+  },
+  "chats": {
+    "loadFailed": "Nie udało się wczytać czatów.",
+    "retry": "Spróbuj ponownie"
   }
 }

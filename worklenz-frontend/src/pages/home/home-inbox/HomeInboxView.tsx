@@ -64,6 +64,9 @@ const HomeInboxView: React.FC = () => {
     projectBadge,
     clientBadge,
     loading,
+    projectsFailed,
+    clientsFailed,
+    retryFailed,
     search,
     setSearch,
     pinnedIds,
@@ -81,6 +84,12 @@ const HomeInboxView: React.FC = () => {
   const effectiveAllConversations = hasBusinessAccess ? allConversations : projectConversations;
   const effectiveClientBadge = hasBusinessAccess ? clientBadge : 0;
   const isClientsTabLocked = activeTab === 'clients' && !hasBusinessAccess;
+  // Client chats are not offered without the plan, so their failure is not this user's.
+  const effectiveClientsFailed = hasBusinessAccess && clientsFailed;
+  const chatsFailed =
+    activeTab === 'clients'
+      ? effectiveClientsFailed
+      : projectsFailed || (activeTab === 'all' && effectiveClientsFailed);
 
   const visibleConversations = useMemo(() => {
     if (activeTab === 'projects') return projectConversations;
@@ -334,6 +343,8 @@ const HomeInboxView: React.FC = () => {
                 selectedId={selected?.id || null}
                 pinnedIds={pinnedIds}
                 loading={loading}
+                failed={chatsFailed}
+                onRetry={retryFailed}
                 search={search}
                 showCategoryTag={activeTab === 'all'}
                 emptyTitle={emptyChats[activeTab].title}
