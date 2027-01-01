@@ -97,9 +97,10 @@ test('a workday started from the header survives a reload and shows up in attend
       await expect(sessions).toHaveCount(2);
     };
     await expand();
-    // The title, the note, the range picker, both tables and their status tags.
+    // The title, the note, the range picker, both tables and their status tags. Avatar initials are left
+    // out: decoration next to the full name, coloured by the name's first letter and the same in both themes.
     await expect(async () => {
-      const texts = await textContrasts(page.locator('.ant-layout-content *'));
+      const texts = await textContrasts(page.locator('.ant-layout-content *:not(.ant-avatar, .ant-avatar *)'));
       expect(texts.map(({ text }) => text)).toEqual(expect.arrayContaining(['Attendance', 'Employee', 'Working', owner.name]));
       expect(texts.filter(({ ratio }) => ratio < 4.5)).toEqual([]);
     }).toPass({ timeout: 20_000 });

@@ -11,6 +11,7 @@ import {
   Select,
   Table,
   Tag,
+  theme,
   Typography,
 } from '@/shared/antd-imports';
 import {
@@ -46,6 +47,9 @@ const PRESETS = REPORTING_DATE_PRESETS.filter(preset => preset !== 'all_time');
 const AttendanceView = ({ teamId }: { teamId: string }) => {
   const { t } = useTranslation('attendance');
   const { t: tPreset } = useTranslation('time-report');
+  const { token } = theme.useToken();
+  // `type="secondary"` is below 4.5:1 on the table header and rows; this token is the readable muted one.
+  const mutedText = { color: token.colorTextSecondary };
   const [datePreset, setDatePreset] = useState<ReportingDatePreset>('this_week');
   const [customRange, setCustomRange] = useState<ReportingCustomRange>(null);
   const [expandedKeys, setExpandedKeys] = useState<readonly Key[] | null>(null);
@@ -191,7 +195,7 @@ const AttendanceView = ({ teamId }: { teamId: string }) => {
               employee.open_session_started_at ? (
                 <Flex vertical align="flex-start" gap={2}>
                   <Tag color="success">{t('working', { defaultValue: 'Working' })}</Tag>
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  <Typography.Text style={{ ...mutedText, fontSize: 12 }}>
                     {t('since', {
                       time: formatDateTime(employee.open_session_started_at),
                       defaultValue: 'since {{time}}',
@@ -231,8 +235,7 @@ const AttendanceView = ({ teamId }: { teamId: string }) => {
                 {t('selectedRange', { defaultValue: 'Selected range' })}
                 {data && (
                   <Typography.Text
-                    type="secondary"
-                    style={{ display: 'block', fontSize: 12, fontWeight: 400 }}
+                    style={{ ...mutedText, display: 'block', fontSize: 12, fontWeight: 400 }}
                   >
                     {formatResolvedRange(data)}
                   </Typography.Text>

@@ -466,8 +466,10 @@ test('unsent comment and reply drafts survive tab switches, reopening, reload an
     await expect(drawer.locator('.task-comment-composer .composer-file-chip')).toContainText('comment.txt');
     await expect(replyComposer.locator('.comment-reply-files')).toContainText('reply.txt');
   };
-  const send = drawer.getByRole('button', { name: 'Comment', exact: true });
-  const sendReply = replyComposer.getByRole('button', { name: 'Reply', exact: true });
+  // A send refused at once can leave Ant Design's zero-width spinner in the button, named "loading",
+  // so the name allows it and the end of sending is read from the button state.
+  const send = drawer.getByRole('button', { name: /^(loading )?Comment$/ });
+  const sendReply = replyComposer.getByRole('button', { name: /^(loading )?Reply$/ });
 
   let outage: 'server error' | 'offline' | null = 'server error';
   let refused = 0;
@@ -489,10 +491,11 @@ test('unsent comment and reply drafts survive tab switches, reopening, reload an
     const before = refused;
     await send.click();
     await expect(page.locator('.ant-message-error').filter({ hasText: message })).toBeVisible();
-    await expect(send).toBeEnabled();
+    await expect(send).not.toHaveClass(/ant-btn-loading/);
     await sendReply.click();
     await expect.poll(() => refused).toBe(before + 2);
     await expect(replyComposer.getByRole('alert')).toHaveText(/Failed to send reply/);
+    await expect(sendReply).not.toHaveClass(/ant-btn-loading/);
     await expectKept();
   }
 
