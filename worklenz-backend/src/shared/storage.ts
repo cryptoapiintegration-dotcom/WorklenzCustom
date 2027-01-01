@@ -20,6 +20,7 @@ import {
   generateBlobSASQueryParameters,
   BlobSASPermissions,
 } from "@azure/storage-blob";
+import { decodeBase64Payload, OPAQUE_TYPE, prepareContent, SIGNATURE_LENGTH } from "./upload-content";
 // Import mime type library
 const mimeTypes = require("mime");
 import { isProduction, isTestServer, log_error } from "./utils";
@@ -447,6 +448,30 @@ export function getPublicUrl(key: string): string {
   return `${S3_URL}/${key}`;
 }
 
+/**
+ * Stores a user's file. The content type follows the extension of `location` and the bytes (see
+ * upload-content), and SVG is sanitized.
+ */
+export async function uploadUserFile(content: Buffer, location: string): Promise<string | null> {
+  try {
+    const prepared = prepareContent(getFileExtension(path.posix.basename(location)), content);
+    return await uploadBuffer(prepared.content, prepared.contentType, location);
+  } catch (error) {
+    log_error(error);
+    return null;
+  }
+}
+
+/** uploadUserFile for a base64 data URL. Its prefix is ignored. */
+export async function uploadUserBase64(base64Data: string, location: string): Promise<string | null> {
+  if (typeof base64Data !== "string") return null;
+  return uploadUserFile(decodeBase64Payload(base64Data), location);
+}
+
+/**
+ * Takes the content type from the data URL, so it is only for the comment endpoints, whose validator
+ * rebuilds that prefix from the checked extension. Other uploads use uploadUserBase64.
+ */
 export async function uploadBase64(base64Data: string, location: string) {
   try {
     const buffer = Buffer.from(
@@ -730,10 +755,8 @@ export async function createDownloadUrl(key: string, file: string) {
 /**
  * Generate a presigned PUT URL for S3-compatible storage so the browser can upload directly.
  * Expires in 15 minutes — enough for large files on slow connections.
- * ContentType is intentionally NOT signed — S3 would reject the PUT if the
- * browser sends a slightly different Content-Type header (e.g. "application/pdf"
- * vs "application/pdf; charset=utf-8"), causing a silent 403 that looks like
- * a successful upload from the XHR perspective.
+ * Content-Type is signed as OPAQUE_TYPE: the server has not seen the bytes yet, so the PUT must not
+ * be able to pick a type. applyStoredContentType sets the real one when the upload is confirmed.
  */
 async function createPresignedUploadUrlS3(
   key: string,
@@ -741,8 +764,12 @@ async function createPresignedUploadUrlS3(
   const command = new PutObjectCommand({
     Bucket: BUCKET,
     Key: key,
+    ContentType: OPAQUE_TYPE,
   });
-  return getSignedUrl(presignS3Client, command, { expiresIn: 900 }); // 15 min
+  return getSignedUrl(presignS3Client, command, {
+    expiresIn: 900, // 15 min
+    signableHeaders: new Set(["content-type"]),
+  });
 }
 
 /**
@@ -801,6 +828,65 @@ export async function createPresignedUploadUrl(
       return createPresignedUploadUrlAzure(key);
     }
     return createPresignedUploadUrlS3(key);
+  } catch (error) {
+    log_error(error);
+    return null;
+  }
+}
+
+// A larger SVG is left as a plain download: sanitizing it would load all of it into memory.
+export const MAX_DIRECT_SVG_BYTES = 10 * 1024 * 1024;
+
+async function readObjectStart(key: string, length: number): Promise<Buffer> {
+  if (STORAGE_PROVIDER === "azure") {
+    if (!azureContainerClient) throw new Error("Azure Blob Storage not configured properly");
+    return azureContainerClient.getBlockBlobClient(key).downloadToBuffer(0, length);
+  }
+  const object = await s3Client.send(
+    new GetObjectCommand({ Bucket: BUCKET, Key: key, Range: `bytes=0-${length - 1}` }),
+  );
+  return Buffer.from(await object.Body!.transformToByteArray());
+}
+
+async function setObjectContentType(key: string, contentType: string): Promise<void> {
+  if (STORAGE_PROVIDER === "azure") {
+    if (!azureContainerClient) throw new Error("Azure Blob Storage not configured properly");
+    await azureContainerClient.getBlockBlobClient(key).setHTTPHeaders({ blobContentType: contentType });
+    return;
+  }
+  // S3 changes the metadata of an existing object only by copying it onto itself.
+  await s3Client.send(
+    new CopyObjectCommand({
+      Bucket: BUCKET,
+      Key: key,
+      CopySource: `${BUCKET}/${key.split("/").map(encodeURIComponent).join("/")}`,
+      MetadataDirective: "REPLACE",
+      ContentType: contentType,
+    }),
+  );
+}
+
+/**
+ * Finishes a presigned upload: gives the object the content type that its extension and bytes allow,
+ * replacing an SVG with its sanitized form. Returns the stored size, or null if that failed and the
+ * upload must not be accepted.
+ */
+export async function applyStoredContentType(key: string, size: number): Promise<number | null> {
+  try {
+    const extension = getFileExtension(path.posix.basename(key));
+
+    if (extension === "svg" && size <= MAX_DIRECT_SVG_BYTES) {
+      const uploaded = size ? await readObjectStart(key, MAX_DIRECT_SVG_BYTES) : Buffer.alloc(0);
+      const prepared = prepareContent(extension, uploaded);
+      const stored = await uploadBuffer(prepared.content, prepared.contentType, key);
+      return stored ? prepared.content.length : null;
+    }
+
+    // An empty object has no byte range to read.
+    const head = size ? await readObjectStart(key, SIGNATURE_LENGTH) : Buffer.alloc(0);
+    const contentType = extension === "svg" ? OPAQUE_TYPE : prepareContent(extension, head).contentType;
+    await setObjectContentType(key, contentType);
+    return size;
   } catch (error) {
     log_error(error);
     return null;

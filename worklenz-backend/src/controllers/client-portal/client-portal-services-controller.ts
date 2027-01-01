@@ -3,7 +3,8 @@ import { AuthenticatedClientRequest } from "../../middlewares/client-auth-middle
 import { IWorkLenzResponse } from "../../interfaces/worklenz-response";
 import { ServerResponse } from "../../models/server-response";
 import db from "../../config/db";
-import { uploadBase64, deleteObject, getClientPortalStorageKey } from "../../shared/storage";
+import { uploadUserBase64, deleteObject, getClientPortalStorageKey } from "../../shared/storage";
+import { serviceImageRejection } from "../../shared/upload-content";
 
 export default class ClientPortalServicesController extends ClientPortalControllerBase {
   
@@ -468,6 +469,10 @@ export default class ClientPortalServicesController extends ClientPortalControll
               )
             );
         }
+        const imageProblem = serviceImageRejection(imageName, imageData);
+        if (imageProblem) {
+          return res.status(400).json(new ServerResponse(false, null, imageProblem));
+        }
 
         // Validate file size (assuming base64 data) - 5MB limit
         const fileSizeBytes = Math.floor((imageData.length * 3) / 4);
@@ -496,7 +501,7 @@ export default class ClientPortalServicesController extends ClientPortalControll
 
         try {
           // Upload to S3
-          const imageUrl = await uploadBase64(imageData, storageKey);
+          const imageUrl = await uploadUserBase64(imageData, storageKey);
 
           if (!imageUrl) {
             return res
@@ -659,6 +664,10 @@ export default class ClientPortalServicesController extends ClientPortalControll
               )
             );
         }
+        const imageProblem = serviceImageRejection(imageName, imageData);
+        if (imageProblem) {
+          return res.status(400).json(new ServerResponse(false, null, imageProblem));
+        }
 
         // Validate file size (assuming base64 data) - 5MB limit
         const fileSizeBytes = Math.floor((imageData.length * 3) / 4);
@@ -687,7 +696,7 @@ export default class ClientPortalServicesController extends ClientPortalControll
 
         try {
           // Upload to S3
-          const imageUrl = await uploadBase64(imageData, storageKey);
+          const imageUrl = await uploadUserBase64(imageData, storageKey);
 
           if (!imageUrl) {
             return res

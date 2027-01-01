@@ -15,7 +15,8 @@ import {
   getObjectSize,
   getProjectFileStorageKey,
   objectExists,
-  uploadBuffer,
+  uploadUserFile,
+  applyStoredContentType,
 } from "../shared/storage";
 import { getStorageUrl } from "../shared/constants";
 import {
@@ -95,11 +96,7 @@ export default class ProjectFilesController extends WorklenzControllerBase {
       meta.extension,
     );
 
-    const uploadUrl = await uploadBuffer(
-      file.buffer,
-      file.mimetype || "application/octet-stream",
-      storageKey,
-    );
+    const uploadUrl = await uploadUserFile(file.buffer, storageKey);
 
     if (!uploadUrl) {
       return res
@@ -564,6 +561,13 @@ export default class ProjectFilesController extends WorklenzControllerBase {
         .send(new ServerResponse(false, null, "Max file size is 250 MB per file.").withTitle("Upload failed!"));
     }
 
+    const storedSize = await applyStoredContentType(storageKey, actualSize);
+    if (storedSize === null) {
+      return res
+        .status(500)
+        .send(new ServerResponse(false, null, "Upload verification failed. Please try again."));
+    }
+
     // Mark the record as active, persisting the actual storage size (not the
     // client-reported one). The UPDATE re-asserts team/project ownership as
     // defense-in-depth against any SELECT/UPDATE drift, and pulls the uploader
@@ -577,7 +581,7 @@ export default class ProjectFilesController extends WorklenzControllerBase {
          AND pf.status = 'pending'
        RETURNING pf.id, pf.name, pf.size, pf.type, pf.created_at,
                  COALESCE((SELECT name FROM users WHERE id = pf.uploaded_by), '') AS uploaded_by;`,
-      [file_id, teamId, projectId, actualSize],
+      [file_id, teamId, projectId, storedSize],
     );
 
     if (!confirmResult.rowCount) {

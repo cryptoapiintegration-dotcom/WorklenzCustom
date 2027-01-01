@@ -1,7 +1,7 @@
 import { PoolClient } from "pg";
 import axios from "axios";
 import { assertSafeExternalHost, publicHttpAgent, publicHttpsAgent } from "../../shared/ssrf-guard";
-import { getKey, uploadBuffer } from "../../shared/storage";
+import { getKey, uploadUserFile } from "../../shared/storage";
 import {
   ImportedJiraAttachment,
   ImportedJiraComment,
@@ -177,7 +177,6 @@ export const importTaskAttachments = async (
       attachment?.mimeType || null,
       sourceUrl,
     );
-    const contentType = attachment?.mimeType || "application/octet-stream";
     try {
       const parsedUrl = new URL(sourceUrl);
       if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") throw new Error("Unsupported attachment URL");
@@ -250,7 +249,7 @@ export const importTaskAttachments = async (
         attachmentId,
         extension,
       );
-      const uploaded = await uploadBuffer(buffer, contentType, storageKey);
+      const uploaded = await uploadUserFile(buffer, storageKey);
       if (!uploaded) {
         await client.query("DELETE FROM task_attachments WHERE id = $1", [
           attachmentId,

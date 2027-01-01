@@ -4,7 +4,8 @@ import { IWorkLenzResponse } from "../../interfaces/worklenz-response";
 import { IWorkLenzRequest } from "../../interfaces/worklenz-request";
 import { ServerResponse } from "../../models/server-response";
 import db from "../../config/db";
-import { uploadBase64, getClientPortalLogoKey, deleteObject } from "../../shared/storage";
+import { uploadUserBase64, getClientPortalLogoKey, deleteObject } from "../../shared/storage";
+import { decodeBase64Payload, detectImageExtension } from "../../shared/upload-content";
 import { log_error, isValidPhoneNumber } from "../../shared/utils";
 import { getClientPortalBaseUrl } from "../../cron_jobs/helpers";
 import { teamCanUseFeature } from "../../shared/entitlements/gates";
@@ -367,16 +368,15 @@ export default class ClientPortalSettingsController extends ClientPortalControll
           .json(new ServerResponse(false, null, "Logo data is required"));
       }
 
-      // Extract file type from base64 data
-      const mimeMatch = logoData.match(/^data:(image\/[a-z]+);base64,/);
-      if (!mimeMatch) {
+      // The logo has no file name, so its bytes say which image it is.
+      const fileExtension = typeof logoData === "string"
+        ? detectImageExtension(decodeBase64Payload(logoData), ["png", "jpeg", "gif", "webp", "bmp", "avif"])
+        : null;
+      if (!fileExtension) {
         return res
           .status(400)
           .json(new ServerResponse(false, null, "Invalid image format"));
       }
-
-      const mimeType = mimeMatch[1];
-      const fileExtension = mimeType.split("/")[1];
 
       // Generate storage key
       const storageKey = getClientPortalLogoKey(
@@ -385,7 +385,7 @@ export default class ClientPortalSettingsController extends ClientPortalControll
       );
 
       // Upload to storage
-      const logoUrl = await uploadBase64(logoData, storageKey);
+      const logoUrl = await uploadUserBase64(logoData, storageKey);
       if (!logoUrl) {
         return res
           .status(500)

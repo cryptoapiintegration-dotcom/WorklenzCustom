@@ -2,13 +2,14 @@ import { IWorkLenzResponse } from "../interfaces/worklenz-response";
 import db from "../config/db";
 import { ServerResponse } from "../models/server-response";
 import {
-  uploadBase64,
+  uploadUserBase64,
   deleteObject,
   getClientPortalStorageKey,
   generateUniqueFilename,
   getFileExtension,
   ClientPortalStoragePurpose
 } from "../shared/storage";
+import { decodeBase64Payload, isSafeFileName, isVerifiedImage } from "../shared/upload-content";
 
 // Extended request type for client portal
 interface AuthenticatedClientRequest {
@@ -64,6 +65,15 @@ export default class ClientPortalAttachmentController {
         return res.status(400).json(new ServerResponse(false, null, "File type not allowed"));
       }
 
+      if (!isSafeFileName(fileName)) {
+        return res.status(400).json(new ServerResponse(false, null, "File name is not allowed"));
+      }
+
+      // An avatar is an image field: anything else could never be shown.
+      if (purpose === "avatar" && !isVerifiedImage(getFileExtension(fileName), decodeBase64Payload(fileData))) {
+        return res.status(400).json(new ServerResponse(false, null, "The file is not a valid image"));
+      }
+
       // Generate unique filename with client prefix
       const uniqueFileName = generateUniqueFilename(fileName, "client");
       const fileExtension = getFileExtension(fileName);
@@ -95,8 +105,7 @@ export default class ClientPortalAttachmentController {
       );
 
       try {
-        // Upload to storage using existing uploadBase64 function
-        const fileUrl = await uploadBase64(fileData, storageKey);
+        const fileUrl = await uploadUserBase64(fileData, storageKey);
 
         if (!fileUrl) {
           return res.status(500).json(new ServerResponse(false, null, "Failed to upload file to storage"));

@@ -7,6 +7,7 @@ import {
   MAX_TASK_NAME_LENGTH,
   validateAndSanitizeTaskDescription,
 } from "../../shared/task-input-validation";
+import {checkAttachmentFileName} from "./task-comment-attachment-validator";
 import {getRandomColorCode, sanitizePlainText, toMinutes, toRound} from "../../shared/utils";
 
 export default function (req: IWorkLenzRequest, res: IWorkLenzResponse, next: NextFunction): IWorkLenzResponse | void {
@@ -16,6 +17,18 @@ export default function (req: IWorkLenzRequest, res: IWorkLenzResponse, next: Ne
 
   if (!project_id)
     return res.status(200).send(new ServerResponse(false, null, "Project is required"));
+
+  // One blocked file rejects the whole request, so no task is created without it.
+  const attachments = req.body.attachments_raw;
+  if (attachments) {
+    if (!Array.isArray(attachments))
+      return res.status(200).send(new ServerResponse(false, null, "Invalid attachments"));
+
+    for (const attachment of attachments) {
+      const rejection = checkAttachmentFileName(attachment?.file_name);
+      if (rejection) return res.status(200).send(rejection);
+    }
+  }
 
   req.body.total_hours = isNaN(+req.body.total_hours) || req.body.total_hours > 1000 ? 0 : toRound(req.body.total_hours);
   req.body.total_minutes = isNaN(+req.body.total_minutes) || req.body.total_minutes > 1000 ? 0 : toRound(req.body.total_minutes);

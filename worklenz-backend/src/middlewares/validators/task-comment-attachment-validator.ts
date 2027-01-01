@@ -4,6 +4,7 @@ import { lookup } from "mime-types";
 import { IWorkLenzRequest } from "../../interfaces/worklenz-request";
 import { IWorkLenzResponse } from "../../interfaces/worklenz-response";
 import { ServerResponse } from "../../models/server-response";
+import { isSafeFileName } from "../../shared/upload-content";
 import { sanitizeSVG } from "../../shared/utils";
 
 // Dangerous file extensions that should never be uploaded
@@ -31,30 +32,39 @@ function storedContentType(extension: string): string {
   return /[/+]xml$|\/mathml$/.test(type) ? OPAQUE_TYPE : type;
 }
 
+/** The file name and blocked type check. Returns the rejection to send, or null. */
+export function checkAttachmentFileName(fileName: unknown): ServerResponse<null> | null {
+  if (!fileName) {
+    return new ServerResponse(false, null, "Attachment file name is required!");
+  }
+
+  if (!isSafeFileName(fileName)) {
+    return new ServerResponse(false, null, "Attachment file name is not allowed.")
+      .withTitle("Upload blocked!");
+  }
+
+  // Extract and validate file extension
+  const fileExtension = fileName.split(".").pop()?.toLowerCase() || '';
+
+  // Security: Block dangerous file types that could execute code
+  if (BLOCKED_EXTENSIONS.includes(fileExtension)) {
+    return new ServerResponse(false, null, `File type .${fileExtension} is not allowed for security reasons.`)
+      .withTitle("Upload blocked!");
+  }
+
+  return null;
+}
+
 /**
  * Rejects dangerous file types and sanitizes markup files in place.
  * Returns the rejection to send, or null when every file is acceptable.
  */
 export function checkAttachmentFiles(attachments: any[]): ServerResponse<null> | null {
   for (const attachment of attachments) {
-    if (!attachment?.file_name) {
-      return new ServerResponse(false, null, "Attachment file name is required!");
-    }
+    const rejection = checkAttachmentFileName(attachment?.file_name);
+    if (rejection) return rejection;
 
-    // A path separator hides the real extension: local storage saves "x.js/" as "x.js".
-    if (typeof attachment.file_name !== "string" || /[/\\]/.test(attachment.file_name)) {
-      return new ServerResponse(false, null, "Attachment file name is not allowed.")
-        .withTitle("Upload blocked!");
-    }
-
-    // Extract and validate file extension
     const fileExtension = attachment.file_name.split(".").pop()?.toLowerCase() || '';
-
-    // Security: Block dangerous file types that could execute code
-    if (BLOCKED_EXTENSIONS.includes(fileExtension)) {
-      return new ServerResponse(false, null, `File type .${fileExtension} is not allowed for security reasons.`)
-        .withTitle("Upload blocked!");
-    }
 
     // Security: Sanitize SVG/XML/HTML files to remove potentially malicious scripts
     if (SANITIZE_REQUIRED.includes(fileExtension)) {

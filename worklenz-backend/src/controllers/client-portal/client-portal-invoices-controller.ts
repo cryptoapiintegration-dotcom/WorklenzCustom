@@ -9,7 +9,7 @@ import SqlHelper from "../../shared/sql-helpers";
 import { isValidUuid } from "../../shared/validation-helpers";
 import type { PoolClient } from "pg";
 import {
-  uploadBase64,
+  uploadUserBase64,
   getClientPortalStorageKey,
   generateUniqueFilename,
 } from "../../shared/storage";
@@ -1889,7 +1889,7 @@ export default class ClientPortalInvoicesController extends ClientPortalControll
           String(id),
           generateUniqueFilename(String(proof.fileName || "proof"), "proof")
         );
-        proofUrl = (await uploadBase64(String(proof.fileData), storageKey)) || null;
+        proofUrl = (await uploadUserBase64(String(proof.fileData), storageKey)) || null;
         if (!proofUrl) {
           return res
             .status(500)
