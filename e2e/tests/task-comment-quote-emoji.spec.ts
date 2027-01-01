@@ -217,6 +217,12 @@ test('selected comment and description text is quoted into the composer', async 
   await expect(editable.locator('blockquote').last()).toContainText('Ship the report by Friday');
   await expect(editable).toBeFocused();
 
+  // The quotes and an attached file are sent as one comment.
+  await drawer
+    .getByTestId('composer-file-input')
+    .setInputFiles({ name: 'totals.txt', mimeType: 'text/plain', buffer: Buffer.from('totals') });
+  await expect(composer.locator('.composer-file-chip')).toHaveCount(1);
+
   await drawer.getByRole('button', { name: 'Comment', exact: true }).click();
   const posted = drawer.locator('.comment-wrapper').filter({ hasText: 'Agreed' });
   await expect(posted.locator('blockquote')).toHaveCount(2);
@@ -224,6 +230,7 @@ test('selected comment and description text is quoted into the composer', async 
   await page.reload();
   await expect(posted.locator('blockquote').first()).toContainText('The budget was approved on Monday');
   await expect(posted.locator('blockquote a')).toHaveAttribute('href', `/worklenz/c/${source.id}`);
+  await expect(posted.getByRole('button', { name: 'Preview attachment totals.txt' })).toBeVisible();
 
   // A drag across a closed collapsible block quotes what is on screen.
   const after = drawer.getByText('After the block');
