@@ -85,8 +85,9 @@ integration("guarded task update against concurrent assignments", () => {
     await other.connect();
     await other.query(`
       CREATE SCHEMA ${schema};
-      CREATE TABLE tasks (id UUID PRIMARY KEY, status_id UUID, updated_at TIMESTAMPTZ NOT NULL);
+      CREATE TABLE tasks (id UUID PRIMARY KEY, status_id UUID, parent_task_id UUID, updated_at TIMESTAMPTZ NOT NULL);
       CREATE TABLE tasks_assignees (task_id UUID NOT NULL REFERENCES tasks ON DELETE CASCADE, team_member_id UUID NOT NULL);
+      CREATE TABLE task_dependencies (task_id UUID NOT NULL, related_task_id UUID NOT NULL);
       CREATE TABLE writes (body JSON);
       CREATE FUNCTION handle_on_task_status_change(TEXT, TEXT, TEXT) RETURNS JSON LANGUAGE SQL AS 'SELECT NULL::JSON';
       CREATE FUNCTION update_task(_body JSON) RETURNS JSON LANGUAGE SQL AS 'INSERT INTO writes VALUES (_body); SELECT NULL::JSON';
@@ -102,7 +103,12 @@ integration("guarded task update against concurrent assignments", () => {
       return {
         query: async (sql: string, values?: unknown[]) => {
           const result = await client.query(sql, values);
-          if (sql.includes("FOR UPDATE")) await afterLock?.();
+          if (sql.includes("FOR UPDATE")) {
+            // Once, after the first statement that locks the row.
+            const hook = afterLock;
+            afterLock = undefined;
+            await hook?.();
+          }
           return result;
         },
         release: () => client.release(),

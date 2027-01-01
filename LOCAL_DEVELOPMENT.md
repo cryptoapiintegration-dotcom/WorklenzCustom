@@ -112,7 +112,7 @@ docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build b
 ```
 <!-- /local-dev:rebuild-backend -->
 
-  If you also added or modified database migrations under `worklenz-backend/database/pg-migrations/`, rebuild and re-run `migrate` before starting `backend`. The files in `worklenz-backend/database/sql/` only initialise an empty database, so an existing local database receives function changes (such as `update_task`) and new columns (such as those of `1798800000000_add_service_token_issuer.js`, which the service token endpoints and bearer authentication read) and new tables (such as `workday_sessions` of `1798950000000_create_workday_sessions.js`, which the header Run/Stop control and the Attendance page read) through these migrations:
+  If you also added or modified database migrations under `worklenz-backend/database/pg-migrations/`, rebuild and re-run `migrate` before starting `backend`. The files in `worklenz-backend/database/sql/` only initialise an empty database, so an existing local database receives function changes (such as `update_task`, or the comment and assignment notification functions of `1799000000000_task_event_notifications.js`) and new columns (such as those of `1798800000000_add_service_token_issuer.js`, which the service token endpoints and bearer authentication read) and new tables (such as `workday_sessions` of `1798950000000_create_workday_sessions.js`, which the header Run/Stop control and the Attendance page read) through these migrations:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build migrate backend

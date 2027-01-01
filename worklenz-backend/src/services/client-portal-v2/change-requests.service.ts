@@ -6,6 +6,7 @@ import { badRequest, conflict, notFound } from "./errors";
 import { cleanPortalRichText } from "./rich-text";
 import { emitPortalDataUpdated, notifyClientUsers } from "./notify.service";
 import { findStaff, StaffRef, toStaffRef } from "./staff";
+import { notifyAssignees } from "../notifications/task-event-notifications.service";
 import { PortalSide, Queryable } from "./types";
 import { containsPattern } from "./list-params";
 
@@ -649,6 +650,7 @@ export async function convertChangeRequestToWork(input: {
   body: ConvertToWorkInput;
 }): Promise<ChangeRequestView> {
   const { teamId, id, actor, body } = input;
+  let createdTaskId: string | null = null;
 
   await withTransaction(async tx => {
     const request = await lockRequest(tx, teamId, id);
@@ -721,6 +723,7 @@ export async function convertChangeRequestToWork(input: {
       );
       taskKey = key.rows[0].key;
       mode = "created";
+      createdTaskId = taskId;
 
       // A task created from a request is Internal Only unless staff chose Client Visible.
       if (visibility === "client") {
@@ -765,6 +768,9 @@ export async function convertChangeRequestToWork(input: {
       metadata: { from: "approved", to: "in_progress", task_key: taskKey, mode },
     });
   });
+
+  // After the commit: the assignee of the new task gets a bell notification.
+  if (createdTaskId) await notifyAssignees(input.userId, [createdTaskId]);
 
   return getChangeRequest(db, teamId, id);
 }

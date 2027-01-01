@@ -241,58 +241,70 @@ export class NotificationsService {
 
   public static async createNotification(request: ICreateNotificationRequest) {
     try {
-      // `url` is only written when the caller supplies one (Client Portal notifications), so every
-      // existing notification keeps working on a database that has not run the url migration yet.
-      const urlColumn = request.url ? ", url" : "";
-      const urlValue = request.url ? ", $10" : "";
-      const q = `
-        INSERT INTO user_notifications (
-          message, user_id, team_id, task_id, project_id, comment_id,
-          message_key, message_params, notification_type_key${urlColumn}
-        )
-        VALUES ($5, $1, $2, $3, $4, $6, $7, $8, $9${urlValue})
-        RETURNING (SELECT name FROM teams WHERE id = $2) AS team,
-                  (SELECT name FROM projects WHERE id = $4) AS project,
-                  (SELECT color_code FROM projects WHERE id = $4) AS project_color;
-      `;
-      const result = await db.query(q, [
-        request.userId,
-        request.teamId,
-        request.taskId,
-        request.projectId,
-        request.message,
-        request.commentId ?? null,
-        request.messageKey ?? null,
-        request.messageParams ? JSON.stringify(request.messageParams) : null,
-        request.notificationTypeKey ?? null,
-        ...(request.url ? [request.url] : []),
-      ]);
-      const [response] = result.rows;
-
-      // Always push real-time via user room when we know the recipient.
-      // Do not gate on socketId — DB socket_id is often stale after silent reconnect.
-      if (request.userId) {
-        this.sendNotification({
-          user_id: request.userId,
-          receiver_socket_id: request.socketId,
-          project: response?.project,
-          message: request.message,
-          message_key: request.messageKey,
-          message_params: request.messageParams,
-          notification_type_key: request.notificationTypeKey,
-          project_color: response?.project_color,
-          project_id: request.projectId as string,
-          team: response?.team,
-          team_id: request.teamId,
-          task_id: request.taskId ?? undefined,
-          comment_id: request.commentId ?? undefined,
-          url: request.url,
-        });
-      }
-
+      const push = await this.insertNotification(request);
+      push();
     } catch (error) {
       log_error(error);
     }
+  }
+
+  /**
+   * Writes the notification row and returns the real-time push for it, so a caller that
+   * writes inside a transaction can push only after the commit.
+   */
+  public static async insertNotification(
+    request: ICreateNotificationRequest,
+    queryable: { query: (text: string, values?: unknown[]) => Promise<{ rows: any[] }> } = db,
+  ): Promise<() => void> {
+    // `url` is only written when the caller supplies one (Client Portal notifications), so every
+    // existing notification keeps working on a database that has not run the url migration yet.
+    const urlColumn = request.url ? ", url" : "";
+    const urlValue = request.url ? ", $10" : "";
+    const q = `
+      INSERT INTO user_notifications (
+        message, user_id, team_id, task_id, project_id, comment_id,
+        message_key, message_params, notification_type_key${urlColumn}
+      )
+      VALUES ($5, $1, $2, $3, $4, $6, $7, $8, $9${urlValue})
+      RETURNING (SELECT name FROM teams WHERE id = $2) AS team,
+                (SELECT name FROM projects WHERE id = $4) AS project,
+                (SELECT color_code FROM projects WHERE id = $4) AS project_color;
+    `;
+    const result = await queryable.query(q, [
+      request.userId,
+      request.teamId,
+      request.taskId,
+      request.projectId,
+      request.message,
+      request.commentId ?? null,
+      request.messageKey ?? null,
+      request.messageParams ? JSON.stringify(request.messageParams) : null,
+      request.notificationTypeKey ?? null,
+      ...(request.url ? [request.url] : []),
+    ]);
+    const [response] = result.rows;
+
+    return () => {
+      // Always push real-time via user room when we know the recipient.
+      // Do not gate on socketId — DB socket_id is often stale after silent reconnect.
+      if (!request.userId) return;
+      this.sendNotification({
+        user_id: request.userId,
+        receiver_socket_id: request.socketId,
+        project: response?.project,
+        message: request.message,
+        message_key: request.messageKey,
+        message_params: request.messageParams,
+        notification_type_key: request.notificationTypeKey,
+        project_color: response?.project_color,
+        project_id: request.projectId as string,
+        team: response?.team,
+        team_id: request.teamId,
+        task_id: request.taskId ?? undefined,
+        comment_id: request.commentId ?? undefined,
+        url: request.url,
+      });
+    };
   }
 
   public static sendTeamMembersInvitations(

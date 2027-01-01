@@ -11,6 +11,7 @@ import { WEBHOOK_EVENTS } from "../services/webhooks/webhook-events";
 import { getVisibleProjectIds } from "../shared/project-role-permissions";
 import { userHasProjectAccessInTeam } from "../middlewares/verify-project-access";
 import { canUserViewTask } from "../shared/assignee-task-scope";
+import { withBlockerAdded, withBlockersRemoved } from "../services/notifications/task-event-notifications.service";
 
 /**
  * Publishes a dependency webhook event after the DB write has succeeded.
@@ -70,10 +71,14 @@ export default class TaskdependenciesController extends WorklenzControllerBase {
     }
 
     const q = `SELECT insert_task_dependency($1, $2, $3);`;
-    const result = await db.query(q, [task_id, related_task_id, dependency_type]);
-    // Bump updated_at on both ends so "Updated X ago" and the `updated_after` reconciliation cursor
-    // reflect the new dependency (the blocked task's `blocked_by` and the blocker's `blocks` changed).
-    await db.query(`UPDATE tasks SET updated_at = NOW() WHERE id = ANY($1::UUID[]);`, [[task_id, related_task_id]]);
+    const result = await withBlockerAdded(req.user?.id as string, task_id, related_task_id, async client => {
+      const inserted = await client.query(q, [task_id, related_task_id, dependency_type]);
+      // Bump updated_at on both ends so "Updated X ago" and the `updated_after` reconciliation cursor
+      // reflect the new dependency (the blocked task's `blocked_by` and the blocker's `blocks` changed).
+      // In this transaction, which holds both rows: a later two-row update could deadlock a deletion.
+      await client.query(`UPDATE tasks SET updated_at = NOW() WHERE id = ANY($1::UUID[]);`, [[task_id, related_task_id]]);
+      return inserted;
+    });
 
     // insert_task_dependency raises DEPENDENCY_EXISTS on a no-op insert, so reaching this
     // point means exactly one new row was written.
@@ -183,7 +188,7 @@ export default class TaskdependenciesController extends WorklenzControllerBase {
     const {id} = req.params;
 
     // Enforce restrict_task_creation: restricted users cannot modify tasks.
-    const owning = await db.query(`SELECT task_id FROM task_dependencies WHERE id = $1;`, [id]);
+    const owning = await db.query(`SELECT task_id, related_task_id FROM task_dependencies WHERE id = $1;`, [id]);
     if (await isTaskCreationRestrictedForTask(req.user?.id, owning.rows[0]?.task_id)) {
       return res.status(403).send(
         new ServerResponse(false, null, "Task creation is restricted. Please contact admin for access.")
@@ -191,14 +196,26 @@ export default class TaskdependenciesController extends WorklenzControllerBase {
     }
 
     const q = `DELETE FROM task_dependencies WHERE id = $1 RETURNING id, task_id, related_task_id, dependency_type;`;
-    const result = await db.query(q, [id]);
+    const result = await withBlockersRemoved(
+      req.user?.id as string,
+      [owning.rows[0]?.related_task_id],
+      async client => {
+        const deleted = await client.query(q, [id]);
+        const [row] = deleted.rows;
+        if (row) {
+          // Bump updated_at on both ends so "Updated X ago" and the `updated_after` cursor reflect the removed
+          // dependency. In this transaction, which holds both rows, as on creation.
+          await client.query(
+            `UPDATE tasks SET updated_at = NOW() WHERE id = ANY($1::UUID[]);`,
+            [[row.task_id, row.related_task_id].filter(Boolean)]
+          );
+        }
+        return deleted;
+      },
+      { blockedTaskId: owning.rows[0]?.task_id }
+    );
     const [data] = result.rows;
     if (data) {
-      // Bump updated_at on both ends so "Updated X ago" and the `updated_after` cursor reflect the removed dependency
-      await db.query(
-        `UPDATE tasks SET updated_at = NOW() WHERE id = ANY($1::UUID[]);`,
-        [[data.task_id, data.related_task_id].filter(Boolean)]
-      );
       // Nothing is emitted when the delete matched no row.
       await emitDependencyEvent(req, WEBHOOK_EVENTS.TASK_DEPENDENCY_DELETED, data);
     }

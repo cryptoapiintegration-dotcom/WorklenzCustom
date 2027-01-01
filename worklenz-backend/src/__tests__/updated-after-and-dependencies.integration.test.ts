@@ -212,6 +212,9 @@ integration("updated_after cursor and reverse dependencies (database)", () => {
       const client = await mockPool.connect();
       try {
         await client.query("SET enable_seqscan = off");
+        // The index is the only one that returns this order. Without this the planner may pick a
+        // smaller project index and sort, once updates by other suites have grown this one.
+        await client.query("SET enable_sort = off");
         const plan = await client.query(
           `EXPLAIN SELECT t.id FROM tasks t
            WHERE t.project_id = $1 AND t.updated_at >= $2::timestamptz
@@ -222,6 +225,7 @@ integration("updated_after cursor and reverse dependencies (database)", () => {
         expect(text).toContain("idx_tasks_project_updated_at");
       } finally {
         await client.query("RESET enable_seqscan");
+        await client.query("RESET enable_sort");
         client.release();
       }
     });

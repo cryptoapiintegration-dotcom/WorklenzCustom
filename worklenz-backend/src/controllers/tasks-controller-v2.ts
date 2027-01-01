@@ -41,6 +41,7 @@ import {
 
 import { DomainEventEmitter } from "../services/webhooks/domain-event-emitter";
 import { WEBHOOK_EVENTS } from "../services/webhooks/webhook-events";
+import { withStatusNotifications } from "../services/notifications/task-event-notifications.service";
 import {
   buildPriorityCondition,
   NO_PRIORITY_COLOR,
@@ -1676,7 +1677,11 @@ export default class TasksControllerV2 extends TasksControllerBase {
           req.body.parent_task_id,
           req.body.to_group_id,
         ];
-    await db.query(q, params);
+    if (groupType == "status") {
+      await withStatusNotifications(req.user?.id as string, [taskId], client => client.query(q, params));
+    } else {
+      await db.query(q, params);
+    }
 
     // Reset the parent task's manual progress when converting a task to a subtask
     if (req.body.parent_task_id) {

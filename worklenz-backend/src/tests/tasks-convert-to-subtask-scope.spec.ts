@@ -1,3 +1,4 @@
+jest.mock("../services/notifications/task-event-notifications.service");
 jest.mock("../config/db", () => ({ __esModule: true, default: { query: jest.fn(), connect: jest.fn() } }));
 jest.mock("../redis/client", () => ({
   redisClient: { isOpen: false, get: jest.fn(), setEx: jest.fn(), del: jest.fn() },

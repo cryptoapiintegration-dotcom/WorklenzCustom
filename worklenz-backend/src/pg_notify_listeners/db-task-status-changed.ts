@@ -20,6 +20,7 @@ interface ITaskSubscriberNotifyRow {
   team_name: string;
   members: string | null;
   project_name: string;
+  has_transition?: boolean;
 }
 
 /**
@@ -45,7 +46,15 @@ export async function notifyTaskDoneSubscribers(taskId: string): Promise<void> {
                                    WHERE team_member_id = tasks_assignees.team_member_id),
                                   ', ')
                 FROM tasks_assignees
-                WHERE task_id = ts.task_id) AS members
+                WHERE task_id = ts.task_id) AS members,
+               -- TASK_TRANSITION is written in the transaction of the move, so it is visible here.
+               EXISTS (SELECT 1
+                       FROM user_notifications un
+                       WHERE un.user_id = u.id
+                         AND un.task_id = ts.task_id
+                         AND un.notification_type_key = 'TASK_TRANSITION'
+                         AND un.message_params ->> 'status_id' = t.status_id::TEXT
+                         AND un.created_at > NOW() - INTERVAL '5 minutes') AS has_transition
         FROM task_subscribers ts
                LEFT JOIN users u ON u.id = ts.user_id
                LEFT JOIN tasks t ON t.id = ts.task_id
@@ -65,6 +74,7 @@ export async function notifyTaskDoneSubscribers(taskId: string): Promise<void> {
              project_id,
              team_name,
              members,
+             has_transition,
              (SELECT name FROM projects WHERE id = project_id) AS project_name
       FROM subscribers;
     `;
@@ -72,7 +82,8 @@ export async function notifyTaskDoneSubscribers(taskId: string): Promise<void> {
     const result = await db.query(q, [taskId]);
 
     for (const data of result.rows as ITaskSubscriberNotifyRow[]) {
-      await sendInAppNotification(data);
+      // A subscriber who got TASK_TRANSITION for this move gets no second row for it.
+      if (!data.has_transition) await sendInAppNotification(data);
       sendEmailNotification(data);
     }
   } catch (error) {

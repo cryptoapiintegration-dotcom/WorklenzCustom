@@ -13,6 +13,11 @@
   "mentionedInProjectDocument": "<strong>{{user}}</strong> ju përmendi në një dokument në <strong>{{project}}</strong>",
   "phaseTaskAssigned": "Një detyrë ju është caktuar në <strong>{{phase}}</strong>: <strong>{{task}}</strong>",
   "taskMarkedDone": "Detyra <strong>{{task}}</strong> është shënuar si e Përfunduar",
+  "taskStatusChanged": "<strong>{{user}}</strong> e zhvendosi <strong>{{task}}</strong> nga <strong>{{from}}</strong> në <strong>{{to}}</strong>",
+  "commentAssigned": "<strong>{{user}}</strong> ju caktoi një koment në <strong>{{task}}</strong>",
+  "commentReply": "<strong>{{user}}</strong> u përgjigj në një bisedë komentesh në <strong>{{task}}</strong>",
+  "taskBlocked": "<strong>{{task}}</strong> është e bllokuar nga <strong>{{blocker}}</strong>",
+  "taskUnblocked": "<strong>{{task}}</strong> nuk është më e bllokuar",
   "orgSwapped": "Organizata juaj <strong>{{previousOrganization}}</strong> u shkëmbye me <strong>{{organization}}</strong>. Tani jeni pronari i saj.",
   "teamOwnershipChanged": "Pronësia juaj për <strong>{{team}}</strong> ka ndryshuar."
 }

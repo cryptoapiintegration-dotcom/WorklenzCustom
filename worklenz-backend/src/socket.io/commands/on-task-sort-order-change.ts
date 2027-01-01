@@ -2,7 +2,7 @@ import {Server, Socket} from "socket.io";
 import db from "../../config/db";
 import {SocketEvents} from "../events";
 import {getLoggedInUserIdFromSocket, log_error, notifyProjectUpdates} from "../util";
-import TasksController from "../../controllers/tasks-controller";
+import { withStatusNotifications } from "../../services/notifications/task-event-notifications.service";
 import {logPhaseChange, logPriorityChange, logStatusChange} from "../../services/activity-logs/activity-logs.service";
 import {GroupBy} from "../../controllers/tasks-controller-base";
 import {UNMAPPED} from "../../shared/constants";
@@ -47,13 +47,6 @@ interface Config {
   project_id: string;
   group_by: string;
   to_last_index: boolean;
-}
-
-function notifyStatusChange(socket: Socket, config: Config) {
-  const userId = getLoggedInUserIdFromSocket(socket);
-  if (userId && config.to_group) {
-    void TasksController.notifyStatusChange(userId, config.task_id, config.to_group);
-  }
 }
 
 async function emitSortOrderChange(data: ChangeRequest, socket: Socket) {
@@ -141,22 +134,17 @@ export async function on_task_sort_order_change(_io: Server, socket: Socket, dat
 
       // Use the simple bulk update function with group_by parameter
       const q = `SELECT update_task_sort_orders_bulk($1, $2);`;
-      await db.query(q, [JSON.stringify(data.task_updates), data.group_by || "status"]);
+      const params = [JSON.stringify(data.task_updates), data.group_by || "status"];
+      const toStatusId = data.group_by === GroupBy.STATUS ? data.to_group : null;
+      // Every grouping goes through here: it locks the tasks in id order, while the function
+      // updates them in list order and could otherwise deadlock with a dependency change.
+      await withStatusNotifications(userId as string, data.task_updates.map(u => u.task_id), async client => {
+        await client.query(q, params);
+        if (toStatusId) {
+          await client.query("SELECT handle_on_task_status_change($1, $2, $3);", [userId, data.task.id, toStatusId]);
+        }
+      });
       await emitSortOrderChange(data, socket);
-      
-      // Handle notifications and logging
-      if (data.group_by === GroupBy.STATUS && data.to_group) {
-        notifyStatusChange(socket, {
-          task_id: data.task.id,
-          to_group: data.to_group,
-          from_group: data.from_group,
-          from_index: data.from_index,
-          to_index: data.to_index,
-          project_id: data.project_id,
-          group_by: data.group_by,
-          to_last_index: data.to_last_index
-        });
-      }
     } else {
       // Fallback to old complex method
       const q = `SELECT handle_task_list_sort_order_change($1);`;
@@ -180,14 +168,21 @@ export async function on_task_sort_order_change(_io: Server, socket: Socket, dat
           });
         }
 
-        notifyStatusChange(socket, config);
       }
 
       if (config.group_by === GroupBy.PHASE) {
         updateUnmappedStatus(config);
       }
 
-      await db.query(q, [JSON.stringify(config)]);
+      if (config.group_by === GroupBy.STATUS && config.to_group) {
+        const toStatusId = config.to_group;
+        await withStatusNotifications(userId as string, [config.task_id], async client => {
+          await client.query("SELECT handle_on_task_status_change($1, $2, $3);", [userId, config.task_id, toStatusId]);
+          await client.query(q, [JSON.stringify(config)]);
+        });
+      } else {
+        await db.query(q, [JSON.stringify(config)]);
+      }
       await emitSortOrderChange(data, socket);
     }
 
