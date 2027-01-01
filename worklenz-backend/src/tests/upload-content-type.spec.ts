@@ -1,6 +1,6 @@
 /**
  * The stored content type on every upload path outside the comment endpoints: real validators,
- * handlers and storage layer, with local storage on a real directory and S3 behind a mocked client.
+ * handlers and storage layer, with local storage on a real directory, and S3 and Azure behind mocked clients.
  */
 import fs from "fs";
 import os from "os";
@@ -41,6 +41,7 @@ describe.each(["local", "s3"])("stored content type on %s storage", provider => 
   let storageRoot: string;
   let modules: Record<string, any>;
   let s3Send: jest.SpyInstance;
+  let dbClient: { query: jest.Mock; release: jest.Mock };
   /** What the mocked bucket holds before a confirm request. */
   let uploaded: Buffer;
 
@@ -200,10 +201,10 @@ describe.each(["local", "s3"])("stored content type on %s storage", provider => 
         return { Body: { transformToByteArray: async () => uploaded } };
       return {};
     }) as any);
-    const client = { query: jest.fn(defaultQuery), release: jest.fn() };
+    dbClient = { query: jest.fn(defaultQuery), release: jest.fn() };
     modules.db.query.mockImplementation(defaultQuery);
-    modules.db.connect.mockImplementation(async () => client);
-    modules.db.pool.connect.mockImplementation(async () => client);
+    modules.db.connect.mockImplementation(async () => dbClient);
+    modules.db.pool.connect.mockImplementation(async () => dbClient);
     modules.db.pool.query.mockImplementation(defaultQuery);
   });
 
@@ -412,22 +413,26 @@ describe.each(["local", "s3"])("stored content type on %s storage", provider => 
         /FROM (task_attachments|project_files)\b/.test(sql) ? { rows: [row], rowCount: 1 } : defaultQuery(sql, params));
     };
 
+    /** Whether a confirm request went on to update its record. */
+    const recordUpdated = () =>
+      [modules.db.query, modules.db.pool.query, dbClient.query].some(query =>
+        query.mock.calls.some(([sql]: [unknown]) =>
+          /^\s*UPDATE (task_attachments|project_files|project_file_versions)\b/.test(String(sql))));
+
     const confirmations: Array<[string, (type: string, content: Buffer) => Promise<void>]> = [
       ["task attachment", async (type, content) => {
         pendingRow(type);
         upload(`${modules.storage.getKey("team-1", "project-1", "file-1", type)}`, content);
-        const res = await handle(modules.AttachmentController.confirmTaskAttachment, {
+        await handle(modules.AttachmentController.confirmTaskAttachment, {
           body: { file_id: "file-1", task_id: "task-1" },
         });
-        expect(res.body.done).toBe(true);
       }],
       ["project file", async (type, content) => {
         pendingRow(type);
         upload(modules.storage.getProjectFileStorageKey("team-1", "project-1", "file-1", type), content);
-        const res = await handle(modules.ProjectFilesController.confirm, {
+        await handle(modules.ProjectFilesController.confirm, {
           body: { file_id: "file-1" }, params: { projectId: "project-1" },
         });
-        expect(res.body.done).toBe(true);
       }],
       ["portal file", async (type, content) => {
         pendingRow(type);
@@ -459,6 +464,7 @@ describe.each(["local", "s3"])("stored content type on %s storage", provider => 
       ])("sets the checked type on a .%s upload (case %#)", async (type, content, storedType) => {
         await confirm(type, content);
 
+        expect(recordUpdated()).toBe(true);
         if (provider === "local") {
           // Local storage keeps no type; the bytes stay as uploaded.
           expectStored(storedType, content);
@@ -479,14 +485,95 @@ describe.each(["local", "s3"])("stored content type on %s storage", provider => 
         expect(stored.toString()).not.toContain("script");
         if (provider === "s3") expect(commands("PutObjectCommand")[0].input.ContentType).toBe("image/svg+xml");
       });
+
+      if (provider === "s3") {
+        it("does not accept the upload when storage cannot set its type", async () => {
+          const answer = s3Send.getMockImplementation()!;
+          s3Send.mockImplementation(async (command: any) => {
+            if (command.constructor.name === "CopyObjectCommand") throw new Error("copy refused");
+            return answer(command);
+          });
+
+          await confirm("png", PNG);
+
+          expect(commands("CopyObjectCommand")).toHaveLength(1);
+          expect(recordUpdated()).toBe(false);
+        });
+      }
     });
 
     if (provider === "s3") {
+      it("leaves an SVG over the sanitize limit as a plain download", async () => {
+        const size = modules.storage.MAX_DIRECT_SVG_BYTES + 1;
+
+        expect(await modules.storage.applyStoredContentType("uploads/file-1.svg", size)).toBe(size);
+        expect(commands("PutObjectCommand")).toHaveLength(0);
+        expect(commands("CopyObjectCommand")[0].input.ContentType).toBe(OPAQUE);
+      });
+
+
       it("signs the opaque type into the upload URL", async () => {
         const url = new URL(await modules.storage.createPresignedUploadUrl("uploads/file-1.html"));
 
         expect(url.searchParams.get("X-Amz-SignedHeaders")).toBe("content-type;host");
       });
     }
+  });
+});
+
+describe("confirming a direct upload on Azure storage", () => {
+  const originalEnv = process.env;
+  let storage: any;
+  let blockBlob: any;
+  let blob: Buffer;
+  let blobType: string | undefined;
+
+  beforeAll(() => {
+    process.env = {
+      ...originalEnv,
+      STORAGE_PROVIDER: "azure",
+      AZURE_STORAGE_ACCOUNT_NAME: "account",
+      AZURE_STORAGE_ACCOUNT_KEY: "a2V5",
+    };
+    jest.isolateModules(() => {
+      blockBlob = require("@azure/storage-blob").BlockBlobClient.prototype;
+      storage = require("../shared/storage");
+    });
+  });
+
+  afterAll(() => {
+    process.env = originalEnv;
+  });
+
+  beforeEach(() => {
+    blobType = undefined;
+    // Like the SDK, which fails when asked for more bytes than the blob has.
+    jest.spyOn(blockBlob, "downloadToBuffer").mockImplementation((async (offset: number, count: number) => {
+      if (offset + count > blob.length) throw new Error("Stream drains before getting enough data needed");
+      return blob.subarray(offset, offset + count);
+    }) as any);
+    jest.spyOn(blockBlob, "setHTTPHeaders").mockImplementation((async (headers: any) => {
+      blobType = headers.blobContentType;
+    }) as any);
+    jest.spyOn(blockBlob, "uploadData").mockImplementation((async (content: Buffer, options: any) => {
+      blob = content;
+      blobType = options.blobHTTPHeaders.blobContentType;
+    }) as any);
+  });
+
+  it.each([
+    ["txt", Buffer.from("hello"), "text/plain"],
+    ["txt", Buffer.alloc(0), "text/plain"],
+    ["png", PNG, "image/png"],
+    ["png", HTML, OPAQUE],
+    ["svg", SVG, "image/svg+xml"],
+  ])("sets the checked type on a short .%s upload (case %#)", async (extension, content, type) => {
+    blob = content;
+
+    const size = await storage.applyStoredContentType(`uploads/file-1.${extension}`, content.length);
+
+    expect(size).toBe(blob.length);
+    expect(blobType).toBe(type);
+    if (extension === "svg") expect(blob.toString()).not.toContain("script");
   });
 });

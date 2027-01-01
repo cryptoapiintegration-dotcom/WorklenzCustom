@@ -837,7 +837,11 @@ export async function createPresignedUploadUrl(
 // A larger SVG is left as a plain download: sanitizing it would load all of it into memory.
 export const MAX_DIRECT_SVG_BYTES = 10 * 1024 * 1024;
 
-async function readObjectStart(key: string, length: number): Promise<Buffer> {
+/** The first `limit` bytes of an object of `size` bytes, or all of a shorter one. */
+async function readObjectStart(key: string, size: number, limit: number): Promise<Buffer> {
+  // Azure rejects a read past the end, and an empty object has no byte range to read.
+  const length = Math.min(size, limit);
+  if (!length) return Buffer.alloc(0);
   if (STORAGE_PROVIDER === "local") {
     const file = await getObjectBuffer(key);
     if (!file) throw new Error(`Cannot read the uploaded object: ${key}`);
@@ -884,14 +888,13 @@ export async function applyStoredContentType(key: string, size: number): Promise
     const extension = getFileExtension(path.posix.basename(key));
 
     if (extension === "svg" && size <= MAX_DIRECT_SVG_BYTES) {
-      const uploaded = size ? await readObjectStart(key, MAX_DIRECT_SVG_BYTES) : Buffer.alloc(0);
+      const uploaded = await readObjectStart(key, size, MAX_DIRECT_SVG_BYTES);
       const prepared = prepareContent(extension, uploaded);
       const stored = await uploadBuffer(prepared.content, prepared.contentType, key);
       return stored ? prepared.content.length : null;
     }
 
-    // An empty object has no byte range to read.
-    const head = size ? await readObjectStart(key, SIGNATURE_LENGTH) : Buffer.alloc(0);
+    const head = await readObjectStart(key, size, SIGNATURE_LENGTH);
     const contentType = extension === "svg" ? OPAQUE_TYPE : prepareContent(extension, head).contentType;
     await setObjectContentType(key, contentType);
     return size;
