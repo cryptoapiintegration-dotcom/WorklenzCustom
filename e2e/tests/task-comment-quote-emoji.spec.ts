@@ -360,12 +360,14 @@ test('a quote opens the quoted reply and follows its deletion, also when posted 
   await expect(posted).not.toContainText('First reply');
 
   // A quoted name stays text: posting mentions nobody, and neither does editing in Markdown. A quoted
-  // link keeps its address, also with "@" or underscores in it.
-  const link = 'https://unpkg.com/@types/node/__tests__/package.json';
+  // link keeps its address, also with "@" or underscores in it. A link typed in the editor shows its
+  // whole address, while a plain one from the API is shown without the scheme.
+  const typed = 'https://unpkg.com/@types/node/__tests__/package.json';
+  const plain = 'https://unpkg.com/@types/react/__a__/index.d.ts';
   const reader = (await member.api.session()).user as { team_member_id: string };
   await owner.api.must('POST', '/api/v1/task-comments', {
     task_id: taskId,
-    content: `<p>@${member.name} please check the build at ${link} today</p>`,
+    content: `<p>@${member.name} please check the build at <a href="${typed}">${typed}</a> and ${plain} today</p>`,
     mentions: [{ team_member_id: reader.team_member_id, name: member.name }],
     attachments: [],
   });
@@ -410,7 +412,9 @@ test('a quote opens the quoted reply and follows its deletion, also when posted 
   await page.reload();
   for (const text of ['Done twice', 'Copied in Visual']) {
     const comment = drawer.locator('.comment-wrapper').filter({ hasText: text });
-    await expect(comment.locator('blockquote a').last()).toHaveAttribute('href', link);
+    for (const link of [typed, plain]) {
+      await expect(comment.locator(`blockquote a[href="${link}"]`)).toBeVisible();
+    }
   }
 });
 

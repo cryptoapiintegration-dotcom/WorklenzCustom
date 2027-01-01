@@ -70,6 +70,14 @@ const cloneShownContents = (range: Range): DocumentFragment => {
   return fragment;
 };
 
+/**
+ * Posted comments show a bare address without its scheme. Such a link selected as a whole is quoted
+ * by its address, or the quote would not be a link.
+ */
+const isShortenedLink = (link: Element, text: string): boolean =>
+  link.textContent === text &&
+  (link.getAttribute('href') ?? '').replace(/^https?:\/\//i, '') === text;
+
 /** Selected text as plain lines: nested quotes and hidden text are dropped, long text is cut. */
 export const getExcerpt = (range: Range): string => {
   const fragment = cloneShownContents(range);
@@ -83,6 +91,10 @@ export const getExcerpt = (range: Range): string => {
       return;
     }
     if (!(node instanceof Element)) return;
+    if (node.tagName === 'A' && isShortenedLink(node, node.textContent ?? '')) {
+      text += node.getAttribute('href');
+      return;
+    }
     if (node.tagName === 'BR') {
       text += '\n';
       return;
@@ -93,8 +105,12 @@ export const getExcerpt = (range: Range): string => {
     node.childNodes.forEach(child => walk(child, isPreformatted || node.tagName === 'PRE'));
     if (isBlock) text += '\n';
   };
-  const isPreformatted = Boolean(toElement(range.commonAncestorContainer)?.closest('pre'));
-  fragment.childNodes.forEach(node => walk(node, isPreformatted));
+  const ancestor = toElement(range.commonAncestorContainer);
+  const isPreformatted = Boolean(ancestor?.closest('pre'));
+  // A selection inside one link clones only its text.
+  const link = ancestor?.closest('a');
+  if (link && isShortenedLink(link, range.toString())) text = link.getAttribute('href')!;
+  else fragment.childNodes.forEach(node => walk(node, isPreformatted));
 
   const lines = text
     .split('\n')

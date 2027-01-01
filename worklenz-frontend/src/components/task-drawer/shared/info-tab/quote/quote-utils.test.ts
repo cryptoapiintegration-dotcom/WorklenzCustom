@@ -34,6 +34,17 @@ afterEach(() => {
 });
 
 describe('getExcerpt', () => {
+  it('quotes a shortened link by its full address, also when only the link is selected', () => {
+    const link = '<a href="https://unpkg.com/@types/node">unpkg.com/@types/node</a>';
+    expect(excerptOf(`<p>see ${link} now</p>`)).toBe('see https://unpkg.com/@types/node now');
+    const text = mount(`<p>see ${link}</p>`).querySelector('a')!.firstChild!;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    expect(getExcerpt(range)).toBe('https://unpkg.com/@types/node');
+    range.setStart(text, 'unpkg.com/'.length);
+    expect(getExcerpt(range)).toBe('@types/node');
+  });
+
   it.each([
     ['blocks and line breaks', '<p>one<br>two</p>\n<ul><li>three</li></ul>', 'one\ntwo\nthree'],
     ['nested quotes', '<blockquote><p>old</p></blockquote><p>new</p>', 'new'],
