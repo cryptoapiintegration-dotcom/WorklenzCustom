@@ -207,3 +207,36 @@ export function textContrasts(targets: Locator): Promise<Array<{ text: string; r
 export async function contrast(target: Locator): Promise<number> {
   return (await textContrasts(target))[0]?.ratio ?? 0;
 }
+
+/**
+ * Fails unless Chromium draws the emoji of every matched element with a color emoji font: without one they
+ * come out as squares or monochrome glyphs, which a text assertion does not see. Each element has to hold
+ * the emoji as its own text, as the protocol reports the fonts of a node's own text only.
+ */
+export async function expectColorEmojiFont(elements: Locator): Promise<void> {
+  await expect(elements.first()).toBeVisible();
+  const texts = await elements.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      node.setAttribute('data-font-probe', '');
+      return node.textContent;
+    }),
+  );
+  // Not detached, the page closes it: detaching resets the emulated pointer, and `(hover: hover)` stops matching
+  // for the rest of the test.
+  const cdp = await elements.page().context().newCDPSession(elements.page());
+  await cdp.send('DOM.enable');
+  await cdp.send('CSS.enable');
+  const { root } = await cdp.send('DOM.getDocument');
+  const { nodeIds } = await cdp.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector: '[data-font-probe]' });
+  const drawn: string[] = [];
+  for (const [index, nodeId] of nodeIds.entries()) {
+    const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+    const families = fonts.map((font) => font.familyName);
+    if (!families.length || !families.every((family) => /Color Emoji/.test(family))) {
+      drawn.push(`${texts[index]} in ${families.join(', ') || 'no font'}`);
+    }
+  }
+  await elements.evaluateAll((nodes) => nodes.forEach((node) => node.removeAttribute('data-font-probe')));
+  expect(nodeIds).toHaveLength(texts.length);
+  expect(drawn, 'No color emoji font: install the fonts-noto-color-emoji package (see e2e/README.md)').toEqual([]);
+}

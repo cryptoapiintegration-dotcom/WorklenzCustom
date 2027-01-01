@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
-import { drawerOf, projectUrl, setDescriptionInDrawer } from '../support/ui';
+import { drawerOf, expectColorEmojiFont, projectUrl, setDescriptionInDrawer } from '../support/ui';
 
 /**
  * Task drawer comments: selected text of a comment or of the description is quoted into the
@@ -74,6 +74,8 @@ test('a reaction from the picker and a reply with an emoji survive a reload', as
   await pickerSettled(page);
   const search = pickerOf(page).getByRole('textbox', { name: 'Search emoji' });
   await expect(search).toBeFocused();
+  // The first section of the grid, the common emoji.
+  await expectColorEmojiFont(pickerOf(page).locator('.emoji-picker-cells').first().locator('.emoji-picker-cell'));
   // The picker belongs to the hover bar, which must not swallow the clicks made inside it.
   await pickerOf(page).getByRole('tab', { name: 'Animals & nature' }).click();
   await page.keyboard.press('ArrowDown');

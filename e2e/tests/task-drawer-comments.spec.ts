@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect, type Actor, type Workspace } from '../support/fixtures';
 import { APP_URL } from '../support/env';
-import { detailsToggleOf, drawerOf, projectUrl, setDrawerStatus } from '../support/ui';
+import { detailsToggleOf, drawerOf, expectColorEmojiFont, projectUrl, setDrawerStatus } from '../support/ui';
 
 const softly = expect.configure({ soft: true });
 
@@ -454,8 +454,11 @@ async function reactThroughBar(page: Page, drawer: Locator, id: string) {
   const { bar, wrapper } = commentOf(drawer, id);
   const emoji = bar.locator('.quick-emoji').first();
   await movePointerToBar(page, wrapper, bar, emoji);
+  await expectColorEmojiFont(bar.locator('.quick-emoji'));
   await clickUnderPointer(page);
-  await expect(wrapper.locator('.reaction').filter({ hasText: (await emoji.innerText()).trim() })).toContainText('1');
+  const badge = wrapper.locator('.reaction').filter({ hasText: (await emoji.innerText()).trim() });
+  await expect(badge).toContainText('1');
+  await expectColorEmojiFont(badge.locator('.reaction-emoji'));
 }
 
 /** The wrapper and the hover bar of one comment, whether it is a bubble or part of a thread card. */
