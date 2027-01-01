@@ -304,9 +304,13 @@ integration("Home Inbox activity (PostgreSQL)", () => {
     expect(pushedStates()).toEqual([]);
   });
 
-  it("resolves and reopens the assignee's item together with the comment", async () => {
-    const comment = await createComment(tasks.Visible, { assignee: "member" });
-    const id = await notify({ task: "Visible", project: "open", comment, type: "COMMENT_ASSIGNED" });
+  // A comment that both mentions and assigns somebody gives them the mention row only.
+  it.each([
+    ["COMMENT_ASSIGNED", undefined],
+    ["TASK_COMMENT_MENTION", "member" as const],
+  ])("resolves and reopens the assignee's %s item together with the comment", async (type, mention) => {
+    const comment = await createComment(tasks.Visible, { assignee: "member", mention });
+    const id = await notify({ task: "Visible", project: "open", comment, type });
     const state = async () => {
       const { items } = await activity();
       return items.map((item: { id: string; read: boolean; resolved: boolean }) => [item.id, item.read, item.resolved]);
@@ -322,6 +326,29 @@ integration("Home Inbox activity (PostgreSQL)", () => {
       { changes: [{ id, read: true, resolved: true }] },
       { changes: [{ id, read: false, resolved: false }] },
     ]);
+  });
+
+  it("still sends the comment webhook when telling the open tabs fails", async () => {
+    const comment = await createComment(tasks.Visible, { assignee: "member" });
+    const webhook = jest.spyOn(TaskCommentsController as any, "emitCommentThreadEvent");
+    const realQuery = db.query.bind(db) as (text: string, values?: unknown[]) => Promise<any>;
+    const failing = jest.spyOn(db, "query").mockImplementation(((text: string, values?: unknown[]) =>
+      text.includes("FROM user_notifications WHERE comment_id")
+        ? Promise.reject(new Error("connection lost"))
+        : realQuery(text, values)) as never);
+
+    try {
+      const res = await call(TaskCommentsController.resolve.bind(TaskCommentsController), {
+        person: "owner",
+        params: { id: comment },
+      });
+
+      expect(res.body.done).toBe(true);
+      expect(webhook).toHaveBeenCalledTimes(1);
+    } finally {
+      failing.mockRestore();
+      webhook.mockRestore();
+    }
   });
 
   it("delivers a project chat message to every tab of the recipient", async () => {
