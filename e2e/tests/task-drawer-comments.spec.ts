@@ -434,7 +434,8 @@ test('tooltips under the hover bar of a thread card do not take it', async ({ wo
   const pill = await boxOf(card.wrapper.locator('.reaction'));
   const pillX = pill.x + pill.width / 2;
   await page.mouse.move(pillX, pill.y + pill.height / 2, { steps: 5 });
-  const tip = await boxOf(page.getByRole('tooltip'));
+  // By name: the tooltip of the clicked emoji may still be fading out, and this one opens with a delay.
+  const tip = await boxOf(page.getByRole('tooltip', { name: workspace.owner.name }));
   await page.mouse.move(pillX, tip.y + tip.height / 2, { steps: 5 });
   await page.waitForTimeout(700);
   await expect(card.bar).toBeVisible();
