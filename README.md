@@ -550,6 +550,7 @@ SeaweedFS exposes an S3-compatible API on port `8333`. Worklenz uses a private c
 - **Secret key**: configured with `S3_SECRET_ACCESS_KEY`
 
 - **🪣 Default Bucket**: worklenz-bucket (created automatically when the containers start)
+- **🔓 Read access**: attachment links are unsigned, so the Compose setup lets anyone who can reach port 8333 and knows a file URL download that file. Listing, uploading and deleting still require the access keys. Restrict the port at your firewall if that is not acceptable.
 
 ### ⬆️ Upgrading from MinIO
 
@@ -563,7 +564,7 @@ volume; do not copy the raw volume contents into `worklenz_seaweedfs_data`.
 The backend is pre-configured to use SeaweedFS with the following settings:
 
 ```javascript
-export const REGION = process.env.S3_REGION || "us-east-1";
+export const REGION = process.env.S3_REGION || process.env.AWS_REGION || "us-east-1";
 export const BUCKET = process.env.S3_BUCKET || "worklenz-bucket";
 export const S3_ENDPOINT = process.env.S3_ENDPOINT;
 export const S3_URL = process.env.S3_PUBLIC_URL || process.env.S3_URL;

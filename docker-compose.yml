@@ -33,6 +33,7 @@ services:
       DB_HOST: db
       DB_PORT: 5432
       S3_ENDPOINT: ${S3_ENDPOINT:-http://seaweedfs:8333}
+      S3_REGION: ${S3_REGION:-${AWS_REGION:-us-east-1}}
       S3_PUBLIC_URL: ${S3_PUBLIC_URL:-http://localhost:${SEAWEEDFS_S3_PORT:-8333}/${S3_BUCKET:-worklenz-bucket}}
       # Allows the current published image to start when Google OAuth is not configured.
       # Replace these defaults with real credentials in .env to enable Google sign-in.
@@ -127,6 +128,10 @@ services:
         if ! aws --endpoint-url http://seaweedfs:8333 s3api create-bucket --bucket "$${S3_BUCKET}"; then
           aws --endpoint-url http://seaweedfs:8333 s3api head-bucket --bucket "$${S3_BUCKET}"
         fi
+        # Attachment links are unsigned: anyone with an object URL may read it.
+        # Listing, writing and deleting still require the access keys.
+        aws --endpoint-url http://seaweedfs:8333 s3api put-bucket-policy --bucket "$${S3_BUCKET}" \
+          --policy "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":\"*\",\"Action\":\"s3:GetObject\",\"Resource\":\"arn:aws:s3:::$${S3_BUCKET}/*\"}]}"
     networks:
       - worklenz
 
