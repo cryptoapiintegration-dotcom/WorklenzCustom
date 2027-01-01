@@ -55,13 +55,15 @@ const toProjectConversation = (row: IInboxProjectConversation): InboxConversatio
   authorName: row.author_name,
 });
 
-export const useInboxConversations = () => {
+/** `threadVisible` is false while the Inbox shows something else than the selected chat. */
+export const useInboxConversations = ({ threadVisible }: { threadVisible: boolean }) => {
   const currentSession = useAuthService().getCurrentSession();
   const userId = currentSession?.id;
   const { socket } = useSocket();
 
   const [projectRows, setProjectRows] = useState<InboxConversation[]>([]);
   const [loadingProjects, setLoadingProjects] = useState(true);
+  const [projectsFailed, setProjectsFailed] = useState(false);
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pinnedIds, setPinnedIds] = useState<string[]>(() => loadPinnedIds(userId));
@@ -70,6 +72,8 @@ export const useInboxConversations = () => {
   projectRowsRef.current = projectRows;
   const selectedIdRef = useRef(selectedId);
   selectedIdRef.current = selectedId;
+  const threadVisibleRef = useRef(threadVisible);
+  threadVisibleRef.current = threadVisible;
   // Projects opened via "New chat" before they have any messages; the server
   // list only returns projects WITH messages, so keep these rows locally
   // until their first message lands.
@@ -78,12 +82,15 @@ export const useInboxConversations = () => {
   const {
     data: apiChatsData,
     isLoading: isLoadingChats,
+    isError: isChatsError,
     refetch: refetchClients,
   } = useGetOrganizationChatsQuery({}, { refetchOnMountOrArgChange: true });
+  const clientsFailed = isChatsError || (apiChatsData as { done?: boolean })?.done === false;
 
   const fetchProjectConversations = useCallback(async () => {
     try {
       const res = await projectCommentsApiService.getInboxConversations();
+      setProjectsFailed(!res.done);
       if (res.done) {
         const serverRows = (res.body || []).map(toProjectConversation);
         const serverIds = new Set(serverRows.map(r => r.id));
@@ -96,7 +103,8 @@ export const useInboxConversations = () => {
         setProjectRows([...drafts, ...serverRows]);
       }
     } catch {
-      // list keeps its previous state; a later socket event retriggers the fetch
+      // The list keeps the rows it has and says that loading failed.
+      setProjectsFailed(true);
     } finally {
       setLoadingProjects(false);
     }
@@ -105,6 +113,15 @@ export const useInboxConversations = () => {
   useEffect(() => {
     void fetchProjectConversations();
   }, [fetchProjectConversations]);
+
+  /** Loads again whichever of the two chat sources failed. */
+  const retryFailed = useCallback(() => {
+    if (projectsFailed) {
+      if (projectRowsRef.current.length === 0) setLoadingProjects(true);
+      void fetchProjectConversations();
+    }
+    if (clientsFailed) void refetchClients();
+  }, [projectsFailed, clientsFailed, fetchProjectConversations, refetchClients]);
 
   const markRead = useCallback((projectId: string) => {
     setProjectRows(prev =>
@@ -149,7 +166,9 @@ export const useInboxConversations = () => {
       }
       const isOwn = payload.author_id === userId;
       const isOpen =
-        selectedIdRef.current === payload.project_id && document.visibilityState === 'visible';
+        threadVisibleRef.current &&
+        selectedIdRef.current === payload.project_id &&
+        document.visibilityState === 'visible';
       setProjectRows(prev =>
         prev.map(c => {
           if (c.id !== payload.project_id) return c;
@@ -340,6 +359,9 @@ export const useInboxConversations = () => {
     projectBadge,
     clientBadge,
     loading: loadingProjects || isLoadingChats,
+    projectsFailed,
+    clientsFailed,
+    retryFailed,
     search,
     setSearch,
     pinnedIds,

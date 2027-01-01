@@ -275,6 +275,9 @@ integration("task comment read watermarks (database)", () => {
     expect(await Promise.all([inScope, newer, threadScoped, withoutComment, someoneElses].map(isRead)))
       .toEqual([true, false, false, false, false]);
     expect(emitToRoom).toHaveBeenCalledWith(`user:${ids.viewer}`, SocketEvents.NOTIFICATIONS_READ);
+    expect(emitToRoom).toHaveBeenCalledWith(`user:${ids.viewer}`, SocketEvents.NOTIFICATIONS_STATE_CHANGE, {
+      changes: [{ id: inScope, read: true }],
+    });
 
     await markRead({ thread_root_id: root });
     expect(await isRead(threadScoped)).toBe(true);

@@ -294,3 +294,8 @@ ON failed_task_notifications(failed_at);
 -- `updated_after` reconciliation cursor: WHERE project_id = $1 AND updated_at >= $2 ORDER BY updated_at, id
 CREATE INDEX IF NOT EXISTS idx_tasks_project_updated_at
 ON tasks(project_id, updated_at, id);
+
+-- Home Inbox Activity feed: one user's task notifications, newest first
+CREATE INDEX IF NOT EXISTS idx_user_notifications_task_activity
+ON user_notifications (user_id, created_at DESC, id DESC)
+WHERE task_id IS NOT NULL;

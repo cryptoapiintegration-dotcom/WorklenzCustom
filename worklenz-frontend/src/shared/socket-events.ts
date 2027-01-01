@@ -135,4 +135,7 @@ export enum SocketEvents {
 
   // The user's comment notifications were read by viewing comments; refresh the notification bell.
   NOTIFICATIONS_READ,
+
+  // Read, resolved or deleted state of the user's notifications changed (appended last to keep numeric values).
+  NOTIFICATIONS_STATE_CHANGE,
 }

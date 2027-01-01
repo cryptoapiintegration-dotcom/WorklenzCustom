@@ -90,7 +90,11 @@ export async function assignInDrawer(page: Page, memberName: string): Promise<vo
   await expandDetails(page);
   const drawer = drawerOf(page);
   await drawer.getByText('Assignees', { exact: true }).locator('xpath=following::button[1]').click();
-  await page.locator('.ant-popover:visible, .ant-dropdown:visible').getByText(memberName, { exact: true }).click();
+  const popup = page.locator('.ant-popover:visible, .ant-dropdown:visible');
+  await expect(popup).toBeVisible();
+  // The popup moves while it scales in, and a click made then can land on the search box instead of the row.
+  await expect(page.locator('.ant-dropdown[class*="ant-slide-"]')).toHaveCount(0);
+  await popup.getByText(memberName, { exact: true }).click();
   // The change is sent over the socket as soon as the row is toggled (callers read it back through the API).
   await page.keyboard.press('Escape');
   await expect(visibleSearchBox(page)).toHaveCount(0);
