@@ -1,5 +1,6 @@
 export {
   markdownToHtml,
+  keepNamesAsText,
   htmlToMarkdown,
   looksLikeMarkdown,
   normalizeTaskListsInDom,

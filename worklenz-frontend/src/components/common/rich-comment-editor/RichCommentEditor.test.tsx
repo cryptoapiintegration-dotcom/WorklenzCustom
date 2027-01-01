@@ -16,6 +16,7 @@ import { AlignedTableCell, AlignedTableHeader, getRichCommentCssVars, MarkdownLi
 import type { RichCommentEditorHandle, RichCommentEditorProps } from './RichCommentEditor';
 import { createRef } from 'react';
 import { act } from '@testing-library/react';
+import { buildQuoteHtml } from '@/components/task-drawer/shared/info-tab/quote/quote-utils';
 import { Table, TableRow } from '@tiptap/extension-table';
 import { Drawer, theme } from 'antd';
 
@@ -814,6 +815,40 @@ describe('RichCommentEditor', () => {
       posted.innerHTML = onChange.mock.lastCall![0].html;
       expect(posted.textContent).toContain('Array<string> in <div>');
     });
+
+    it.each(['Visual', 'Markdown'])(
+      'keeps a quoted member name as text and links intact in %s mode',
+      async mode => {
+        const ref = createRef<RichCommentEditorHandle>();
+        const onChange = vi.fn();
+        const members = [{ id: 'u-1', name: 'Ann' }];
+        render(<RichCommentEditor ref={ref} mentionOptions={members} onChange={onChange} />);
+        await screen.findByRole('textbox');
+        await userEvent.click(screen.getByRole('button', { name: mode }));
+        const url = 'https://unpkg.com/@types/node';
+        act(() =>
+          ref.current!.insertQuote(
+            buildQuoteHtml(
+              { commentId: 'c-1', author: 'Bob' },
+              `@Ann (@Ann) ann@example.com\n${url} @Component`
+            )
+          )
+        );
+        if (mode === 'Visual') {
+          // A later edit in Markdown mode converts the same text.
+          await userEvent.click(screen.getByRole('button', { name: 'Markdown' }));
+          await userEvent.type(screen.getByRole('textbox'), ' done');
+        }
+
+        const { html, mentions } = onChange.mock.lastCall![0];
+        const posted = document.createElement('div');
+        posted.innerHTML = html;
+        expect(mentions).toEqual([]);
+        expect(posted.querySelector(`a[href="${url}"]`)).toHaveTextContent(url);
+        expect(posted.textContent).toContain('ann@example.com');
+        expect(posted.textContent).toContain('@Component');
+      }
+    );
   });
 });
 

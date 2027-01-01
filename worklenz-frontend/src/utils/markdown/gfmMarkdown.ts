@@ -155,6 +155,35 @@ export const normalizeTaskListsInDom = (root: ParentNode): void => {
   }
 };
 
+/** Where `@Name` in a text node means a mention of one of these members; longest names first. */
+const mentionPattern = (sorted: MarkdownMentionOption[]): RegExp =>
+  new RegExp(
+    `(^|[\\s(>])@(${sorted.map(m => escapeRegex(m.name)).join('|')})(?=\\s|[.,;:!?)]|$)`,
+    'gi'
+  );
+
+const byNameLength = (mentionOptions: MarkdownMentionOption[]): MarkdownMentionOption[] =>
+  mentionOptions.filter(m => m.name?.trim()).sort((a, b) => b.name.length - a.name.length);
+
+/**
+ * Puts a word joiner after "@" wherever Markdown conversion would turn the text into a mention, so
+ * that a quoted name stays text. Any other "@", as in links and package names, is left as it is.
+ */
+export const keepNamesAsText = (html: string, mentionOptions: MarkdownMentionOption[]): string => {
+  const sorted = byNameLength(mentionOptions);
+  if (sorted.length === 0) return html;
+
+  const pattern = mentionPattern(sorted);
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    node.data = node.data.replace(pattern, '$1@\u2060$2');
+  }
+  return template.innerHTML;
+};
+
 /**
  * Восстанавливает `@Name` в HTML как TipTap mention-ноды (`span.mention`),
  * пропуская `<code>`, `<pre>`, `<a>` и уже существующие mention-теги.
@@ -162,9 +191,7 @@ export const normalizeTaskListsInDom = (root: ParentNode): void => {
 const restoreMentionsInDom = (root: ParentNode, mentionOptions: MarkdownMentionOption[]): void => {
   if (mentionOptions.length === 0) return;
 
-  const sorted = [...mentionOptions]
-    .filter(m => m.name?.trim())
-    .sort((a, b) => b.name.length - a.name.length);
+  const sorted = byNameLength(mentionOptions);
   if (sorted.length === 0) return;
 
   const byLowerName = new Map<string, MarkdownMentionOption>();
@@ -172,10 +199,7 @@ const restoreMentionsInDom = (root: ParentNode, mentionOptions: MarkdownMentionO
     byLowerName.set(item.name.toLowerCase(), item);
   }
 
-  const pattern = new RegExp(
-    `(^|[\\s(>])@(${sorted.map(m => escapeRegex(m.name)).join('|')})(?=\\s|[.,;:!?)]|$)`,
-    'gi'
-  );
+  const pattern = mentionPattern(sorted);
 
   const doc = root.ownerDocument || document;
   const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);

@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { htmlToMarkdown, markdownToHtml } from '@/utils/markdown';
 import { buildQuoteHtml, getExcerpt, markDeletedQuotes, readQuoteSelection } from './quote-utils';
 
 const mount = (html: string) => {
@@ -113,18 +112,6 @@ describe('buildQuoteHtml', () => {
     expect(buildQuoteHtml({ descriptionLabel: 'Task description' }, 'text')).toBe(
       '<blockquote><p><strong>Task description</strong></p><p>text</p></blockquote>'
     );
-  });
-
-  it('keeps a quoted name from turning into a mention through Markdown', () => {
-    const html = buildQuoteHtml(
-      { commentId: 'c-1', author: 'Bo' },
-      '@Ann see (@Ann)\nann@example.com'
-    );
-    const posted = markdownToHtml(htmlToMarkdown(html), {
-      mentionOptions: [{ id: 'u-1', name: 'Ann' }],
-    });
-    expect(posted).not.toContain('data-type="mention"');
-    expect(posted).toContain('ann@example.com');
   });
 });
 

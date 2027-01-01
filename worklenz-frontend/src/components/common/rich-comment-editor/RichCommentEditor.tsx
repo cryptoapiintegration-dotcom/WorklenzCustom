@@ -46,7 +46,12 @@ import {
   pastedContentOptions,
 } from './extensions/details';
 import EmojiPickerButton from '@/components/common/emoji-picker/emoji-picker-button';
-import { htmlToMarkdown, looksLikeMarkdown, markdownToHtml } from '@/utils/markdown';
+import {
+  htmlToMarkdown,
+  keepNamesAsText,
+  looksLikeMarkdown,
+  markdownToHtml,
+} from '@/utils/markdown';
 import './rich-comment-editor.css';
 
 export interface MentionMemberOption {
@@ -765,8 +770,11 @@ export const RichCommentEditor = ({
   };
 
   useImperativeHandle(ref, () => ({
-    insertQuote: (html: string) => {
+    insertQuote: (source: string) => {
       if (!editor || disabled) return;
+      // A quote mentions nobody, neither now nor when the comment is edited in Markdown.
+      const options = mergeMentionOptions(optionsRef.current, sourceMentionsRef.current);
+      const html = keepNamesAsText(source, options);
       if (editorMode === 'markdown') {
         // One paragraph, so that every line of the quote is a plain "> " line.
         const quote = htmlToMarkdown(html.replace('</p><p>', '<br>')).replace(/ {2}\n/g, '\n');
