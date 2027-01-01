@@ -532,7 +532,11 @@ test('a drafted assignee stays on screen when the member list fails to load', as
   await composer.click();
   await page.keyboard.type('for the owner');
   await drawer.getByRole('button', { name: /Assign$/ }).click();
-  await page.getByRole('option').filter({ hasText: owner.name }).click();
+  const picker = page.locator('.comment-assignee-popover');
+  await expect(picker).toBeVisible();
+  // The popover moves while it zooms in, and a click made then can miss the option.
+  await expect(page.locator('.comment-assignee-popover[class*="ant-zoom-"]')).toHaveCount(0);
+  await picker.getByRole('option').filter({ hasText: owner.name }).click();
   const chip = drawer.locator('.composer-actions').getByTestId('comment-assignee-chip');
   await expect(chip).toContainText(owner.name);
 
