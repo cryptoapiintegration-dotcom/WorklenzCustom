@@ -4,7 +4,7 @@ import { lookup } from "mime-types";
 import { IWorkLenzRequest } from "../../interfaces/worklenz-request";
 import { IWorkLenzResponse } from "../../interfaces/worklenz-response";
 import { ServerResponse } from "../../models/server-response";
-import { isSafeFileName } from "../../shared/upload-content";
+import { isSafeFileName, OPAQUE_TYPE } from "../../shared/upload-content";
 import { sanitizeSVG } from "../../shared/utils";
 
 // Dangerous file extensions that should never be uploaded
@@ -18,9 +18,6 @@ const BLOCKED_EXTENSIONS = [
 
 // File extensions that require special handling/sanitization
 const SANITIZE_REQUIRED = ['svg', 'xml', 'html', 'htm'];
-
-// Not application/octet-stream: SeaweedFS replaces it with a guess from the key extension.
-const OPAQUE_TYPE = "binary/octet-stream";
 
 /**
  * Object storage serves the Content-Type it was given, so it must follow the
