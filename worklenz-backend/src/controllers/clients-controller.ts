@@ -16,7 +16,8 @@ import ClientPortalInvoicesController from "../controllers/client-portal/client-
 import ClientPortalChatController from "../controllers/client-portal/client-portal-chat-controller";
 import ClientPortalDashboardController from "../controllers/client-portal/client-portal-dashboard-controller";
 import ClientPortalAuthController from "../controllers/client-portal/client-portal-auth-controller";
-import {uploadBase64, deleteObject, getClientPortalStorageKey} from "../shared/storage";
+import {uploadUserBase64, deleteObject, getClientPortalStorageKey} from "../shared/storage";
+import {isSafeFileName, serviceImageRejection} from "../shared/upload-content";
 import {sendClientPortalRequestCommentNotification} from "../shared/email-notifications";
 import {getClientPortalBaseUrl} from "../cron_jobs/helpers";
 import { emitToClientPortalRooms } from "../socket.io/client-portal-room";
@@ -1112,6 +1113,10 @@ export default class ClientsController extends WorklenzControllerBase {
       return res.status(400).send(new ServerResponse(false, null, "File type not allowed"));
     }
 
+    if (!isSafeFileName(fileName)) {
+      return res.status(400).send(new ServerResponse(false, null, "File name is not allowed"));
+    }
+
     const ticketCheck = await db.query(
       "SELECT id FROM client_portal_tickets WHERE id = $1 AND organization_team_id = $2",
       [ticketId, teamId]
@@ -1124,7 +1129,7 @@ export default class ClientsController extends WorklenzControllerBase {
     const uniqueFileName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
     const storageKey = getClientPortalStorageKey("ticket-attachments", teamId, ticketId, uniqueFileName);
 
-    const fileUrl = await uploadBase64(fileData, storageKey);
+    const fileUrl = await uploadUserBase64(fileData, storageKey);
     if (!fileUrl) {
       return res.status(500).send(new ServerResponse(false, null, "Failed to upload file"));
     }
@@ -1445,6 +1450,10 @@ export default class ClientsController extends WorklenzControllerBase {
       if (!allowedImageTypes.includes(imageType)) {
         return res.status(400).send(new ServerResponse(false, null, "Only JPEG, PNG, GIF, and WebP images are allowed"));
       }
+      const imageProblem = serviceImageRejection(imageName, imageData);
+      if (imageProblem) {
+        return res.status(400).send(new ServerResponse(false, null, imageProblem));
+      }
 
       // Validate file size (assuming base64 data) - 5MB limit
       const fileSizeBytes = Math.floor((imageData.length * 3) / 4);
@@ -1465,7 +1474,7 @@ export default class ClientsController extends WorklenzControllerBase {
 
       try {
         // Upload to S3
-        const imageUrl = await uploadBase64(imageData, storageKey);
+        const imageUrl = await uploadUserBase64(imageData, storageKey);
         
         if (!imageUrl) {
           return res.status(500).send(new ServerResponse(false, null, "Failed to upload service image"));
@@ -1578,6 +1587,10 @@ export default class ClientsController extends WorklenzControllerBase {
       if (!allowedImageTypes.includes(imageType)) {
         return res.status(400).send(new ServerResponse(false, null, "Only JPEG, PNG, GIF, and WebP images are allowed"));
       }
+      const imageProblem = serviceImageRejection(imageName, imageData);
+      if (imageProblem) {
+        return res.status(400).send(new ServerResponse(false, null, imageProblem));
+      }
 
       // Validate file size (assuming base64 data) - 5MB limit
       const fileSizeBytes = Math.floor((imageData.length * 3) / 4);
@@ -1616,7 +1629,7 @@ export default class ClientsController extends WorklenzControllerBase {
 
       try {
         // Upload to S3
-        const imageUrl = await uploadBase64(imageData, storageKey);
+        const imageUrl = await uploadUserBase64(imageData, storageKey);
         
         if (!imageUrl) {
           return res.status(500).send(new ServerResponse(false, null, "Failed to upload service image"));
@@ -2827,6 +2840,10 @@ export default class ClientsController extends WorklenzControllerBase {
         return res.status(400).json(new ServerResponse(false, null, "File type not allowed"));
       }
 
+      if (!isSafeFileName(fileName)) {
+        return res.status(400).json(new ServerResponse(false, null, "File name is not allowed"));
+      }
+
       const ext = fileName.includes('.') ? fileName.split('.').pop() : 'bin';
       const uniqueFileName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
       const storageKey = getClientPortalStorageKey(
@@ -2836,7 +2853,7 @@ export default class ClientsController extends WorklenzControllerBase {
         uniqueFileName
       );
 
-      const fileUrl = await uploadBase64(fileData, storageKey);
+      const fileUrl = await uploadUserBase64(fileData, storageKey);
       if (!fileUrl) {
         return res.status(500).json(new ServerResponse(false, null, "Failed to upload file"));
       }

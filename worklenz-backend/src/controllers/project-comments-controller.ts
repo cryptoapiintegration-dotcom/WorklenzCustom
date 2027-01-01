@@ -17,7 +17,8 @@ import { SocketEvents } from "../socket.io/events";
 import { getBaseUrl } from "../cron_jobs/helpers";
 import { syncProjectCommentLinks, deleteCommentLinks } from "../shared/url-extractor";
 import { isValidUuid } from "../shared/validation-helpers";
-import { uploadBase64, getProjectCommentAttachmentKey, getPublicUrl } from "../shared/storage";
+import { uploadUserBase64, getProjectCommentAttachmentKey, getPublicUrl } from "../shared/storage";
+import { isSafeFileName } from "../shared/upload-content";
 import { getFreePlanSettings, getUsedStorage } from "../shared/paddle-utils";
 
 const ALLOWED_ATTACHMENT_TYPES = [
@@ -123,6 +124,10 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
       return res.status(400).send(new ServerResponse(false, null, "File size exceeds 10MB limit"));
     }
 
+    if (!isSafeFileName(fileName)) {
+      return res.status(400).send(new ServerResponse(false, null, "File name is not allowed"));
+    }
+
     if (fileType && !ALLOWED_ATTACHMENT_TYPES.includes(fileType)) {
       return res.status(400).send(new ServerResponse(false, null, "File type not allowed"));
     }
@@ -136,9 +141,9 @@ export default class ProjectCommentsController extends WorklenzControllerBase {
     }
 
     const attachmentId = randomUUID();
-    const ext = fileName.includes(".") ? fileName.split(".").pop() : "bin";
+    const ext = fileName.includes(".") ? fileName.split(".").pop()! : "bin";
     const key = getProjectCommentAttachmentKey(teamId as string, project_id, attachmentId, ext);
-    const url = await uploadBase64(fileData, key);
+    const url = await uploadUserBase64(fileData, key);
 
     if (!url) {
       return res.status(500).send(new ServerResponse(false, null, "Attachment upload failed"));

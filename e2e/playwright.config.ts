@@ -9,6 +9,8 @@ import {
   E2E_DIR,
   FRONTEND_DIR,
   FRONTEND_PORT,
+  S3,
+  USE_S3,
 } from './support/env';
 
 // Set once in the main process; workers inherit it, so every worker derives the same run id.
@@ -19,6 +21,8 @@ const backendLog = path.join(E2E_DIR, 'logs', 'backend.log');
 
 export default defineConfig({
   testDir: './tests',
+  testMatch: USE_S3 ? '**/*.s3.spec.ts' : '**/*.spec.ts',
+  testIgnore: USE_S3 ? [] : ['**/*.s3.spec.ts'],
   outputDir: './test-results',
   // Specs run in parallel (one spec file per scenario); tests inside a file stay in order.
   fullyParallel: false,
@@ -68,9 +72,18 @@ export default defineConfig({
         DB_NAME: DB.name,
         WORKLENZ_DEPLOYMENT_MODE: 'self_hosted',
         WORKLENZ_TELEMETRY_ENABLED: 'false',
-        // Uploads go to the backend's disk: CI has no S3.
-        STORAGE_PROVIDER: 'local',
-        STORAGE_LOCAL_URL: API_URL,
+        // Uploads go to the backend's disk, except in the E2E_STORAGE=s3 run.
+        ...(USE_S3
+          ? {
+              STORAGE_PROVIDER: 's3',
+              S3_ENDPOINT: S3.endpoint,
+              S3_PUBLIC_URL: `${S3.endpoint}/${S3.bucket}`,
+              S3_BUCKET: S3.bucket,
+              S3_REGION: 'us-east-1',
+              S3_ACCESS_KEY_ID: S3.accessKeyId,
+              S3_SECRET_ACCESS_KEY: S3.secretAccessKey,
+            }
+          : { STORAGE_PROVIDER: 'local', STORAGE_LOCAL_URL: API_URL }),
         TZ: 'UTC',
       },
     },

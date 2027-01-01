@@ -102,7 +102,8 @@ const projectFilesApiService = {
       const xhr = new XMLHttpRequest();
 
       xhr.open('PUT', uploadUrl);
-      xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+      // The presigned URL is signed for this type only; the server sets the real one on confirm.
+      xhr.setRequestHeader('Content-Type', 'binary/octet-stream');
 
       if (onProgress) {
         xhr.upload.addEventListener('progress', event => {

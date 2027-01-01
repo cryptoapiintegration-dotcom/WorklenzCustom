@@ -4,7 +4,7 @@ import { importTaskAttachments } from "../services/imports/commit-helpers";
 import { TaskAttachmentImportContext } from "../services/imports/types";
 
 jest.mock("axios");
-jest.mock("../shared/storage", () => ({ getKey: jest.fn(() => "key"), uploadBuffer: jest.fn(async () => true) }));
+jest.mock("../shared/storage", () => ({ getKey: jest.fn(() => "key"), uploadUserFile: jest.fn(async () => true) }));
 
 const context: TaskAttachmentImportContext = {
   shouldImportAttachments: true,

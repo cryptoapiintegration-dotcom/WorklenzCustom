@@ -63,7 +63,8 @@ export const useUploadFile = () => {
       const response = await fetch(target.upload_url, {
         method: 'PUT',
         body: file,
-        headers: { 'Content-Type': file.type || 'application/octet-stream' },
+        // The presigned URL is signed for this type only; the server sets the real one on confirm.
+        headers: { 'Content-Type': 'binary/octet-stream' },
       });
       if (!response.ok) throw new Error(`Upload failed (${response.status})`);
       return confirm({ projectId, file_id: target.file_id }).unwrap();

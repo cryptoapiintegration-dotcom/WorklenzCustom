@@ -15,6 +15,7 @@ a failure is a signal, not something to re-roll.
 | `task-comment-composer.spec.ts` | Composer takes focus from a click anywhere on its surface, Attach and the Visual/Markdown switch; an assigned comment is resolved and reopened from its top-left control and stays visible after reload |
 | `task-drawer-comments.spec.ts` | Details accordion, comment with an @mention (post/edit/delete), Activity Log shows the status change with the actor's name; verified after reload and via API |
 | `task-drawer-ux.spec.ts` | Drawer closes in one step (X, backdrop, Esc) from a nested subtask, Back goes up one level, Priority chip shows on first render in collapsed Details |
+| `task-attachment-content-type.s3.spec.ts` | Only with `E2E_STORAGE=s3`: files attached in the task drawer go straight to SeaweedFS and are served with the type of their checked name and bytes; an attached HTML page is downloaded, not run |
 | `theme-smoke.spec.ts` | Light/dark x desktop/mobile: login, projects list, project list, task drawer. Zero `pageerror`, zero `console.error`, no horizontal overflow |
 
 Every test creates its own users/team/project through the API (unique per run id), so tests are independent
@@ -58,6 +59,19 @@ npx playwright show-report        # HTML report
 npx playwright show-trace test-results/<failed-test>/trace.zip
 ```
 
+## Direct uploads (S3)
+
+The task drawer uploads straight to object storage, so that flow is tested against a real SeaweedFS in a
+second run:
+
+```bash
+docker run -d --name worklenz-e2e-s3 -p 8333:8333 \
+  -e AWS_ACCESS_KEY_ID=worklenz -e AWS_SECRET_ACCESS_KEY=e2e-s3-secret \
+  chrislusf/seaweedfs:4.41 mini -dir=/data
+node scripts/setup-s3.mjs
+E2E_STORAGE=s3 npx playwright test
+```
+
 ## Configuration
 
 | Variable | Default | Purpose |
@@ -67,6 +81,9 @@ npx playwright show-trace test-results/<failed-test>/trace.zip
 | `E2E_DB_NAME` | `worklenz_e2e` | Database used by the tests |
 | `E2E_BACKEND_PORT` / `E2E_FRONTEND_PORT` | `3000` / `4173` | Ports of the started servers |
 | `E2E_WORKERS` | `1` locally, `2` when `CI` is set | Parallel workers (parallelism is per spec file) |
+| `E2E_STORAGE` | unset | `s3` runs the `*.s3.spec.ts` files with uploads in S3-compatible storage |
+| `E2E_S3_ENDPOINT` / `E2E_S3_BUCKET` | `http://127.0.0.1:8333` / `worklenz-e2e` | Storage used by that run |
+| `E2E_S3_ACCESS_KEY_ID` / `E2E_S3_SECRET_ACCESS_KEY` | `worklenz` / `e2e-s3-secret` | Its credentials |
 | `E2E_SKIP_INSTALL=1` | unset | `npm run build` skips `npm ci` in the apps |
 
 Servers that already listen on the ports are reused outside CI (`reuseExistingServer`), which is handy for

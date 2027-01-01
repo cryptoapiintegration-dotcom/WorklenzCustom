@@ -64,7 +64,7 @@ import {
   IActivityLogAttributeTypes,
   IActivityLogChangeType,
 } from "../services/activity-logs/interfaces";
-import { getKey, getPublicUrl, getRootDir, uploadBase64 } from "../shared/storage";
+import { getKey, getPublicUrl, getRootDir, uploadUserBase64 } from "../shared/storage";
 import { isRestrictedFromProPlanFeatures } from "../middlewares/subscription-middleware";
 import { isEnforceMode, teamCanUseFeature } from "../shared/entitlements/gates";
 import { isValidUuid } from "../shared/validation-helpers";
@@ -230,7 +230,7 @@ export default class TasksController extends TasksControllerBase {
         ]);
 
         const [data] = result.rows;
-        await uploadBase64(
+        await uploadUserBase64(
           file,
           getKey(teamId, project_id, data.id, data.type),
         );

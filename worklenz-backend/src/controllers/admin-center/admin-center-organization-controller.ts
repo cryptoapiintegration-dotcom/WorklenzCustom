@@ -6,7 +6,8 @@ import { ServerResponse } from "../../models/server-response";
 import WorklenzControllerBase from "../worklenz-controller-base";
 import HandleExceptions from "../../decorators/handle-exceptions";
 import { log_error } from "../../shared/utils";
-import { uploadBase64, getOrganizationLogoKey, deleteObject, getRootDir } from "../../shared/storage";
+import { uploadUserBase64, getOrganizationLogoKey, deleteObject, getRootDir } from "../../shared/storage";
+import { decodeBase64Payload, detectImageExtension } from "../../shared/upload-content";
 import { actorFromSessionUser, logAuditEvent } from "../../services/audit-log.service";
 import { AUDIT_EVENT_TYPE } from "../../shared/audit-log-constants";
 
@@ -208,18 +209,6 @@ export default class AdminCenterOrganizationController extends WorklenzControlle
       return res.status(400).send(new ServerResponse(false, null, "Logo data is required"));
     }
 
-    // Extract file type from base64 data
-    const mimeMatch = logoData.match(/^data:(image\/[a-z]+);base64,/);
-    if (!mimeMatch) {
-      return res.status(400).send(new ServerResponse(false, null, "Invalid image format"));
-    }
-
-    const mimeType = mimeMatch[1];
-    const allowedTypes = ["image/png", "image/jpeg", "image/jpg", "image/webp"];
-    if (!allowedTypes.includes(mimeType)) {
-      return res.status(400).send(new ServerResponse(false, null, "Only PNG, JPG, JPEG, and WEBP images are allowed"));
-    }
-
     // Validate file size (assuming base64 data)
     const fileSizeBytes = Math.floor((logoData.length * 3) / 4);
     const maxSizeBytes = 5 * 1024 * 1024; // 5MB limit
@@ -227,7 +216,13 @@ export default class AdminCenterOrganizationController extends WorklenzControlle
       return res.status(400).send(new ServerResponse(false, null, "Logo file size must be less than 5MB"));
     }
 
-    const fileExtension = mimeType.split("/")[1];
+    // The logo has no file name, so its bytes say which image it is.
+    const fileExtension = typeof logoData === "string"
+      ? detectImageExtension(decodeBase64Payload(logoData), ["png", "jpeg", "webp"])
+      : null;
+    if (!fileExtension) {
+      return res.status(400).send(new ServerResponse(false, null, "Only PNG, JPG, JPEG, and WEBP images are allowed"));
+    }
 
     // Get old logo URL to delete it
     const oldLogoQuery = `SELECT logo_url FROM organizations WHERE id = $1`;
@@ -238,7 +233,7 @@ export default class AdminCenterOrganizationController extends WorklenzControlle
     const storageKey = getOrganizationLogoKey(organizationId, fileExtension);
 
     // Upload to storage
-    const logoUrl = await uploadBase64(logoData, storageKey);
+    const logoUrl = await uploadUserBase64(logoData, storageKey);
     if (!logoUrl) {
       return res.status(500).send(new ServerResponse(false, null, "Failed to upload logo"));
     }

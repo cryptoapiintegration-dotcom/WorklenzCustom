@@ -117,6 +117,19 @@ jobs:
           npx playwright test
           echo "| tests finished | $(( $(date +%s) - JOB_START ))s |" >> "$GITHUB_STEP_SUMMARY"
 
+      # Direct uploads go from the browser to object storage, which local storage cannot show.
+      - name: Run direct-upload tests against SeaweedFS
+        working-directory: e2e
+        env:
+          E2E_STORAGE: s3
+        run: |
+          docker run -d --name seaweedfs -p 8333:8333 \
+            -e AWS_ACCESS_KEY_ID=worklenz -e AWS_SECRET_ACCESS_KEY=e2e-s3-secret \
+            chrislusf/seaweedfs:4.41 mini -dir=/data
+          node scripts/setup-s3.mjs
+          npx playwright test
+          echo "| direct-upload tests finished | $(( $(date +%s) - JOB_START ))s |" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Print timings
         if: always()
         run: |

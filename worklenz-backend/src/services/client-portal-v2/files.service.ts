@@ -10,6 +10,7 @@ import {
   sanitizeDisplayName,
 } from "../../shared/project-file-rules";
 import {
+  applyStoredContentType,
   createPresignedUploadUrl,
   createPresignedUrlWithClient,
   deleteObject,
@@ -293,12 +294,16 @@ export async function confirmPortalFile(input: {
     await db.query(`DELETE FROM project_files WHERE id = $1`, [fileId]);
     throw badRequest("Max file size is 250 MB per file.", "FILE_TOO_LARGE");
   }
+  const storedSize = await applyStoredContentType(storageKey, actualSize);
+  if (storedSize === null) {
+    throw new PortalError(500, "Upload verification failed. Please try again.", "UPLOAD_VERIFY_FAILED");
+  }
 
   await withTransaction(async tx => {
     await tx.query(
       `UPDATE project_files SET status = 'active', size = $4
         WHERE id = $1 AND team_id = $2 AND project_id = $3 AND status = 'pending'`,
-      [fileId, teamId, projectId, actualSize]
+      [fileId, teamId, projectId, storedSize]
     );
 
     const project = await getProjectRef(tx, teamId, projectId);
@@ -492,15 +497,19 @@ export async function confirmFileVersion(input: {
     await db.query(`DELETE FROM project_file_versions WHERE id = $1`, [versionId]);
     throw badRequest("Max file size is 250 MB per file.", "FILE_TOO_LARGE");
   }
+  const storedSize = await applyStoredContentType(record.storage_key, actualSize);
+  if (storedSize === null) {
+    throw new PortalError(500, "Upload verification failed. Please try again.", "UPLOAD_VERIFY_FAILED");
+  }
 
   await withTransaction(async tx => {
-    await tx.query(`UPDATE project_file_versions SET status = 'active', size = $2 WHERE id = $1`, [versionId, actualSize]);
+    await tx.query(`UPDATE project_file_versions SET status = 'active', size = $2 WHERE id = $1`, [versionId, storedSize]);
     // Confirmations can land out of order; only advance the current pointer/size when this version is
     // actually newer, so a slower, older upload can never roll a file back to stale content.
     await tx.query(`UPDATE project_files SET current_version = $2, size = $3 WHERE id = $1 AND current_version < $2`, [
       fileId,
       record.version_no,
-      actualSize,
+      storedSize,
     ]);
 
     const project = await getProjectRef(tx, teamId, record.project_id);

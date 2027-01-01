@@ -3,6 +3,8 @@
  * list's sort/overdue SQL. Kept free of database access so they can be unit tested.
  */
 
+import { isSafeFileName } from "../../shared/upload-content";
+
 /** Where the invoice is in its lifecycle. `paid` is a legacy value: payment lives in payment_status. */
 export const INVOICE_STATUSES = ["draft", "sent", "pending", "overdue", "cancelled"] as const;
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
@@ -228,6 +230,7 @@ const ALLOWED_PROOF_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp
 /** Checks a base64 payment-proof upload; returns a message for the first problem, else null. */
 export function validatePaymentProof(proof: { fileName?: unknown; fileData?: unknown }): string | null {
   if (typeof proof.fileData !== "string") return "Payment proof data is invalid";
+  if (proof.fileName && !isSafeFileName(proof.fileName)) return "Payment proof file name is not allowed";
   const match = /^data:([\w/+.-]+);base64,/.exec(proof.fileData);
   if (!match) return "Payment proof must be a base64 data URL";
   if (!ALLOWED_PROOF_TYPES.includes(match[1])) return "Payment proof must be an image or a PDF";

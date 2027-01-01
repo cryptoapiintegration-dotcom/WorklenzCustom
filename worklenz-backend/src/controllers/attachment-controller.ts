@@ -15,8 +15,9 @@ import {
   getAvatarKey,
   getKey,
   getRootDir,
-  uploadBase64,
-  uploadBuffer,
+  uploadUserBase64,
+  uploadUserFile,
+  applyStoredContentType,
   getObjectSize,
 } from "../shared/storage";
 import WorklenzControllerBase from "./worklenz-controller-base";
@@ -92,7 +93,7 @@ export default class AttachmentController extends WorklenzControllerBase {
     ]);
     const [data] = result.rows;
 
-    const s3Url = await uploadBase64(
+    const s3Url = await uploadUserBase64(
       file,
       getKey(req.user?.team_id as string, project_id, data.id, data.type),
     );
@@ -392,9 +393,16 @@ export default class AttachmentController extends WorklenzControllerBase {
         );
     }
 
+    const storedSize = await applyStoredContentType(storageKey, actualSize);
+    if (storedSize === null) {
+      return res
+        .status(500)
+        .send(new ServerResponse(false, null, "Upload verification failed. Please try again."));
+    }
+
     // Persist the real, storage-verified size rather than the client-declared one.
     await db.query("UPDATE task_attachments SET size = $1 WHERE id = $2", [
-      actualSize,
+      storedSize,
       file_id,
     ]);
 
@@ -414,7 +422,7 @@ export default class AttachmentController extends WorklenzControllerBase {
     const attachmentPayload = {
       id: attachment.id,
       name: attachment.name,
-      size: humanFileSize(actualSize),
+      size: humanFileSize(storedSize),
       type: attachment.type,
       url,
       created_at: new Date().toISOString(),
@@ -449,9 +457,8 @@ export default class AttachmentController extends WorklenzControllerBase {
   ): Promise<IWorkLenzResponse> {
     const { type, buffer } = req.body;
 
-    const s3Url = await uploadBuffer(
+    const s3Url = await uploadUserFile(
       buffer as Buffer,
-      type,
       getAvatarKey(req.user?.id as string, type),
     );
 

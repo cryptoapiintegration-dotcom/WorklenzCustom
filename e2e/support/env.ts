@@ -23,6 +23,19 @@ export const DB = {
   name: process.env.E2E_DB_NAME ?? 'worklenz_e2e',
 };
 
+/**
+ * `E2E_STORAGE=s3` runs the `*.s3.spec.ts` files with uploads in an S3-compatible storage
+ * (scripts/setup-s3.mjs); without it every other spec runs with uploads on the backend's disk.
+ */
+export const USE_S3 = process.env.E2E_STORAGE === 's3';
+
+export const S3 = {
+  endpoint: process.env.E2E_S3_ENDPOINT ?? 'http://127.0.0.1:8333',
+  bucket: process.env.E2E_S3_BUCKET ?? 'worklenz-e2e',
+  accessKeyId: process.env.E2E_S3_ACCESS_KEY_ID ?? 'worklenz',
+  secretAccessKey: process.env.E2E_S3_SECRET_ACCESS_KEY ?? 'e2e-s3-secret',
+};
+
 /** Unique per `playwright test` invocation; used to derive unique e-mails and names. */
 export function runId(): string {
   return process.env.E2E_RUN_ID ?? 'local';
