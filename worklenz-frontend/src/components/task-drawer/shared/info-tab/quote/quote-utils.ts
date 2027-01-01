@@ -110,12 +110,16 @@ export const getExcerpt = (range: Range): string => {
 
 export type QuoteOrigin = { commentId: string; author: string } | { descriptionLabel: string };
 
+// A word joiner after "@" keeps a quoted name from becoming a mention again: Markdown conversion
+// turns a plain "@Name" into one. Addresses such as "a@b.com" keep their "@" as it is.
+const asPlainNames = (text: string) => text.replace(/(^|[^\p{L}\p{N}])@(?=\S)/gu, '$1@\u2060');
+
 export const buildQuoteHtml = (origin: QuoteOrigin, excerpt: string): string => {
   const title =
     'commentId' in origin
       ? `<a href="${COMMENT_LINK_PREFIX}${escapeHtml(origin.commentId)}">${escapeHtml(origin.author)}</a>`
       : `<strong>${escapeHtml(origin.descriptionLabel)}</strong>`;
-  const body = excerpt.split('\n').map(escapeHtml).join('<br>');
+  const body = asPlainNames(excerpt).split('\n').map(escapeHtml).join('<br>');
   return `<blockquote><p>${title}</p><p>${body}</p></blockquote>`;
 };
 

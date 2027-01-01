@@ -295,7 +295,7 @@ test('emoji is inserted into the composer, whose bar stays on one row at narrow 
 });
 
 test('a quote opens the quoted reply and follows its deletion, also when posted from Markdown', async ({ workspace, openAs }) => {
-  const { owner } = workspace;
+  const { owner, member } = workspace;
   const projectId = owner.seedProjectId;
   const taskId = await owner.api.createTask(projectId, 'Quoted reply task', { status: 'To Do' });
   const addComment = (content: string, parentId?: string) =>
@@ -349,6 +349,42 @@ test('a quote opens the quoted reply and follows its deletion, also when posted 
   await page.reload();
   await expect(posted).toContainText('This message was deleted');
   await expect(posted).not.toContainText('First reply');
+
+  // A quoted name stays text: posting from Markdown mentions nobody, and neither does editing there.
+  const reader = (await member.api.session()).user as { team_member_id: string };
+  await owner.api.must('POST', '/api/v1/task-comments', {
+    task_id: taskId,
+    content: `<p>@${member.name} please check the build</p>`,
+    mentions: [{ team_member_id: reader.team_member_id, name: member.name }],
+    attachments: [],
+  });
+  await page.reload();
+  const sentMentions = async (method: 'POST' | 'PUT') => {
+    const request = await page.waitForRequest(
+      sent =>
+        sent.method() === method && /\/api\/v1\/task-comments(\/[0-9a-f-]{36})?$/.test(sent.url()),
+    );
+    return request.postDataJSON().mentions;
+  };
+  await composer.locator('.ProseMirror[contenteditable="true"]').click();
+  await composer.getByRole('button', { name: 'Markdown', exact: true }).click();
+  await drawer.getByText('please check the build').click({ clickCount: 3 });
+  await drawer.getByRole('button', { name: 'Quote', exact: true }).click();
+  await page.keyboard.type('Done');
+  const posting = sentMentions('POST');
+  await drawer.getByRole('button', { name: 'Comment', exact: true }).click();
+  expect(await posting).toEqual([]);
+
+  const own = drawer.locator('.comment-wrapper').filter({ hasText: 'Done' });
+  await own.hover();
+  await own.locator('.comment-hover-bar').getByRole('button', { name: 'edit' }).click();
+  const editor = drawer.locator('.comment-edit-container');
+  await editor.getByRole('button', { name: 'Markdown', exact: true }).click();
+  await editor.getByRole('textbox').press('Control+End');
+  await page.keyboard.type(' twice');
+  const saving = sentMentions('PUT');
+  await editor.getByRole('button', { name: 'Save', exact: true }).click();
+  expect(await saving).toEqual([]);
 });
 
 test('on a touch screen the comment actions fit and give way to Quote', async ({
