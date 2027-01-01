@@ -796,6 +796,99 @@ integration("task event notifications (PostgreSQL)", () => {
 
       expect([await exists(blocked), await exists(blocker)]).toEqual([false, false]);
     });
+
+    const reorder = (ids: string[]) =>
+      on_task_sort_order_change(io(), socket(), {
+        project_id: projectId,
+        group_by: "priority",
+        from_group: priorityId,
+        to_group: priorityId,
+        from_index: 1,
+        to_index: 1,
+        to_last_index: false,
+        team_id: teamId,
+        task: { id: ids[0], project_id: projectId, status: statuses.todo, priority: priorityId },
+        task_updates: ids.map((task_id, sort_order) => ({ task_id, sort_order })),
+      });
+
+    const bulkPriority = (ids: string[]) =>
+      call(
+        TasksController.bulkChangePriority,
+        request({
+          body: { tasks: ids.map(id => ({ id })), priority_id: priorityId, project_id: projectId },
+          query: { project: projectId },
+        })
+      );
+
+    it.each([
+      ["a reorder", reorder],
+      ["a bulk priority change", bulkPriority],
+    ])("does not deadlock a completion of a blocker with %s that takes its blocked task first", async (_name, write) => {
+      // The blocker has the lower id, so the completion locks it first, while the other writer
+      // updates the tasks in list order: the blocked one first.
+      const [blocker, blocked] = [await createTask("One"), await createTask("Two")].sort();
+      await assign(blocked, "assignee", "actor");
+      await depend(blocked, blocker);
+      const between = await createTask("Between");
+
+      // Stops the other writer between the blocked task and the blocker.
+      await race(
+        ["SELECT id FROM tasks WHERE id = $1 FOR UPDATE;", [between]],
+        () => write([blocked, between, blocker]),
+        () => socketStatus(blocker, "done")
+      );
+
+      expect(await statusOf(blocker)).toBe(statuses.done);
+      expect((await rows()).map(row => `${row.who} ${row.type}`)).toEqual(["assignee TASK_UNBLOCKED"]);
+    });
+
+    it("does not deadlock a removed dependency with a reorder of both tasks", async () => {
+      const { blocker, blocked } = await lowBlockedPair();
+      const [dependency] = await query("SELECT id FROM task_dependencies WHERE task_id = $1;", [blocked]);
+      const between = await createTask("Between");
+
+      // The list has the blocker first, the removal locks the blocked task first.
+      await race(
+        ["SELECT id FROM tasks WHERE id = $1 FOR UPDATE;", [between]],
+        () => reorder([blocker, between, blocked]),
+        () => call(TaskDependenciesController.deleteById, request({ params: { id: dependency.id } }))
+      );
+
+      expect((await rows()).map(row => `${row.who} ${row.type}`)).toEqual(["assignee TASK_UNBLOCKED"]);
+    });
+
+    it("does not deadlock a completion of a blocking subtask with a removed dependency", async () => {
+      // The blocked task is the parent, which the completion updates too; it has the lower id.
+      const { blocker, blocked } = await lowBlockedPair();
+      await query("UPDATE tasks SET parent_task_id = $2 WHERE id = $1;", [blocker, blocked]);
+      const [dependency] = await query("SELECT id FROM task_dependencies WHERE task_id = $1;", [blocked]);
+
+      // Stops the completion after its row locks, before the parent's progress is updated.
+      await race(
+        ["SELECT id FROM task_statuses WHERE id = $1 FOR UPDATE;", [statuses.done]],
+        () => socketStatus(blocker, "done"),
+        () => call(TaskDependenciesController.deleteById, request({ params: { id: dependency.id } }))
+      );
+
+      expect(await statusOf(blocker)).toBe(statuses.done);
+      expect((await rows()).map(row => `${row.who} ${row.type}`)).toEqual(["assignee TASK_UNBLOCKED"]);
+    });
+
+    it("reports unblocked once when both blockers of a task are completed at the same time", async () => {
+      const blocked = await createTask("Blocked");
+      await assign(blocked, "assignee", "actor");
+      const blockers = [await createTask("One"), await createTask("Two")];
+      for (const blocker of blockers) await depend(blocked, blocker);
+
+      // Holds both completions before their blocker checks, with neither committed.
+      await race(
+        ["SELECT pg_advisory_xact_lock(hashtext('task_blockers'), hashtext($1));", [blocked]],
+        () => socketStatus(blockers[0], "done"),
+        () => socketStatus(blockers[1], "done")
+      );
+
+      expect(await summary()).toEqual(["assignee TASK_UNBLOCKED Blocked"]);
+    });
   });
 
   describe("assignment", () => {

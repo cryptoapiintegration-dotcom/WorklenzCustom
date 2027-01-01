@@ -135,15 +135,15 @@ export async function on_task_sort_order_change(_io: Server, socket: Socket, dat
       // Use the simple bulk update function with group_by parameter
       const q = `SELECT update_task_sort_orders_bulk($1, $2);`;
       const params = [JSON.stringify(data.task_updates), data.group_by || "status"];
-      if (data.group_by === GroupBy.STATUS && data.to_group) {
-        const toStatusId = data.to_group;
-        await withStatusNotifications(userId as string, data.task_updates.map(u => u.task_id), async client => {
-          await client.query(q, params);
+      const toStatusId = data.group_by === GroupBy.STATUS ? data.to_group : null;
+      // Every grouping goes through here: it locks the tasks in id order, while the function
+      // updates them in list order and could otherwise deadlock with a dependency change.
+      await withStatusNotifications(userId as string, data.task_updates.map(u => u.task_id), async client => {
+        await client.query(q, params);
+        if (toStatusId) {
           await client.query("SELECT handle_on_task_status_change($1, $2, $3);", [userId, data.task.id, toStatusId]);
-        });
-      } else {
-        await db.query(q, params);
-      }
+        }
+      });
       await emitSortOrderChange(data, socket);
     } else {
       // Fallback to old complex method

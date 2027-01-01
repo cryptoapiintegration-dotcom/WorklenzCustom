@@ -214,25 +214,52 @@ async function inTransaction<T>(work: (client: PoolClient) => Promise<T>): Promi
 }
 
 /**
- * Locks the tasks an operation changes, together with the tasks depending on them, which it may
- * write a notification about, in one statement and in id order. Every operation here does this
- * before anything else, so that two of them cannot wait for each other's task rows.
+ * Locks the tasks an operation changes, and the tasks depending on them, which it may write a
+ * notification about, in one pass in id order. Every operation here does this before anything
+ * else, so that two of them cannot wait for each other's task rows. A dependant gets only what
+ * the foreign key of its notification rows takes: a stronger lock would make a completion wait
+ * for writers that update tasks in their own order, such as a bulk priority change, and deadlock.
+ * The exception is a dependant that is also an ancestor of a changing task: the progress triggers
+ * update it during the change, so it is locked like that from the start.
  */
 export async function lockTasksAndDependants(
   client: Queryable,
   taskIds: string[],
   strength: "NO KEY UPDATE" | "UPDATE" = "NO KEY UPDATE"
 ): Promise<Array<{ id: string; status_id: string | null }>> {
-  const result = await client.query(
-    `SELECT id, status_id FROM tasks
+  const found = await client.query(
+    `WITH RECURSIVE ancestors AS (
+       SELECT parent_task_id AS id FROM tasks WHERE id = ANY($1::uuid[]) AND parent_task_id IS NOT NULL
+       UNION
+       SELECT t.parent_task_id FROM tasks t INNER JOIN ancestors a ON t.id = a.id
+       WHERE t.parent_task_id IS NOT NULL
+     )
+     SELECT id, id = ANY($1::uuid[]) AS is_changing, id IN (SELECT id FROM ancestors) AS is_ancestor
+     FROM tasks
      WHERE id IN (
        SELECT UNNEST($1::uuid[])
        UNION
        SELECT task_id FROM task_dependencies WHERE related_task_id = ANY($1::uuid[]))
-     ORDER BY id FOR ${strength};`,
+     ORDER BY id;`,
     [taskIds]
   );
-  return result.rows;
+  // A statement locks all its rows with one strength: neighbours sharing one are locked together.
+  const runs: Array<{ strength: string; ids: string[] }> = [];
+  for (const row of found.rows) {
+    const needed = row.is_changing ? strength : row.is_ancestor ? "NO KEY UPDATE" : "KEY SHARE";
+    const last = runs[runs.length - 1];
+    if (last?.strength === needed) last.ids.push(row.id);
+    else runs.push({ strength: needed, ids: [row.id] });
+  }
+  const locked: Array<{ id: string; status_id: string | null }> = [];
+  for (const run of runs) {
+    const result = await client.query(
+      `SELECT id, status_id FROM tasks WHERE id = ANY($1::uuid[]) ORDER BY id FOR ${run.strength};`,
+      [run.ids]
+    );
+    locked.push(...result.rows);
+  }
+  return locked;
 }
 
 /**
