@@ -335,6 +335,8 @@ test('editing around closed blocks keeps their titles and hidden text', async ({
   // A heading written inside a title survives an edit elsewhere.
   await editor.getByText('Last paragraph').click();
   await page.keyboard.press('End');
+  // Keys typed before the editor learns of the caret still land in the closed title.
+  await expect.poll(caretOf(editor)).toBe('14:Last paragraph');
   await page.keyboard.type(' edited');
   await drawer.locator('.description-editor-save-btn').click();
 

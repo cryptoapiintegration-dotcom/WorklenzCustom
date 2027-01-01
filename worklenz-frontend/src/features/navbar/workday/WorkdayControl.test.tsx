@@ -62,8 +62,19 @@ const requestedUrls = () => mocks.request.mock.calls.map(([config]) => config.ur
 
 describe('WorkdayControl', () => {
   beforeEach(() => {
+    // Redux Toolkit delivers batched store updates on the next animation frame. Left real, that frame
+    // can arrive after `settle()` has returned, and the control still shows its previous state.
     vi.useFakeTimers({
-      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'],
+      toFake: [
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+        'Date',
+        'performance',
+      ],
     });
     // A device clock that is years off must not influence the elapsed time.
     vi.setSystemTime(new Date('2031-01-01T00:00:00.000Z'));

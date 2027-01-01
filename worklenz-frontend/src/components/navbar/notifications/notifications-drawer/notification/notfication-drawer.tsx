@@ -336,6 +336,17 @@ const NotificationDrawer = () => {
   }, [socket, dispatch]);
 
   useEffect(() => {
+    const handleNotificationsRead = () => {
+      dispatch(fetchUnreadCount());
+      if (notificationType) dispatch(fetchNotifications(notificationType));
+    };
+    socket?.on(SocketEvents.NOTIFICATIONS_READ.toString(), handleNotificationsRead);
+    return () => {
+      socket?.removeListener(SocketEvents.NOTIFICATIONS_READ.toString(), handleNotificationsRead);
+    };
+  }, [socket, dispatch, notificationType]);
+
+  useEffect(() => {
     setIsLoading(true);
     dispatch(fetchInvitations());
     if (notificationType) {

@@ -4,6 +4,8 @@ import { IServerResponse } from '@/types/common.types';
 import { toQueryString } from '@/utils/toQueryString';
 import {
   ITaskComment,
+  ITaskCommentReadRequest,
+  ITaskCommentReadState,
   ITaskCommentsCreateRequest,
   ITaskCommentViewModel,
 } from '@/types/tasks/task-comments.types';
@@ -18,6 +20,14 @@ const taskCommentsApiService = {
 
   getByTaskId: async (id: string): Promise<IServerResponse<ITaskCommentViewModel[]>> => {
     const response = await apiClient.get(`${API_BASE_URL}/task-comments/${id}`);
+    return response.data;
+  },
+
+  markRead: async (
+    taskId: string,
+    body: ITaskCommentReadRequest = {}
+  ): Promise<IServerResponse<ITaskCommentReadState>> => {
+    const response = await apiClient.post(`${API_BASE_URL}/task-comments/${taskId}/read`, body);
     return response.data;
   },
 

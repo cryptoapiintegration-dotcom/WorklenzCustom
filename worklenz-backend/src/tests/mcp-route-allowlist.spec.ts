@@ -191,6 +191,8 @@ const SAMPLES: Sample[] = [
  * panel and the CSRF endpoint. Several lookalikes check that the allowlist is not matched loosely.
  */
 const DENIED: Array<[method: string, path: string]> = [
+  // comment read state belongs to a person's session
+  ["POST", `/api/v1/task-comments/${U}/read`],
   // token management: a read-only token must not be able to mint a write token
   ["GET", "/api/v1/webhooks/tokens"],
   ["POST", "/api/v1/webhooks/tokens"],
