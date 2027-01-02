@@ -64,26 +64,6 @@
   text-decoration-color: #4096ff;
 }
 
-.theme-light .current-user-comment .comment-link {
-  color: #0958d9;
-  text-decoration-color: #91caff;
-}
-
-.theme-light .current-user-comment .comment-link:hover {
-  color: #003eb3;
-  text-decoration-color: #0958d9;
-}
-
-.theme-dark .current-user-comment .comment-link {
-  color: #69b1ff;
-  text-decoration-color: #3a5a7d;
-}
-
-.theme-dark .current-user-comment .comment-link:hover {
-  color: #95cbff;
-  text-decoration-color: #69b1ff;
-}
-
 /* ─────────────────────────────────────────────────────────────────────────── */
 
 .ant-upload-list {
@@ -97,140 +77,17 @@
   background-color: #fafafa;
 }
 
-/* Conversation-like styles */
+/* The list is the container the narrow hover bar measures. */
 .task-view-comments {
+  container: wl-comments / inline-size;
   padding: 4px 0;
 }
 
-/* Base comment styles */
-.theme-light .ant-comment,
-.theme-dark .ant-comment {
-  position: relative;
-  margin-bottom: 12px;
-  padding: 0;
-  box-shadow: none;
-  border: none;
-  background-color: transparent;
-}
-
-/* Comment content bubble styles */
-.theme-light .ant-comment-content-detail,
-.theme-dark .ant-comment-content-detail {
-  position: relative;
-  border-radius: 12px;
-  padding: 8px 12px;
-  margin-top: 2px;
-  max-width: 85%;
-  width: fit-content;
-}
-
-.theme-light .ant-comment-content-detail {
-  background-color: #f0f2f5;
-  border: 1px solid #e6e6e6;
-}
-
-.theme-dark .ant-comment-content-detail {
-  background-color: #2a2a2a;
-  border: 1px solid #333;
-}
-
-/* Current user comment styles */
-.current-user-comment {
-  flex-direction: row-reverse;
-}
-
-.current-user-comment .ant-comment-inner {
-  display: flex;
-  flex-direction: row-reverse;
-}
-
-.current-user-comment .ant-comment-content {
-  margin-right: 8px;
-  margin-left: 0;
-}
-
-.current-user-comment .ant-comment-content-author {
-  display: flex;
-  justify-content: flex-end;
-  padding-right: 6px;
-  padding-left: 0;
-}
-
-.current-user-comment .ant-comment-content-detail {
-  margin-left: auto;
-}
-
-.theme-light .current-user-comment .ant-comment-content-detail {
-  background-color: #e1f3ff;
-  border: none !important;
-  box-shadow: none !important;
-}
-
-.theme-dark .current-user-comment .ant-comment-content-detail {
-  background-color: #1e3a5f;
-  border: none !important;
-  box-shadow: none !important;
-}
-
-.is-editing-comment .ant-comment-content-detail,
-.ant-comment:has(.comment-edit-container) .ant-comment-content-detail,
-.current-user-comment:has(.comment-edit-container) .ant-comment-content-detail {
-  width: 100% !important;
-  max-width: 100% !important;
-  background-color: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  padding: 0 !important;
-}
-
-/* Mentions in current user comments */
-.theme-light .current-user-comment .mentions {
-  background: #d1e9ff;
-  border-color: #b3d8ff;
-}
-
-.theme-dark .current-user-comment .mentions {
-  background: #2a4a6d;
-  border-color: #3a5a7d;
-}
-
-.current-user-comment .ant-comment-actions {
-  margin-left: auto;
-  padding-right: 12px;
-  padding-left: 0;
-  text-align: right;
-}
-
-/* Comment author and timestamp */
-.ant-comment-content-author {
-  margin-bottom: 0;
-  padding-left: 6px;
-}
-
-/* Reduce the space between author and content */
-.ant-comment-inner {
-  padding: 10px 0;
-}
-
-/* Comment actions — hidden; we use the hover bar instead */
-.ant-comment-actions {
-  display: none !important;
-}
-
 /* Comment content */
-.comment-content-light {
-  color: #333;
-  margin-bottom: 0;
-}
-
+.comment-content-light,
 .comment-content-dark {
-  color: #d1d0d3;
+  color: var(--wl-text);
   margin-bottom: 0;
-}
-
-/* Attachments in comments */
-.ant-comment-content-detail .ant-upload-list {
-  margin-top: 6px;
 }
 
 .theme-dark .ant-upload-list-item {
@@ -256,44 +113,213 @@
   top: 50%;
   width: 100%;
   height: 1px;
-  background-color: #e6e6e6;
+  background-color: var(--wl-rail-divider);
   z-index: 0;
-}
-
-.theme-dark .comment-time-separator::before {
-  background-color: #333;
 }
 
 .comment-time-separator span {
   position: relative;
   padding: 0 10px;
   font-size: 11px;
+  background-color: var(--tc-bg);
+  color: var(--wl-text-meta);
   z-index: 1;
 }
 
-.theme-light .comment-time-separator span {
-  background-color: #fff;
-  color: #707070;
+/* ─── Comment item: one layout for every comment (design: TAS-312) ──────── */
+
+.wl-comment-item {
+  border-radius: 6px;
 }
 
-.theme-dark .comment-time-separator span {
-  background-color: #1e1e1e;
-  color: #d1d0d3;
+/* Deep link or notification target. The shadow extends the fill without moving the text. */
+.wl-comment-item.is-highlighted {
+  background: var(--wl-fill-selected);
+  box-shadow:
+    0 0 0 4px var(--wl-fill-selected),
+    0 0 0 5px var(--wl-focus-ring);
 }
-
-/* Adjust avatar size for more compact look */
-.ant-comment-avatar img {
-  width: 28px;
-  height: 28px;
-}
-
-/* ─── Comment wrapper for hover bar ─────────────────────────────────────── */
 
 .comment-wrapper {
   position: relative;
 }
 
-/* ─── Hover bar (floats above the bubble on hover) ───────────────────────── */
+.wl-comment-header {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+}
+
+.wl-comment-avatar {
+  display: inline-flex;
+  flex: none;
+  margin-right: 2px;
+}
+
+/* When the row runs out of room the assignee name gives way first, then "(edited)", then the author.
+   The time never truncates. */
+.wl-comment-author {
+  flex: 0 0 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--wl-text);
+}
+
+.wl-comment-author.is-long {
+  flex-shrink: 1;
+  min-width: 56px;
+}
+
+.wl-comment-meta {
+  display: contents;
+}
+
+.wl-comment-time,
+.wl-comment-edited {
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--wl-text-meta);
+}
+
+.wl-comment-time {
+  flex: none;
+}
+
+.wl-comment-edited {
+  flex: 0 100000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  font-style: italic;
+}
+
+.wl-comment-assignee {
+  display: inline-flex;
+  /* A zero basis: the chip gets what the others leave, so it is the first to give way. */
+  flex: 1 1 0;
+  /* Avatar and ✕ */
+  min-width: 50px;
+  max-width: 140px;
+}
+
+.wl-comment-assignee:has(.is-readonly) {
+  min-width: 34px;
+}
+
+.wl-comment-assignee > span {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.wl-comment-assignee .comment-assignee-chip {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.wl-comment-assignee .comment-assignee-chip.is-me {
+  background: var(--wl-fill-selected);
+}
+
+.wl-comment-actions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+/* The popover trigger around a button is an inline box, whose line would add to the header height. */
+.wl-comment-actions > span {
+  display: inline-flex;
+}
+
+.wl-comment-action {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--wl-icon);
+  font-size: 14px;
+}
+
+button.wl-comment-action {
+  cursor: pointer;
+}
+
+button.wl-comment-action:hover:not([aria-disabled='true']) {
+  background: var(--wl-fill-hover);
+  color: var(--wl-text);
+}
+
+button.wl-comment-action:active:not([aria-disabled='true']) {
+  background: var(--wl-fill-active);
+}
+
+button.wl-comment-action:focus-visible {
+  outline: var(--wl-focus-ring-width) solid var(--wl-focus-ring);
+  outline-offset: var(--wl-focus-ring-offset);
+}
+
+button.wl-comment-action[aria-disabled='true'] {
+  cursor: default;
+}
+
+.wl-comment-action.comment-resolve-check.is-resolved {
+  color: var(--wl-success-glyph);
+}
+
+button.comment-resolve-check:hover:not([aria-disabled='true']) {
+  color: var(--wl-success-glyph);
+}
+
+.wl-comment-feedback,
+.wl-comment-resolved-line,
+.wl-comment-body {
+  margin-left: 32px;
+}
+
+.wl-comment-resolved-line {
+  font-size: 12px;
+  color: var(--wl-text-secondary);
+}
+
+.wl-comment-body {
+  margin-top: 2px;
+  font-size: 13px;
+}
+
+.wl-comment-body .ant-upload-list {
+  margin-top: 6px;
+  padding-left: 0;
+}
+
+.wl-comment-item.is-resolved .wl-comment-body,
+.wl-comment-item.is-resolved .wl-comment-body .rich-comment-rendered {
+  color: var(--wl-text-secondary);
+}
+
+.wl-comment-deleted {
+  margin: 0;
+  font-style: italic;
+  color: var(--wl-text-meta);
+}
+
+/* ─── Hover bar (floats above the comment on hover) ──────────────────────── */
 .comment-hover-bar {
   position: absolute;
   bottom: 100%;
@@ -317,27 +343,12 @@
     opacity 0.15s ease 0.3s,
     visibility 0.15s ease 0.3s;
   z-index: 100;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  background-color: var(--tc-bg);
+  border: 1px solid var(--wl-chip-border);
+  box-shadow: var(--wl-elevation);
 }
 
-/* Left-side comments (other users) → put the bar on the left */
-.ant-comment:not(.current-user-comment) .comment-hover-bar {
-  right: auto;
-  left: 8px;
-}
-
-.comment-hover-bar.theme-light {
-  background-color: #ffffff;
-  border: 1px solid #e6e6e6;
-}
-
-.comment-hover-bar.theme-dark {
-  background-color: #2a2a2a;
-  border: 1px solid #3a3a3a;
-}
-
-/* Show bar when the parent ant-comment is hovered */
-.ant-comment:hover .comment-hover-bar {
+.wl-comment-item:hover > .comment-wrapper > .comment-hover-bar {
   opacity: 1;
   visibility: visible;
   transition-delay: 0.35s;
@@ -410,7 +421,6 @@
   outline-offset: 1px;
 }
 
-.ant-comment .comment-hover-bar.is-picker-open,
 .comment-wrapper > .comment-hover-bar.is-picker-open {
   opacity: 1;
   visibility: visible;
@@ -425,12 +435,8 @@
   margin: 0 4px;
 }
 
-.hover-divider.theme-light {
-  background-color: #e6e6e6;
-}
-
-.hover-divider.theme-dark {
-  background-color: #3a3a3a;
+.hover-divider {
+  background-color: var(--wl-rail-divider);
 }
 
 /* ─── Icon action buttons inside the hover bar ───────────────────────────── */
@@ -441,15 +447,11 @@
   transition: background-color 0.15s;
 }
 
-.theme-light .hover-action-btn:hover {
-  background-color: #f0f2f5 !important;
+.hover-action-btn:hover {
+  background-color: var(--wl-fill-hover) !important;
 }
 
-.theme-dark .hover-action-btn:hover {
-  background-color: #3a3a3a !important;
-}
-
-/* ─── Reaction badge row below the bubble ────────────────────────────────── */
+/* ─── Reaction badge row below the body ─────────────────────────────────── */
 
 .reaction-badges-row {
   display: flex;
@@ -569,22 +571,6 @@
   outline: none;
 }
 
-/* Borderless edit field — the inline editor is a CustomMentionsInput contentEditable
-   div whose border/background/outline are set via inline styles, so these overrides
-   need !important. Scoped to .comment-edit-input so the main comment composer keeps
-   its border. */
-.comment-edit-input .custom-mentions-wrapper {
-  border: none !important;
-  box-shadow: none !important;
-}
-
-.comment-edit-input .custom-mentions-editable,
-.comment-edit-input .custom-mentions-editable:focus {
-  border: none !important;
-  box-shadow: none !important;
-  outline: none !important;
-}
-
 /* Save / Cancel container */
 .comment-edit-actions {
   display: flex;
@@ -683,20 +669,7 @@
   margin-bottom: 12px;
 }
 
-.comment-thread-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  min-height: 24px;
-  margin: 4px 0 0 36px;
-}
-
-.comment-thread-actions.is-own {
-  justify-content: flex-end;
-  margin: 4px 36px 0 0;
-}
-
+/* The composer's "Assign" button. */
 .comment-action-btn.ant-btn {
   height: 24px;
   padding: 0 6px;
@@ -747,7 +720,7 @@
 /* Replies */
 .comment-replies {
   position: relative;
-  margin: 6px 0 0 36px;
+  margin: 12px 0 0 32px;
   padding-left: 12px;
   border-left: 2px solid var(--tc-border);
 }
@@ -758,19 +731,13 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .comment-show-earlier.ant-btn {
   height: 24px;
   padding: 0;
   font-size: 12px;
-}
-
-.comment-reply .ant-comment-avatar .ant-avatar {
-  width: 24px;
-  height: 24px;
-  line-height: 24px;
 }
 
 /* Reply composer: the editor draws its own frame. */
@@ -902,6 +869,17 @@ button.comment-assignee-chip-main {
   cursor: pointer;
 }
 
+/* The avatar and the spinner keep their size; only the name truncates. */
+.comment-assignee-chip-main .ant-avatar,
+.comment-assignee-chip-main .comment-assignee-chip-busy {
+  flex: none;
+}
+
+.comment-assignee-chip-busy {
+  justify-content: center;
+  width: 18px;
+}
+
 .comment-assignee-chip-name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -930,6 +908,21 @@ button.comment-assignee-chip-main {
 @media (pointer: coarse) {
   .comment-action-btn.ant-btn {
     min-height: 32px;
+  }
+
+  .wl-comment-actions {
+    gap: 8px;
+  }
+
+  /* A 32px target around the 24px button, without overlapping the neighbour. */
+  .wl-comment-action {
+    position: relative;
+  }
+
+  .wl-comment-action::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
   }
 
   .comment-assignee-chip-clear {
@@ -1007,157 +1000,9 @@ button.comment-assignee-chip-main {
   padding-top: 4px;
 }
 
-/* Thread card: assigned and resolved threads */
-.comment-card {
-  --comment-card-indent: 0px;
-  padding: 8px 12px;
-  border: 1px solid var(--wl-chip-border);
-  border-radius: var(--wl-radius-control);
-}
-
-/* check (28px, pulled 5px left) + 8px gap: the body lines up with the avatar */
-.comment-card.has-check {
-  --comment-card-indent: 31px;
-}
-
-.comment-card.is-resolved {
-  background: var(--wl-fill-hover);
-}
-
-.comment-card-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 28px;
-}
-
-.comment-resolve-check {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  margin-left: -5px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--wl-icon);
-  font-size: 18px;
-}
-
-button.comment-resolve-check {
-  cursor: pointer;
-}
-
-.comment-resolve-check.is-resolved {
-  color: var(--wl-success-glyph);
-}
-
-button.comment-resolve-check:hover:not([aria-disabled='true']) {
-  background: var(--wl-fill-hover);
-  color: var(--wl-success-glyph);
-}
-
-button.comment-resolve-check:active:not([aria-disabled='true']) {
-  background: var(--wl-fill-active);
-}
-
-button.comment-resolve-check:focus-visible {
-  outline: var(--wl-focus-ring-width) solid var(--wl-focus-ring);
-  outline-offset: var(--wl-focus-ring-offset);
-}
-
-button.comment-resolve-check[aria-disabled='true'] {
-  cursor: default;
-}
-
-.comment-card-author {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--wl-text);
-}
-
-.comment-card-time {
-  flex: none;
-  white-space: nowrap;
-  font-size: 12px;
-  color: var(--wl-text-meta);
-}
-
-.comment-card-assignee {
-  display: flex;
-  justify-content: flex-end;
-  min-width: 0;
-  margin-left: auto;
-}
-
-.comment-card-assignee > span {
-  display: inline-flex;
-  min-width: 0;
-}
-
-.comment-card .comment-assignee-chip {
-  min-width: 0;
-  height: 24px;
-  max-width: 180px;
-  border-radius: 12px;
-}
-
-.comment-card .comment-assignee-chip.is-me {
-  background: var(--wl-fill-selected);
-}
-
-.comment-card-feedback,
-.comment-resolved-line,
-.comment-card-body {
-  margin-left: var(--comment-card-indent);
-}
-
-.comment-resolved-line {
-  font-size: 12px;
-  color: var(--wl-text-secondary);
-}
-
-.comment-card-body .ant-upload-list {
-  margin-top: 6px;
-  padding-left: 0;
-}
-
-.comment-replies.is-card {
-  margin: 8px 0 0 var(--comment-card-indent);
-  padding: 8px 0 0;
-  border-left: 0;
-  border-top: 1px solid var(--tc-border-secondary);
-}
-
-.comment-replies.is-card .comment-card-body {
-  margin-left: 32px;
-}
-
-.comment-card-footer {
-  margin-top: 6px;
-}
-
-/* the text button's own 6px padding brings its label to the body indent */
-.comment-card.has-check .comment-card-footer {
-  padding-left: 25px;
-}
-
-.comment-card-item:hover > .comment-wrapper > .comment-hover-bar {
-  opacity: 1;
-  visibility: visible;
-  transition-delay: 0.35s;
-}
-
-/* The 4px gap under the bar lies on the card's padding, outside the comment: bridge it
-   across the whole comment, or the pointer loses the hover on its way up. */
-.comment-card-item:hover > .comment-wrapper::before {
+/* The 4px gap under the bar lies outside the comment: bridge it across the whole comment, or the
+   pointer loses the hover on its way up. */
+.wl-comment-item:hover > .comment-wrapper::before {
   content: "";
   position: absolute;
   bottom: 100%;
@@ -1178,30 +1023,8 @@ button.comment-resolve-check[aria-disabled='true'] {
     position: static;
     order: 1;
     align-self: flex-start;
-    margin: 4px 0 0 var(--comment-card-indent, 0px);
+    margin: 4px 0 0 32px;
     box-shadow: none;
-  }
-
-  .current-user-comment .comment-wrapper > .comment-hover-bar {
-    align-self: flex-end;
-  }
-}
-
-@media (pointer: coarse) {
-  .comment-resolve-check {
-    position: relative;
-  }
-
-  .comment-resolve-check::after {
-    content: '';
-    position: absolute;
-    inset: -6px;
-  }
-}
-
-@media (max-width: 439px) {
-  .comment-card .comment-assignee-chip {
-    max-width: 128px;
   }
 }
 
@@ -1209,7 +1032,7 @@ button.comment-resolve-check[aria-disabled='true'] {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin: 0 0 0 36px;
+  margin: 0 0 0 32px;
   padding: 6px 12px;
   border: 1px dashed var(--tc-border);
   border-radius: 12px;
@@ -1217,14 +1040,6 @@ button.comment-resolve-check[aria-disabled='true'] {
 }
 
 @media (max-width: 575px) {
-  .comment-thread-actions {
-    margin-left: 32px;
-  }
-
-  .comment-replies {
-    margin-left: 32px;
-  }
-
   .comment-orphan-placeholder {
     margin-left: 0;
   }
@@ -1234,10 +1049,65 @@ button.comment-resolve-check[aria-disabled='true'] {
   }
 }
 
+/* Phones, where the drawer takes the whole screen (FULL_WIDTH_VIEWPORT): one line has no room for the
+   names, so the time and the assignee move under the author. */
+@media (max-width: 479.98px) {
+  .wl-comment-header {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    column-gap: 8px;
+    row-gap: 2px;
+  }
+
+  .wl-comment-avatar {
+    grid-area: 1 / 1;
+    margin-right: 0;
+  }
+
+  .wl-comment-author {
+    grid-area: 1 / 2;
+  }
+
+  .wl-comment-actions {
+    grid-area: 1 / 3;
+  }
+
+  .wl-comment-meta {
+    display: flex;
+    grid-area: 2 / 2 / 3 / 4;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  /* The second row is the assignee's own: the name is cut only when that row runs out. */
+  .wl-comment-assignee {
+    max-width: none;
+  }
+
+  .wl-comment-assignee .comment-assignee-chip {
+    max-width: 100%;
+  }
+}
+
+/* The six quick emoji go; the picker stays. */
+@container wl-comments (max-width: 299.98px) {
+  .comment-hover-bar .quick-reactions {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .comment-card,
-  .comment-resolve-check {
-    transition: background-color var(--wl-motion-fast) ease;
+  .wl-comment-item {
+    transition:
+      background-color 0.4s ease,
+      box-shadow 0.4s ease;
+  }
+
+  .wl-comment-action {
+    transition:
+      background-color var(--wl-motion-fast) ease,
+      color var(--wl-motion-fast) ease;
   }
 }
 
@@ -1267,14 +1137,4 @@ button.comment-resolve-check[aria-disabled='true'] {
 .theme-dark .rich-comment-rendered a:hover {
   color: #69b1ff;
   text-decoration-color: #4096ff;
-}
-
-.theme-dark .current-user-comment .rich-comment-rendered a {
-  color: #69b1ff;
-  text-decoration-color: #3a5a7d;
-}
-
-.theme-dark .current-user-comment .rich-comment-rendered a:hover {
-  color: #95cbff;
-  text-decoration-color: #69b1ff;
 }

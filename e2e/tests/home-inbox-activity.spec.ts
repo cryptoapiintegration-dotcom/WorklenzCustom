@@ -102,7 +102,7 @@ test('task events reach the Activity tab live and stay in step across tabs', asy
   const drawer = drawerOf(page);
   const target = drawer.locator(`#comment-${mentionId}`);
   await expect(target).toBeInViewport();
-  await expect(target).toHaveAttribute('style', /rgba\(24, 144, 255/);
+  await expect(target).toHaveClass(/is-highlighted/);
   await expectUnread(secondTab, total - 1);
   await drawer.getByRole('button', { name: 'Close' }).first().click();
   await expect(drawer).toHaveCount(0);

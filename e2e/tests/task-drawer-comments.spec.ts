@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect, type Actor, type Workspace } from '../support/fixtures';
 import { APP_URL } from '../support/env';
-import { detailsToggleOf, drawerOf, expectColorEmojiFont, projectUrl, setDrawerStatus } from '../support/ui';
+import { detailsToggleOf, drawerOf, expectColorEmojiFont, expectFitsDrawer, projectUrl, setDrawerStatus } from '../support/ui';
 
 const softly = expect.configure({ soft: true });
 
@@ -362,11 +362,11 @@ test('comment hover bar takes a reaction and copy link in the dark theme', async
   await reactThroughBar(page, drawer, ownId);
 });
 
-/** Thread cards have no hover area around them: what lies between the comment and its bar must not take it. */
-test('the hover bar of a thread card is reached on the slow way', async ({ workspace, openAs }) => {
+/** A comment has no hover area around it: what lies between the comment and its bar must not take it. */
+test('the hover bar of a comment is reached on the slow way', async ({ workspace, openAs }) => {
   const { page, drawer, assignedId, cardReplyId, resolvedId } = await openHoverBarTask(workspace, openAs);
 
-  // On the slow way to its bar the pointer is outside both the card and the bar for longer than the hide delay.
+  // On the slow way to its bar the pointer is outside both the comment and the bar for longer than the hide delay.
   const slowWays = [
     [assignedId, 'diagonal'],
     [assignedId, 'up then across'],
@@ -385,7 +385,7 @@ test('the hover bar of a thread card is reached on the slow way', async ({ works
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(`${APP_URL}/worklenz/c/${id}`);
   }
 
-  // The strip above a card stops holding the bar once the pointer goes higher than the bar or clicks there.
+  // The strip above a comment stops holding the bar once the pointer goes higher than the bar or clicks there.
   const card = commentOf(drawer, assignedId);
   const rest = await walkToBarSlowly(page, card.wrapper, card.bar, 'up then across');
   await page.mouse.move(rest.x, rest.y);
@@ -397,23 +397,45 @@ test('the hover bar of a thread card is reached on the slow way', async ({ works
   await expect(card.bar).toBeVisible();
   await clickUnderPointer(page);
   await expect(card.bar).toBeHidden();
+
+  // The bar of a reply floats over the comment above and leaves the header buttons of that comment clickable.
+  const reply = commentOf(drawer, cardReplyId);
+  await hoverCommentText(page, reply.wrapper, reply.bar);
+  const buttons = card.wrapper.locator('.wl-comment-actions button');
+  await expect(buttons).toHaveCount(2);
+  for (const button of await buttons.all()) {
+    const box = await boxOf(button);
+    expect(
+      await button.evaluate((node, point) => node.contains(document.elementFromPoint(point.x, point.y)), {
+        x: box.x + box.width / 2,
+        y: box.y + box.height / 2,
+      })
+    ).toBe(true);
+  }
+  const resolve = card.wrapper.locator('.comment-resolve-check');
+  const box = await boxOf(resolve);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 10 });
+  await clickUnderPointer(page);
+  await expect(resolve).toHaveAccessibleName('Reopen');
 });
 
-test('tooltips under the hover bar of a thread card do not take it', async ({ workspace, openAs }) => {
+test('tooltips under the hover bar do not take it', async ({ workspace, openAs }) => {
   const { page, drawer, assignedId, resolvedId } = await openHoverBarTask(workspace, openAs);
 
-  // The assignee name lies under the bar: its tooltip must not open over the way up.
-  for (const id of [assignedId, resolvedId]) {
+  // The header buttons lie under the bar: their tooltips must not open over the way up.
+  for (const [id, label] of [
+    [assignedId, 'Resolve'],
+    [resolvedId, 'Reopen'],
+  ] as const) {
     const { bar, wrapper } = commentOf(drawer, id);
     await hoverCommentText(page, wrapper, bar);
-    const chip = wrapper.locator('.comment-assignee-chip-name');
-    const name = await boxOf(chip);
-    const nameX = name.x + name.width / 2;
-    await page.mouse.move(nameX, name.y + name.height / 2, { steps: 5 });
-    await expect(page.getByRole('tooltip', { name: await chip.innerText() })).toBeVisible();
+    const check = await boxOf(wrapper.locator('.comment-resolve-check'));
+    const checkX = check.x + check.width / 2;
+    await page.mouse.move(checkX, check.y + check.height / 2, { steps: 5 });
+    await expect(page.getByRole('tooltip', { name: label, exact: true })).toBeVisible();
     const barBox = await boxOf(bar);
-    expect(nameX, 'the name is under the bar').toBeGreaterThan(barBox.x);
-    await page.mouse.move(nameX, barBox.y + barBox.height / 2, { steps: 5 });
+    expect(checkX, 'the button is under the bar').toBeGreaterThan(barBox.x);
+    await page.mouse.move(checkX, barBox.y + barBox.height / 2, { steps: 5 });
     // Longer than the hide delay with its fade: a bar that lost the pointer to the tooltip is gone by now.
     await page.waitForTimeout(700);
     await expect(bar).toBeVisible();
@@ -424,7 +446,7 @@ test('tooltips under the hover bar of a thread card do not take it', async ({ wo
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(`${APP_URL}/worklenz/c/${id}`);
   }
 
-  // The tooltip of a reaction opens over the card header: lingering in it must not take the pointer off the card.
+  // The tooltip of a reaction opens over the comment: lingering in it must not take the pointer off it.
   const card = commentOf(drawer, assignedId);
   const emoji = card.bar.locator('.quick-emoji').first();
   await movePointerToBar(page, card.wrapper, card.bar, emoji);
@@ -439,6 +461,197 @@ test('tooltips under the hover bar of a thread card do not take it', async ({ wo
   await page.mouse.move(pillX, tip.y + tip.height / 2, { steps: 5 });
   await page.waitForTimeout(700);
   await expect(card.bar).toBeVisible();
+});
+
+/** What must be the same for every comment: geometry relative to the item, type sizes and the bare surface. */
+function layoutOf(item: Locator) {
+  return item.evaluate((element) => {
+    const part = (selector: string) => element.querySelector(selector)!;
+    const frame = element.getBoundingClientRect();
+    const surface = getComputedStyle(element);
+    const header = part('.wl-comment-header').getBoundingClientRect();
+    const avatar = part('.wl-comment-avatar').getBoundingClientRect();
+    const author = getComputedStyle(part('.wl-comment-author'));
+    const body = part('.wl-comment-body');
+    return {
+      headerTop: header.top - frame.top,
+      headerHeight: header.height,
+      avatarLeft: avatar.left - frame.left,
+      avatarWidth: avatar.width,
+      author: `${author.fontSize} ${author.fontWeight}`,
+      time: getComputedStyle(part('.wl-comment-time')).fontSize,
+      bodyIndent: body.getBoundingClientRect().left - frame.left,
+      bodyMargin: getComputedStyle(body).margin,
+      surface: `${surface.backgroundColor} ${surface.borderTopWidth} ${surface.boxShadow}`,
+    };
+  });
+}
+
+const COMMENT_LAYOUT = {
+  headerTop: 0,
+  headerHeight: 24,
+  avatarLeft: 0,
+  avatarWidth: 24,
+  author: '13px 600',
+  time: '12px',
+  bodyIndent: 32,
+  bodyMargin: '2px 0px 0px 32px',
+  surface: 'rgba(0, 0, 0, 0) 0px none',
+};
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`regular, assigned and resolved comments share one layout in the ${theme} theme`, async ({ workspace, openAs }) => {
+    const { drawer, otherId, replyId, assignedId, cardReplyId, resolvedId, ownId } = await openHoverBarTask(
+      workspace,
+      openAs,
+      theme
+    );
+    const item = (id: string) => drawer.locator(`#comment-${id}`);
+    // In the order of the list.
+    const ids = [otherId, replyId, assignedId, cardReplyId, resolvedId, ownId];
+
+    for (const id of ids) await expect.poll(() => layoutOf(item(id))).toEqual(COMMENT_LAYOUT);
+    for (let index = 1; index < ids.length; index++) {
+      const [above, below] = [await boxOf(item(ids[index - 1])), await boxOf(item(ids[index]))];
+      expect(below.y - above.y - above.height, `gap above comment ${index}`).toBeCloseTo(12, 0);
+    }
+
+    // Thread state only adds controls to the header: Assign, Reply, Resolve on an open root comment.
+    const controls = (id: string) => item(id).locator('.wl-comment-actions').getByRole('button');
+    await expect(controls(otherId)).toHaveCount(3);
+    await expect(controls(ownId)).toHaveCount(3);
+    await expect(controls(assignedId)).toHaveCount(2);
+    await expect(controls(resolvedId)).toHaveCount(1);
+    await expect(controls(replyId)).toHaveCount(0);
+    await expect(controls(cardReplyId)).toHaveCount(0);
+    await expect(item(assignedId).locator('.wl-comment-header .comment-assignee-chip')).toHaveCSS('height', '22px');
+    await expect(item(resolvedId)).toContainText(`Resolved by ${workspace.owner.name}`);
+  });
+}
+
+test('on a phone the header of an assigned comment keeps its names, time and controls', async ({ workspace, openAs }) => {
+  const { owner, member } = workspace;
+  const names = { author: 'Maximilian Featherstonehaugh', assignee: 'Alexandra Konstantinopolskaya' };
+  await owner.api.must('PUT', '/api/v1/settings/profile', { name: names.author });
+  await member.api.must('PUT', '/api/v1/settings/profile', { name: names.assignee });
+  const projectId = owner.seedProjectId;
+  const taskId = await owner.api.createTask(projectId, 'Phone header task', { status: 'To Do' });
+  const { id } = await owner.api.must<{ id: string }>('POST', '/api/v1/task-comments', {
+    task_id: taskId,
+    content: '<p>Please check the totals</p>',
+    assignee_id: member.userId,
+    attachments: [],
+  });
+
+  const page = await openAs(owner, { viewport: { width: 375, height: 740 }, hasTouch: true, isMobile: true });
+  await page.goto(projectUrl(projectId, taskId));
+  const header = drawerOf(page).locator(`#comment-${id} .wl-comment-header`);
+  const author = header.locator('.wl-comment-author');
+  const time = header.locator('.wl-comment-time');
+  const chip = header.locator('.comment-assignee-chip');
+  const avatar = chip.locator('.ant-avatar');
+  const buttons = header.locator('.wl-comment-actions button');
+  await expect(author).toHaveAttribute('title', names.author);
+  await expect(buttons).toHaveCount(2);
+
+  // A phone has no room for one line: the time and the assignee move under the author.
+  for (const width of [430, 393, 375, 360, 320]) {
+    await page.setViewportSize({ width, height: 740 });
+    // The names may end in an ellipsis; the time and the buttons stay whole and inside the drawer.
+    await expectFitsDrawer(page, [time, buttons.first(), buttons.last()], `${width}px`);
+    const [row, last, first, name] = [
+      await boxOf(header),
+      await boxOf(buttons.last()),
+      await boxOf(buttons.first()),
+      await boxOf(author),
+    ];
+    expect(last.x + last.width, `${width}px: buttons end with the header`).toBeLessThanOrEqual(row.x + row.width + 0.5);
+    expect(name.x + name.width, `${width}px: the author stops before the buttons`).toBeLessThanOrEqual(first.x);
+    await expect
+      .poll(async () => Math.round((await boxOf(header)).height / 24), { message: `${width}px: header rows` })
+      .toBe(2);
+    const face = await boxOf(avatar);
+    expect(face.width, `${width}px: the assignee avatar is not squeezed`).toBeCloseTo(face.height, 1);
+    expect(face.width).toBeGreaterThanOrEqual(16);
+    expect((await boxOf(author)).width, `${width}px: author`).toBeGreaterThanOrEqual(56);
+    expect(await time.evaluate((node) => node.scrollWidth <= node.clientWidth), `${width}px: time is whole`).toBe(true);
+    // On the common phone widths the second row has room for the whole assignee name.
+    if (width >= 375) {
+      const assignee = chip.locator('.comment-assignee-chip-name');
+      const whole = await assignee.evaluate((node) => node.scrollWidth <= node.clientWidth);
+      expect(whole, `${width}px: the assignee name is whole`).toBe(true);
+    }
+  }
+});
+
+test('a short author name stays whole, a read-only check stays green and the composer keeps Assign', async ({
+  workspace,
+  openAs,
+}) => {
+  const { owner, member } = workspace;
+  await owner.api.must('PUT', '/api/v1/settings/profile', { name: 'Olga Owner' });
+  await member.api.must('PUT', '/api/v1/settings/profile', { name: 'Maximilian Featherstonehaugh' });
+  const projectId = owner.seedProjectId;
+  const taskId = await owner.api.createTask(projectId, 'Header states task', { status: 'To Do' });
+  const team = (await member.api.session()).user as { team_member_id: string };
+  await owner.api.must('POST', '/api/v1/project-members', { project_id: projectId, team_member_id: team.team_member_id });
+  const comment = async (content: string, extra: Record<string, unknown> = {}) =>
+    (
+      await owner.api.must<{ id: string }>('POST', '/api/v1/task-comments', {
+        task_id: taskId,
+        content,
+        mentions: [],
+        attachments: [],
+        ...extra,
+      })
+    ).id;
+  const assignedId = await comment('<p>Please check the totals</p>', { assignee_id: member.userId });
+  // "(edited)" takes more of the row, which is what left the author a fraction of a pixel short.
+  await owner.api.must('PUT', `/api/v1/task-comments/${assignedId}`, {
+    task_id: taskId,
+    content: '<p>Please check the totals once more</p>',
+    mentions: [],
+  });
+  const resolvedId = await comment('<p>Resolved one</p>');
+  const orphanId = await comment('<p>Root to delete</p>');
+  await comment('<p>Reply that stays</p>', { parent_comment_id: orphanId });
+  await owner.api.must('PATCH', `/api/v1/task-comments/${resolvedId}/resolve`);
+  await owner.api.must('PATCH', `/api/v1/task-comments/${orphanId}/resolve`);
+  await owner.api.must('DELETE', `/api/v1/task-comments/${orphanId}/${taskId}`);
+
+  const page = await openAs(owner);
+  // The narrowest drawer a desktop allows.
+  await page.addInitScript(() => window.localStorage.setItem('worklenz.taskDrawer.width', '420'));
+  await page.goto(projectUrl(projectId, taskId));
+  const drawer = drawerOf(page);
+
+  // A deleted first comment leaves a check that cannot be toggled; it looks like the one that can.
+  const toggle = drawer.locator(`#comment-${resolvedId} button.comment-resolve-check`);
+  const readOnly = drawer.locator(`#comment-${orphanId} .comment-resolve-check`);
+  await expect(readOnly).toHaveRole('img');
+  const green = await toggle.evaluate((node) => getComputedStyle(node).color);
+  await expect(readOnly).toHaveCSS('color', green);
+  await expect(readOnly).toHaveCSS('width', '24px');
+
+  // The assignee chip gives way before the author: not even a fraction of a pixel comes off a short name.
+  const header = drawer.locator(`#comment-${assignedId} .wl-comment-header`);
+  const author = header.locator('.wl-comment-author');
+  await expect(author).toHaveText('Olga Owner');
+  await expect(header.locator('.wl-comment-edited')).toBeVisible();
+  await expect(header).toHaveCSS('height', '24px');
+  const name = header.locator('.comment-assignee-chip-name');
+  expect(await name.evaluate((node) => node.scrollWidth > node.clientWidth), 'the chip is out of room').toBe(true);
+  const cut = await author.evaluate((node) => {
+    const text = document.createRange();
+    text.selectNodeContents(node);
+    return text.getBoundingClientRect().width - node.getBoundingClientRect().width;
+  });
+  expect(cut, 'the author name is whole').toBeLessThanOrEqual(0);
+
+  await drawer.locator('.task-comment-composer .ProseMirror').click();
+  const assign = drawer.locator('button.comment-action-btn');
+  await expect(assign).toHaveCSS('height', '24px');
+  await expect(assign).toHaveCSS('font-size', '12px');
 });
 
 async function copyLinkThroughBar(page: Page, drawer: Locator, id: string, theme: string) {
@@ -461,7 +674,7 @@ async function reactThroughBar(page: Page, drawer: Locator, id: string) {
   await expectColorEmojiFont(badge.locator('.reaction-emoji'));
 }
 
-/** The wrapper and the hover bar of one comment, whether it is a bubble or part of a thread card. */
+/** The wrapper and the hover bar of one comment, root or reply. */
 function commentOf(drawer: Locator, commentId: string) {
   const wrapper = drawer.locator(`[id="comment-${commentId}"] .comment-wrapper`);
   return { wrapper, bar: wrapper.locator('.comment-hover-bar') };
@@ -494,7 +707,7 @@ async function movePointerToBar(page: Page, wrapper: Locator, bar: Locator, targ
   const targetX = targetBox.x + targetBox.width / 2;
   await page.mouse.move(textX, gapY, { steps: 5 });
   await expect
-    .poll(() => wrapper.evaluate((element) => element.closest('.comment-card-item, .ant-comment')?.matches(':hover')), {
+    .poll(() => wrapper.evaluate((element) => element.closest('.wl-comment-item')?.matches(':hover')), {
       message: 'the gap under the bar belongs to the hovered comment',
       timeout: 2_000,
     })
@@ -504,7 +717,7 @@ async function movePointerToBar(page: Page, wrapper: Locator, bar: Locator, targ
 }
 
 /**
- * Hovers the text of a card and leaves the card upwards: in a straight line towards the first button of the
+ * Hovers the text of a comment and leaves the comment upwards: in a straight line towards the first button of the
  * bar, or up to the height of the bar to go sideways later. Rests there, beside the bar, and returns the point.
  */
 async function walkToBarSlowly(page: Page, wrapper: Locator, bar: Locator, route: 'diagonal' | 'up then across') {
@@ -526,7 +739,7 @@ async function walkToBarSlowly(page: Page, wrapper: Locator, bar: Locator, route
   // Longer than the hide delay with its fade: speed is what is under test, so a fixed wait is the point.
   await page.waitForTimeout(700);
   await expect(bar).toBeVisible();
-  // Nothing of this card lies over the content above: it takes the hover and the clicks.
+  // Nothing of this comment lies over the content above: it takes the hover and the clicks.
   expect(
     await wrapper.evaluate(
       (element, point) => element.parentElement!.contains(document.elementFromPoint(point.x, point.y)),

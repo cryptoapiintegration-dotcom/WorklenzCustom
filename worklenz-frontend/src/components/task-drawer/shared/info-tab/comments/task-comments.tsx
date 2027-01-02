@@ -4,7 +4,6 @@ import {
   Tooltip,
   Popconfirm,
   Button,
-  Space,
   Popover,
   message,
   Typography,
@@ -15,14 +14,15 @@ import {
   DeleteOutlined,
   LinkOutlined,
   DownOutlined,
+  RollbackOutlined,
+  UserAddOutlined,
+  LoadingOutlined,
 } from '@ant-design/icons';
-import { Comment } from '@ant-design/compatible';
 import dayjs from 'dayjs';
 
 import { ITaskComment, ITaskCommentViewModel, ReactionType } from '@/types/tasks/task-comments.types';
 import taskCommentsApiService from '@/api/tasks/task-comments.api.service';
 import { useAuthService } from '@/hooks/useAuth';
-import { fromNow } from '@/utils/dateUtils';
 import logger from '@/utils/errorLogger';
 import './task-comments.css';
 import { useAppSelector } from '@/hooks/useAppSelector';
@@ -36,10 +36,9 @@ import { colors } from '@/styles/colors';
 import AttachmentsGrid from '../attachments/attachments-grid';
 import { TFunction } from 'i18next';
 import { formatDate } from '@/utils/dateUtils';
-import SingleAvatar from '@/components/common/single-avatar/single-avatar';
 import { sanitizeCommentContent } from '@/utils/sanitizeInput';
 import { formatCommentContent } from './commentContentUtils';
-import { keepCardBarReachable } from './keep-card-bar-reachable';
+import CommentItem from './comment-item';
 import {
   QUOTE_AUTHOR_SELECTOR,
   markDeletedQuotes,
@@ -50,13 +49,12 @@ import {
   AssigneeChip,
   AssigneePicker,
   CommentActionKind,
+  CommentIconButton,
   ICommentActionState,
   ICommentAssigneeOption,
   OrphanPlaceholder,
   ResolveCheck,
   ThreadActionFeedback,
-  ThreadActionRow,
-  ThreadCardFooter,
 } from './comment-thread-parts';
 import { ReplyComposer } from './comment-reply-composer';
 import {
@@ -673,24 +671,9 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     }
   };
 
-  // Theme-aware styles
-  const authorStyle = {
-    color: themeWiseColor(colors.lightGray, colors.deepLightGray, themeMode),
-    fontSize: '12px',
-  };
-
-  const dateStyle = {
-    color: 'var(--wl-text-meta)',
-    fontSize: '11px',
-  };
-
   const renderTimeSeparator = (date: string) => (
     <div className="comment-time-separator">
-      <span
-        style={{
-          backgroundColor: themeWiseColor('#fff', '#1e1e1e', themeMode),
-        }}
-      >
+      <span>
         {formatDateForSeparator(date, t)}
       </span>
     </div>
@@ -805,8 +788,8 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     [taskId, setActionState, refreshAfterMutation]
   );
 
-  // A resolve, reopen or (un)assign can move a thread between the card and bubble layouts,
-  // which remounts its controls. Put focus back on the matching one unless the user moved on.
+  // An (un)assign swaps the Assign button and the assignee chip, and a failed action can leave
+  // focus on the body. Put it back on the matching control unless the user moved on.
   useLayoutEffect(() => {
     const pending = pendingFocusRef.current;
     if (!pending || actionStates[pending.threadId]?.busy) return;
@@ -819,7 +802,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     const selector =
       pending.kind === 'assign'
         ? '[data-thread-focus="assignee"]'
-        : '[data-thread-focus="check"], [data-thread-focus="resolve"]';
+        : '[data-thread-focus="check"]';
     threadEl.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
   }, [comments, actionStates]);
 
@@ -878,27 +861,6 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
   );
 
   const canMutateThreads = !isGuest;
-
-  const getHighlightStyle = (id?: string): React.CSSProperties =>
-    highlightedCommentId === id
-      ? {
-        borderRadius: 6,
-        transition: 'background-color 0.4s ease',
-        backgroundColor:
-          themeMode === 'dark' ? 'rgba(24, 144, 255, 0.18)' : 'rgba(24, 144, 255, 0.12)',
-        outline:
-          themeMode === 'dark'
-            ? '1.5px solid rgba(24, 144, 255, 0.45)'
-            : '1.5px solid rgba(24, 144, 255, 0.35)',
-      }
-      : { transition: 'background-color 0.4s ease', outline: '1.5px solid transparent' };
-
-  const renderEditedMark = (item: ITaskCommentViewModel) =>
-    item.is_edited && (
-      <span style={{ marginLeft: 6, fontSize: '10px', fontStyle: 'italic' }}>
-        {t('taskInfoTab.comments.edited', { defaultValue: '(edited)' })}
-      </span>
-    );
 
   /** Floating reactions / copy link / edit / delete bar; hidden while editing and once deleted. */
   const renderHoverBar = (item: ITaskCommentViewModel) => {
@@ -1039,14 +1001,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     return (
       <div className={`comment-content-${themeMode}`}>
         {isDeleted ? (
-          <p
-            style={{
-              fontStyle: 'italic',
-              color: themeWiseColor(colors.lightGray, colors.deepLightGray, themeMode),
-              margin: 0,
-              fontSize: 13,
-            }}
-          >
+          <p className="wl-comment-deleted">
             {t('taskInfoTab.comments.messageDeleted', {
               defaultValue: 'This message was deleted',
             })}
@@ -1181,79 +1136,24 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     );
   };
 
-  const renderComment = (item: ITaskCommentViewModel, opts: { isReply?: boolean } = {}) => {
-    const { isReply = false } = opts;
-    const isUserComment = isCurrentUser(item.user_id);
-    const isEditing = editingCommentId === item.id;
-
-    return (
-      <div key={item.id} id={`comment-${item.id}`} style={getHighlightStyle(item.id)}>
-        <Comment
-          key={item.id}
-          author={<span style={authorStyle}>{item.member_name}</span>}
-          datetime={
-            <span style={dateStyle}>
-              {fromNow(item.created_at || '')}
-              {renderEditedMark(item)}
-            </span>
-          }
-          avatar={<SingleAvatar name={item.member_name} avatarUrl={item.avatar_url} />}
-          content={
-            <div className="comment-wrapper">
-              {renderHoverBar(item)}
-              {renderBody(item)}
-            </div>
-          }
-          className={`${isUserComment ? 'current-user-comment' : ''} ${isEditing ? 'is-editing-comment' : ''} ${isReply ? 'comment-reply' : ''} theme-${themeMode}`}
-        />
-      </div>
-    );
-  };
-
-  /** Flat, left-aligned comment used inside a thread card. */
-  const renderCardComment = (
+  const renderCommentItem = (
     item: ITaskCommentViewModel,
-    opts: {
-      isReply?: boolean;
-      check?: React.ReactNode;
-      assignee?: React.ReactNode;
-      status?: React.ReactNode;
-    } = {}
-  ) => {
-    const { isReply = false, check, assignee, status } = opts;
-
-    return (
-      <div
-        key={item.id}
-        id={`comment-${item.id}`}
-        className={`comment-card-item${isReply ? ' comment-reply' : ''}`}
-        style={getHighlightStyle(item.id)}
-        onMouseLeave={event => keepCardBarReachable(event.currentTarget, event)}
-      >
-        <div className="comment-wrapper">
-          <div className="comment-card-header">
-            {check}
-            <SingleAvatar
-              name={item.member_name}
-              avatarUrl={item.avatar_url}
-              size={24}
-              fontSize={12}
-              marginRight={0}
-            />
-            <span className="comment-card-author">{item.member_name}</span>
-            <span className="comment-card-time">
-              {fromNow(item.created_at || '')}
-              {renderEditedMark(item)}
-            </span>
-            {assignee && <span className="comment-card-assignee">{assignee}</span>}
-          </div>
-          {status}
-          {renderHoverBar(item)}
-          <div className="comment-card-body">{renderBody(item)}</div>
-        </div>
-      </div>
-    );
-  };
+    thread: Omit<
+      React.ComponentProps<typeof CommentItem>,
+      'item' | 't' | 'isHighlighted' | 'hoverBar' | 'children'
+    > = {}
+  ) => (
+    <CommentItem
+      {...thread}
+      key={item.id}
+      item={item}
+      t={t}
+      isHighlighted={highlightedCommentId === item.id}
+      hoverBar={renderHoverBar(item)}
+    >
+      {renderBody(item)}
+    </CommentItem>
+  );
 
   const isReplyComposerOpen = (thread: ICommentThread) =>
     openReplyId === thread.threadId && canMutateThreads && !thread.isResolved && !thread.isOrphan;
@@ -1283,23 +1183,19 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     );
   };
 
-  /** Reply list; bubble threads also keep the reply composer inside it. */
-  const renderReplies = (thread: ICommentThread, isCard: boolean) => {
+  const renderReplies = (thread: ICommentThread) => {
     const rootId = thread.threadId;
     const replies = thread.replies;
     const hasMoreThanLimit = replies.length > 3;
     const isExpanded = expandedReplies.has(rootId);
     const hiddenCount = hasMoreThanLimit && !isExpanded ? replies.length - 2 : 0;
     const shown = hiddenCount > 0 ? replies.slice(-2) : replies;
-    const hasComposer = !isCard && isReplyComposerOpen(thread);
+    const hasComposer = isReplyComposerOpen(thread);
 
     if (replies.length === 0 && !hasComposer) return null;
 
     return (
-      <div
-        className={`comment-replies${isCard ? ' is-card' : ''}`}
-        data-testid="comment-replies"
-      >
+      <div className="comment-replies" data-testid="comment-replies">
         {hiddenCount > 0 && (
           <Button
             type="link"
@@ -1323,11 +1219,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
             })}
           >
             {shown.map(reply => (
-              <li key={reply.id}>
-                {isCard
-                  ? renderCardComment(reply, { isReply: true })
-                  : renderComment(reply, { isReply: true })}
-              </li>
+              <li key={reply.id}>{renderCommentItem(reply, { isReply: true })}</li>
             ))}
           </ul>
         )}
@@ -1336,16 +1228,19 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     );
   };
 
-  /** Assigned and resolved threads: a card with the resolve checkmark in its top-left corner. */
-  const renderThreadCard = (thread: ICommentThread, root: ITaskCommentViewModel) => {
+  /** The root comment: Assign (or the assignee chip), Reply and Resolve sit in its header. */
+  const renderRoot = (thread: ICommentThread, root: ITaskCommentViewModel) => {
     const rootId = thread.threadId;
     const isResolved = thread.isResolved;
+    const isDeleted = root.is_deleted === true;
+    const canAct = canMutateThreads && !isDeleted;
+    const canEditThread = canAct && !isResolved;
     const state = actionStates[rootId];
-    const hasCheck = canMutateThreads || isResolved;
-    const retry = () => retryActionsRef.current[rootId]?.();
+    const isBusy = Boolean(state?.busy);
+    const isAssigning = state?.busy === 'assign';
 
     let assignee: React.ReactNode = null;
-    if (root.assignee && canMutateThreads && !isResolved) {
+    if (root.assignee && canEditThread) {
       assignee = (
         <AssigneePicker
           options={assigneeOptions}
@@ -1353,7 +1248,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
           currentUserId={currentUserId}
           t={t}
           onSelect={id => assignComment(rootId, id)}
-          disabled={Boolean(state?.busy)}
+          disabled={isBusy}
         >
           <AssigneeChip
             assignee={root.assignee}
@@ -1361,65 +1256,71 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
             isMe={root.assignee.id === currentUserId}
             onOpen={() => undefined}
             onClear={() => assignComment(rootId, null)}
+            busy={isAssigning}
             tooltipBelow
           />
         </AssigneePicker>
       );
-    } else if (root.assignee) {
+    } else if (root.assignee && (!isDeleted || isResolved)) {
       assignee = <AssigneeChip assignee={root.assignee} t={t} readOnly tooltipBelow />;
     }
 
-    return (
-      <div
-        className={`comment-card${isResolved ? ' is-resolved' : ''}${hasCheck ? ' has-check' : ''}`}
-        data-testid="comment-card"
-      >
-        {renderCardComment(root, {
-          check: hasCheck && (
-            <ResolveCheck
-              t={t}
-              isResolved={isResolved}
-              busy={state?.busy}
-              onToggle={
-                canMutateThreads
-                  ? () => (isResolved ? reopenThread(rootId) : resolveThread(rootId))
-                  : undefined
-              }
-            />
-          ),
-          assignee,
-          status: (
-            <>
-              <div className="comment-card-feedback">
-                <ThreadActionFeedback t={t} actionState={state} onRetry={retry} />
-              </div>
-              {isResolved && (
-                <div className="comment-resolved-line">
-                  {t('taskInfoTab.comments.resolvedByAt', {
-                    name: root.resolved_by?.name ?? '',
-                    time: fromNow(root.resolved_at || ''),
-                    defaultValue: 'Resolved by {{name}} · {{time}}',
-                  })}
-                </div>
-              )}
-            </>
-          ),
-        })}
-
-        {renderReplies(thread, true)}
-
-        {canMutateThreads && (
-          <ThreadCardFooter
+    // A resolved comment keeps its check for everyone; only those who may act can press it.
+    const actions = (canEditThread || isResolved) && (
+      <>
+        {canEditThread && !root.assignee && (
+          <AssigneePicker
+            options={assigneeOptions}
+            currentUserId={currentUserId}
             t={t}
-            isResolved={isResolved}
-            actionState={state}
-            onReply={() => openReplyComposer(rootId)}
-            onReopen={() => reopenThread(rootId)}
+            onSelect={id => assignComment(rootId, id)}
+            disabled={isBusy}
+            placement="bottomRight"
+          >
+            {isOpen => (
+              <CommentIconButton
+                label={t('taskInfoTab.comments.assign', { defaultValue: 'Assign' })}
+                icon={isAssigning ? <LoadingOutlined /> : <UserAddOutlined />}
+                isUnavailable={isBusy}
+                isTooltipHidden={isOpen}
+                data-thread-focus="assignee"
+              />
+            )}
+          </AssigneePicker>
+        )}
+        {canEditThread && (
+          <CommentIconButton
+            label={t('taskInfoTab.comments.reply', { defaultValue: 'Reply' })}
+            icon={<RollbackOutlined />}
+            isUnavailable={isBusy}
+            onClick={() => openReplyComposer(rootId)}
           />
         )}
-        {renderReplyComposer(thread)}
-      </div>
+        <ResolveCheck
+          t={t}
+          isResolved={isResolved}
+          busy={state?.busy}
+          onToggle={
+            canAct ? () => (isResolved ? reopenThread(rootId) : resolveThread(rootId)) : undefined
+          }
+        />
+      </>
     );
+
+    const hasFeedback = isAssigning || Boolean(state?.error);
+
+    return renderCommentItem(root, {
+      isResolved,
+      assignee,
+      actions: actions || undefined,
+      feedback: hasFeedback && (
+        <ThreadActionFeedback
+          t={t}
+          actionState={state}
+          onRetry={() => retryActionsRef.current[rootId]?.()}
+        />
+      ),
+    });
   };
 
   const renderThread = (thread: ICommentThread, separatorDate?: string) => {
@@ -1427,8 +1328,6 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     const rootId = thread.threadId;
     const authorName = root?.member_name ?? thread.replies[0]?.member_name ?? '';
     const isResolved = thread.isResolved && Boolean(root);
-    const rootDeleted = root?.is_deleted === true;
-    const isCard = Boolean(root) && (isResolved || Boolean(root?.assignee && !rootDeleted));
 
     return (
       <div
@@ -1443,30 +1342,8 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
         data-thread-id={rootId}
       >
         {separatorDate && renderTimeSeparator(separatorDate)}
-
-        {root && isCard ? (
-          renderThreadCard(thread, root)
-        ) : (
-          <>
-            {root ? renderComment(root) : <OrphanPlaceholder t={t} />}
-
-            {root && !rootDeleted && canMutateThreads && (
-              <ThreadActionRow
-                t={t}
-                isOwn={isCurrentUser(root.user_id)}
-                actionState={actionStates[rootId]}
-                pickerOptions={assigneeOptions}
-                currentUserId={currentUserId}
-                onReply={() => openReplyComposer(rootId)}
-                onResolve={() => resolveThread(rootId)}
-                onAssign={id => assignComment(rootId, id)}
-                onRetry={() => retryActionsRef.current[rootId]?.()}
-              />
-            )}
-
-            {renderReplies(thread, false)}
-          </>
-        )}
+        {root ? renderRoot(thread, root) : <OrphanPlaceholder t={t} />}
+        {renderReplies(thread)}
       </div>
     );
   };
@@ -1484,6 +1361,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
       '--tc-fill': token.colorFillTertiary,
       '--tc-fill-hover': token.colorFillSecondary,
       '--tc-primary': token.colorPrimary,
+      '--tc-bg': token.colorBgElevated,
     };
     const body = Object.entries(vars)
       .map(([k, v]) => `${k}:${v};`)
