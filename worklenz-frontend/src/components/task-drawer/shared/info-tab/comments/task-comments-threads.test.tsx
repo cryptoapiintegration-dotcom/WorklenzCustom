@@ -974,6 +974,25 @@ describe('task-comments threads', () => {
     expect(api.delete).not.toHaveBeenCalled();
   });
 
+  it('closes the attachment delete confirmation with Escape before the thread', async () => {
+    setComments([
+      comment('root'),
+      comment('reply', {
+        parent_comment_id: 'root',
+        attachments: [{ id: 'file-1', name: 'totals.txt', type: 'txt', url: 'https://files/totals' }],
+      }),
+    ]);
+    await renderComments();
+    await openThread();
+    await userEvent.click(screen.getByTitle('Remove file'));
+    await screen.findByText('Are you sure you want to delete this attachment?');
+
+    await userEvent.keyboard('{Escape}');
+    expect(threadView()).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(threadView()).not.toBeInTheDocument();
+  });
+
   it('clears the inline action error after 8 seconds', async () => {
     api.resolve.mockResolvedValueOnce({ done: false, body: null });
     setComments([comment('root')]);

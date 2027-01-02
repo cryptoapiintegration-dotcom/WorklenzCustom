@@ -546,3 +546,73 @@ test('on a touch screen the comment actions fit and give way to Quote', async ({
   await toolbar.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await expectUncovered(toolbar.getByRole('button', { name: 'Markdown', exact: true }));
 });
+
+// The pinned comment and the replies scroll in boxes of their own, which must not clip the button.
+for (const [device, options] of [
+  ['desktop', { viewport: { width: 1280, height: 800 } }],
+  ['phone', { viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true }],
+] as const) {
+  test(`the quote button can be hit everywhere in a thread on a ${device}`, async ({ workspace, openAs }) => {
+    const { owner } = workspace;
+    const projectId = owner.seedProjectId;
+    const taskId = await owner.api.createTask(projectId, 'Quote in thread task', { status: 'To Do' });
+    const add = (content: string, parent_comment_id?: string) =>
+      owner.api.must<{ id: string }>('POST', '/api/v1/task-comments', {
+        task_id: taskId,
+        content,
+        attachments: [],
+        parent_comment_id,
+      });
+    const short = await add('<p>Is the budget final?</p>');
+    await add('<p>It is</p>', short.id);
+    const long = await add('<p>First line of the plan</p><p>Second line of the plan</p><p>Third line of the plan</p>');
+    for (let i = 1; i <= 12; i += 1) await add(`<p>Step number ${i}.</p>`, long.id);
+
+    const page = await openAs(owner, options);
+    await page.goto(projectUrl(projectId, taskId));
+    const drawer = drawerOf(page);
+    const quoteButton = drawer.getByRole('button', { name: 'Quote', exact: true });
+    const editable = drawer.locator('.task-comment-composer .ProseMirror[contenteditable="true"]');
+    const select = async (words: Locator) => {
+      await words.click({ clickCount: 3 });
+      await expect(quoteButton).toBeVisible();
+      await expectUncovered(quoteButton);
+    };
+    const quote = async (text: string) => {
+      await quoteButton.click();
+      await expect(editable.locator('blockquote').last()).toContainText(text);
+    };
+
+    // A comment of one line, and the first line of a longer one.
+    for (const [rootId, text] of [
+      [short.id, 'Is the budget final?'],
+      [long.id, 'First line of the plan'],
+    ]) {
+      const view = await openThread(page, rootId);
+      await select(view.locator('.wl-thread-root').getByText(text));
+      await quote(text);
+      await leaveThread(page);
+    }
+
+    // A reply scrolled flush to the top of the list.
+    const view = await openThread(page, long.id);
+    const words = view.getByText('Step number 5.');
+    const scrollList = (by: number) =>
+      view.locator('.wl-thread-replies').evaluate((list, distance) => {
+        list.scrollTop += distance;
+      }, by);
+    await scrollList(
+      await words.evaluate(
+        (node) => node.getBoundingClientRect().top - node.closest('.wl-thread-replies')!.getBoundingClientRect().top,
+      ),
+    );
+    await select(words);
+    // The button leaves with its line, and comes back with it.
+    await scrollList(60);
+    await expect(quoteButton).toBeHidden();
+    await scrollList(-60);
+    await expect(quoteButton).toBeVisible();
+    await expectUncovered(quoteButton);
+    await quote('Step number 5.');
+  });
+}

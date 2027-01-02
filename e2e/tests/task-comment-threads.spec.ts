@@ -366,3 +366,35 @@ test('a reply many times taller than the list is read by scrolling through it', 
   await expect(pill).toContainText('8 replies');
   await expect(pill).not.toContainText('new');
 });
+
+test('Escape on the attachment confirmation closes only the confirmation', async ({ workspace, openAs }) => {
+  const { owner, member } = workspace;
+  const { projectId, taskId, comment } = await seedTask(workspace, 'Attachment in a thread task');
+  const rootId = await comment(member, 'Where are the totals?');
+  await comment(member, 'Coming up', rootId);
+
+  const page = await openAs(owner);
+  await page.goto(projectUrl(projectId, taskId));
+  const drawer = drawerOf(page);
+  const view = await openThread(page, rootId);
+  const composer = drawer.getByTestId('thread-composer');
+  await composer.locator('.ProseMirror').click();
+  await page.keyboard.type('Here they are');
+  await drawer
+    .getByTestId('composer-file-input')
+    .setInputFiles({ name: 'totals.txt', mimeType: 'text/plain', buffer: Buffer.from('totals') });
+  await composer.getByRole('button', { name: 'Reply', exact: true }).click();
+
+  const attachment = view.getByRole('button', { name: 'Preview attachment totals.txt' });
+  await attachment.hover();
+  await attachment.locator('button[title="Remove file"]').click();
+  const confirmation = page.getByText('Are you sure you want to delete this attachment?');
+  await expect(confirmation).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(confirmation).toBeHidden();
+  await expect(view).toBeVisible();
+  await expect(attachment).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(view).toHaveCount(0);
+  await expect(drawer).toBeVisible();
+});
