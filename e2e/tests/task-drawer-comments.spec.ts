@@ -606,6 +606,12 @@ test('a short author name stays whole, a read-only check stays green and the com
       })
     ).id;
   const assignedId = await comment('<p>Please check the totals</p>', { assignee_id: member.userId });
+  // "(edited)" takes more of the row, which is what left the author a fraction of a pixel short.
+  await owner.api.must('PUT', `/api/v1/task-comments/${assignedId}`, {
+    task_id: taskId,
+    content: '<p>Please check the totals once more</p>',
+    mentions: [],
+  });
   const resolvedId = await comment('<p>Resolved one</p>');
   const orphanId = await comment('<p>Root to delete</p>');
   await comment('<p>Reply that stays</p>', { parent_comment_id: orphanId });
@@ -631,6 +637,7 @@ test('a short author name stays whole, a read-only check stays green and the com
   const header = drawer.locator(`#comment-${assignedId} .wl-comment-header`);
   const author = header.locator('.wl-comment-author');
   await expect(author).toHaveText('Olga Owner');
+  await expect(header.locator('.wl-comment-edited')).toBeVisible();
   await expect(header).toHaveCSS('height', '24px');
   const name = header.locator('.comment-assignee-chip-name');
   expect(await name.evaluate((node) => node.scrollWidth > node.clientWidth), 'the chip is out of room').toBe(true);
