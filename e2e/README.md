@@ -26,6 +26,7 @@ and the database does not need to be reset between runs. The UI is used for the 
 
 * Node 22.12+ (same as the apps)
 * PostgreSQL 15 reachable with a superuser (defaults below)
+* A color emoji font, checked by the emoji specs: `fonts-noto-color-emoji` on Debian/Ubuntu (part of `npx playwright install --with-deps chromium`)
 
 ## Quick start
 
