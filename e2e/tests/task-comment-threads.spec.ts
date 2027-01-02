@@ -1,0 +1,201 @@
+import type { Locator, Page } from '@playwright/test';
+import { test, expect, type Actor, type Workspace } from '../support/fixtures';
+import { queuedWebhookEvents, subscribeWebhook, taskUpdatedAt } from '../support/db';
+import { drawerOf, expectFitsDrawer, leaveThread, openThread, projectUrl } from '../support/ui';
+
+/** A task in the owner's project that the member can comment on. */
+async function seedTask({ owner, member }: Workspace, name: string) {
+  const projectId = owner.seedProjectId;
+  const taskId = await owner.api.createTask(projectId, name, { status: 'To Do' });
+  const { team_member_id } = (await member.api.session()).user as { team_member_id: string };
+  await owner.api.must('POST', '/api/v1/project-members', { project_id: projectId, team_member_id });
+
+  const comment = async (author: Actor, content: string, parentId?: string) =>
+    (
+      await author.api.must<{ id: string }>('POST', '/api/v1/task-comments', {
+        task_id: taskId,
+        content,
+        mentions: [],
+        attachments: [],
+        parent_comment_id: parentId,
+      })
+    ).id;
+
+  return { projectId, taskId, comment };
+}
+
+/** The response to marking the feed (`rootId` null) or one thread as read. */
+function readResponse(page: Page, taskId: string, rootId: string | null) {
+  return page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      response.url().endsWith(`/task-comments/${taskId}/read`) &&
+      response.request().postDataJSON().thread_root_id === rootId,
+  );
+}
+
+const feedThread = (page: Page, rootId: string) => drawerOf(page).locator(`.comment-thread[data-thread-id="${rootId}"]`);
+
+test('replies stay collapsed until the thread is opened, and reading them wakes no integration', async ({
+  workspace,
+  openAs,
+}) => {
+  const { owner, member } = workspace;
+  const { projectId, taskId, comment } = await seedTask(workspace, 'Unread replies task');
+  const events = await owner.api.must<Array<{ event: string }>>('GET', '/api/v1/webhooks/events');
+  const webhookId = await subscribeWebhook(projectId, events.map(({ event }) => event));
+  const rootId = await comment(member, 'Can you check the totals?');
+  await comment(member, 'First answer', rootId);
+  await comment(member, 'Second answer', rootId);
+
+  const page = await openAs(owner);
+  const feedRead = readResponse(page, taskId, null);
+  await page.goto(projectUrl(projectId, taskId));
+  const drawer = drawerOf(page);
+  const pill = feedThread(page, rootId).locator('.wl-thread-pill');
+  await expect(pill).toContainText('2 replies');
+  await expect(pill).toContainText('2 new');
+  await expect(drawer.getByText('First answer')).toHaveCount(0);
+  // The first comment counts as read once it is on screen.
+  await pill.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  expect((await feedRead).ok()).toBe(true);
+
+  // A reply that arrives now only raises the badge.
+  await comment(member, 'A third answer', rootId);
+  await expect(pill).toContainText('3 replies');
+  await expect(pill).toContainText('3 new');
+  await expect(drawer.getByTestId('comment-thread-view')).toHaveCount(0);
+  await expect(drawer.getByText('A third answer')).toHaveCount(0);
+
+  // The positive control for the outbox: the four comments are in it.
+  await expect
+    .poll(async () => (await queuedWebhookEvents(webhookId)).filter((type) => type === 'task.comment_created').length)
+    .toBe(4);
+  const updatedAt = await taskUpdatedAt(taskId);
+  const queued = await queuedWebhookEvents(webhookId);
+
+  const threadRead = readResponse(page, taskId, rootId);
+  let view = await openThread(page, rootId);
+  await expect(view.getByText('A third answer')).toBeVisible();
+  expect((await threadRead).ok()).toBe(true);
+  // The marks stay for as long as the visit does.
+  await expect(view.getByTestId('new-divider')).toBeVisible();
+  await expect(view.locator('.wl-unread-dot')).toHaveCount(3);
+
+  await leaveThread(page);
+  await expect(pill).toContainText('3 replies');
+  await expect(pill).not.toContainText('new');
+
+  await page.reload();
+  await expect(pill).toContainText('3 replies');
+  await expect(pill).not.toContainText('new');
+  view = await openThread(page, rootId);
+  await expect(view.getByText('A third answer')).toBeVisible();
+  await expect(view.getByTestId('new-divider')).toHaveCount(0);
+  await expect(view.locator('.wl-unread-dot')).toHaveCount(0);
+
+  expect(await taskUpdatedAt(taskId)).toBe(updatedAt);
+  expect(await queuedWebhookEvents(webhookId)).toEqual(queued);
+});
+
+test('Back and Escape return to the feed where it was left', async ({ workspace, openAs }) => {
+  const { owner, member } = workspace;
+  const { projectId, taskId, comment } = await seedTask(workspace, 'Return to feed task');
+  for (let i = 1; i <= 6; i += 1) await comment(owner, `Earlier note ${i}`);
+  const rootId = await comment(member, 'The question in the middle');
+  await comment(member, 'An answer to it', rootId);
+  for (let i = 1; i <= 6; i += 1) await comment(owner, `Later note ${i}`);
+
+  const page = await openAs(owner);
+  await page.goto(projectUrl(projectId, taskId));
+  const drawer = drawerOf(page);
+  const thread = feedThread(page, rootId);
+  const pill = thread.locator('.wl-thread-pill');
+  const view = drawer.getByTestId('comment-thread-view');
+  const back = drawer.getByRole('button', { name: 'Back to comments' });
+  const feedScroll = () => drawer.locator('.ant-drawer-body').evaluate((body) => Math.round(body.scrollTop));
+
+  await expect(pill).toBeVisible();
+  await expect(drawer.getByText('Later note 6')).toBeVisible();
+  await pill.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  const scrollTop = await feedScroll();
+  expect(scrollTop).toBeGreaterThan(0);
+
+  for (const leave of [() => page.keyboard.press('Escape'), () => back.click()]) {
+    await pill.click();
+    await expect(back).toBeFocused();
+    await leave();
+    await expect(view).toHaveCount(0);
+    await expect(drawer).toBeVisible();
+    await expect(pill).toBeFocused();
+    await expect.poll(feedScroll).toBe(scrollTop);
+  }
+
+  // "Reply" opens the same view with the composer focused, and gets the focus back.
+  const reply = thread.getByRole('button', { name: 'Reply', exact: true });
+  await reply.click();
+  await expect(view).toBeVisible();
+  await expect(drawer.getByTestId('thread-composer').locator('.ProseMirror')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(view).toHaveCount(0);
+  await expect(drawer).toBeVisible();
+  await expect(reply).toBeFocused();
+});
+
+test('resolved and deleted threads are read-only and fit narrow screens', async ({ workspace, openAs }, testInfo) => {
+  const { owner, member } = workspace;
+  const { projectId, taskId, comment } = await seedTask(workspace, 'Read-only threads task');
+  const resolvedId = await comment(member, 'A question that has been settled, with enough words to wrap on a phone');
+  await comment(member, 'The answer that settled it', resolvedId);
+  await owner.api.must('PATCH', `/api/v1/task-comments/${resolvedId}/resolve`);
+  const deletedId = await comment(owner, 'A comment about to be deleted');
+  await comment(member, 'A reply that outlives it', deletedId);
+  await owner.api.must('DELETE', `/api/v1/task-comments/${deletedId}/${taskId}`);
+
+  const page = await openAs(owner, { viewport: { width: 420, height: 800 } });
+  await page.goto(projectUrl(projectId, taskId));
+  const drawer = drawerOf(page);
+  const notice = drawer.getByTestId('thread-notice');
+  const composers = drawer.locator('[data-testid="thread-composer"], [data-testid="task-composer"]');
+
+  const expectViewFits = async (view: Locator, label: string) => {
+    await expectFitsDrawer(
+      page,
+      [
+        view.getByRole('button', { name: 'Back to comments' }),
+        view.locator('.wl-thread-root .wl-comment-header').first(),
+        notice,
+      ],
+      label,
+    );
+    await page.screenshot({ path: testInfo.outputPath(`${label}.png`) });
+  };
+
+  for (const width of [420, 375, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expectFitsDrawer(page, [feedThread(page, resolvedId).locator('.wl-thread-pill')], `feed at ${width}px`);
+    await page.screenshot({ path: testInfo.outputPath(`feed-${width}.png`) });
+
+    let view = await openThread(page, resolvedId);
+    await expect(notice).toContainText('This thread is resolved.');
+    await expect(notice.getByRole('button', { name: 'Reopen' })).toBeVisible();
+    await expect(composers).toBeHidden();
+    await expectViewFits(view, `resolved-${width}`);
+    await leaveThread(page);
+
+    view = await openThread(page, deletedId);
+    await expect(notice).toContainText('The first comment was deleted. This thread is read-only.');
+    await expect(notice.getByRole('button')).toHaveCount(0);
+    await expect(view.getByText('A reply that outlives it')).toBeVisible();
+    await expect(composers).toBeHidden();
+    await expectViewFits(view, `deleted-${width}`);
+    await leaveThread(page);
+  }
+
+  const view = await openThread(page, resolvedId);
+  await notice.getByRole('button', { name: 'Reopen' }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(drawer.getByTestId('thread-composer')).toBeVisible();
+  await expectFitsDrawer(page, [view.locator('.wl-thread-root .wl-comment-header').first()], 'reopened-320');
+  await page.screenshot({ path: testInfo.outputPath('reopened-320.png') });
+});

@@ -381,7 +381,7 @@ test('comment hover bar takes a reaction and copy link in the dark theme', async
 
 /** A comment has no hover area around it: what lies between the comment and its bar must not take it. */
 test('the hover bar of a comment is reached on the slow way', async ({ workspace, openAs }) => {
-  const { page, drawer, assignedId, cardReplyId, resolvedId } = await openHoverBarTask(workspace, openAs);
+  const { page, drawer, otherId, assignedId, cardReplyId, resolvedId } = await openHoverBarTask(workspace, openAs);
 
   // On the slow way to its bar the pointer is outside both the comment and the bar for longer than the hide delay.
   const slowWays = [
@@ -409,7 +409,9 @@ test('the hover bar of a comment is reached on the slow way', async ({ workspace
   await page.mouse.move(rest.x, rest.y - (await boxOf(card.bar)).height, { steps: 5 });
   await expect(card.bar).toBeHidden();
   await walkToBarSlowly(page, card.wrapper, card.bar, 'up then across');
-  await page.mouse.move(rest.x, rest.y);
+  // The pill of the thread above lies in that strip: the press lands beside it.
+  const pill = await boxOf(drawer.locator(`.comment-thread[data-thread-id="${otherId}"] .wl-thread-pill`));
+  await page.mouse.move(pill.x + pill.width + 24, rest.y);
   await expect(card.bar).toBeVisible();
   await clickUnderPointer(page);
   await expect(card.bar).toBeHidden();
@@ -421,7 +423,8 @@ test('the hover bar of a comment is reached on the slow way', async ({ workspace
   const list = await boxOf(view.locator('.wl-thread-replies'));
   expect((await boxOf(reply.bar)).y, 'the bar is not clipped').toBeGreaterThanOrEqual(list.y);
   const buttons = card.wrapper.locator('.wl-comment-actions button');
-  await expect(buttons).toHaveCount(2);
+  // The thread view has no "Reply" and the assignee is a chip, so Resolve is the only button.
+  await expect(buttons).toHaveCount(1);
   for (const button of await buttons.all()) {
     const box = await boxOf(button);
     expect(

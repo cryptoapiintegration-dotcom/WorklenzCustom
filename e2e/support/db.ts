@@ -40,3 +40,43 @@ export async function setOrganizationLicense(
     if (result.rowCount !== 1) throw new Error(`Expected to update one organization for ${ownerEmail}, updated ${result.rowCount}`);
   });
 }
+
+/**
+ * Subscribes to the given webhook events of a project with a receiver that cannot be reached, so that
+ * tests can read what was queued for delivery. Inserted directly: the API only accepts receivers that
+ * resolve to a public address. Returns the webhook id.
+ */
+export async function subscribeWebhook(projectId: string, events: string[]): Promise<string> {
+  return withDb(async (client) => {
+    const result = await client.query(
+      `INSERT INTO webhooks (team_id, organization_id, project_id, name, url, secret_encrypted, events)
+       SELECT p.team_id, t.organization_id, p.id, 'E2E outbox', 'https://receiver.invalid/hook', 'unused', $2
+         FROM projects p
+        INNER JOIN teams t ON t.id = p.team_id
+        WHERE p.id = $1
+       RETURNING id`,
+      [projectId, events],
+    );
+    if (result.rowCount !== 1) throw new Error(`Expected to subscribe one webhook for project ${projectId}`);
+    return result.rows[0].id as string;
+  });
+}
+
+/** Event types queued for a webhook, oldest first. */
+export async function queuedWebhookEvents(webhookId: string): Promise<string[]> {
+  return withDb(async (client) => {
+    const result = await client.query(
+      'SELECT event_type FROM webhook_deliveries WHERE webhook_id = $1 ORDER BY created_at, id',
+      [webhookId],
+    );
+    return result.rows.map((row) => row.event_type as string);
+  });
+}
+
+/** `tasks.updated_at` with the precision of the database. */
+export async function taskUpdatedAt(taskId: string): Promise<string> {
+  return withDb(async (client) => {
+    const result = await client.query('SELECT updated_at::TEXT AS updated_at FROM tasks WHERE id = $1', [taskId]);
+    return result.rows[0].updated_at as string;
+  });
+}

@@ -1252,7 +1252,6 @@ button.comment-assignee-chip-main {
 .wl-thread-notice {
   display: flex;
   flex: none;
-  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 12px 24px;
@@ -1261,12 +1260,14 @@ button.comment-assignee-chip-main {
   color: var(--wl-text-secondary);
 }
 
-.wl-thread-notice-resolved {
-  color: var(--wl-success-glyph);
+/* Long notices wrap beside their icon and button. */
+.wl-thread-notice-text {
+  flex: 1;
+  min-width: 0;
 }
 
-.wl-thread-notice .ant-btn {
-  margin-left: auto;
+.wl-thread-notice-resolved {
+  color: var(--wl-success-glyph);
 }
 
 /* The narrow pill keeps the reply count and the new badge. */

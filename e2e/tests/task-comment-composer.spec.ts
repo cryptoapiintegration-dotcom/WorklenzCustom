@@ -382,7 +382,8 @@ test('Escape closes only the More menu and leaves the task drawer open', async (
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
     await expect(more).toBeFocused();
-    await expect(heading).toBeVisible();
+    // Not the task heading: the thread view takes the place of the drawer body.
+    await expect(drawer).toBeVisible();
     await expect(editable).toHaveText('draft');
   };
 

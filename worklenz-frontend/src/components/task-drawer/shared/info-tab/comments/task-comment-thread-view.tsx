@@ -169,7 +169,7 @@ const TaskCommentThreadView = ({
           ) : (
             <LockOutlined aria-hidden />
           )}
-          <span>{notice.text}</span>
+          <span className="wl-thread-notice-text">{notice.text}</span>
           {notice.action}
         </div>
       )}
