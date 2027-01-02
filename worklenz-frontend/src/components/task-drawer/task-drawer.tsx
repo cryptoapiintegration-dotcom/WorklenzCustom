@@ -443,7 +443,6 @@ const TaskDrawer = () => {
             </div>
           ) : (
             <CommentThreadHostContext.Provider value={threadHost}>
-              <div ref={setThreadHost} className="wl-thread-host" hidden={!isThreadOpen} />
               <div hidden={isThreadOpen}>
                 {isAssigneeScopeReadonly && (
                   <div style={{ padding: '12px 24px 0' }} role="status">
@@ -484,6 +483,9 @@ const TaskDrawer = () => {
                   )}
                 </div>
               </div>
+              {/* After the hidden body: a selection that runs from the last reply into the composer
+                  must not take in the text of the body, or it cannot be quoted. */}
+              <div ref={setThreadHost} className="wl-thread-host" hidden={!isThreadOpen} />
             </CommentThreadHostContext.Provider>
           )}
         </Drawer>

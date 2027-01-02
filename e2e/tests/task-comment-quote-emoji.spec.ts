@@ -214,7 +214,13 @@ test('selected comment and description text is quoted into the composer', async 
     await expectQuoteOffered(text);
     // That Escape closed the button only.
     await expect(view).toBeVisible();
+    // The quote of the reply goes into the composer of the thread.
+    await view.getByText(text).click({ clickCount: 3 });
+    await quoteButton.click();
+    await expect(editable.locator('blockquote')).toContainText(text);
+    await expect(editable).toBeFocused();
     await leaveThread(page);
+    await expect(editable.locator('blockquote')).toHaveCount(0);
   }
 
   // A triple click on the last paragraph ends the selection past the footer of the comment.
