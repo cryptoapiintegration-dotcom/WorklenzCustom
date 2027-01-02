@@ -21,6 +21,7 @@ interface TaskCommentThreadViewProps {
   repliesRef: (element: HTMLDivElement | null) => void;
   /** The pinned root comment, or the placeholder of a hidden one. */
   root: React.ReactNode;
+  rootRef: (element: HTMLDivElement | null) => void;
   replyCountLabel: string;
   replyCount: number;
   /** List items, oldest first. */
@@ -44,6 +45,7 @@ const TaskCommentThreadView = ({
   viewRef,
   repliesRef,
   root,
+  rootRef,
   replyCountLabel,
   replyCount,
   replies,
@@ -140,7 +142,9 @@ const TaskCommentThreadView = ({
         {replyCount > 0 && <span className="wl-thread-bar-count">{replyCountLabel}</span>}
       </div>
 
-      <div className="wl-thread-root">{root}</div>
+      <div ref={rootRef} className="wl-thread-root">
+        {root}
+      </div>
 
       <div
         ref={setScroller}

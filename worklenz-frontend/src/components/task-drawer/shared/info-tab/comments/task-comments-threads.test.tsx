@@ -93,6 +93,7 @@ import taskDrawerReducer, {
 } from '@/features/task-drawer/task-drawer.slice';
 import InfoTabFooter from '../info-tab-footer';
 import TaskComments from './task-comments';
+import { READ_DEBOUNCE_MS } from './use-comment-read-marking';
 import { resetCommentDraftMemory } from './comment-drafts';
 
 const t = ((_k: string, opts?: Record<string, any>) => {
@@ -180,9 +181,12 @@ class FakeIntersectionObserver {
     }
   }
 }
-const show = (...ids: string[]) =>
+const show = (...ids: string[]) => showIn(document.body, ...ids);
+/** As `show`, for the copies inside `scope` only: the feed stays hidden under a thread view. */
+const showIn = (scope: HTMLElement, ...ids: string[]) =>
   act(async () => {
     for (const [element, callback] of [...observed]) {
+      if (!scope.contains(element)) continue;
       if (!ids.includes((element as HTMLElement).dataset.unreadId as string)) continue;
       callback(
         [
@@ -208,6 +212,8 @@ describe('task-comments threads', () => {
     state.hasBusiness = true;
     state.listeners = {};
     observed.clear();
+    // jsdom has no scrolling; a deep link scrolls to its comment.
+    Element.prototype.scrollTo = () => undefined;
     globalThis.IntersectionObserver =
       FakeIntersectionObserver as unknown as typeof IntersectionObserver;
     api.markRead.mockResolvedValue({ done: true, body: {} });
@@ -534,6 +540,109 @@ describe('task-comments threads', () => {
       thread_root_id: 'root',
       read_until: iso(2),
     });
+  });
+
+  const afterDebounce = () =>
+    act(() => new Promise<void>(resolve => setTimeout(resolve, READ_DEBOUNCE_MS + 100)));
+
+  it('keeps the replies that were never on screen unread, however far down the reader was', async () => {
+    const ids = Array.from({ length: 20 }, (_, i) => `r${String(i + 1).padStart(2, '0')}`);
+    setComments([
+      comment('root'),
+      ...ids.map((id, i) =>
+        comment(id, { parent_comment_id: 'root', is_unread: true, created_at: iso(i + 1) })
+      ),
+    ]);
+    await renderComments();
+    await userEvent.click(await screen.findByRole('button', { name: 'Reply' }));
+    await screen.findByTestId('comment-thread-view');
+
+    // "Reply" opens at the end: only the last four are on screen.
+    await show(...ids.slice(16));
+    await afterDebounce();
+    expect(api.markRead).not.toHaveBeenCalled();
+    await back();
+    expect(screen.getByTestId('thread-pill')).toHaveTextContent('20 new');
+
+    // The watermark follows the reader up to the first reply still unseen.
+    await openThread();
+    await show(...ids.slice(0, 5));
+    await back();
+    expect(api.markRead).toHaveBeenLastCalledWith('task-1', {
+      thread_root_id: 'root',
+      read_until: iso(5),
+    });
+    expect(screen.getByTestId('thread-pill')).toHaveTextContent('15 new');
+
+    // Once the gap closes, the replies seen earlier go with it.
+    await openThread();
+    await show(...ids.slice(5, 16));
+    await back();
+    expect(api.markRead).toHaveBeenLastCalledWith('task-1', {
+      thread_root_id: 'root',
+      read_until: iso(20),
+    });
+    expect(screen.getByTestId('thread-pill')).not.toHaveTextContent('new');
+  }, 20000);
+
+  it('marks the pinned root read, but not past an older comment never seen', async () => {
+    setComments([
+      comment('older', { is_unread: true, created_at: iso(-10) }),
+      ...unreadThread(),
+    ]);
+    await renderComments();
+    await screen.findByText('older text');
+    await act(async () => {
+      store.dispatch(setTargetCommentId('fresh'));
+    });
+    const view = await screen.findByTestId('comment-thread-view');
+
+    await showIn(view, 'root');
+    await afterDebounce();
+    expect(api.markRead).not.toHaveBeenCalled();
+
+    await back();
+    await show('older');
+    await waitFor(() =>
+      expect(api.markRead).toHaveBeenCalledWith('task-1', {
+        thread_root_id: null,
+        read_until: iso(0),
+      })
+    );
+    expect(api.markRead).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks a root read that was only seen pinned above its thread', async () => {
+    setComments(unreadThread());
+    await renderComments();
+    await screen.findByText('root text');
+    await act(async () => {
+      store.dispatch(setTargetCommentId('fresh'));
+    });
+
+    await showIn(await screen.findByTestId('comment-thread-view'), 'root');
+    await waitFor(() =>
+      expect(api.markRead).toHaveBeenCalledWith('task-1', {
+        thread_root_id: null,
+        read_until: iso(0),
+      })
+    );
+  });
+
+  it('closes the assignee picker with Escape before the thread, wherever the focus is', async () => {
+    setComments([comment('root'), comment('reply', { parent_comment_id: 'root' })]);
+    await renderComments();
+    const view = await openThread();
+    const assign = within(view).getByRole('button', { name: /Assign/ });
+    await userEvent.click(assign);
+    await screen.findByRole('option', { name: /Bob/ });
+    // In a browser the search field does not take the focus: it stays on the button.
+    act(() => assign.focus());
+
+    await userEvent.keyboard('{Escape}');
+    expect(threadView()).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(threadView()).not.toBeInTheDocument();
   });
 
   it('raises the badge for a live reply instead of opening the thread', async () => {

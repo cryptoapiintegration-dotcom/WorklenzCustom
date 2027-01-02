@@ -183,6 +183,7 @@ const TaskComments = ({
   const threadViewRef = useRef<HTMLDivElement>(null);
   const [feedElement, setFeedElement] = useState<HTMLDivElement | null>(null);
   const [repliesElement, setRepliesElement] = useState<HTMLDivElement | null>(null);
+  const [pinnedRootElement, setPinnedRootElement] = useState<HTMLDivElement | null>(null);
   // Where Back returns to.
   const returnRef = useRef<{ taskId?: string; scrollTop: number; opener: HTMLElement | null }>({
     scrollTop: 0,
@@ -1209,7 +1210,7 @@ const TaskComments = ({
       isResolved,
       isAnchor: inThreadView || activeRootId !== rootId,
       isUnread: !inThreadView && (Boolean(root.is_unread) || readIds.has(root.id as string)),
-      isReadPending: !inThreadView && isReadPending(root),
+      isReadPending: isReadPending(root),
       assignee,
       actions: actions || undefined,
       feedback: hasFeedback && (
@@ -1249,25 +1250,16 @@ const TaskComments = ({
   const isReadPending = (item: ITaskCommentViewModel) =>
     Boolean(item.is_unread) && !readIds.has(item.id as string);
 
-  const pendingKey = (items: (ITaskCommentViewModel | null)[]) =>
+  /** The unread comments of one scope, in the order given: oldest first. */
+  const pendingOf = (items: (ITaskCommentViewModel | null)[]) =>
     loading
-      ? ''
+      ? []
       : items
           .filter((item): item is ITaskCommentViewModel => Boolean(item) && isReadPending(item!))
-          .map(item => item.id)
-          .join();
+          .map(item => ({ id: item.id as string, createdAt: item.created_at ?? '' }));
 
-  /** The server keeps one watermark per scope, so everything up to the newest seen is read. */
   const markRead = ({ taskId: readTaskId, threadRootId, ids, readUntil }: IReadBatch) => {
-    const until = Date.parse(readUntil);
-    const covered = comments.filter(
-      c =>
-        c.task_id === readTaskId &&
-        (c.parent_comment_id ?? null) === threadRootId &&
-        c.is_unread &&
-        Date.parse(c.created_at ?? '') <= until
-    );
-    setReadIds(previous => new Set([...previous, ...ids, ...covered.map(c => c.id as string)]));
+    setReadIds(previous => new Set([...previous, ...ids]));
     taskCommentsApiService
       .markRead(readTaskId, { thread_root_id: threadRootId, read_until: readUntil })
       .catch(e => logger.error('Error marking comments as read', e));
@@ -1277,16 +1269,17 @@ const TaskComments = ({
 
   useCommentReadMarking({
     container: feedElement,
+    pinnedContainer: pinnedRootElement,
     taskId,
     threadRootId: null,
-    unreadKey: pendingKey(threads.map(thread => thread.root)),
+    pending: pendingOf(threads.map(thread => thread.root)),
     onSeen: markRead,
   });
   useCommentReadMarking({
     container: repliesElement,
     taskId,
     threadRootId: activeRootId,
-    unreadKey: pendingKey(activeThread?.replies ?? []),
+    pending: pendingOf(activeThread?.replies ?? []),
     onSeen: markRead,
   });
 
@@ -1471,6 +1464,7 @@ const TaskComments = ({
         rootId={threadId}
         viewRef={threadViewRef}
         repliesRef={setRepliesElement}
+        rootRef={setPinnedRootElement}
         root={root ? renderRoot(activeThread, root, true) : <OrphanPlaceholder t={t} />}
         replyCount={replies.length}
         replyCountLabel={formatCount(

@@ -69,7 +69,6 @@ const CommentItem = ({
       className={className}
       data-testid="comment-item"
       data-unread-id={isReadPending ? item.id : undefined}
-      data-created-at={isReadPending ? createdAt : undefined}
       onMouseLeave={event => keepCardBarReachable(event.currentTarget, event)}
     >
       <div className="comment-wrapper">

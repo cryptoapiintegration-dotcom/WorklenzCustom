@@ -12,6 +12,7 @@ import {
 import { TFunction } from 'i18next';
 import { ITaskCommentAssignee, ITaskCommentViewModel } from '@/types/tasks/task-comments.types';
 import { compactFromNow } from '@/utils/dateUtils';
+import { useCloseOnEscape } from '@/hooks/useCloseOnEscape';
 
 /** A selectable assignee; `id` is a users.id (what the API expects as assignee_id). */
 export interface ICommentAssigneeOption {
@@ -223,6 +224,9 @@ export const AssigneePicker = ({
     }
   };
 
+  // Escape closes only the picker, wherever the focus is: the thread view and the drawer stay.
+  useCloseOnEscape(open, close);
+
   const choose = (id: string | null) => {
     close();
     onSelect(id);
@@ -239,11 +243,6 @@ export const AssigneePicker = ({
       e.preventDefault();
       const option = filtered[activeIndex];
       if (option) choose(option.id);
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      // Only the picker closes: the thread view and the drawer stay.
-      e.stopPropagation();
-      close();
     }
   };
 
