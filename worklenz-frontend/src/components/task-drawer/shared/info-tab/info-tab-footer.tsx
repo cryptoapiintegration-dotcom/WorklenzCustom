@@ -42,7 +42,7 @@ import {
   useCommentDraft,
   useCommentSending,
 } from './comments/comment-drafts';
-import { setCommentThread } from '@/features/task-drawer/task-drawer.slice';
+import { releaseComposerFocus } from '@/features/task-drawer/task-drawer.slice';
 import './info-tab-footer.css';
 
 /**
@@ -134,9 +134,8 @@ const InfoTabFooter = () => {
   const expandComposer = () => setOpenedKey(draftKey);
   const collapseComposer = (key: string) => {
     setOpenedKey(current => (current === key ? null : current));
-    if (commentThread?.focusComposer) {
-      dispatch(setCommentThread({ ...commentThread, focusComposer: false }));
-    }
+    // Not a write of the thread seen here: a send can finish after the user has left it.
+    if (threadRootId) dispatch(releaseComposerFocus(threadRootId));
   };
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -410,7 +409,6 @@ const InfoTabFooter = () => {
     dispatch,
     t,
     hasBusinessAccess,
-    commentThread,
   ]);
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {

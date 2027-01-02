@@ -172,6 +172,8 @@ const TaskComments = ({
   // Comment whose delete confirmation is open: its hover bar stays visible meanwhile.
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState('');
+  // Off once the view changes: an editor that comes back with its view must not take the focus.
+  const [isEditFocusWanted, setEditFocusWanted] = useState(false);
   const [editLoading, setEditLoading] = useState(false);
   const isSavingEditRef = useRef(false);
   const [editSelectedMembers, setEditSelectedMembers] = useState<
@@ -559,6 +561,7 @@ const TaskComments = ({
   /** Opens the inline editor with the comment's HTML and preserves existing mentions. */
   const startEdit = (item: ITaskCommentViewModel) => {
     setEditingCommentId(item.id || null);
+    setEditFocusWanted(true);
     setEditContent(formatCommentContent(item.raw_content ?? '', { forEditor: true }));
     const rawMentions = (
       item as {
@@ -997,7 +1000,7 @@ const TaskComments = ({
                 mentionOptions={editMentionMemberOptions}
                 disabled={editLoading}
                 themeMode={themeMode}
-                autoFocus
+                autoFocus={isEditFocusWanted}
                 placeholder={t('taskInfoTab.comments.addCommentPlaceholder', {
                   defaultValue: 'Add a comment...',
                 })}
@@ -1309,7 +1312,7 @@ const TaskComments = ({
     if (!activeRootId) {
       returnRef.current = { taskId, scrollTop: drawerBody()?.scrollTop ?? 0, opener };
     }
-    cancelEdit();
+    setEditFocusWanted(false);
     dispatch(
       setCommentThread({
         rootId,
@@ -1320,7 +1323,7 @@ const TaskComments = ({
   };
 
   const closeThread = () => {
-    cancelEdit();
+    setEditFocusWanted(false);
     dispatch(setCommentThread(null));
   };
 
@@ -1333,11 +1336,17 @@ const TaskComments = ({
     if (!previous || activeRootId || openedTaskId !== taskId) return;
     const body = drawerBody();
     if (body) body.scrollTop = scrollTop;
-    const target = opener?.isConnected
+    const thread = commentsViewRef.current?.querySelector<HTMLElement>(
+      `[data-thread-id="${previous}"]`
+    );
+    let target = opener?.isConnected
       ? opener
-      : commentsViewRef.current?.querySelector<HTMLElement>(
-          `[data-thread-id="${previous}"] :is(.wl-thread-pill, [data-thread-focus="check"])`
-        );
+      : thread?.querySelector<HTMLElement>('.wl-thread-pill');
+    // Never Resolve or another control that changes the thread: one more key press would use it.
+    if (!target && thread) {
+      thread.tabIndex = -1;
+      target = thread;
+    }
     target?.focus({ preventScroll: true });
   }, [activeRootId, taskId]);
 
@@ -1486,7 +1495,12 @@ const TaskComments = ({
         notice={threadNotice(activeThread)}
         isQuoteDisabled={!canReplyTo(activeThread)}
         focusComposer={Boolean(commentThread?.focusComposer)}
-        onEscape={() => (editingCommentId ? cancelEdit() : closeThread())}
+        // Esc cancels only an edit that this view shows.
+        onEscape={() =>
+          threadViewRef.current?.querySelector('.comment-edit-container')
+            ? cancelEdit()
+            : closeThread()
+        }
         onBack={closeThread}
       />
     );

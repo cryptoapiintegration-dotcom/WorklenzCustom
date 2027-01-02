@@ -75,9 +75,10 @@ const AttachmentsGrid = ({
     if (!supportsUpload) return;
 
     const handlePaste = (event: ClipboardEvent) => {
-      // Don't intercept when the grid (or its drawer) isn't on screen.
+      // Don't intercept when the grid (or its drawer) isn't on screen: a comment thread view
+      // hides the task body.
       const container = containerRef.current;
-      if (!container) return;
+      if (!container || container.closest('[hidden]')) return;
 
       // Scope to the drawer that contains this grid so other drawers / the
       // rest of the page keep their native paste behaviour.

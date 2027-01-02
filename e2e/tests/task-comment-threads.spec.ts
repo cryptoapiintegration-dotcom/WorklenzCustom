@@ -398,3 +398,154 @@ test('Escape on the attachment confirmation closes only the confirmation', async
   await expect(view).toHaveCount(0);
   await expect(drawer).toBeVisible();
 });
+
+test('a reply still sending when its thread is left does not bring that thread back', async ({ workspace, openAs }) => {
+  const { owner, member } = workspace;
+  const { projectId, taskId, comment } = await seedTask(workspace, 'Slow reply task');
+  const firstId = await comment(member, 'The first question');
+  const secondId = await comment(member, 'The second question');
+
+  const page = await openAs(owner);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/v1/task-comments', async (route) => {
+    if (route.request().method() === 'POST') await held;
+    await route.continue();
+  });
+  await page.goto(projectUrl(projectId, taskId));
+  const drawer = drawerOf(page);
+  const view = drawer.getByTestId('comment-thread-view');
+  const editor = drawer.getByTestId('thread-composer').locator('.ProseMirror');
+  const replyTo = async (rootId: string) => {
+    await feedThread(page, rootId).getByRole('button', { name: 'Reply', exact: true }).click();
+    await expect(editor).toBeFocused();
+  };
+
+  await replyTo(firstId);
+  await page.keyboard.type('For the first');
+  const sent = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().endsWith('/api/v1/task-comments'),
+  );
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await leaveThread(page);
+  await replyTo(secondId);
+  await page.keyboard.type('This is meant for B, ');
+
+  release();
+  await sent;
+  await expect(feedThread(page, firstId).locator('.wl-thread-pill')).toContainText('1 reply');
+  await page.keyboard.type('and this sentence too.');
+  await expect(view).toHaveAttribute('data-thread-id', secondId);
+  await expect(editor).toHaveText('This is meant for B, and this sentence too.');
+});
+
+test('leaving a thread opened by a link does not put the focus on Resolve', async ({ workspace, openAs }) => {
+  const { owner, member } = workspace;
+  const { comment } = await seedTask(workspace, 'Focus after a link task');
+  const rootId = await comment(member, 'The question behind the link');
+  const replyId = await comment(member, 'The linked answer', rootId);
+
+  const page = await openAs(owner);
+  const drawer = drawerOf(page);
+  const view = drawer.getByTestId('comment-thread-view');
+  const back = drawer.getByRole('button', { name: 'Back to comments' });
+  for (const leave of [() => back.press('Enter'), () => page.keyboard.press('Escape')]) {
+    await page.goto(`/worklenz/c/${replyId}`);
+    await expect(view).toHaveAttribute('data-thread-id', rootId);
+    await expect(back).toBeFocused();
+    await leave();
+    await expect(view).toHaveCount(0);
+    await expect(feedThread(page, rootId).locator('.wl-thread-pill')).toBeFocused();
+    // One press of Space opens the thread again; it must not resolve it.
+    await page.keyboard.press('Space');
+    await expect(view).toHaveAttribute('data-thread-id', rootId);
+    await expect(drawer.getByTestId('thread-notice')).toHaveCount(0);
+  }
+});
+
+test('an image pasted while a thread is open is not attached to the task', async ({ workspace, openAs }) => {
+  const { owner, member } = workspace;
+  const { projectId, taskId, comment } = await seedTask(workspace, 'Paste in a thread task');
+  const rootId = await comment(member, 'Where is the screenshot?');
+  await comment(member, 'Coming up', rootId);
+
+  const page = await openAs(owner);
+  const uploads: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().includes('/api/v1/attachments')) uploads.push(request.url());
+  });
+  await page.goto(projectUrl(projectId, taskId));
+  const paste = () =>
+    page.evaluate(() => {
+      const data = new DataTransfer();
+      const png = atob(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpLzQAAAABJRU5ErkJggg==',
+      );
+      data.items.add(
+        new File([Uint8Array.from(png, (char) => char.charCodeAt(0))], 'shot.png', { type: 'image/png' }),
+      );
+      document.activeElement!.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+      );
+    });
+
+  await openThread(page, rootId);
+  await expect(drawerOf(page).getByRole('button', { name: 'Back to comments' })).toBeFocused();
+  await paste();
+  await page.waitForTimeout(1500);
+  expect(uploads).toHaveLength(0);
+  await leaveThread(page);
+  // The positive control: on the task itself the same paste uploads.
+  await expect(feedThread(page, rootId).locator('.wl-thread-pill')).toBeVisible();
+  await feedThread(page, rootId).locator('.wl-thread-pill').focus();
+  await paste();
+  await expect.poll(() => uploads.length).toBe(1);
+});
+
+test('an unsaved comment edit survives opening and leaving a thread', async ({ workspace, openAs }) => {
+  const { owner, member } = workspace;
+  const { projectId, taskId, comment } = await seedTask(workspace, 'Unsaved edit task');
+  const otherId = await comment(member, 'A question to look at');
+  await comment(member, 'Its answer', otherId);
+  const ownId = await comment(owner, 'My note');
+
+  const page = await openAs(owner);
+  await page.goto(projectUrl(projectId, taskId));
+  const drawer = drawerOf(page);
+  const view = drawer.getByTestId('comment-thread-view');
+  const back = drawer.getByRole('button', { name: 'Back to comments' });
+  const startEdit = async (scope: Locator, text: string) => {
+    const item = scope.locator('.comment-wrapper').filter({ hasText: text });
+    await item.hover();
+    await item.getByRole('img', { name: 'edit' }).click();
+    const editor = scope.locator('.comment-edit-input .ProseMirror');
+    await expect(editor).toBeFocused();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type(' and more');
+    return editor;
+  };
+
+  const inFeed = await startEdit(feedThread(page, ownId), 'My note');
+  await openThread(page, otherId);
+  // Esc acts on what is on screen: it leaves the thread, not the edit behind it.
+  await page.keyboard.press('Escape');
+  await expect(view).toHaveCount(0);
+  await expect(inFeed).toHaveText('My note and more');
+  await openThread(page, otherId);
+  await leaveThread(page);
+  await expect(inFeed).toHaveText('My note and more');
+
+  await comment(owner, 'My reply', otherId);
+  await expect(feedThread(page, otherId).locator('.wl-thread-pill')).toContainText('2 replies');
+  await openThread(page, otherId);
+  const inThread = await startEdit(view, 'My reply');
+  await back.click();
+  await openThread(page, otherId);
+  await expect(inThread).toHaveText('My reply and more');
+  // The editor that came back did not take the focus from the view.
+  await expect(back).toBeFocused();
+  await inThread.click();
+  await page.keyboard.press('Escape');
+  await expect(inThread).toHaveCount(0);
+  await expect(view).toBeVisible();
+});
