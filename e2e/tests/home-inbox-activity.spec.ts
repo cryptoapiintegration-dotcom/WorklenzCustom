@@ -97,17 +97,22 @@ test('task events reach the Activity tab live and stay in step across tabs', asy
   const total = await items(page).count();
   await expectUnread(secondTab, total);
 
-  // A comment item opens the task at its comment and becomes read in both tabs.
+  // A comment item opens the task at its comment and becomes read in both tabs. So does the assigned
+  // comment below it, as it is on screen too; the reply stays unread in its collapsed thread.
   await item(page, 'mentioned you').getByRole('button').first().click();
   const drawer = drawerOf(page);
   const target = drawer.locator(`#comment-${mentionId}`);
   await expect(target).toBeInViewport();
   await expect(target).toHaveClass(/is-highlighted/);
-  await expectUnread(secondTab, total - 1);
+  await expectUnread(secondTab, total - 2);
+  await expect(item(secondTab, 'assigned you a comment')).toHaveAttribute('data-unread', 'false');
+  await expect(item(secondTab, 'replied in a comment thread')).toHaveAttribute('data-unread', 'true');
   await drawer.getByRole('button', { name: 'Close' }).first().click();
   await expect(drawer).toHaveCount(0);
 
   await item(page, 'mentioned you').getByRole('button', { name: 'Mark as unread' }).click();
+  await expectUnread(secondTab, total - 1);
+  await item(page, 'assigned you a comment').getByRole('button', { name: 'Mark as unread' }).click();
   await expectUnread(secondTab, total);
 
   // Resolving the assigned comment settles its item; reopening brings it back.
