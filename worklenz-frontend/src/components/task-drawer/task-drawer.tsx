@@ -148,8 +148,10 @@ const TaskDrawer = () => {
 
   // A deep link can switch tabs, which leaves the thread.
   useEffect(() => {
-    if (activeTab !== 'info' && !isSoftwareProject) dispatch(setCommentThread(null));
-  }, [activeTab, isSoftwareProject, dispatch]);
+    if (commentThread && activeTab !== 'info' && !isSoftwareProject) {
+      dispatch(setCommentThread(null));
+    }
+  }, [commentThread, activeTab, isSoftwareProject, dispatch]);
 
   useEffect(() => {
     if (!showTaskDrawer || taskAccessDenied) return;

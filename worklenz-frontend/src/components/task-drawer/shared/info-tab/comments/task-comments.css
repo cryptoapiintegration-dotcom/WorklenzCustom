@@ -1233,16 +1233,20 @@ button.comment-assignee-chip-main {
   list-style: none;
 }
 
-/* Nothing above the first reply to float its bar over: it goes below. */
-.wl-thread-replies-list > li:first-child .comment-hover-bar {
-  top: 100%;
-  bottom: auto;
-  margin: 4px 0 0;
+/* The list would clip a bar floating above the first reply: it sits over the header instead. */
+@media (hover: hover) and (pointer: fine) {
+  .wl-thread-replies-list > li:first-child .comment-hover-bar {
+    top: -12px;
+    bottom: auto;
+    margin: 0;
+  }
 }
 
-.wl-thread-replies-list > li:first-child .wl-comment-item:hover > .comment-wrapper::before {
-  top: 100%;
-  bottom: auto;
+/* On touch the bar is always shown above its comment, so the first reply leaves room for it. */
+@media (hover: none), (pointer: coarse) {
+  .wl-thread-replies-list {
+    padding-top: 28px;
+  }
 }
 
 .wl-thread-notice {

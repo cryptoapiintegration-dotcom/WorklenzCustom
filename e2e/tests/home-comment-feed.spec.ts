@@ -1,5 +1,5 @@
 import { test, expect } from '../support/fixtures';
-import { drawerOf } from '../support/ui';
+import { drawerOf, openThread } from '../support/ui';
 
 /**
  * Home "Comments for me": badges, a threaded reply, one-click resolve and the jump to a comment
@@ -65,8 +65,9 @@ test('comment feed badges, reply, resolve and jump to the comment', async ({ wor
   await expect(badges('have a look')).toHaveText(['Mention']);
   await expect(badges('own this one')).toHaveText(['Assigned', 'Mention']);
 
-  // A reply inside a resolved thread: the drawer expands the thread and highlights it.
+  // A reply inside a resolved thread: the drawer opens the thread view and highlights it.
   await row('answered back then').locator('.home-widget-row').click();
+  await expect(drawer.getByTestId('comment-thread-view')).toHaveAttribute('data-thread-id', oldRootId);
   await highlighted(oldReplyId);
   await closeDrawer();
 
@@ -87,7 +88,9 @@ test('comment feed badges, reply, resolve and jump to the comment', async ({ wor
 
   await row('have a look').locator('.home-widget-row').click();
   await highlighted(mentionId);
-  await expect(drawer.getByTestId('comment-replies').filter({ hasText: 'Looking now' })).toBeVisible();
+  await expect(drawer.getByText('Looking now')).toHaveCount(0);
+  const view = await openThread(page, mentionId);
+  await expect(view.getByText('Looking now')).toBeVisible();
   await closeDrawer();
 
   // Resolve in one click: the comment leaves "Assigned to me" and stays a mention.
