@@ -5,8 +5,8 @@ export const READ_DEBOUNCE_MS = 500;
 
 const THRESHOLDS = Array.from({ length: 21 }, (_, i) => i / 20);
 
-/** The boxes that scroll comments: the thread replies and the drawer body under the feed. */
-const SCROLLER_SELECTOR = '[data-comment-scroller], .ant-drawer-body';
+/** The boxes that scroll comments: the replies, the pinned root and the drawer body under the feed. */
+const SCROLLER_SELECTOR = '[data-comment-scroller], .wl-thread-root, .ant-drawer-body';
 
 /** Half of the comment, or for a tall one half of the list it scrolls in. */
 const isSeen = (entry: IntersectionObserverEntry) => {

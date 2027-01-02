@@ -199,3 +199,131 @@ test('resolved and deleted threads are read-only and fit narrow screens', async 
   await expectFitsDrawer(page, [view.locator('.wl-thread-root .wl-comment-header').first()], 'reopened-320');
   await page.screenshot({ path: testInfo.outputPath('reopened-320.png') });
 });
+
+test('only the replies that were on screen are marked read', async ({ workspace, openAs }) => {
+  const { owner, member } = workspace;
+  const { projectId, taskId, comment } = await seedTask(workspace, 'Long unread thread task');
+  const rootId = await comment(member, 'A long discussion starts here');
+  for (let i = 1; i <= 20; i += 1) await comment(member, `Unread answer ${i}`, rootId);
+
+  const page = await openAs(owner);
+  const threadReads: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() !== 'POST' || !request.url().endsWith(`/task-comments/${taskId}/read`)) return;
+    if (request.postDataJSON().thread_root_id === rootId) threadReads.push(request.postDataJSON().read_until);
+  });
+  await page.goto(projectUrl(projectId, taskId));
+  const drawer = drawerOf(page);
+  const thread = feedThread(page, rootId);
+  const pill = thread.locator('.wl-thread-pill');
+  await expect(pill).toContainText('20 new');
+
+  // "Reply" opens at the end: the first replies are never on screen.
+  await thread.getByRole('button', { name: 'Reply', exact: true }).click();
+  const view = drawer.getByTestId('comment-thread-view');
+  await expect(view.getByText('Unread answer 20', { exact: true })).toBeInViewport();
+  await expect(view.getByText('Unread answer 1', { exact: true })).not.toBeInViewport();
+  // Longer than the debounce: nothing may go out.
+  await page.waitForTimeout(1_500);
+  await leaveThread(page);
+  await expect(pill).toContainText('20 new');
+  expect(threadReads).toEqual([]);
+  await page.reload();
+  await expect(pill).toContainText('20 new');
+
+  // Reading from the first unread reply to the end marks them all.
+  await openThread(page, rootId);
+  const replies = view.locator('.wl-thread-replies');
+  await expect(view.getByText('Unread answer 1', { exact: true })).toBeInViewport();
+  await expect
+    .poll(
+      () =>
+        replies.evaluate((list) => {
+          list.scrollTop += list.clientHeight / 3;
+          return list.scrollHeight - list.scrollTop - list.clientHeight;
+        }),
+      { intervals: [150], timeout: 30_000 },
+    )
+    .toBeLessThan(1);
+  await leaveThread(page);
+  await expect(pill).not.toContainText('new');
+  await page.reload();
+  await expect(pill).toContainText('20 replies');
+  await expect(pill).not.toContainText('new');
+});
+
+test('a root seen only above its thread is read, and Escape closes the assignee picker first', async ({
+  workspace,
+  openAs,
+}) => {
+  const { owner, member } = workspace;
+  const { projectId, taskId, comment } = await seedTask(workspace, 'Linked reply task');
+  const rootId = await comment(member, 'The question behind the link');
+  const replyId = await comment(member, 'The linked answer', rootId);
+
+  const page = await openAs(owner);
+  const rootRead = readResponse(page, taskId, null);
+  // The link opens the thread at once: the feed is never on screen.
+  await page.goto(`${projectUrl(projectId, taskId)}&comment=${replyId}`);
+  const drawer = drawerOf(page);
+  const view = drawer.getByTestId('comment-thread-view');
+  await expect(view).toHaveAttribute('data-thread-id', rootId);
+  expect((await rootRead).ok()).toBe(true);
+  await page.reload();
+  await leaveThread(page);
+  await expect(feedThread(page, rootId).getByText('The question behind the link')).toBeVisible();
+  await expect(feedThread(page, rootId).locator('.wl-unread-dot')).toHaveCount(0);
+
+  await openThread(page, rootId);
+  await view.locator('.wl-thread-root').getByRole('button', { name: 'Assign' }).click();
+  const members = page.getByRole('listbox', { name: 'Assign' });
+  await expect(members).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(members).toBeHidden();
+  await expect(view).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(view).toHaveCount(0);
+  await expect(drawer).toBeVisible();
+});
+
+/** How much of the element no scroll box or screen edge cuts off. */
+const visibleHeight = (target: Locator) =>
+  target.evaluate(
+    (element) =>
+      new Promise<number>((resolve) => {
+        const observer = new IntersectionObserver(([entry]) => {
+          observer.disconnect();
+          resolve(entry.intersectionRect.height);
+        });
+        observer.observe(element);
+      }),
+  );
+
+test('the pinned first comment stays readable while replying on a small phone', async ({ workspace, openAs }, testInfo) => {
+  const { owner, member } = workspace;
+  const { projectId, taskId, comment } = await seedTask(workspace, 'Phone reply task');
+  const text = 'Could you check the totals in the quarterly report before it goes out to the client on Friday? '.repeat(3);
+  const rootId = await comment(member, text);
+  for (let i = 1; i <= 4; i += 1) await comment(member, `Detail ${i}`, rootId);
+
+  const page = await openAs(owner, { viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
+  await page.goto(projectUrl(projectId, taskId));
+  const drawer = drawerOf(page);
+  await feedThread(page, rootId).getByRole('button', { name: 'Reply', exact: true }).click();
+  const view = drawer.getByTestId('comment-thread-view');
+  const editor = drawer.getByTestId('thread-composer').locator('.ProseMirror');
+  await expect(editor).toBeFocused();
+  const body = view.locator('.wl-thread-root .wl-comment-body');
+
+  for (const size of [{ width: 375, height: 667 }, { width: 320, height: 568 }]) {
+    const label = `${size.width}x${size.height}`;
+    await page.setViewportSize(size);
+    await page.screenshot({ path: testInfo.outputPath(`replying-${label}.png`) });
+    // Three lines of the first comment, and still room for the replies under it.
+    await expect.poll(() => visibleHeight(body), { message: `root text at ${label}` }).toBeGreaterThanOrEqual(60);
+    await expect
+      .poll(() => visibleHeight(view.locator('.wl-thread-replies')), { message: `replies at ${label}` })
+      .toBeGreaterThanOrEqual(40);
+    await expect(editor).toBeInViewport();
+  }
+});

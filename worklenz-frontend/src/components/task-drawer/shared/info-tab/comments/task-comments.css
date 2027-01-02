@@ -1242,6 +1242,24 @@ button.comment-assignee-chip-main {
   }
 }
 
+/* On touch the bar sits in the flow under the text. The pinned root scrolls as a whole and keeps room
+   for a few lines, so that its header and bar do not crowd the text out of a phone. */
+@media (hover: none), (pointer: coarse) {
+  .wl-thread-root {
+    max-height: clamp(min(132px, 60%), 40%, 240px);
+    overflow-y: auto;
+    padding-block: 8px;
+  }
+
+  .wl-thread-root > .wl-comment-item {
+    flex: none;
+  }
+
+  .wl-thread-root .wl-comment-body {
+    overflow-y: visible;
+  }
+}
+
 /* On touch the bar is always shown above its comment, so the first reply leaves room for it. */
 @media (hover: none), (pointer: coarse) {
   .wl-thread-replies-list {
