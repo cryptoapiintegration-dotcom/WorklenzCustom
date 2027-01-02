@@ -586,10 +586,7 @@ describe('task-comments threads', () => {
   }, 20000);
 
   it('marks the pinned root read, but not past an older comment never seen', async () => {
-    setComments([
-      comment('older', { is_unread: true, created_at: iso(-10) }),
-      ...unreadThread(),
-    ]);
+    setComments([comment('older', { is_unread: true, created_at: iso(-10) }), ...unreadThread()]);
     await renderComments();
     await screen.findByText('older text');
     await act(async () => {
@@ -979,7 +976,9 @@ describe('task-comments threads', () => {
       comment('root'),
       comment('reply', {
         parent_comment_id: 'root',
-        attachments: [{ id: 'file-1', name: 'totals.txt', type: 'txt', url: 'https://files/totals' }],
+        attachments: [
+          { id: 'file-1', name: 'totals.txt', type: 'txt', url: 'https://files/totals' },
+        ],
       }),
     ]);
     await renderComments();
