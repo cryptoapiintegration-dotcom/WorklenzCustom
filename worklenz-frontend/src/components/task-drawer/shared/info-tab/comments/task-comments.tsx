@@ -357,9 +357,10 @@ const TaskComments = ({
   }, []);
 
   useEffect(() => {
-    const handleCommentCreate = () => {
+    const handleCommentCreate = (event: Event) => {
       getComments(false);
-      scrollIntoView();
+      // A reply scrolls its thread view; the feed stays where it was.
+      if (!(event as CustomEvent).detail?.parentCommentId) scrollIntoView();
     };
 
     const handleCommentUpdate = () => {

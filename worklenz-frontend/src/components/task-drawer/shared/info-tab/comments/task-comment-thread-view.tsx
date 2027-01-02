@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { ArrowLeftOutlined, LockOutlined, CheckCircleFilled } from '@ant-design/icons';
 import { TFunction } from 'i18next';
 
@@ -59,11 +59,14 @@ const TaskCommentThreadView = ({
   const onEscapeRef = useRef(onEscape);
   onEscapeRef.current = onEscape;
 
-  const setScroller = (element: HTMLDivElement | null) => {
-    if (scrollerRef.current === element) return;
-    scrollerRef.current = element;
-    repliesRef(element);
-  };
+  // Stable, so that React does not detach and attach it on every render.
+  const setScroller = useCallback(
+    (element: HTMLDivElement | null) => {
+      scrollerRef.current = element;
+      repliesRef(element);
+    },
+    [repliesRef]
+  );
 
   const scrollToEnd = () => {
     const scroller = scrollerRef.current;
@@ -160,7 +163,7 @@ const TaskCommentThreadView = ({
       </div>
 
       {notice && (
-        <div className="wl-thread-notice" role="note">
+        <div className="wl-thread-notice" role="note" data-testid="thread-notice">
           {notice.kind === 'resolved' ? (
             <CheckCircleFilled className="wl-thread-notice-resolved" aria-hidden />
           ) : (
