@@ -60,6 +60,15 @@ const normalizeAssigneeNames = (
 
 export type TaskDrawerTabKey = 'info' | 'timeLog' | 'activityLog';
 
+export interface ICommentThreadView {
+  /** Root comment id; also set when that root is hidden by the history limit. */
+  rootId: string;
+  /** Off for resolved, read-only and view-only threads, which have no composer. */
+  canReply: boolean;
+  /** Set by "Reply": the composer opens expanded and takes the focus. */
+  focusComposer: boolean;
+}
+
 interface ITaskDrawerState {
   selectedTaskId: string | null;
   showTaskDrawer: boolean;
@@ -71,6 +80,8 @@ interface ITaskDrawerState {
   /** Deep-link signal for notification/mention single-task exception (TVR-12) */
   taskAccessFrom: 'notification' | 'mention' | null;
   targetCommentId: string | null;
+  /** The comment thread shown in place of the drawer body; null shows the task. */
+  commentThread: ICommentThreadView | null;
   /** When set, TaskDrawer opens on this tab then clears the value. */
   targetDrawerTab: TaskDrawerTabKey | null;
   /** Id of the most recent task deleted from the drawer, for views that keep local task state. */
@@ -99,6 +110,7 @@ const initialState: ITaskDrawerState = {
   taskAccessDenied: false,
   taskAccessFrom: null,
   targetCommentId: null,
+  commentThread: null,
   targetDrawerTab: null,
   lastDeletedTaskId: null,
   taskHierarchyDepth: null,
@@ -200,6 +212,7 @@ const taskDrawerSlice = createSlice({
   initialState,
   reducers: {
     setSelectedTaskId: (state, action) => {
+      if (state.selectedTaskId !== action.payload) state.commentThread = null;
       state.selectedTaskId = action.payload;
       state.timeLogEditing = resetTimeLogEditing; // ← reset when switching tasks
       state.taskAccessDenied = false;
@@ -228,6 +241,7 @@ const taskDrawerSlice = createSlice({
     setShowTaskDrawer: (state, action) => {
       state.showTaskDrawer = action.payload;
       if (!action.payload) {
+        state.commentThread = null;
         state.taskAccessDenied = false;
         state.taskAccessFrom = null;
         state.taskHierarchyDepth = null;
@@ -238,6 +252,13 @@ const taskDrawerSlice = createSlice({
     },
     setLoadingTask: (state, action) => {
       state.loadingTask = action.payload;
+    },
+    setCommentThread: (state, action: PayloadAction<ICommentThreadView | null>) => {
+      state.commentThread = action.payload;
+    },
+    /** After a send: the replied thread, if it is still open, gives up its composer focus. */
+    releaseComposerFocus: (state, action: PayloadAction<string>) => {
+      if (state.commentThread?.rootId === action.payload) state.commentThread.focusComposer = false;
     },
     setTargetCommentId: (state, action: PayloadAction<string | null>) => {
       state.targetCommentId = action.payload;
@@ -630,6 +651,8 @@ export const {
   setTaskFormViewModel,
   setLoadingTask,
   setTargetCommentId,
+  setCommentThread,
+  releaseComposerFocus,
   setTargetDrawerTab,
   setTaskAccessFrom,
   clearTaskAccessDenied,

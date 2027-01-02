@@ -16,6 +16,12 @@ import './quote-selection-button.css';
 /** Keyboard and touch selections are still changing: wait until they settle. */
 export const SELECTION_SETTLE_MS = 250;
 
+/**
+ * The boxes of the thread view that scroll on their own and would clip the button: it is mounted
+ * beside them.
+ */
+const SCROLL_BOX_SELECTOR = '.wl-thread-root, .wl-thread-replies';
+
 interface QuoteTarget {
   source: HTMLElement;
   range: Range;
@@ -24,7 +30,7 @@ interface QuoteTarget {
 
 /**
  * Floating "Quote" button for text selected in a comment or in the task description. It hands the
- * quote to the main comment composer through a document event.
+ * quote to the comment composer through a document event.
  */
 const QuoteSelectionButton = ({ taskId }: { taskId: string | null }) => {
   const { t } = useTranslation('task-drawer/task-drawer');
@@ -48,7 +54,8 @@ const QuoteSelectionButton = ({ taskId }: { taskId: string | null }) => {
 
   const showForSelection = useCallback(() => {
     const found = readQuoteSelection(window.getSelection());
-    if (!found || !getExcerpt(found.range)) {
+    // A resolved or read-only thread has no composer to quote into.
+    if (!found || !getExcerpt(found.range) || found.source.closest('[data-quote-disabled]')) {
       update(null);
       return;
     }
@@ -57,7 +64,9 @@ const QuoteSelectionButton = ({ taskId }: { taskId: string | null }) => {
       host = document.createElement('div');
       host.className = 'comment-quote-host';
       // Right after the quoted text, so that Tab reaches the button.
-      found.source.after(host);
+      const box = found.source.closest(SCROLL_BOX_SELECTOR);
+      if (box) box.before(host);
+      else found.source.after(host);
     }
     update({ ...found, host });
   }, [update]);
@@ -98,7 +107,8 @@ const QuoteSelectionButton = ({ taskId }: { taskId: string | null }) => {
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       const button = buttonRef.current;
-      if (!targetRef.current || !button) return;
+      // Hidden with its scrolled-away line, the button takes no keys.
+      if (!targetRef.current || !button || button.style.visibility === 'hidden') return;
       if (event.key === 'Escape') {
         // Only the button closes; the task drawer stays open.
         clearTimeout(timer);
@@ -135,20 +145,44 @@ const QuoteSelectionButton = ({ taskId }: { taskId: string | null }) => {
   useLayoutEffect(() => {
     const button = buttonRef.current;
     if (!target || !button) return;
-    const rects = getTextRects(target.range);
-    if (rects.length === 0) return;
-    const host = target.host.getBoundingClientRect();
-    const bounds =
-      target.source.closest('.ant-drawer-body')?.getBoundingClientRect() ??
-      new DOMRect(0, 0, window.innerWidth, window.innerHeight);
-    const { top, left } = placeQuoteButton({
-      rects,
-      bounds,
-      size: { width: button.offsetWidth, height: button.offsetHeight },
-      isTouch: window.matchMedia?.('(pointer: coarse)').matches ?? false,
-    });
-    button.style.top = `${top - host.top}px`;
-    button.style.left = `${left - host.left}px`;
+    const box = target.source.closest<HTMLElement>(SCROLL_BOX_SELECTOR);
+
+    const place = () => {
+      let rects = getTextRects(target.range);
+      if (rects.length === 0) return;
+      const bounds =
+        target.source.closest('.ant-drawer-body')?.getBoundingClientRect() ??
+        new DOMRect(0, 0, window.innerWidth, window.innerHeight);
+      let { top: upperBound } = bounds;
+      if (box) {
+        // Only the lines that the boxes around the text show: the button leaves with the rest.
+        const clips = [box, target.source.closest('.wl-comment-body') ?? box].map(element =>
+          element.getBoundingClientRect()
+        );
+        rects = rects.filter(rect =>
+          clips.every(clip => rect.bottom > clip.top && rect.top < clip.bottom)
+        );
+        button.style.visibility = rects.length === 0 ? 'hidden' : '';
+        if (rects.length === 0) return;
+        // Above the replies is the pinned comment: the button goes under the line instead.
+        if (box.matches('.wl-thread-replies')) upperBound = clips[0].top;
+      }
+      const host = target.host.getBoundingClientRect();
+      const { top, left } = placeQuoteButton({
+        rects,
+        bounds: { top: upperBound, bottom: bounds.bottom, left: bounds.left, right: bounds.right },
+        size: { width: button.offsetWidth, height: button.offsetHeight },
+        isTouch: window.matchMedia?.('(pointer: coarse)').matches ?? false,
+      });
+      button.style.top = `${top - host.top}px`;
+      button.style.left = `${left - host.left}px`;
+    };
+
+    place();
+    if (!box) return;
+    // The button does not scroll with a box it is not in.
+    document.addEventListener('scroll', place, { capture: true, passive: true });
+    return () => document.removeEventListener('scroll', place, { capture: true });
   }, [target]);
 
   const quoteSelection = () => {

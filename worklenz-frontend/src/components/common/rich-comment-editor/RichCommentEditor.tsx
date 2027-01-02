@@ -37,6 +37,7 @@ import Mention from '@tiptap/extension-mention';
 import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table';
 import { Placeholder } from '@tiptap/extensions';
 import { Button, Input, Popover, Tooltip, theme } from '@/shared/antd-imports';
+import { useCloseOnEscape } from '@/hooks/useCloseOnEscape';
 import { TaskList, TaskItem } from './extensions/task-list';
 import { ColorMark } from './extensions/color';
 import {
@@ -253,7 +254,8 @@ const COLOR_PALETTE = [
  * @param text - Plaintext string to escape
  * @returns HTML-escaped string
  */
-const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /**
  * Detects recognized rich-text tags. This is a format heuristic, not sanitization.
@@ -325,10 +327,14 @@ const extractMentionsFromHtml = (
   const tpl = document.createElement('template');
   tpl.innerHTML = html;
   const ids = new Set<string>();
-  tpl.content.querySelectorAll('span[data-type="mention"][data-id], span.mention[data-id], span.mentions[data-id]').forEach(el => {
-    const id = el.getAttribute('data-id');
-    if (id) ids.add(id);
-  });
+  tpl.content
+    .querySelectorAll(
+      'span[data-type="mention"][data-id], span.mention[data-id], span.mentions[data-id]'
+    )
+    .forEach(el => {
+      const id = el.getAttribute('data-id');
+      if (id) ids.add(id);
+    });
   return options.filter(opt => ids.has(opt.id));
 };
 
@@ -337,14 +343,18 @@ const extractMentionOptionsFromHtml = (html: string): MentionMemberOption[] => {
   const tpl = document.createElement('template');
   tpl.innerHTML = html;
   const byId = new Map<string, MentionMemberOption>();
-  tpl.content.querySelectorAll('span[data-type="mention"][data-id], span.mention[data-id], span.mentions[data-id]').forEach(el => {
-    const id = el.getAttribute('data-id')?.trim();
-    const rawLabel = el.getAttribute('data-label') || el.textContent || '';
-    const name = rawLabel.replace(/^@/, '').trim();
-    if (id && name && !byId.has(id)) {
-      byId.set(id, { id, name });
-    }
-  });
+  tpl.content
+    .querySelectorAll(
+      'span[data-type="mention"][data-id], span.mention[data-id], span.mentions[data-id]'
+    )
+    .forEach(el => {
+      const id = el.getAttribute('data-id')?.trim();
+      const rawLabel = el.getAttribute('data-label') || el.textContent || '';
+      const name = rawLabel.replace(/^@/, '').trim();
+      if (id && name && !byId.has(id)) {
+        byId.set(id, { id, name });
+      }
+    });
   return Array.from(byId.values());
 };
 
@@ -370,7 +380,11 @@ const mergeMentionOptions = (
 
 const toPlainTextFromHtml = (html: string): string => {
   if (!html) return '';
-  if (typeof document === 'undefined') return html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  if (typeof document === 'undefined')
+    return html
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
   const tpl = document.createElement('template');
   tpl.innerHTML = html;
   return (tpl.content.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -513,9 +527,7 @@ export const RichCommentEditor = ({
           char: '@',
           items: ({ query }: { query: string }) => {
             return optionsRef.current
-              .filter(person =>
-                person.name.toLowerCase().includes(query.toLowerCase())
-              )
+              .filter(person => person.name.toLowerCase().includes(query.toLowerCase()))
               .slice(0, MAX_SUGGESTIONS);
           },
           render: () => ({
@@ -533,13 +545,18 @@ export const RichCommentEditor = ({
                 items,
                 command: props.command,
                 rect: props.clientRect?.() ?? null,
-                selected: Math.min(suggestionRef.current?.selected ?? 0, Math.max(items.length - 1, 0)),
+                selected: Math.min(
+                  suggestionRef.current?.selected ?? 0,
+                  Math.max(items.length - 1, 0)
+                ),
               });
             },
             onKeyDown: ({ event }) => {
               const current = suggestionRef.current;
               if (!current) return false;
               if (event.key === 'Escape') {
+                // Only the suggestions close: the thread view and the drawer stay.
+                event.stopPropagation();
                 updateSuggestion(null);
                 return true;
               }
@@ -681,9 +698,7 @@ export const RichCommentEditor = ({
   useEffect(() => {
     const extensions = editor?.extensionManager?.extensions;
     if (!editor || editor.isDestroyed || !extensions || !placeholder) return;
-    const placeholderExtension = extensions.find(
-      extension => extension.name === 'placeholder'
-    );
+    const placeholderExtension = extensions.find(extension => extension.name === 'placeholder');
     if (placeholderExtension && editor.view) {
       placeholderExtension.options.placeholder = placeholder;
       editor.view.dispatch(editor.state.tr);
@@ -788,7 +803,10 @@ export const RichCommentEditor = ({
       const end = doc.content.size;
       editor
         .chain()
-        .insertContentAt({ from: isEmptyLine ? end - last.nodeSize : end, to: end }, `${html}<p></p>`)
+        .insertContentAt(
+          { from: isEmptyLine ? end - last.nodeSize : end, to: end },
+          `${html}<p></p>`
+        )
         .focus('end')
         .run();
     },
@@ -876,7 +894,10 @@ export const RichCommentEditor = ({
       ) : isMarkdownPreview ? (
         <div className="rich-comment-content rich-comment-markdown-preview">
           {previewHtml ? (
-            <div className="rich-comment-rendered" dangerouslySetInnerHTML={{ __html: previewHtml }} />
+            <div
+              className="rich-comment-rendered"
+              dangerouslySetInnerHTML={{ __html: previewHtml }}
+            />
           ) : (
             <span className="rich-comment-preview-empty">
               {t('emptyPreview', { defaultValue: 'Nothing to preview' })}
@@ -893,7 +914,8 @@ export const RichCommentEditor = ({
             autoFocus={autoFocus}
             aria-label={ariaLabel || t('commentInput', { defaultValue: 'Comment input' })}
             placeholder={
-              placeholder || t('markdownPlaceholder', { defaultValue: 'Write using GFM Markdown...' })
+              placeholder ||
+              t('markdownPlaceholder', { defaultValue: 'Write using GFM Markdown...' })
             }
             onFocus={onFocus}
             onBlur={onBlur}
@@ -1223,7 +1245,12 @@ const Toolbar = ({
           {isMicro && btn(italic, closeMore)}
           {isPhone && btn(strike, closeMore)}
           {isPhone && (
-            <LinkControl editor={editor} isActive={active.link} disabled={disabled} onDone={closeMore} />
+            <LinkControl
+              editor={editor}
+              isActive={active.link}
+              disabled={disabled}
+              onDone={closeMore}
+            />
           )}
           {isTiny && btn(bulletList, closeMore)}
           {isNarrow && btn(orderedList, closeMore)}
@@ -1259,7 +1286,11 @@ const Toolbar = ({
   );
 
   return (
-    <div className="rich-comment-toolbar" role="toolbar" aria-label={t('formatting', { defaultValue: 'Formatting' })}>
+    <div
+      className="rich-comment-toolbar"
+      role="toolbar"
+      aria-label={t('formatting', { defaultValue: 'Formatting' })}
+    >
       {attachButton}
       {emojiButton}
       <div className="rich-comment-toolbar-divider" />
@@ -1294,7 +1325,11 @@ const Toolbar = ({
       <span className="rich-comment-toolbar-spacer" />
       {counter}
 
-      <div className="rich-comment-mode-switch" role="group" aria-label={t('editorMode', { defaultValue: 'Editor mode' })}>
+      <div
+        className="rich-comment-mode-switch"
+        role="group"
+        aria-label={t('editorMode', { defaultValue: 'Editor mode' })}
+      >
         <button
           type="button"
           disabled={disabled}
@@ -1344,6 +1379,10 @@ const LinkControl = ({
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState('');
   const [hasError, setHasError] = useState(false);
+  useCloseOnEscape(open, () => {
+    setOpen(false);
+    editor.commands.focus();
+  });
 
   /**
    * Removes the link for blank input, or applies an HTTP(S)/mailto URL, adding
@@ -1358,7 +1397,8 @@ const LinkControl = ({
       return;
     }
     const isRelativePath = /^\/(?![/\\])/.test(trimmed);
-    const href = isRelativePath || /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    const href =
+      isRelativePath || /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
     if (!SAFE_URL_REGEX.test(href)) {
       setHasError(true);
       return;
@@ -1436,6 +1476,10 @@ const ColorControl = ({
   const { t } = useTranslation('common');
   const { token } = theme.useToken();
   const [open, setOpen] = useState(false);
+  useCloseOnEscape(open, () => {
+    setOpen(false);
+    editor.commands.focus();
+  });
 
   return (
     <Popover
@@ -1465,7 +1509,9 @@ const ColorControl = ({
                 onDone?.();
               }}
             >
-              {!item.value && <span style={{ fontSize: 10, color: token.colorTextSecondary }}>✕</span>}
+              {!item.value && (
+                <span style={{ fontSize: 10, color: token.colorTextSecondary }}>✕</span>
+              )}
             </button>
           ))}
         </div>

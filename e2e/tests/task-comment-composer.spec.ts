@@ -1,7 +1,15 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { APP_URL } from '../support/env';
-import { contrast, drawerOf, expectFitsDrawer, projectUrl, reloadInTheme } from '../support/ui';
+import {
+  contrast,
+  drawerOf,
+  expectFitsDrawer,
+  leaveThread,
+  openThread,
+  projectUrl,
+  reloadInTheme,
+} from '../support/ui';
 
 /**
  * Task drawer comments: the composer takes the cursor from a click anywhere on its surface, its bottom
@@ -213,7 +221,7 @@ test('assigned comment is resolved and reopened from its header and stays visibl
     await expect(card).toHaveClass(/is-resolved/);
     await expect(card).toContainText(`Resolved by ${owner.name}`);
     await expect(card.getByText('Please check the figures')).toBeVisible();
-    await expect(thread.getByText('The figures are in the report')).toBeVisible();
+    await expect(thread.getByTestId('thread-pill')).toContainText('1 reply');
   };
 
   // Every kind of comment reads the same, however its content was stored.
@@ -221,9 +229,12 @@ test('assigned comment is resolved and reopened from its header and stays visibl
   await expect(body(markdown).locator('li')).toHaveCount(2);
   // The only line break is the one typed inside the collapsible block.
   await expect(body(markdown).locator('br')).toHaveCount(1);
-  for (const id of [bubble, reply, assigned, markdown]) {
+  for (const id of [bubble, assigned, markdown]) {
     expect(await typography(body(id))).toEqual(TYPOGRAPHY);
   }
+  await openThread(page, bubble);
+  expect(await typography(body(reply))).toEqual(TYPOGRAPHY);
+  await leaveThread(page);
   const height = async (id: string) => (await body(id).boundingBox())!.height;
   expect(await height(markdown)).toBeCloseTo(await height(bubble), 0);
 
@@ -290,7 +301,7 @@ test('assigned comment is resolved and reopened from its header and stays visibl
   await page.reload();
   await expect(drawer.getByRole('heading', { name: taskName })).toBeVisible();
   await expect(check).toHaveAccessibleName('Resolve');
-  await expect(thread.getByText('The figures are in the report')).toBeVisible();
+  await expect(thread.getByTestId('thread-pill')).toContainText('1 reply');
 
   // A comment cannot hold an image: its address stays as a link, also after saving an edit.
   const image = await comment('Screenshot:\n\n![failing chart](https://example.com/chart.png)');
@@ -371,15 +382,26 @@ test('Escape closes only the More menu and leaves the task drawer open', async (
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
     await expect(more).toBeFocused();
-    await expect(heading).toBeVisible();
+    // Not the task heading: the thread view takes the place of the drawer body.
+    await expect(drawer).toBeVisible();
     await expect(editable).toHaveText('draft');
   };
 
-  await expectEscapeClosesOnlyTheMenu(drawer.locator('.task-comment-composer'));
+  const composer = drawer.locator('.task-comment-composer');
+  await expectEscapeClosesOnlyTheMenu(composer);
 
-  const thread = drawer.locator(`[data-thread-id="${root.id}"]`);
-  await thread.getByRole('button', { name: /Reply$/ }).click();
-  await expectEscapeClosesOnlyTheMenu(thread.locator('.comment-reply-composer'));
+  await drawer.locator(`[data-thread-id="${root.id}"]`).getByRole('button', { name: /Reply$/ }).click();
+  const view = drawer.getByTestId('comment-thread-view');
+  await expect(view).toBeVisible();
+  await expectEscapeClosesOnlyTheMenu(composer);
+  await expect(view).toBeVisible();
+
+  // The next Escape leaves the thread, the one after it closes the drawer.
+  await page.keyboard.press('Escape');
+  await expect(view).toHaveCount(0);
+  await expect(heading).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveCount(0);
 });
 
 test('unsent comment and reply drafts survive tab switches, reopening, reload and a failed send', async ({ workspace, openAs }) => {
@@ -399,19 +421,25 @@ test('unsent comment and reply drafts survive tab switches, reopening, reload an
   const heading = drawer.getByRole('heading', { name: taskName });
   await expect(heading).toBeVisible();
 
+  // One composer: the feed's draft and the thread's draft take turns in it.
   const composer = drawer.locator('.task-comment-composer .ProseMirror');
-  const thread = drawer.locator(`[data-thread-id="${root.id}"]`);
-  const reply = thread.locator('.comment-reply-composer .ProseMirror');
+  const thread = drawer.locator(`.comment-thread[data-thread-id="${root.id}"]`);
+  const view = drawer.getByTestId('comment-thread-view');
   const expectDrafts = async () => {
     await expect(composer).toHaveText('unsent comment');
-    await expect(reply).toHaveText('unsent reply');
+    await thread.getByRole('button', { name: /Reply$/ }).click();
+    await expect(composer).toHaveText('unsent reply');
+    await leaveThread(page);
   };
 
   await composer.click();
   await page.keyboard.type('unsent comment');
   await thread.getByRole('button', { name: /Reply$/ }).click();
-  await expect(reply).toBeFocused();
+  await expect(view).toBeVisible();
+  await expect(composer).toBeFocused();
+  await expect(composer).toHaveText('');
   await page.keyboard.type('unsent reply');
+  await leaveThread(page);
 
   await drawer.getByRole('tab', { name: 'Activity Log' }).click();
   await expect(composer).toBeHidden();
@@ -431,8 +459,16 @@ test('unsent comment and reply drafts survive tab switches, reopening, reload an
   await expect(heading).toBeVisible();
   await expectDrafts();
 
-  // The restored composers, with everything they hold, stay inside the drawer in both themes and on a phone.
-  const composers = drawer.locator('.task-comment-composer, .composer-actions, .comment-reply-composer');
+  // The restored composer, with everything it holds, stays inside the drawer in both themes and on a phone.
+  const composers = drawer.locator('.task-comment-composer, .composer-actions');
+  const expectComposerFits = async (label: string) => {
+    await expect(composers).toHaveCount(2);
+    await expectFitsDrawer(
+      page,
+      [...(await composers.all()), ...(await composers.locator('button:visible').all())],
+      label
+    );
+  };
   for (const { theme, width } of [
     { theme: 'light', width: 1280 },
     { theme: 'dark', width: 1280 },
@@ -441,35 +477,28 @@ test('unsent comment and reply drafts survive tab switches, reopening, reload an
   ] as const) {
     await page.setViewportSize({ width, height: 800 });
     await reloadInTheme(page, theme);
-    await expectDrafts();
-    await expect(composers).toHaveCount(3);
-    await expectFitsDrawer(
-      page,
-      [...(await composers.all()), ...(await composers.locator('button:visible').all())],
-      `${theme} at ${width}px`
-    );
+    await expect(composer).toHaveText('unsent comment');
+    await expectComposerFits(`feed, ${theme} at ${width}px`);
+    await thread.getByRole('button', { name: /Reply$/ }).click();
+    await expect(composer).toHaveText('unsent reply');
+    await expectComposerFits(`thread, ${theme} at ${width}px`);
   }
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.reload();
-  await expectDrafts();
+  await expect(composer).toHaveText('unsent comment');
 
   // A send that fails, with a server error or without a network, keeps the text and the file for a retry.
-  const replyComposer = thread.locator('.comment-reply-composer');
-  await drawer
-    .getByTestId('composer-file-input')
-    .setInputFiles({ name: 'comment.txt', mimeType: 'text/plain', buffer: Buffer.from('comment file') });
-  await replyComposer
-    .getByTestId('reply-file-input')
-    .setInputFiles({ name: 'reply.txt', mimeType: 'text/plain', buffer: Buffer.from('reply file') });
-  const expectKept = async () => {
-    await expectDrafts();
-    await expect(drawer.locator('.task-comment-composer .composer-file-chip')).toContainText('comment.txt');
-    await expect(replyComposer.locator('.comment-reply-files')).toContainText('reply.txt');
-  };
+  const fileInput = drawer.getByTestId('composer-file-input');
+  const chips = drawer.locator('.task-comment-composer .composer-file-chip');
+  await fileInput.setInputFiles({ name: 'comment.txt', mimeType: 'text/plain', buffer: Buffer.from('comment file') });
+  await thread.getByRole('button', { name: /Reply$/ }).click();
+  await expect(chips).toHaveCount(0);
+  await fileInput.setInputFiles({ name: 'reply.txt', mimeType: 'text/plain', buffer: Buffer.from('reply file') });
+  await leaveThread(page);
   // A send refused at once can leave Ant Design's zero-width spinner in the button, named "loading",
   // so the name allows it and the end of sending is read from the button state.
   const send = drawer.getByRole('button', { name: /^(loading )?Comment$/ });
-  const sendReply = replyComposer.getByRole('button', { name: /^(loading )?Reply$/ });
+  const sendReply = drawer.getByTestId('thread-composer').getByRole('button', { name: /^(loading )?Reply$/ });
 
   let outage: 'server error' | 'offline' | null = 'server error';
   let refused = 0;
@@ -483,34 +512,43 @@ test('unsent comment and reply drafts survive tab switches, reopening, reload an
       json: { done: false, message: 'The comment store is down' },
     });
   });
-  for (const [failure, message] of [
-    ['server error', 'The comment store is down'],
-    ['offline', 'Failed to save comment. Please try again.'],
+  for (const [failure, message, replyMessage] of [
+    ['server error', 'The comment store is down', 'The comment store is down'],
+    ['offline', 'Failed to save comment. Please try again.', 'Failed to send reply. Try again.'],
   ] as const) {
     outage = failure;
     const before = refused;
+    const error = (text: string) => page.locator('.ant-message-error').filter({ hasText: text }).last();
     await send.click();
-    await expect(page.locator('.ant-message-error').filter({ hasText: message })).toBeVisible();
+    await expect(error(message)).toBeVisible();
     await expect(send).not.toHaveClass(/ant-btn-loading/);
+    await expect(composer).toHaveText('unsent comment');
+    await expect(chips).toContainText('comment.txt');
+
+    await thread.getByRole('button', { name: /Reply$/ }).click();
     await sendReply.click();
     await expect.poll(() => refused).toBe(before + 2);
-    await expect(replyComposer.getByRole('alert')).toHaveText(/Failed to send reply/);
+    await expect(error(replyMessage)).toBeVisible();
     await expect(sendReply).not.toHaveClass(/ant-btn-loading/);
-    await expectKept();
+    await expect(composer).toHaveText('unsent reply');
+    await expect(chips).toContainText('reply.txt');
+    await leaveThread(page);
   }
 
   // The retry goes through, and a sent draft is gone for good.
   outage = null;
   await send.click();
   await expect(composer).toHaveText('');
-  await expect(drawer.locator('.composer-file-chip')).toHaveCount(0);
+  await expect(chips).toHaveCount(0);
+  await thread.getByRole('button', { name: /Reply$/ }).click();
   await sendReply.click();
-  await expect(reply).toHaveCount(0);
+  await expect(composer).toHaveText('');
+  await expect(view).toContainText('unsent reply');
   await page.reload();
   await expect(heading).toBeVisible();
-  await expect(thread).toContainText('unsent reply');
   await expect(composer).toHaveText('');
-  await expect(reply).toHaveCount(0);
+  await expect(await openThread(page, root.id)).toContainText('unsent reply');
+  await expect(composer).toHaveText('');
   const stored = (await owner.api.getComments(taskId)).map(comment => comment.content);
   expect(stored.filter(content => content.includes('unsent comment'))).toHaveLength(1);
   expect(stored.filter(content => content.includes('unsent reply'))).toHaveLength(1);

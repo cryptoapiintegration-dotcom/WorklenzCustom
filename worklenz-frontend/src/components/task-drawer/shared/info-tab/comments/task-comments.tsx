@@ -1,4 +1,13 @@
-import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
+import {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useCallback,
+  useMemo,
+  useContext,
+} from 'react';
+import { createPortal } from 'react-dom';
 import {
   Skeleton,
   Tooltip,
@@ -13,14 +22,17 @@ import {
   EditOutlined,
   DeleteOutlined,
   LinkOutlined,
-  DownOutlined,
   RollbackOutlined,
   UserAddOutlined,
   LoadingOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 
-import { ITaskComment, ITaskCommentViewModel, ReactionType } from '@/types/tasks/task-comments.types';
+import {
+  ITaskComment,
+  ITaskCommentViewModel,
+  ReactionType,
+} from '@/types/tasks/task-comments.types';
 import taskCommentsApiService from '@/api/tasks/task-comments.api.service';
 import { useAuthService } from '@/hooks/useAuth';
 import logger from '@/utils/errorLogger';
@@ -28,7 +40,7 @@ import './task-comments.css';
 import { useAppSelector } from '@/hooks/useAppSelector';
 import { useAppDispatch } from '@/hooks/useAppDispatch';
 import { getAllProjectMembers } from '@/features/projects/singleProject/members/projectMembersSlice';
-import { setTargetCommentId } from '@/features/task-drawer/task-drawer.slice';
+import { setCommentThread, setTargetCommentId } from '@/features/task-drawer/task-drawer.slice';
 
 import { updateTaskCounts } from '@/features/task-management/task-management.slice';
 import { themeWiseColor } from '@/utils/themeWiseColor';
@@ -39,11 +51,7 @@ import { formatDate } from '@/utils/dateUtils';
 import { sanitizeCommentContent } from '@/utils/sanitizeInput';
 import { formatCommentContent } from './commentContentUtils';
 import CommentItem from './comment-item';
-import {
-  QUOTE_AUTHOR_SELECTOR,
-  markDeletedQuotes,
-  quotedCommentId,
-} from '../quote/quote-utils';
+import { QUOTE_AUTHOR_SELECTOR, markDeletedQuotes, quotedCommentId } from '../quote/quote-utils';
 import { buildCommentThreads, ICommentThread } from './comment-threads';
 import {
   AssigneeChip,
@@ -52,18 +60,17 @@ import {
   CommentIconButton,
   ICommentActionState,
   ICommentAssigneeOption,
+  NewDivider,
   OrphanPlaceholder,
   ResolveCheck,
   ThreadActionFeedback,
+  ThreadPill,
+  formatCount,
 } from './comment-thread-parts';
-import { ReplyComposer } from './comment-reply-composer';
-import {
-  ICommentDraft,
-  clearCommentDraft,
-  commentDraftKey,
-  readReplyTarget,
-  writeReplyTarget,
-} from './comment-drafts';
+import TaskCommentThreadView from './task-comment-thread-view';
+import { CommentThreadHostContext } from './comment-thread-host';
+import { IReadBatch, useCommentReadMarking } from './use-comment-read-marking';
+import { useCloseOnEscape } from '@/hooks/useCloseOnEscape';
 import { REACTION_CONFIGS, getReactionEmoji, toReactionType } from '@/shared/reaction-config';
 import EmojiPickerButton, {
   EMOJI_PICKER_SELECTOR,
@@ -72,7 +79,12 @@ import { toggleUpgradeModal } from '@/features/admin-center/admin-center.slice';
 import { hasBusinessFeatureAccess } from '@/utils/subscription-utils';
 import { teamMembersApiService } from '@/api/team-members/teamMembers.api.service';
 import { ITeamMember } from '@/types/teamMembers/teamMember.types';
-import { RichCommentEditor, RichCommentChange, MentionMemberOption, getRichCommentCssVars } from '@/components/common/rich-comment-editor';
+import {
+  RichCommentEditor,
+  RichCommentChange,
+  MentionMemberOption,
+  getRichCommentCssVars,
+} from '@/components/common/rich-comment-editor';
 import '../info-tab-footer.css';
 import { useAppSumoTracking } from '@/hooks/useAppSumoTracking';
 import { AppSumoUpsellEvents } from '@/types/mixpanel-events.types';
@@ -119,53 +131,81 @@ const omitKey = <T,>(record: Record<string, T>, key: string): Record<string, T> 
  * @param props - Task ID, translation function, and guest flag
  * @returns The rendered task comments component
  */
-const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFunction; isGuest?: boolean }) => {
+const TaskComments = ({
+  taskId,
+  t,
+  isGuest = false,
+}: {
+  taskId?: string;
+  t: TFunction;
+  isGuest?: boolean;
+}) => {
   const [loading, setLoading] = useState(true);
   const [comments, setComments] = useState<ITaskCommentViewModel[]>([]);
-  const commentsViewRef = useRef<HTMLDivElement>(null);
+  const commentsViewRef = useRef<HTMLDivElement | null>(null);
   const auth = useAuthService();
   const { token } = theme.useToken();
   const themeMode = useAppSelector(state => state.themeReducer.mode);
-  const renderedCssVars = useMemo(() => getRichCommentCssVars(token, themeMode), [token, themeMode]);
+  const renderedCssVars = useMemo(
+    () => getRichCommentCssVars(token, themeMode),
+    [token, themeMode]
+  );
   const currentSession = auth.getCurrentSession();
   const currentUserId = currentSession?.id;
   const teamMemberId = currentSession?.team_member_id;
   const hasBusinessAccess = hasBusinessFeatureAccess(currentSession);
   const { trackAppSumoEvent } = useAppSumoTracking();
-  const isAppSumoUser = String(currentSession?.subscription_type || '').toLowerCase().includes('appsumo');
-  const { targetCommentId } = useAppSelector(state => state.taskDrawerReducer);
+  const isAppSumoUser = String(currentSession?.subscription_type || '')
+    .toLowerCase()
+    .includes('appsumo');
+  const { targetCommentId, commentThread } = useAppSelector(state => state.taskDrawerReducer);
+  const activeRootId = commentThread?.rootId ?? null;
+  const threadHost = useContext(CommentThreadHostContext);
   const dispatch = useAppDispatch();
   const [highlightedCommentId, setHighlightedCommentId] = useState<string | null>(null);
   // The action bar stays visible while its emoji picker is open.
   const [pickerCommentId, setPickerCommentId] = useState<string | null>(null);
   const { socket } = useSocket();
 
-
   // Inline-edit state
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   // Comment whose delete confirmation is open: its hover bar stays visible meanwhile.
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState('');
+  // Off once the view changes: an editor that comes back with its view must not take the focus.
+  const [isEditFocusWanted, setEditFocusWanted] = useState(false);
   const [editLoading, setEditLoading] = useState(false);
   const isSavingEditRef = useRef(false);
-  const [editSelectedMembers, setEditSelectedMembers] = useState<{ team_member_id: string; name: string }[]>([]);
+  const [editSelectedMembers, setEditSelectedMembers] = useState<
+    { team_member_id: string; name: string }[]
+  >([]);
   const [editingInitialMentions, setEditingInitialMentions] = useState<MentionMemberOption[]>([]);
 
-  // Thread UI state (local only)
-  const [expandedReplies, setExpandedReplies] = useState<Set<string>>(() => new Set());
-  const [openReplyId, setOpenReplyId] = useState<string | null>(null);
-  // The thread the user opened a composer on in this view; a restored one is not focused.
-  const focusReplyIdRef = useRef<string | null>(null);
+  // Thread view
+  const threadViewRef = useRef<HTMLDivElement>(null);
+  const [feedElement, setFeedElement] = useState<HTMLDivElement | null>(null);
+  const [repliesElement, setRepliesElement] = useState<HTMLDivElement | null>(null);
+  const [pinnedRootElement, setPinnedRootElement] = useState<HTMLDivElement | null>(null);
+  // Where Back returns to.
+  const returnRef = useRef<{ taskId?: string; scrollTop: number; opener: HTMLElement | null }>({
+    scrollTop: 0,
+    opener: null,
+  });
+
+  // Comments marked read while this task is open. Their dots stay until their view is left.
+  const [readIds, setReadIds] = useState<ReadonlySet<string>>(() => new Set());
+
   const [actionStates, setActionStates] = useState<Record<string, ICommentActionState>>({});
   const retryActionsRef = useRef<Record<string, () => void>>({});
   // Thread whose control should get focus back once its action settles.
   const pendingFocusRef = useRef<{ threadId: string; kind: CommentActionKind } | null>(null);
-  const knownReplyIdsRef = useRef<Set<string> | null>(null);
 
   // Members for mention dropdown (shared with edit input)
   const [members, setMembers] = useState<ITeamMember[]>([]);
   const { projectId } = useAppSelector(state => state.projectReducer);
-  const projectMembersList = useAppSelector(state => state.projectMemberReducer?.currentMembersList);
+  const projectMembersList = useAppSelector(
+    state => state.projectMemberReducer?.currentMembersList
+  );
   const activeTaskIdRef = useRef(taskId);
   activeTaskIdRef.current = taskId;
 
@@ -215,13 +255,9 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     setEditingInitialMentions([]);
     setEditLoading(false);
     isSavingEditRef.current = false;
-    const replyTarget = readReplyTarget(currentUserId, taskId);
-    focusReplyIdRef.current = null;
-    setOpenReplyId(replyTarget);
     setActionStates({});
-    setExpandedReplies(new Set(replyTarget ? [replyTarget] : []));
+    setReadIds(new Set());
     pendingFocusRef.current = null;
-    knownReplyIdsRef.current = null;
   }, [taskId, currentUserId]);
 
   useEffect(() => {
@@ -255,7 +291,10 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
           for (const row of res.body) {
             const existing = byId.get(row.id!);
             if (!existing) {
-              byId.set(row.id!, { ...row, attachments: row.attachments ? [...row.attachments] : [] });
+              byId.set(row.id!, {
+                ...row,
+                attachments: row.attachments ? [...row.attachments] : [],
+              });
             } else if (row.attachments?.length) {
               const existingIds = new Set(existing.attachments?.map(a => a.id));
               for (const att of row.attachments) {
@@ -273,7 +312,8 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
             if (comment.content) {
               comment.raw_content = comment.content;
               // The read API returns mentions as { user_name, user_email }.
-              const mentions = comment.mentions as { user_name?: string; name?: string }[] | undefined;
+              const mentions = comment.mentions as
+                { user_name?: string; name?: string }[] | undefined;
               comment.content = formatCommentContent(comment.content, {
                 mentionNames: mentions?.map(m => m.user_name || m.name || '').filter(Boolean),
               });
@@ -320,9 +360,10 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
   }, []);
 
   useEffect(() => {
-    const handleCommentCreate = () => {
+    const handleCommentCreate = (event: Event) => {
       getComments(false);
-      scrollIntoView();
+      // A reply scrolls its thread view; the feed stays where it was.
+      if (!(event as CustomEvent).detail?.parentCommentId) scrollIntoView();
     };
 
     const handleCommentUpdate = () => {
@@ -366,7 +407,6 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     if (!targetCommentId) return;
     if (loading) return;
 
-
     let attempts = 0;
     const maxAttempts = 20;
     let rafId: number;
@@ -377,7 +417,9 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
       const el = document.getElementById(`comment-${targetCommentId}`);
 
       if (el) {
-        const scrollContainer = el.closest('.ant-drawer-body') as HTMLElement | null;
+        const scrollContainer = el.closest<HTMLElement>(
+          '[data-comment-scroller], .ant-drawer-body'
+        );
         if (scrollContainer) {
           // Not el.offsetTop: for a reply it is measured from its thread, not from the drawer body.
           const top =
@@ -417,34 +459,6 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
       cancelAnimationFrame(rafId);
     };
   }, [targetCommentId, loading, dispatch]);
-
-
-  // Replies that arrive in real time (from other users) expand a collapsed thread.
-  useEffect(() => {
-    if (loading || comments.length === 0) return;
-    const replies = comments.filter(c => c.parent_comment_id && c.id);
-    const known = knownReplyIdsRef.current;
-    knownReplyIdsRef.current = new Set(replies.map(r => r.id as string));
-    if (!known) return;
-    const toExpand = replies
-      .filter(r => !known.has(r.id as string))
-      .map(r => r.parent_comment_id as string);
-    if (toExpand.length > 0) {
-      setExpandedReplies(prev => {
-        const next = new Set(prev);
-        toExpand.forEach(id => next.add(id));
-        return next;
-      });
-    }
-  }, [comments, loading]);
-
-  // Deep links (#comment-<id>, notifications) must reveal collapsed replies.
-  useEffect(() => {
-    if (!targetCommentId || loading) return;
-    const rootId = comments.find(c => c.id === targetCommentId)?.parent_comment_id;
-    if (!rootId) return;
-    setExpandedReplies(prev => (prev.has(rootId) ? prev : new Set(prev).add(rootId)));
-  }, [targetCommentId, loading, comments]);
 
   // ─── Copy Comment Link ────────────────────────────────────────────────────
 
@@ -547,6 +561,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
   /** Opens the inline editor with the comment's HTML and preserves existing mentions. */
   const startEdit = (item: ITaskCommentViewModel) => {
     setEditingCommentId(item.id || null);
+    setEditFocusWanted(true);
     setEditContent(formatCommentContent(item.raw_content ?? '', { forEditor: true }));
     const rawMentions = (
       item as {
@@ -565,9 +580,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
       }))
       .filter(m => m.team_member_id && m.name);
     setEditSelectedMembers(existingMentions);
-    setEditingInitialMentions(
-      existingMentions.map(m => ({ id: m.team_member_id, name: m.name }))
-    );
+    setEditingInitialMentions(existingMentions.map(m => ({ id: m.team_member_id, name: m.name })));
   };
 
   const cancelEdit = () => {
@@ -673,9 +686,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
 
   const renderTimeSeparator = (date: string) => (
     <div className="comment-time-separator">
-      <span>
-        {formatDateForSeparator(date, t)}
-      </span>
+      <span>{formatDateForSeparator(date, t)}</span>
     </div>
   );
 
@@ -687,9 +698,9 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
   const visibleComments = hasBusinessAccess
     ? comments
     : comments.filter(comment => {
-      if (!comment.created_at) return true;
-      return new Date(comment.created_at).getTime() >= ninetyDaysAgo;
-    });
+        if (!comment.created_at) return true;
+        return new Date(comment.created_at).getTime() >= ninetyDaysAgo;
+      });
   const lockedCommentsCount = hasBusinessAccess ? 0 : comments.length - visibleComments.length;
 
   // WhatsApp-style: only the last non-deleted comment sent by the current user is editable
@@ -703,7 +714,6 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     return null;
   }, [visibleComments, currentUserId]);
   const [isHistoryPopoverOpen, setIsHistoryPopoverOpen] = useState(false);
-
 
   // ─── Threads: reply / assign / resolve / reopen ──────────────────────────
 
@@ -750,6 +760,12 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     document.dispatchEvent(new CustomEvent('task-comment-update', { detail: { taskId } }));
   }, [getComments, taskId]);
 
+  /** The thread in the view that is shown: the thread view, else the feed. */
+  const findThreadElement = (threadId: string) =>
+    threadViewRef.current?.dataset.threadId === threadId
+      ? threadViewRef.current
+      : commentsViewRef.current?.querySelector(`[data-thread-id="${threadId}"]`);
+
   /** Runs a PATCH action with busy/error state; failures keep the thread unchanged and offer Retry. */
   const runThreadAction = useCallback(
     async (
@@ -758,7 +774,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
       request: () => Promise<{ done: boolean; message?: string }>
     ) => {
       const execute = async () => {
-        const threadEl = commentsViewRef.current?.querySelector(`[data-thread-id="${commentId}"]`);
+        const threadEl = findThreadElement(commentId);
         const active = document.activeElement;
         if (threadEl && (active === document.body || threadEl.contains(active))) {
           pendingFocusRef.current = { threadId: commentId, kind };
@@ -794,15 +810,11 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
     const pending = pendingFocusRef.current;
     if (!pending || actionStates[pending.threadId]?.busy) return;
     pendingFocusRef.current = null;
-    const threadEl = commentsViewRef.current?.querySelector(
-      `[data-thread-id="${pending.threadId}"]`
-    );
+    const threadEl = findThreadElement(pending.threadId);
     const active = document.activeElement;
     if (!threadEl || (active !== document.body && !threadEl.contains(active))) return;
     const selector =
-      pending.kind === 'assign'
-        ? '[data-thread-focus="assignee"]'
-        : '[data-thread-focus="check"]';
+      pending.kind === 'assign' ? '[data-thread-focus="assignee"]' : '[data-thread-focus="check"]';
     threadEl.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
   }, [comments, actionStates]);
 
@@ -811,54 +823,9 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
   const reopenThread = (rootId: string) =>
     runThreadAction(rootId, 'reopen', () => taskCommentsApiService.reopen(rootId));
   const assignComment = (commentId: string, assigneeId: string | null) =>
-    runThreadAction(commentId, 'assign', () => taskCommentsApiService.assign(commentId, assigneeId));
-
-  const openReplyComposer = (rootId: string) => {
-    focusReplyIdRef.current = rootId;
-    setOpenReplyId(rootId);
-    writeReplyTarget(currentUserId, taskId, rootId);
-    setExpandedReplies(prev => new Set(prev).add(rootId));
-  };
-
-  const replyDraftKey = (rootId: string) =>
-    commentDraftKey(currentUserId, taskId, `reply:${rootId}`);
-
-  /** Forgets the open composer, unless the user has since opened another thread's. */
-  const closeReplyComposer = useCallback(
-    (rootId: string) => {
-      if (readReplyTarget(currentUserId, taskId) === rootId) {
-        writeReplyTarget(currentUserId, taskId, null);
-      }
-      if (activeTaskIdRef.current === taskId) {
-        setOpenReplyId(current => (current === rootId ? null : current));
-      }
-    },
-    [currentUserId, taskId]
-  );
-
-  const submitReply = useCallback(
-    async (rootId: string, draft: ICommentDraft): Promise<boolean> => {
-      if (!taskId) return false;
-      const uniqueMentions = Array.from(
-        new Map(draft.mentions.map(m => [m.team_member_id, m])).values()
-      );
-      const res = await taskCommentsApiService.create({
-        task_id: taskId,
-        parent_comment_id: rootId,
-        content: draft.html || '',
-        mentions: uniqueMentions,
-        attachments: draft.attachments,
-      });
-      if (!res.done) return false;
-      clearCommentDraft(commentDraftKey(currentUserId, taskId, `reply:${rootId}`));
-      closeReplyComposer(rootId);
-      if (activeTaskIdRef.current !== taskId) return true;
-      setExpandedReplies(prev => new Set(prev).add(rootId));
-      await refreshAfterMutation();
-      return true;
-    },
-    [taskId, currentUserId, closeReplyComposer, refreshAfterMutation]
-  );
+    runThreadAction(commentId, 'assign', () =>
+      taskCommentsApiService.assign(commentId, assigneeId)
+    );
 
   const canMutateThreads = !isGuest;
 
@@ -951,6 +918,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
                 defaultValue: 'Delete this comment?',
               })}
               onConfirm={() => deleteComment(item.id)}
+              open={isConfirmingDelete}
               onOpenChange={open => setConfirmingDeleteId(open ? (item.id ?? null) : null)}
               okText={t('common.yes', { defaultValue: 'Yes' })}
               cancelText={t('common.no', { defaultValue: 'No' })}
@@ -1007,7 +975,14 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
             })}
           </p>
         ) : isEditing ? (
-          <div className="comment-edit-container">
+          <div
+            className="comment-edit-container"
+            onKeyDown={event => {
+              if (event.key !== 'Escape') return;
+              event.stopPropagation();
+              cancelEdit();
+            }}
+          >
             <div className="comment-edit-input">
               <RichCommentEditor
                 value={editContent}
@@ -1025,7 +1000,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
                 mentionOptions={editMentionMemberOptions}
                 disabled={editLoading}
                 themeMode={themeMode}
-                autoFocus
+                autoFocus={isEditFocusWanted}
                 placeholder={t('taskInfoTab.comments.addCommentPlaceholder', {
                   defaultValue: 'Add a comment...',
                 })}
@@ -1035,20 +1010,13 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
             </div>
 
             <div className="comment-edit-actions">
-              <Typography.Text
-                type="secondary"
-                style={{ fontSize: 11, marginRight: 'auto' }}
-              >
+              <Typography.Text type="secondary" style={{ fontSize: 11, marginRight: 'auto' }}>
                 {t('taskInfoTab.comments.pressCmdEnterToSubmit', {
                   defaultValue: 'Press Ctrl+Enter (or Cmd+Enter) to submit',
                 })}
               </Typography.Text>
 
-              <Button
-                size="small"
-                disabled={editLoading}
-                onClick={cancelEdit}
-              >
+              <Button size="small" disabled={editLoading} onClick={cancelEdit}>
                 {t('taskInfoTab.comments.cancel', {
                   defaultValue: 'Cancel',
                 })}
@@ -1092,7 +1060,7 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
                   t={t}
                   loadingTask={false}
                   uploading={false}
-                  handleFilesSelected={() => { }}
+                  handleFilesSelected={() => {}}
                   isCommentAttachment={true}
                   isGuest={isGuest}
                 />
@@ -1149,87 +1117,19 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
       item={item}
       t={t}
       isHighlighted={highlightedCommentId === item.id}
-      hoverBar={renderHoverBar(item)}
+      // The hidden feed copy of the pinned root has no bar: its popups would open twice.
+      hoverBar={thread.isAnchor === false ? null : renderHoverBar(item)}
     >
       {renderBody(item)}
     </CommentItem>
   );
 
-  const isReplyComposerOpen = (thread: ICommentThread) =>
-    openReplyId === thread.threadId && canMutateThreads && !thread.isResolved && !thread.isOrphan;
-
-  const renderReplyComposer = (thread: ICommentThread) => {
-    const rootId = thread.threadId;
-    if (!taskId || !isReplyComposerOpen(thread)) return null;
-
-    return (
-      <ReplyComposer
-        t={t}
-        taskId={taskId}
-        projectId={projectId ?? undefined}
-        parentName={thread.root?.member_name}
-        key={replyDraftKey(rootId)}
-        draftKey={replyDraftKey(rootId)}
-        autoFocus={focusReplyIdRef.current === rootId}
-        mentionOptions={mentionMemberOptions}
-        themeMode={themeMode}
-        canAttachLargeFiles={hasBusinessAccess}
-        onSubmit={draft => submitReply(rootId, draft)}
-        onClose={() => {
-          clearCommentDraft(replyDraftKey(rootId));
-          closeReplyComposer(rootId);
-        }}
-      />
-    );
-  };
-
-  const renderReplies = (thread: ICommentThread) => {
-    const rootId = thread.threadId;
-    const replies = thread.replies;
-    const hasMoreThanLimit = replies.length > 3;
-    const isExpanded = expandedReplies.has(rootId);
-    const hiddenCount = hasMoreThanLimit && !isExpanded ? replies.length - 2 : 0;
-    const shown = hiddenCount > 0 ? replies.slice(-2) : replies;
-    const hasComposer = isReplyComposerOpen(thread);
-
-    if (replies.length === 0 && !hasComposer) return null;
-
-    return (
-      <div className="comment-replies" data-testid="comment-replies">
-        {hiddenCount > 0 && (
-          <Button
-            type="link"
-            size="small"
-            className="comment-show-earlier"
-            icon={<DownOutlined style={{ fontSize: 10 }} />}
-            onClick={() => setExpandedReplies(prev => new Set(prev).add(rootId))}
-          >
-            {t('taskInfoTab.comments.showEarlierReplies', {
-              count: hiddenCount,
-              defaultValue: 'Show {{count}} earlier replies',
-            })}
-          </Button>
-        )}
-        {replies.length > 0 && (
-          <ul
-            className="comment-replies-list"
-            aria-label={t('taskInfoTab.comments.replyCount', {
-              count: replies.length,
-              defaultValue: '{{count}} replies',
-            })}
-          >
-            {shown.map(reply => (
-              <li key={reply.id}>{renderCommentItem(reply, { isReply: true })}</li>
-            ))}
-          </ul>
-        )}
-        {hasComposer && renderReplyComposer(thread)}
-      </div>
-    );
-  };
-
   /** The root comment: Assign (or the assignee chip), Reply and Resolve sit in its header. */
-  const renderRoot = (thread: ICommentThread, root: ITaskCommentViewModel) => {
+  const renderRoot = (
+    thread: ICommentThread,
+    root: ITaskCommentViewModel,
+    inThreadView = false
+  ) => {
     const rootId = thread.threadId;
     const isResolved = thread.isResolved;
     const isDeleted = root.is_deleted === true;
@@ -1288,12 +1188,12 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
             )}
           </AssigneePicker>
         )}
-        {canEditThread && (
+        {canEditThread && !inThreadView && (
           <CommentIconButton
             label={t('taskInfoTab.comments.reply', { defaultValue: 'Reply' })}
             icon={<RollbackOutlined />}
             isUnavailable={isBusy}
-            onClick={() => openReplyComposer(rootId)}
+            onClick={event => openThread(rootId, event.currentTarget, true)}
           />
         )}
         <ResolveCheck
@@ -1311,6 +1211,9 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
 
     return renderCommentItem(root, {
       isResolved,
+      isAnchor: inThreadView || activeRootId !== rootId,
+      isUnread: !inThreadView && (Boolean(root.is_unread) || readIds.has(root.id as string)),
+      isReadPending: isReadPending(root),
       assignee,
       actions: actions || undefined,
       feedback: hasFeedback && (
@@ -1321,31 +1224,6 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
         />
       ),
     });
-  };
-
-  const renderThread = (thread: ICommentThread, separatorDate?: string) => {
-    const { root } = thread;
-    const rootId = thread.threadId;
-    const authorName = root?.member_name ?? thread.replies[0]?.member_name ?? '';
-    const isResolved = thread.isResolved && Boolean(root);
-
-    return (
-      <div
-        key={thread.threadId}
-        role="group"
-        aria-label={t('taskInfoTab.comments.threadBy', {
-          name: authorName,
-          defaultValue: 'Thread by {{name}}',
-        })}
-        className={`comment-thread${isResolved ? ' is-resolved' : ''}`}
-        data-testid="comment-thread"
-        data-thread-id={rootId}
-      >
-        {separatorDate && renderTimeSeparator(separatorDate)}
-        {root ? renderRoot(thread, root) : <OrphanPlaceholder t={t} />}
-        {renderReplies(thread)}
-      </div>
-    );
   };
 
   // Published as design tokens on :root via a <style> element (not a style attribute or a component
@@ -1370,93 +1248,370 @@ const TaskComments = ({ taskId, t, isGuest = false }: { taskId?: string; t: TFun
   }, [token]);
   const threads = useMemo(() => buildCommentThreads(visibleComments), [visibleComments]);
 
-  return (
-    <div
-      className={`task-view-comments theme-${themeMode}`}
-      ref={commentsViewRef}
-    >
-      <style>{threadCssText}</style>
-      <Skeleton loading={loading}>
-        {visibleComments.length > 0 ? (
-          <>
-            {lockedCommentsCount > 0 && (
-              <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between' }}>
-                <p style={{ margin: 0, fontSize: 12, color: '#8c8c8c' }}>
-                  {t('taskInfoTab.comments.historyLockedBoundary', {
-                    defaultValue: 'Comment history is limited to the last 90 days on this plan',
-                  })}
-                </p>
-                <Popover
-                  trigger="click"
-                  open={isHistoryPopoverOpen}
-                  onOpenChange={open => {
-                    setIsHistoryPopoverOpen(open);
-                    if (isAppSumoUser) {
-                      trackAppSumoEvent(
-                        open ? AppSumoUpsellEvents.UPGRADE_PROMPT_SHOWN : AppSumoUpsellEvents.UPGRADE_PROMPT_DISMISSED,
-                        { feature: 'comment_history' }
-                      );
-                    }
-                  }}
-                  title={t('taskInfoTab.comments.historyLockedTitle', {
-                    defaultValue: 'Comment History Locked',
-                  })}
-                  content={
-                    <div style={{ maxWidth: 280, display: 'flex', flexDirection: 'column', gap: 12 }}>
-                      <span>
-                        {t('taskInfoTab.comments.historyLockedBody', {
-                          defaultValue:
-                            'Comments beyond 90 days are available on the Business plan.',
-                        })}
-                      </span>
-                      <Button
-                        type="primary"
-                        onClick={() => {
-                          setIsHistoryPopoverOpen(false);
-                          if (isAppSumoUser) {
-                            trackAppSumoEvent(AppSumoUpsellEvents.LOCKED_HISTORY_VIEW_CLICKED, { feature: 'comment_history' });
-                            trackAppSumoEvent(AppSumoUpsellEvents.UPGRADE_NOW_CLICKED, { feature: 'comment_history' });
-                          }
-                          dispatch(toggleUpgradeModal());
-                        }}
-                      >
-                        {t('upgradeNow', { defaultValue: 'Upgrade Now' })}
-                      </Button>
-                    </div>
-                  }
-                >
-                  <Button size="small">
-                    {t('taskInfoTab.comments.viewFullComments', {
-                      defaultValue: 'View comment history',
-                    })}
-                  </Button>
-                </Popover>
-              </div>
-            )}
-            {threads.map((thread, index) => {
-              const first = thread.root ?? thread.replies[0];
-              const prev = index > 0 ? threads[index - 1] : null;
-              const prevFirst = prev ? (prev.root ?? prev.replies[0]) : null;
-              const needsSeparator =
-                index === 0 || isDifferentDay(first?.created_at || '', prevFirst?.created_at || '');
-              return renderThread(thread, needsSeparator ? first?.created_at || '' : undefined);
-            })}
-          </>
-        ) : (
-          <div className="empty-comments">
-            <p
-              style={{
-                textAlign: 'center',
-                color: themeWiseColor(colors.lightGray, colors.deepLightGray, themeMode),
-                padding: '16px 0',
-              }}
-            >
-              {t('taskInfoTab.comments.noComments')}
-            </p>
-          </div>
+  // ─── Unread ──────────────────────────────────────────────────────────────
+
+  const isReadPending = (item: ITaskCommentViewModel) =>
+    Boolean(item.is_unread) && !readIds.has(item.id as string);
+
+  /** The unread comments of one scope, in the order given: oldest first. */
+  const pendingOf = (items: (ITaskCommentViewModel | null)[]) =>
+    loading
+      ? []
+      : items
+          .filter((item): item is ITaskCommentViewModel => Boolean(item) && isReadPending(item!))
+          .map(item => ({ id: item.id as string, createdAt: item.created_at ?? '' }));
+
+  const markRead = ({ taskId: readTaskId, threadRootId, ids, readUntil }: IReadBatch) => {
+    setReadIds(previous => new Set([...previous, ...ids]));
+    taskCommentsApiService
+      .markRead(readTaskId, { thread_root_id: threadRootId, read_until: readUntil })
+      .catch(e => logger.error('Error marking comments as read', e));
+  };
+
+  const activeThread = threads.find(thread => thread.threadId === activeRootId);
+
+  useCommentReadMarking({
+    container: feedElement,
+    pinnedContainer: pinnedRootElement,
+    taskId,
+    threadRootId: null,
+    pending: pendingOf(threads.map(thread => thread.root)),
+    onSeen: markRead,
+  });
+  useCommentReadMarking({
+    container: repliesElement,
+    taskId,
+    threadRootId: activeRootId,
+    pending: pendingOf(activeThread?.replies ?? []),
+    onSeen: markRead,
+  });
+
+  // The dots of a thread go once it is left: what was read before this visit has none.
+  const visitRef = useRef<{ rootId: string | null; readBefore: ReadonlySet<string> }>({
+    rootId: null,
+    readBefore: new Set(),
+  });
+  if (visitRef.current.rootId !== activeRootId) {
+    visitRef.current = { rootId: activeRootId, readBefore: readIds };
+  }
+  const hasThreadDot = (reply: ITaskCommentViewModel) =>
+    !visitRef.current.readBefore.has(reply.id as string) &&
+    (Boolean(reply.is_unread) || readIds.has(reply.id as string));
+
+  // ─── Thread view ─────────────────────────────────────────────────────────
+
+  const canReplyTo = (thread: ICommentThread) =>
+    canMutateThreads && Boolean(thread.root) && !thread.root?.is_deleted && !thread.isResolved;
+
+  const drawerBody = () => commentsViewRef.current?.closest<HTMLElement>('.ant-drawer-body');
+
+  /** `opener` is the control that gets the focus back; absent for a deep link. */
+  const openThread = (rootId: string, opener: HTMLElement | null, focusComposer = false) => {
+    const thread = threads.find(candidate => candidate.threadId === rootId);
+    if (!thread) return;
+    if (!activeRootId) {
+      returnRef.current = { taskId, scrollTop: drawerBody()?.scrollTop ?? 0, opener };
+    }
+    setEditFocusWanted(false);
+    dispatch(
+      setCommentThread({
+        rootId,
+        canReply: canReplyTo(thread),
+        focusComposer: focusComposer && canReplyTo(thread),
+      })
+    );
+  };
+
+  const closeThread = () => {
+    setEditFocusWanted(false);
+    dispatch(setCommentThread(null));
+  };
+
+  // Restores the feed: its scroll position and the focus on the control that opened the thread.
+  const previousRootIdRef = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const previous = previousRootIdRef.current;
+    previousRootIdRef.current = activeRootId;
+    const { taskId: openedTaskId, scrollTop, opener } = returnRef.current;
+    if (!previous || activeRootId || openedTaskId !== taskId) return;
+    const body = drawerBody();
+    if (body) body.scrollTop = scrollTop;
+    const thread = commentsViewRef.current?.querySelector<HTMLElement>(
+      `[data-thread-id="${previous}"]`
+    );
+    let target = opener?.isConnected
+      ? opener
+      : thread?.querySelector<HTMLElement>('.wl-thread-pill');
+    // Never Resolve or another control that changes the thread: one more key press would use it.
+    if (!target && thread) {
+      thread.tabIndex = -1;
+      target = thread;
+    }
+    target?.focus({ preventScroll: true });
+  }, [activeRootId, taskId]);
+
+  // The composer follows the thread: resolved, deleted or reopened meanwhile.
+  useEffect(() => {
+    if (!commentThread || loading) return;
+    if (!activeThread) {
+      dispatch(setCommentThread(null));
+    } else if (commentThread.canReply !== canReplyTo(activeThread)) {
+      dispatch(setCommentThread({ ...commentThread, canReply: canReplyTo(activeThread) }));
+    }
+  });
+
+  // The drawer must not stay on a thread that nothing renders.
+  useEffect(
+    () => () => {
+      dispatch(setCommentThread(null));
+    },
+    [dispatch]
+  );
+
+  // Deep links (#comment-<id>, notifications, quotes) open the view that shows the comment.
+  const handledTargetRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!targetCommentId) {
+      handledTargetRef.current = null;
+      return;
+    }
+    if (loading || handledTargetRef.current === targetCommentId) return;
+    const target = visibleComments.find(c => c.id === targetCommentId);
+    if (!target) return;
+    handledTargetRef.current = targetCommentId;
+    const rootId = target.parent_comment_id;
+    if (rootId) {
+      if (rootId !== activeRootId) openThread(rootId, null);
+    } else if (activeRootId && activeRootId !== target.id) {
+      closeThread();
+    }
+  }, [targetCommentId, loading, comments]);
+
+  useCloseOnEscape(confirmingDeleteId !== null, () => setConfirmingDeleteId(null));
+
+  const firstUnreadRootId = threads.find(
+    thread => thread.root && (thread.root.is_unread || readIds.has(thread.root.id as string))
+  )?.threadId;
+
+  const renderThread = (thread: ICommentThread, separatorDate?: string) => {
+    const { root, replies } = thread;
+    const rootId = thread.threadId;
+    const authorName = root?.member_name ?? replies[0]?.member_name ?? '';
+    const isResolved = thread.isResolved && Boolean(root);
+
+    return (
+      <div
+        key={thread.threadId}
+        role="group"
+        aria-label={t('taskInfoTab.comments.threadBy', {
+          name: authorName,
+          defaultValue: 'Thread by {{name}}',
+        })}
+        className={`comment-thread${isResolved ? ' is-resolved' : ''}`}
+        data-testid="comment-thread"
+        data-thread-id={rootId}
+      >
+        {separatorDate && renderTimeSeparator(separatorDate)}
+        {rootId === firstUnreadRootId && <NewDivider t={t} />}
+        {root ? renderRoot(thread, root) : <OrphanPlaceholder t={t} />}
+        {replies.length > 0 && (
+          <ThreadPill
+            t={t}
+            replies={replies}
+            unreadCount={replies.filter(isReadPending).length}
+            onOpen={opener => openThread(rootId, opener)}
+          />
         )}
-      </Skeleton>
-    </div>
+      </div>
+    );
+  };
+
+  const threadNotice = (thread: ICommentThread) => {
+    const { root, threadId } = thread;
+    if (!root) {
+      return {
+        kind: 'locked' as const,
+        text: t('taskInfoTab.comments.threadReadOnly', {
+          defaultValue: 'This thread is read-only.',
+        }),
+      };
+    }
+    // Deleted wins over resolved: there is nothing to reopen.
+    if (root.is_deleted) {
+      return {
+        kind: 'locked' as const,
+        text: t('taskInfoTab.comments.rootDeletedReadOnly', {
+          defaultValue: 'The first comment was deleted. This thread is read-only.',
+        }),
+      };
+    }
+    if (!thread.isResolved) return undefined;
+    const busy = Boolean(actionStates[threadId]?.busy);
+    return {
+      kind: 'resolved' as const,
+      text: t('taskInfoTab.comments.threadResolved', {
+        defaultValue: 'This thread is resolved.',
+      }),
+      action: canMutateThreads && (
+        <Button size="small" loading={busy} onClick={() => !busy && reopenThread(threadId)}>
+          {t('taskInfoTab.comments.reopen', { defaultValue: 'Reopen' })}
+        </Button>
+      ),
+    };
+  };
+
+  const renderThreadView = () => {
+    if (loading || !activeThread) return null;
+    const { root, replies, threadId } = activeThread;
+    const firstUnreadReplyId = replies.find(hasThreadDot)?.id;
+
+    const view = (
+      <TaskCommentThreadView
+        key={threadId}
+        t={t}
+        themeMode={themeMode}
+        rootId={threadId}
+        viewRef={threadViewRef}
+        repliesRef={setRepliesElement}
+        rootRef={setPinnedRootElement}
+        root={root ? renderRoot(activeThread, root, true) : <OrphanPlaceholder t={t} />}
+        replyCount={replies.length}
+        replyCountLabel={formatCount(
+          t,
+          'taskInfoTab.comments.replyCount',
+          replies.length,
+          '{{count}} replies'
+        )}
+        replies={replies.map(reply => (
+          <li key={reply.id}>
+            {reply.id === firstUnreadReplyId && <NewDivider t={t} />}
+            {renderCommentItem(reply, {
+              isReply: true,
+              isUnread: hasThreadDot(reply),
+              isReadPending: isReadPending(reply),
+            })}
+          </li>
+        ))}
+        notice={threadNotice(activeThread)}
+        isQuoteDisabled={!canReplyTo(activeThread)}
+        focusComposer={Boolean(commentThread?.focusComposer)}
+        // Esc cancels only an edit that this view shows.
+        onEscape={() =>
+          threadViewRef.current?.querySelector('.comment-edit-container')
+            ? cancelEdit()
+            : closeThread()
+        }
+        onBack={closeThread}
+      />
+    );
+    return threadHost ? createPortal(view, threadHost) : view;
+  };
+
+  const setFeedRef = useCallback((element: HTMLDivElement | null) => {
+    commentsViewRef.current = element;
+    setFeedElement(element);
+  }, []);
+
+  return (
+    <>
+      <style>{threadCssText}</style>
+      <div
+        className={`task-view-comments theme-${themeMode}`}
+        ref={setFeedRef}
+        hidden={Boolean(activeThread) && !threadHost}
+      >
+        <Skeleton loading={loading}>
+          {visibleComments.length > 0 ? (
+            <>
+              {lockedCommentsCount > 0 && (
+                <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between' }}>
+                  <p style={{ margin: 0, fontSize: 12, color: '#8c8c8c' }}>
+                    {t('taskInfoTab.comments.historyLockedBoundary', {
+                      defaultValue: 'Comment history is limited to the last 90 days on this plan',
+                    })}
+                  </p>
+                  <Popover
+                    trigger="click"
+                    open={isHistoryPopoverOpen}
+                    onOpenChange={open => {
+                      setIsHistoryPopoverOpen(open);
+                      if (isAppSumoUser) {
+                        trackAppSumoEvent(
+                          open
+                            ? AppSumoUpsellEvents.UPGRADE_PROMPT_SHOWN
+                            : AppSumoUpsellEvents.UPGRADE_PROMPT_DISMISSED,
+                          { feature: 'comment_history' }
+                        );
+                      }
+                    }}
+                    title={t('taskInfoTab.comments.historyLockedTitle', {
+                      defaultValue: 'Comment History Locked',
+                    })}
+                    content={
+                      <div
+                        style={{ maxWidth: 280, display: 'flex', flexDirection: 'column', gap: 12 }}
+                      >
+                        <span>
+                          {t('taskInfoTab.comments.historyLockedBody', {
+                            defaultValue:
+                              'Comments beyond 90 days are available on the Business plan.',
+                          })}
+                        </span>
+                        <Button
+                          type="primary"
+                          onClick={() => {
+                            setIsHistoryPopoverOpen(false);
+                            if (isAppSumoUser) {
+                              trackAppSumoEvent(AppSumoUpsellEvents.LOCKED_HISTORY_VIEW_CLICKED, {
+                                feature: 'comment_history',
+                              });
+                              trackAppSumoEvent(AppSumoUpsellEvents.UPGRADE_NOW_CLICKED, {
+                                feature: 'comment_history',
+                              });
+                            }
+                            dispatch(toggleUpgradeModal());
+                          }}
+                        >
+                          {t('upgradeNow', { defaultValue: 'Upgrade Now' })}
+                        </Button>
+                      </div>
+                    }
+                  >
+                    <Button size="small">
+                      {t('taskInfoTab.comments.viewFullComments', {
+                        defaultValue: 'View comment history',
+                      })}
+                    </Button>
+                  </Popover>
+                </div>
+              )}
+              {threads.map((thread, index) => {
+                const first = thread.root ?? thread.replies[0];
+                const prev = index > 0 ? threads[index - 1] : null;
+                const prevFirst = prev ? (prev.root ?? prev.replies[0]) : null;
+                const needsSeparator =
+                  index === 0 ||
+                  isDifferentDay(first?.created_at || '', prevFirst?.created_at || '');
+                return renderThread(thread, needsSeparator ? first?.created_at || '' : undefined);
+              })}
+            </>
+          ) : (
+            <div className="empty-comments">
+              <p
+                style={{
+                  textAlign: 'center',
+                  color: themeWiseColor(colors.lightGray, colors.deepLightGray, themeMode),
+                  padding: '16px 0',
+                }}
+              >
+                {t('taskInfoTab.comments.noComments')}
+              </p>
+            </div>
+          )}
+        </Skeleton>
+      </div>
+      {renderThreadView()}
+    </>
   );
 };
 

@@ -15,6 +15,7 @@ import taskAttachmentsApiService from '@/api/tasks/task-attachments.api.service'
 import logger from '@/utils/errorLogger';
 import taskCommentsApiService from '@/api/tasks/task-comments.api.service';
 import { useAppSelector } from '@/hooks/useAppSelector';
+import { useCloseOnEscape } from '@/hooks/useCloseOnEscape';
 import { FilePreviewModal } from '@/components/common/FilePreviewModal';
 
 const extractPresignedUrl = (body: unknown): string | null => {
@@ -50,6 +51,9 @@ const AttachmentsPreview = ({
   const [deleting, setDeleting] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+  // Escape closes only the confirmation: the thread view and the drawer stay.
+  useCloseOnEscape(isConfirmingDelete, () => setIsConfirmingDelete(false));
 
   const getFileIcon = (type?: string) => {
     if (!type) return 'search.png';
@@ -216,6 +220,8 @@ const AttachmentsPreview = ({
               )}
 
               {!isGuest && <Popconfirm
+                open={isConfirmingDelete}
+                onOpenChange={setIsConfirmingDelete}
                 title="Delete Attachment"
                 description="Are you sure you want to delete this attachment?"
                 icon={<QuestionCircleOutlined style={{ color: 'red' }} />}

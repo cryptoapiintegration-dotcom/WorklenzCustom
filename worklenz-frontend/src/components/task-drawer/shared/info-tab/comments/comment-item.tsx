@@ -15,6 +15,12 @@ interface CommentItemProps {
   isReply?: boolean;
   isResolved?: boolean;
   isHighlighted?: boolean;
+  /** Shows the unread dot in the gutter. */
+  isUnread?: boolean;
+  /** Set while the comment still has to be marked read once it is visible. */
+  isReadPending?: boolean;
+  /** Off for the hidden feed copy of the root that the thread view shows: one element per id. */
+  isAnchor?: boolean;
   /** Assignee chip, shown in the header after the time. */
   assignee?: React.ReactNode;
   /** Thread controls at the right end of the header. */
@@ -37,6 +43,9 @@ const CommentItem = ({
   isReply,
   isResolved,
   isHighlighted,
+  isUnread,
+  isReadPending,
+  isAnchor = true,
   assignee,
   actions,
   feedback,
@@ -56,12 +65,20 @@ const CommentItem = ({
 
   return (
     <div
-      id={`comment-${item.id}`}
+      id={isAnchor ? `comment-${item.id}` : undefined}
       className={className}
       data-testid="comment-item"
+      data-unread-id={isReadPending ? item.id : undefined}
       onMouseLeave={event => keepCardBarReachable(event.currentTarget, event)}
     >
       <div className="comment-wrapper">
+        {isUnread && (
+          <span className="wl-unread-dot">
+            <span className="wl-visually-hidden">
+              {t('taskInfoTab.comments.unread', { defaultValue: 'Unread' })}
+            </span>
+          </span>
+        )}
         <div className="wl-comment-header">
           <span className="wl-comment-avatar">
             <SingleAvatar

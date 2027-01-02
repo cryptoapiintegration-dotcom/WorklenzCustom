@@ -153,21 +153,6 @@ export const useCommentSending = (key: string): boolean =>
     useCallback(() => isCommentSending(key), [key])
   );
 
-const replyTargetKey = (userId: string, taskId: string) =>
-  `${STORAGE_PREFIX}:${userId}:${taskId}:reply-target`;
-
-/** The thread whose reply composer was open on this task. */
-export const readReplyTarget = (userId?: string, taskId?: string): string | null =>
-  userId && taskId ? readStorage(replyTargetKey(userId, taskId)) : null;
-
-export const writeReplyTarget = (
-  userId: string | undefined,
-  taskId: string | undefined,
-  rootId: string | null
-) => {
-  if (userId && taskId) writeStorage(replyTargetKey(userId, taskId), rootId);
-};
-
 /** Drops everything held in memory, as a page reload does. For tests. */
 export const resetCommentDraftMemory = () => {
   saveUnsaved.flush();

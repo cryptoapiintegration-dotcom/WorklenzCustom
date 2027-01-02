@@ -1,7 +1,16 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect, type Actor, type Workspace } from '../support/fixtures';
 import { APP_URL } from '../support/env';
-import { detailsToggleOf, drawerOf, expectColorEmojiFont, expectFitsDrawer, projectUrl, setDrawerStatus } from '../support/ui';
+import {
+  detailsToggleOf,
+  drawerOf,
+  expectColorEmojiFont,
+  expectFitsDrawer,
+  leaveThread,
+  openThread,
+  projectUrl,
+  setDrawerStatus,
+} from '../support/ui';
 
 const softly = expect.configure({ soft: true });
 
@@ -318,7 +327,15 @@ async function openHoverBarTask({ owner, member }: Workspace, openAs: (actor: Ac
 test('comment hover bar stays reachable for the pointer', async ({ workspace, openAs }) => {
   const { page, drawer, otherId, replyId, assignedId, cardReplyId, ownId } = await openHoverBarTask(workspace, openAs);
 
-  for (const id of [ownId, otherId, replyId, assignedId, cardReplyId]) {
+  for (const [rootId, replyOfRoot] of [
+    [otherId, replyId],
+    [assignedId, cardReplyId],
+  ]) {
+    await openThread(page, rootId);
+    await copyLinkThroughBar(page, drawer, replyOfRoot, 'light');
+    await leaveThread(page);
+  }
+  for (const id of [ownId, otherId, assignedId]) {
     await copyLinkThroughBar(page, drawer, id, 'light');
   }
   // A short comment in a bubble and in an assigned card takes a reaction.
@@ -364,13 +381,12 @@ test('comment hover bar takes a reaction and copy link in the dark theme', async
 
 /** A comment has no hover area around it: what lies between the comment and its bar must not take it. */
 test('the hover bar of a comment is reached on the slow way', async ({ workspace, openAs }) => {
-  const { page, drawer, assignedId, cardReplyId, resolvedId } = await openHoverBarTask(workspace, openAs);
+  const { page, drawer, otherId, assignedId, cardReplyId, resolvedId } = await openHoverBarTask(workspace, openAs);
 
   // On the slow way to its bar the pointer is outside both the comment and the bar for longer than the hide delay.
   const slowWays = [
     [assignedId, 'diagonal'],
     [assignedId, 'up then across'],
-    [cardReplyId, 'up then across'],
     [resolvedId, 'diagonal'],
     [resolvedId, 'up then across'],
   ] as const;
@@ -393,16 +409,22 @@ test('the hover bar of a comment is reached on the slow way', async ({ workspace
   await page.mouse.move(rest.x, rest.y - (await boxOf(card.bar)).height, { steps: 5 });
   await expect(card.bar).toBeHidden();
   await walkToBarSlowly(page, card.wrapper, card.bar, 'up then across');
-  await page.mouse.move(rest.x, rest.y);
+  // The pill of the thread above lies in that strip: the press lands beside it.
+  const pill = await boxOf(drawer.locator(`.comment-thread[data-thread-id="${otherId}"] .wl-thread-pill`));
+  await page.mouse.move(pill.x + pill.width + 24, rest.y);
   await expect(card.bar).toBeVisible();
   await clickUnderPointer(page);
   await expect(card.bar).toBeHidden();
 
-  // The bar of a reply floats over the comment above and leaves the header buttons of that comment clickable.
+  // The bar of the first reply stays inside the thread's list and leaves the pinned root's buttons clickable.
+  const view = await openThread(page, assignedId);
   const reply = commentOf(drawer, cardReplyId);
   await hoverCommentText(page, reply.wrapper, reply.bar);
+  const list = await boxOf(view.locator('.wl-thread-replies'));
+  expect((await boxOf(reply.bar)).y, 'the bar is not clipped').toBeGreaterThanOrEqual(list.y);
   const buttons = card.wrapper.locator('.wl-comment-actions button');
-  await expect(buttons).toHaveCount(2);
+  // The thread view has no "Reply" and the assignee is a chip, so Resolve is the only button.
+  await expect(buttons).toHaveCount(1);
   for (const button of await buttons.all()) {
     const box = await boxOf(button);
     expect(
@@ -507,13 +529,14 @@ for (const theme of ['light', 'dark'] as const) {
       theme
     );
     const item = (id: string) => drawer.locator(`#comment-${id}`);
-    // In the order of the list.
-    const ids = [otherId, replyId, assignedId, cardReplyId, resolvedId, ownId];
+    // Roots in the order of the list, with the gap above each: a thread pill takes 6px and 26px more.
+    const roots = [otherId, assignedId, resolvedId, ownId];
+    const gaps = [44, 44, 12];
 
-    for (const id of ids) await expect.poll(() => layoutOf(item(id))).toEqual(COMMENT_LAYOUT);
-    for (let index = 1; index < ids.length; index++) {
-      const [above, below] = [await boxOf(item(ids[index - 1])), await boxOf(item(ids[index]))];
-      expect(below.y - above.y - above.height, `gap above comment ${index}`).toBeCloseTo(12, 0);
+    for (const id of roots) await expect.poll(() => layoutOf(item(id))).toEqual(COMMENT_LAYOUT);
+    for (let index = 1; index < roots.length; index++) {
+      const [above, below] = [await boxOf(item(roots[index - 1])), await boxOf(item(roots[index]))];
+      expect(below.y - above.y - above.height, `gap above comment ${index}`).toBeCloseTo(gaps[index - 1], 0);
     }
 
     // Thread state only adds controls to the header: Assign, Reply, Resolve on an open root comment.
@@ -522,10 +545,19 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(controls(ownId)).toHaveCount(3);
     await expect(controls(assignedId)).toHaveCount(2);
     await expect(controls(resolvedId)).toHaveCount(1);
-    await expect(controls(replyId)).toHaveCount(0);
-    await expect(controls(cardReplyId)).toHaveCount(0);
     await expect(item(assignedId).locator('.wl-comment-header .comment-assignee-chip')).toHaveCSS('height', '22px');
     await expect(item(resolvedId)).toContainText(`Resolved by ${workspace.owner.name}`);
+
+    // Replies are the same item, without thread controls.
+    for (const [rootId, id] of [
+      [otherId, replyId],
+      [assignedId, cardReplyId],
+    ]) {
+      await openThread(drawer.page(), rootId);
+      await expect.poll(() => layoutOf(item(id))).toEqual(COMMENT_LAYOUT);
+      await expect(controls(id)).toHaveCount(0);
+      await leaveThread(drawer.page());
+    }
   });
 }
 

@@ -240,3 +240,19 @@ export async function expectColorEmojiFont(elements: Locator): Promise<void> {
   expect(nodeIds).toHaveLength(texts.length);
   expect(drawn, 'No color emoji font: install the fonts-noto-color-emoji package (see e2e/README.md)').toEqual([]);
 }
+
+/** Opens the thread view of a root comment through its pill. */
+export async function openThread(page: Page, rootId: string): Promise<Locator> {
+  const drawer = drawerOf(page);
+  await drawer.locator(`.comment-thread[data-thread-id="${rootId}"] .wl-thread-pill`).click();
+  const view = drawer.getByTestId('comment-thread-view');
+  await expect(view).toHaveAttribute('data-thread-id', rootId);
+  return view;
+}
+
+/** Leaves the thread view through its Back button. */
+export async function leaveThread(page: Page): Promise<void> {
+  const drawer = drawerOf(page);
+  await drawer.getByRole('button', { name: 'Back to comments' }).click();
+  await expect(drawer.getByTestId('comment-thread-view')).toHaveCount(0);
+}
