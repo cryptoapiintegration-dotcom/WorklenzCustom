@@ -134,7 +134,8 @@ const RELATIVE_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
 
 /**
  * Short relative time for tight rows ("40m ago", "40 мин назад"). Dates in the future and anything
- * under a minute read as "now".
+ * under a minute read as "now". Days are calendar days, so "yesterday" agrees with the date
+ * separators.
  *
  * @param date - The date to format (string, Date, or dayjs object)
  * @param language - Optional language override (defaults to active or stored language)
@@ -145,8 +146,11 @@ export const compactFromNow = (date: string | Date | dayjs.Dayjs, language?: str
   const locale = getIntlLocale(language);
   const seconds = Math.max(0, dayjs().diff(date, 'second'));
   const [unit, size] = RELATIVE_UNITS.find(([, length]) => seconds >= length) ?? ['second', 0];
-  const value = size ? -Math.floor(seconds / size) : 0;
+  let value = size ? -Math.floor(seconds / size) : 0;
+  if (unit === 'day') value = dayjs(date).startOf('day').diff(dayjs().startOf('day'), 'day');
   // The narrow style reads well in English only; elsewhere it drops the words that carry the meaning.
   const style = locale.startsWith('en') ? 'narrow' : 'short';
-  return new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style }).format(value, unit);
+  // Months and years are counted as elapsed time, which "last month" and "last year" would misstate.
+  const numeric = unit === 'month' || unit === 'year' ? 'always' : 'auto';
+  return new Intl.RelativeTimeFormat(locale, { numeric, style }).format(value, unit);
 };

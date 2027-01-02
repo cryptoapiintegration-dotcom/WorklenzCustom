@@ -347,7 +347,7 @@ export const ResolveCheck = ({ t, isResolved, busy, onToggle }: ResolveCheckProp
     if (!isResolved) return null;
     return (
       <span
-        className="comment-resolve-check is-resolved"
+        className="wl-comment-action comment-resolve-check is-resolved"
         role="img"
         aria-label={t('taskInfoTab.comments.resolved', { defaultValue: 'Resolved' })}
       >

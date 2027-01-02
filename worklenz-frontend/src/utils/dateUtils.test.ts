@@ -1,6 +1,12 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import dayjs from 'dayjs';
-import { fromNow, formatDate, getLongDateFormat, getIntlLocale } from './dateUtils';
+import {
+  compactFromNow,
+  fromNow,
+  formatDate,
+  getLongDateFormat,
+  getIntlLocale,
+} from './dateUtils';
 
 describe('dateUtils', () => {
   const FIXED_DATE = '2026-09-30T10:00:00.000Z';
@@ -56,6 +62,43 @@ describe('dateUtils', () => {
     it('formats relative time in Russian', () => {
       const recent = dayjs().subtract(10, 'second').toISOString();
       expect(fromNow(recent, 'ru')).toBe('несколько секунд назад');
+    });
+  });
+
+  describe('compactFromNow', () => {
+    // Local time on purpose: the calendar days under test are the viewer's.
+    const NOW = new Date(2027, 0, 2, 9, 0);
+    const at = (...parts: [number, number, number, number?]) =>
+      compactFromNow(new Date(...parts), 'en');
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(NOW);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('reads as now under a minute and for the future', () => {
+      expect(compactFromNow(NOW, 'en')).toBe('now');
+      expect(at(2027, 0, 3, 9)).toBe('now');
+      expect(compactFromNow('', 'en')).toBe('');
+    });
+
+    it('counts hours under a full day, also across midnight', () => {
+      expect(at(2027, 0, 1, 10)).toBe('23h ago');
+    });
+
+    it('counts calendar days, not 24 hour periods', () => {
+      expect(at(2027, 0, 1, 8)).toBe('yesterday');
+      // 47 hours ago, two calendar days back.
+      expect(at(2026, 11, 31, 10)).toBe('2d ago');
+    });
+
+    it('does not claim a calendar month or year for elapsed ones', () => {
+      expect(at(2026, 10, 25, 9)).toBe('1mo ago');
+      expect(at(2025, 10, 25, 9)).toBe('1y ago');
     });
   });
 

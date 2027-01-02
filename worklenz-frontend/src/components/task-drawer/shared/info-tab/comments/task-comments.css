@@ -77,7 +77,7 @@
   background-color: #fafafa;
 }
 
-/* The list is the container the narrow header layout measures. */
+/* The list is the container the narrow hover bar measures. */
 .task-view-comments {
   container: wl-comments / inline-size;
   padding: 4px 0;
@@ -193,7 +193,7 @@
 }
 
 .wl-comment-edited {
-  flex: 0 100 auto;
+  flex: 0 100000 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -203,7 +203,8 @@
 
 .wl-comment-assignee {
   display: inline-flex;
-  flex: 0 1000 auto;
+  /* A zero basis: the chip gets what the others leave, so it is the first to give way. */
+  flex: 1 1 0;
   /* Avatar and ✕ */
   min-width: 50px;
   max-width: 140px;
@@ -668,6 +669,26 @@ button.comment-resolve-check:hover:not([aria-disabled='true']) {
   margin-bottom: 12px;
 }
 
+/* The composer's "Assign" button. */
+.comment-action-btn.ant-btn {
+  height: 24px;
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 20px;
+  border-radius: 6px;
+  color: var(--tc-text-secondary);
+}
+
+.comment-action-btn.ant-btn:hover:not(:disabled) {
+  color: var(--tc-text);
+  background: var(--tc-fill);
+}
+
+.comment-action-btn.ant-btn:active:not(:disabled) {
+  background: var(--tc-fill-hover);
+}
+
+.comment-action-btn.ant-btn:focus-visible,
 .comment-show-earlier.ant-btn:focus-visible,
 .comment-assignee-chip button:focus-visible,
 .comment-action-retry:focus-visible,
@@ -885,6 +906,10 @@ button.comment-assignee-chip-main {
 }
 
 @media (pointer: coarse) {
+  .comment-action-btn.ant-btn {
+    min-height: 32px;
+  }
+
   .wl-comment-actions {
     gap: 8px;
   }
@@ -1024,8 +1049,9 @@ button.comment-assignee-chip-main {
   }
 }
 
-/* Too narrow for one line: the time and the assignee move under the author. */
-@container wl-comments (max-width: 299.98px) {
+/* Phones, where the drawer takes the whole screen (FULL_WIDTH_VIEWPORT): one line has no room for the
+   names, so the time and the assignee move under the author. */
+@media (max-width: 479.98px) {
   .wl-comment-header {
     display: grid;
     grid-template-columns: 24px minmax(0, 1fr) auto;
@@ -1062,8 +1088,10 @@ button.comment-assignee-chip-main {
   .wl-comment-assignee .comment-assignee-chip {
     max-width: 100%;
   }
+}
 
-  /* The six quick emoji go; the picker stays. */
+/* The six quick emoji go; the picker stays. */
+@container wl-comments (max-width: 299.98px) {
   .comment-hover-bar .quick-reactions {
     display: none;
   }

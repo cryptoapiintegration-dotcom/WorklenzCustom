@@ -554,14 +554,8 @@ test('on a phone the header of an assigned comment keeps its names, time and con
   await expect(author).toHaveAttribute('title', names.author);
   await expect(buttons).toHaveCount(2);
 
-  // A drawer of 420px holds one line. On a phone the list is under 300px wide, too narrow for it: the time and
-  // the assignee move under the author.
-  for (const { width, headerRows } of [
-    { width: 420, headerRows: 1 },
-    { width: 375, headerRows: 2 },
-    { width: 360, headerRows: 2 },
-    { width: 320, headerRows: 2 },
-  ]) {
+  // A phone has no room for one line: the time and the assignee move under the author.
+  for (const width of [430, 393, 375, 360, 320]) {
     await page.setViewportSize({ width, height: 740 });
     // The names may end in an ellipsis; the time and the buttons stay whole and inside the drawer.
     await expectFitsDrawer(page, [time, buttons.first(), buttons.last()], `${width}px`);
@@ -575,18 +569,82 @@ test('on a phone the header of an assigned comment keeps its names, time and con
     expect(name.x + name.width, `${width}px: the author stops before the buttons`).toBeLessThanOrEqual(first.x);
     await expect
       .poll(async () => Math.round((await boxOf(header)).height / 24), { message: `${width}px: header rows` })
-      .toBe(headerRows);
+      .toBe(2);
     const face = await boxOf(avatar);
     expect(face.width, `${width}px: the assignee avatar is not squeezed`).toBeCloseTo(face.height, 1);
     expect(face.width).toBeGreaterThanOrEqual(16);
     expect((await boxOf(author)).width, `${width}px: author`).toBeGreaterThanOrEqual(56);
     expect(await time.evaluate((node) => node.scrollWidth <= node.clientWidth), `${width}px: time is whole`).toBe(true);
-    // On the common phone width the second row has room for the whole assignee name.
-    if (width === 375) {
+    // On the common phone widths the second row has room for the whole assignee name.
+    if (width >= 375) {
       const assignee = chip.locator('.comment-assignee-chip-name');
-      expect(await assignee.evaluate((node) => node.scrollWidth <= node.clientWidth), 'the assignee name is whole').toBe(true);
+      const whole = await assignee.evaluate((node) => node.scrollWidth <= node.clientWidth);
+      expect(whole, `${width}px: the assignee name is whole`).toBe(true);
     }
   }
+});
+
+test('a short author name stays whole, a read-only check stays green and the composer keeps Assign', async ({
+  workspace,
+  openAs,
+}) => {
+  const { owner, member } = workspace;
+  await owner.api.must('PUT', '/api/v1/settings/profile', { name: 'Olga Owner' });
+  await member.api.must('PUT', '/api/v1/settings/profile', { name: 'Maximilian Featherstonehaugh' });
+  const projectId = owner.seedProjectId;
+  const taskId = await owner.api.createTask(projectId, 'Header states task', { status: 'To Do' });
+  const team = (await member.api.session()).user as { team_member_id: string };
+  await owner.api.must('POST', '/api/v1/project-members', { project_id: projectId, team_member_id: team.team_member_id });
+  const comment = async (content: string, extra: Record<string, unknown> = {}) =>
+    (
+      await owner.api.must<{ id: string }>('POST', '/api/v1/task-comments', {
+        task_id: taskId,
+        content,
+        mentions: [],
+        attachments: [],
+        ...extra,
+      })
+    ).id;
+  const assignedId = await comment('<p>Please check the totals</p>', { assignee_id: member.userId });
+  const resolvedId = await comment('<p>Resolved one</p>');
+  const orphanId = await comment('<p>Root to delete</p>');
+  await comment('<p>Reply that stays</p>', { parent_comment_id: orphanId });
+  await owner.api.must('PATCH', `/api/v1/task-comments/${resolvedId}/resolve`);
+  await owner.api.must('PATCH', `/api/v1/task-comments/${orphanId}/resolve`);
+  await owner.api.must('DELETE', `/api/v1/task-comments/${orphanId}/${taskId}`);
+
+  const page = await openAs(owner);
+  // The narrowest drawer a desktop allows.
+  await page.addInitScript(() => window.localStorage.setItem('worklenz.taskDrawer.width', '420'));
+  await page.goto(projectUrl(projectId, taskId));
+  const drawer = drawerOf(page);
+
+  // A deleted first comment leaves a check that cannot be toggled; it looks like the one that can.
+  const toggle = drawer.locator(`#comment-${resolvedId} button.comment-resolve-check`);
+  const readOnly = drawer.locator(`#comment-${orphanId} .comment-resolve-check`);
+  await expect(readOnly).toHaveRole('img');
+  const green = await toggle.evaluate((node) => getComputedStyle(node).color);
+  await expect(readOnly).toHaveCSS('color', green);
+  await expect(readOnly).toHaveCSS('width', '24px');
+
+  // The assignee chip gives way before the author: not even a fraction of a pixel comes off a short name.
+  const header = drawer.locator(`#comment-${assignedId} .wl-comment-header`);
+  const author = header.locator('.wl-comment-author');
+  await expect(author).toHaveText('Olga Owner');
+  await expect(header).toHaveCSS('height', '24px');
+  const name = header.locator('.comment-assignee-chip-name');
+  expect(await name.evaluate((node) => node.scrollWidth > node.clientWidth), 'the chip is out of room').toBe(true);
+  const cut = await author.evaluate((node) => {
+    const text = document.createRange();
+    text.selectNodeContents(node);
+    return text.getBoundingClientRect().width - node.getBoundingClientRect().width;
+  });
+  expect(cut, 'the author name is whole').toBeLessThanOrEqual(0);
+
+  await drawer.locator('.task-comment-composer .ProseMirror').click();
+  const assign = drawer.locator('button.comment-action-btn');
+  await expect(assign).toHaveCSS('height', '24px');
+  await expect(assign).toHaveCSS('font-size', '12px');
 });
 
 async function copyLinkThroughBar(page: Page, drawer: Locator, id: string, theme: string) {
