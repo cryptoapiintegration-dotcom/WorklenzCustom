@@ -107,7 +107,8 @@ const QuoteSelectionButton = ({ taskId }: { taskId: string | null }) => {
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       const button = buttonRef.current;
-      if (!targetRef.current || !button) return;
+      // Hidden with its scrolled-away line, the button takes no keys.
+      if (!targetRef.current || !button || button.style.visibility === 'hidden') return;
       if (event.key === 'Escape') {
         // Only the button closes; the task drawer stays open.
         clearTimeout(timer);

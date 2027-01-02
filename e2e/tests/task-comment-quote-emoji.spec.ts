@@ -596,16 +596,18 @@ for (const [device, options] of [
 
     // A reply scrolled flush to the top of the list.
     const view = await openThread(page, long.id);
-    const words = view.getByText('Step number 5.');
+    const words = view.locator('.wl-thread-replies').getByText('Step number 5.');
     const scrollList = (by: number) =>
       view.locator('.wl-thread-replies').evaluate((list, distance) => {
         list.scrollTop += distance;
       }, by);
-    await scrollList(
-      await words.evaluate(
-        (node) => node.getBoundingClientRect().top - node.closest('.wl-thread-replies')!.getBoundingClientRect().top,
-      ),
-    );
+    const scrollWordsToTop = async () =>
+      scrollList(
+        await words.evaluate(
+          (node) => node.getBoundingClientRect().top - node.closest('.wl-thread-replies')!.getBoundingClientRect().top,
+        ),
+      );
+    await scrollWordsToTop();
     await select(words);
     // The button leaves with its line, and comes back with it.
     await scrollList(60);
@@ -614,5 +616,18 @@ for (const [device, options] of [
     await expect(quoteButton).toBeVisible();
     await expectUncovered(quoteButton);
     await quote('Step number 5.');
+
+    // Hidden, it takes no keys: Tab moves the focus on, and Esc leaves the thread.
+    await select(words);
+    // Clicking the words may have scrolled the list.
+    await scrollWordsToTop();
+    await scrollList(60);
+    await expect(quoteButton).toBeHidden();
+    const focused = await page.evaluateHandle(() => document.activeElement);
+    await page.keyboard.press('Tab');
+    expect(await focused.evaluate((node) => node === document.activeElement)).toBe(false);
+    await page.keyboard.press('Escape');
+    await expect(view).toBeHidden();
+    await expect(drawer).toBeVisible();
   });
 }
