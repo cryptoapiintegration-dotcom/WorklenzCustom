@@ -8,14 +8,16 @@ const THRESHOLDS = Array.from({ length: 21 }, (_, i) => i / 20);
 /** The boxes that scroll comments: the replies, the pinned root and the drawer body under the feed. */
 const SCROLLER_SELECTOR = '[data-comment-scroller], .wl-thread-root, .ant-drawer-body';
 
-/** Half of the comment, or for a tall one half of the list it scrolls in. */
-const isSeen = (entry: IntersectionObserverEntry) => {
-  if (!entry.isIntersecting) return false;
-  if (entry.intersectionRatio >= 0.5) return true;
+/** The height of the list a comment scrolls in, as far as the screen shows it. */
+const listHeight = (entry: IntersectionObserverEntry) => {
   const screen = entry.rootBounds?.height ?? window.innerHeight;
-  const list = entry.target.closest(SCROLLER_SELECTOR)?.clientHeight || screen;
-  return entry.intersectionRect.height >= Math.min(screen, list) / 2;
+  return Math.min(screen, entry.target.closest(SCROLLER_SELECTOR)?.clientHeight || screen);
 };
+
+/** Half of the comment, or for a tall one half of the list. */
+const isSeen = (entry: IntersectionObserverEntry) =>
+  entry.isIntersecting &&
+  (entry.intersectionRatio >= 0.5 || entry.intersectionRect.height >= listHeight(entry) / 2);
 
 export interface IReadBatch {
   taskId: string;
@@ -99,14 +101,22 @@ export const useCommentReadMarking = ({
       timerRef.current = setTimeout(flush, READ_DEBOUNCE_MS);
     };
 
+    // The observer reports only when the visible share of a comment crosses a threshold, which one
+    // many times taller than its list may never do: those are measured again as the list scrolls.
+    const tall = new Set<Element>();
     const observer = new IntersectionObserver(
       entries => {
         if (document.visibilityState === 'hidden') return;
         let hasSeen = false;
         for (const entry of entries) {
           const { unreadId } = (entry.target as HTMLElement).dataset;
-          if (!unreadId || !isSeen(entry)) continue;
+          if (!unreadId) continue;
+          if (!isSeen(entry)) {
+            if (entry.boundingClientRect.height > listHeight(entry)) tall.add(entry.target);
+            continue;
+          }
           observer.unobserve(entry.target);
+          tall.delete(entry.target);
           seen.add(unreadId);
           hasSeen = true;
         }
@@ -114,8 +124,14 @@ export const useCommentReadMarking = ({
       },
       { threshold: THRESHOLDS }
     );
+    const measureTall = () =>
+      tall.forEach(item => {
+        observer.unobserve(item);
+        observer.observe(item);
+      });
     const observeAll = () => {
       observer.disconnect();
+      tall.clear();
       containers.forEach(element =>
         element.querySelectorAll('[data-unread-id]').forEach(item => observer.observe(item))
       );
@@ -126,8 +142,11 @@ export const useCommentReadMarking = ({
     observeAll();
     // A comment that arrived in a background tab is seen when the tab comes back.
     document.addEventListener('visibilitychange', observeAll);
+    // Scroll events do not bubble: the capture phase hears every list.
+    document.addEventListener('scroll', measureTall, { capture: true, passive: true });
     return () => {
       document.removeEventListener('visibilitychange', observeAll);
+      document.removeEventListener('scroll', measureTall, { capture: true });
       observer.disconnect();
     };
   }, [container, pinnedContainer, taskId, threadRootId, pendingKey, flush]);

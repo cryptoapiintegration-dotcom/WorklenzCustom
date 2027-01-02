@@ -327,3 +327,42 @@ test('the pinned first comment stays readable while replying on a small phone', 
     await expect(editor).toBeInViewport();
   }
 });
+
+test('a reply many times taller than the list is read by scrolling through it', async ({ workspace, openAs }) => {
+  const { owner, member } = workspace;
+  const { projectId, taskId, comment } = await seedTask(workspace, 'Very long reply task');
+  const rootId = await comment(member, 'Here is the full log');
+  // A short reply ahead: the thread opens on it, with only the top of the long one below.
+  await comment(member, 'The log follows', rootId);
+  await comment(member, Array.from({ length: 300 }, (_, i) => `line ${i + 1}`).join('<br>'), rootId);
+  for (let i = 1; i <= 6; i += 1) await comment(member, `After the log ${i}`, rootId);
+
+  const page = await openAs(owner, { viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
+  await page.goto(projectUrl(projectId, taskId));
+  const pill = feedThread(page, rootId).locator('.wl-thread-pill');
+  await expect(pill).toContainText('8 new');
+
+  const view = await openThread(page, rootId);
+  const replies = view.locator('.wl-thread-replies');
+  // Past 20 lists, no 5% step of the reply ever covers half of the list.
+  expect(
+    await replies.evaluate((list) => list.querySelectorAll('li')[1].getBoundingClientRect().height / list.clientHeight),
+  ).toBeGreaterThan(20);
+  expect(await visibleHeight(replies.locator('li').nth(1))).toBeLessThan(
+    await replies.evaluate((list) => list.clientHeight / 2),
+  );
+  // The short reply is read first: nothing else measures the long one while it is scrolled through.
+  await page.waitForTimeout(1_500);
+  await replies.evaluate(async (list) => {
+    while (list.scrollHeight - list.scrollTop - list.clientHeight >= 1) {
+      list.scrollTop += list.clientHeight / 3;
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    }
+  });
+  await expect(view.getByText('After the log 6', { exact: true })).toBeInViewport();
+  await leaveThread(page);
+  await expect(pill).not.toContainText('new');
+  await page.reload();
+  await expect(pill).toContainText('8 replies');
+  await expect(pill).not.toContainText('new');
+});
