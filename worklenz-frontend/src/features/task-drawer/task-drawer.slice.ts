@@ -60,6 +60,15 @@ const normalizeAssigneeNames = (
 
 export type TaskDrawerTabKey = 'info' | 'timeLog' | 'activityLog';
 
+export interface ICommentThreadView {
+  /** Root comment id; also set when that root is hidden by the history limit. */
+  rootId: string;
+  /** Off for resolved, read-only and view-only threads, which have no composer. */
+  canReply: boolean;
+  /** Set by "Reply": the composer opens expanded and takes the focus. */
+  focusComposer: boolean;
+}
+
 interface ITaskDrawerState {
   selectedTaskId: string | null;
   showTaskDrawer: boolean;
@@ -71,6 +80,8 @@ interface ITaskDrawerState {
   /** Deep-link signal for notification/mention single-task exception (TVR-12) */
   taskAccessFrom: 'notification' | 'mention' | null;
   targetCommentId: string | null;
+  /** The comment thread shown in place of the drawer body; null shows the task. */
+  commentThread: ICommentThreadView | null;
   /** When set, TaskDrawer opens on this tab then clears the value. */
   targetDrawerTab: TaskDrawerTabKey | null;
   /** Id of the most recent task deleted from the drawer, for views that keep local task state. */
@@ -82,7 +93,6 @@ interface ITaskDrawerState {
     logBeingEdited: ITaskLogViewModel | null;
   };
   navigationContext: {
-
     taskIds: string[];
     currentIndex: number;
     sourceView: 'task-list' | 'kanban' | 'board' | 'home' | 'gantt' | 'workload';
@@ -99,11 +109,11 @@ const initialState: ITaskDrawerState = {
   taskAccessDenied: false,
   taskAccessFrom: null,
   targetCommentId: null,
+  commentThread: null,
   targetDrawerTab: null,
   lastDeletedTaskId: null,
   taskHierarchyDepth: null,
   timeLogEditing: {
-
     isEditing: false,
     logBeingEdited: null,
   },
@@ -113,8 +123,11 @@ const initialState: ITaskDrawerState = {
 export const TASK_ASSIGNEE_RESTRICTED_CODE = 'TASK_ASSIGNEE_RESTRICTED';
 
 const isTaskAssigneeRestrictedError = (error: unknown): boolean => {
-  const response = (error as { response?: { status?: number; data?: { body?: { code?: string }; message?: string } } })
-    ?.response;
+  const response = (
+    error as {
+      response?: { status?: number; data?: { body?: { code?: string }; message?: string } };
+    }
+  )?.response;
   if (response?.status !== 403) return false;
   // Only the coded TVR-11 response — the same message text is also used for
   // team-mismatch 403s, which must not show the "assigned to you only" UI.
@@ -200,6 +213,7 @@ const taskDrawerSlice = createSlice({
   initialState,
   reducers: {
     setSelectedTaskId: (state, action) => {
+      if (state.selectedTaskId !== action.payload) state.commentThread = null;
       state.selectedTaskId = action.payload;
       state.timeLogEditing = resetTimeLogEditing; // ← reset when switching tasks
       state.taskAccessDenied = false;
@@ -228,6 +242,7 @@ const taskDrawerSlice = createSlice({
     setShowTaskDrawer: (state, action) => {
       state.showTaskDrawer = action.payload;
       if (!action.payload) {
+        state.commentThread = null;
         state.taskAccessDenied = false;
         state.taskAccessFrom = null;
         state.taskHierarchyDepth = null;
@@ -239,16 +254,16 @@ const taskDrawerSlice = createSlice({
     setLoadingTask: (state, action) => {
       state.loadingTask = action.payload;
     },
+    setCommentThread: (state, action: PayloadAction<ICommentThreadView | null>) => {
+      state.commentThread = action.payload;
+    },
     setTargetCommentId: (state, action: PayloadAction<string | null>) => {
       state.targetCommentId = action.payload;
     },
     setTargetDrawerTab: (state, action: PayloadAction<TaskDrawerTabKey | null>) => {
       state.targetDrawerTab = action.payload;
     },
-    setTaskAccessFrom: (
-      state,
-      action: PayloadAction<'notification' | 'mention' | null>
-    ) => {
+    setTaskAccessFrom: (state, action: PayloadAction<'notification' | 'mention' | null>) => {
       state.taskAccessFrom = action.payload;
     },
     clearTaskAccessDenied: state => {
@@ -271,9 +286,12 @@ const taskDrawerSlice = createSlice({
       if (!action.payload) return;
       const { status_id, color_code, id: taskId, color_code_dark } = action.payload;
       if (state.taskFormViewModel?.task && state.taskFormViewModel.task.id === taskId) {
-        state.taskFormViewModel.task.status_id = status_id ?? state.taskFormViewModel.task.status_id;
-        state.taskFormViewModel.task.status_color = color_code ?? state.taskFormViewModel.task.status_color;
-        state.taskFormViewModel.task.status_color_dark = color_code_dark ?? state.taskFormViewModel.task.status_color_dark;
+        state.taskFormViewModel.task.status_id =
+          status_id ?? state.taskFormViewModel.task.status_id;
+        state.taskFormViewModel.task.status_color =
+          color_code ?? state.taskFormViewModel.task.status_color;
+        state.taskFormViewModel.task.status_color_dark =
+          color_code_dark ?? state.taskFormViewModel.task.status_color_dark;
       }
     },
     setStartDate: (state, action: PayloadAction<IProjectTask>) => {
@@ -299,7 +317,12 @@ const taskDrawerSlice = createSlice({
     },
     setTaskAssignee: (state, action: PayloadAction<IProjectTask>) => {
       if (!action.payload) return;
-      const { assignees, id: taskId, names, assignee_names } = action.payload as IProjectTask & {
+      const {
+        assignees,
+        id: taskId,
+        names,
+        assignee_names,
+      } = action.payload as IProjectTask & {
         assignee_names?: InlineMember[];
       };
       if (state.taskFormViewModel?.task && state.taskFormViewModel.task.id === taskId) {
@@ -566,7 +589,8 @@ const taskDrawerSlice = createSlice({
         const existingTask = state.taskFormViewModel?.task;
         const existingDueTime = existingTask?.due_time;
         const existingAssignees = existingTask?.assignees;
-        const existingNames = existingTask?.assignee_names || (existingTask?.names as unknown as InlineMember[]);
+        const existingNames =
+          existingTask?.assignee_names || (existingTask?.names as unknown as InlineMember[]);
 
         state.taskFormViewModel = action.payload;
 
@@ -575,32 +599,26 @@ const taskDrawerSlice = createSlice({
           state.taskFormViewModel?.task &&
           state.taskFormViewModel.task.id === existingTask.id
         ) {
-          if (
-            existingDueTime &&
-            !state.taskFormViewModel.task.due_time
-          ) {
+          if (existingDueTime && !state.taskFormViewModel.task.due_time) {
             state.taskFormViewModel.task.due_time = existingDueTime;
           }
 
-          if (
-            !state.taskFormViewModel.task?.assignees?.length &&
-            existingAssignees?.length
-          ) {
+          if (!state.taskFormViewModel.task?.assignees?.length && existingAssignees?.length) {
             state.taskFormViewModel.task.assignees = existingAssignees;
           }
 
-          if (
-            !state.taskFormViewModel.task?.assignee_names?.length &&
-            existingNames?.length
-          ) {
-            state.taskFormViewModel.task.assignee_names = normalizeAssigneeNames(undefined, existingNames);
+          if (!state.taskFormViewModel.task?.assignee_names?.length && existingNames?.length) {
+            state.taskFormViewModel.task.assignee_names = normalizeAssigneeNames(
+              undefined,
+              existingNames
+            );
           }
 
-          if (
-            !state.taskFormViewModel.task?.names?.length &&
-            existingNames?.length
-          ) {
-            (state.taskFormViewModel.task as any).names = normalizeAssigneeNames(undefined, existingNames);
+          if (!state.taskFormViewModel.task?.names?.length && existingNames?.length) {
+            (state.taskFormViewModel.task as any).names = normalizeAssigneeNames(
+              undefined,
+              existingNames
+            );
           }
         }
       }),
@@ -613,10 +631,7 @@ const taskDrawerSlice = createSlice({
 
         state.loadingTask = false;
         const payload = action.payload as { code?: string } | string | undefined;
-        if (
-          typeof payload === 'object' &&
-          payload?.code === TASK_ASSIGNEE_RESTRICTED_CODE
-        ) {
+        if (typeof payload === 'object' && payload?.code === TASK_ASSIGNEE_RESTRICTED_CODE) {
           state.taskAccessDenied = true;
           state.taskFormViewModel = null;
         }
@@ -630,6 +645,7 @@ export const {
   setTaskFormViewModel,
   setLoadingTask,
   setTargetCommentId,
+  setCommentThread,
   setTargetDrawerTab,
   setTaskAccessFrom,
   clearTaskAccessDenied,

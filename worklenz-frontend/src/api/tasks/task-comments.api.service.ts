@@ -33,7 +33,10 @@ const taskCommentsApiService = {
     taskId: string,
     body: ITaskCommentReadRequest = {}
   ): Promise<IServerResponse<ITaskCommentReadState>> => {
-    const response = await apiClient.post(`${API_BASE_URL}/task-comments/${taskId}/read`, body);
+    // Runs in the background: a failure leaves the comments unread and needs no toast.
+    const response = await apiClient.post(`${API_BASE_URL}/task-comments/${taskId}/read`, body, {
+      headers: { 'X-Silent-Request': '1' },
+    });
     return response.data;
   },
 

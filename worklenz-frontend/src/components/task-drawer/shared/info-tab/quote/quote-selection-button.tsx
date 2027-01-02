@@ -24,7 +24,7 @@ interface QuoteTarget {
 
 /**
  * Floating "Quote" button for text selected in a comment or in the task description. It hands the
- * quote to the main comment composer through a document event.
+ * quote to the comment composer through a document event.
  */
 const QuoteSelectionButton = ({ taskId }: { taskId: string | null }) => {
   const { t } = useTranslation('task-drawer/task-drawer');
@@ -48,7 +48,8 @@ const QuoteSelectionButton = ({ taskId }: { taskId: string | null }) => {
 
   const showForSelection = useCallback(() => {
     const found = readQuoteSelection(window.getSelection());
-    if (!found || !getExcerpt(found.range)) {
+    // A resolved or read-only thread has no composer to quote into.
+    if (!found || !getExcerpt(found.range) || found.source.closest('[data-quote-disabled]')) {
       update(null);
       return;
     }

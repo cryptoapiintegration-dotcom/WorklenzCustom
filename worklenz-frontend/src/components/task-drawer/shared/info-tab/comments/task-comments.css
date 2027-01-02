@@ -261,12 +261,12 @@ button.wl-comment-action {
   cursor: pointer;
 }
 
-button.wl-comment-action:hover:not([aria-disabled='true']) {
+button.wl-comment-action:hover:not([aria-disabled="true"]) {
   background: var(--wl-fill-hover);
   color: var(--wl-text);
 }
 
-button.wl-comment-action:active:not([aria-disabled='true']) {
+button.wl-comment-action:active:not([aria-disabled="true"]) {
   background: var(--wl-fill-active);
 }
 
@@ -275,7 +275,7 @@ button.wl-comment-action:focus-visible {
   outline-offset: var(--wl-focus-ring-offset);
 }
 
-button.wl-comment-action[aria-disabled='true'] {
+button.wl-comment-action[aria-disabled="true"] {
   cursor: default;
 }
 
@@ -283,7 +283,7 @@ button.wl-comment-action[aria-disabled='true'] {
   color: var(--wl-success-glyph);
 }
 
-button.comment-resolve-check:hover:not([aria-disabled='true']) {
+button.comment-resolve-check:hover:not([aria-disabled="true"]) {
   color: var(--wl-success-glyph);
 }
 
@@ -601,7 +601,6 @@ button.comment-resolve-check:hover:not([aria-disabled='true']) {
   background: #1f1f1f;
 }
 
-
 /* Quotes look the same in posted comments and in the composer. */
 .task-view-comments .rich-comment-rendered blockquote,
 .task-view-comments .rich-comment-content blockquote,
@@ -626,8 +625,8 @@ button.comment-resolve-check:hover:not([aria-disabled='true']) {
 }
 
 /* The author line of a quoted comment. */
-.task-view-comments blockquote > p:first-of-type > a:first-child[href^='/worklenz/c/'],
-.task-comment-composer blockquote > p:first-of-type > a:first-child[href^='/worklenz/c/'] {
+.task-view-comments blockquote > p:first-of-type > a:first-child[href^="/worklenz/c/"],
+.task-comment-composer blockquote > p:first-of-type > a:first-child[href^="/worklenz/c/"] {
   display: block;
   overflow: hidden;
   color: var(--wl-selected-text);
@@ -638,14 +637,14 @@ button.comment-resolve-check:hover:not([aria-disabled='true']) {
   white-space: nowrap;
 }
 
-.task-view-comments blockquote > p:first-of-type > a:first-child[href^='/worklenz/c/']:hover,
-.task-comment-composer blockquote > p:first-of-type > a:first-child[href^='/worklenz/c/']:hover {
+.task-view-comments blockquote > p:first-of-type > a:first-child[href^="/worklenz/c/"]:hover,
+.task-comment-composer blockquote > p:first-of-type > a:first-child[href^="/worklenz/c/"]:hover {
   text-decoration: underline;
 }
 
 /* Markdown drafts keep the author and the text in one paragraph. */
-.task-view-comments blockquote > p:first-of-type > a:first-child[href^='/worklenz/c/'] + br,
-.task-comment-composer blockquote > p:first-of-type > a:first-child[href^='/worklenz/c/'] + br {
+.task-view-comments blockquote > p:first-of-type > a:first-child[href^="/worklenz/c/"] + br,
+.task-comment-composer blockquote > p:first-of-type > a:first-child[href^="/worklenz/c/"] + br {
   display: none;
 }
 
@@ -689,10 +688,8 @@ button.comment-resolve-check:hover:not([aria-disabled='true']) {
 }
 
 .comment-action-btn.ant-btn:focus-visible,
-.comment-show-earlier.ant-btn:focus-visible,
 .comment-assignee-chip button:focus-visible,
-.comment-action-retry:focus-visible,
-.comment-reply-composer-close:focus-visible {
+.comment-action-retry:focus-visible {
   outline: 2px solid var(--tc-primary);
   outline-offset: 1px;
 }
@@ -715,121 +712,6 @@ button.comment-resolve-check:hover:not([aria-disabled='true']) {
   color: var(--tc-primary);
   cursor: pointer;
   text-decoration: underline;
-}
-
-/* Replies */
-.comment-replies {
-  position: relative;
-  margin: 12px 0 0 32px;
-  padding-left: 12px;
-  border-left: 2px solid var(--tc-border);
-}
-
-.comment-replies-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.comment-show-earlier.ant-btn {
-  height: 24px;
-  padding: 0;
-  font-size: 12px;
-}
-
-/* Reply composer: the editor draws its own frame. */
-.comment-reply-composer {
-  margin-top: 8px;
-}
-
-/* Under a reply on a phone the card is too narrow for one row: the mode switch goes below. */
-.comment-reply-composer .rich-comment-toolbar {
-  flex-wrap: wrap;
-}
-
-.comment-reply-composer .rich-comment-mode-switch {
-  margin-left: auto;
-}
-
-.comment-reply-composer-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 4px;
-}
-
-.comment-reply-composer-close {
-  width: 20px;
-  height: 20px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: var(--tc-text-secondary);
-  cursor: pointer;
-}
-
-.comment-reply-composer-close:hover {
-  background: var(--tc-fill);
-}
-
-.comment-reply-composer-footer {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.comment-reply-composer-spacer {
-  flex: 1 1 auto;
-}
-
-.comment-reply-hint {
-  font-size: 11px;
-}
-
-@media (max-width: 575px) {
-  .comment-reply-hint {
-    display: none;
-  }
-}
-
-.comment-reply-files {
-  list-style: none;
-  margin: 6px 0 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.comment-reply-files li {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
-  padding: 0 4px 0 6px;
-  border-radius: 11px;
-  background: var(--tc-fill);
-  font-size: 12px;
-  color: var(--tc-text);
-}
-
-.comment-reply-files button {
-  border: 0;
-  background: none;
-  color: var(--tc-text-secondary);
-  cursor: pointer;
-}
-
-.comment-reply-file-name {
-  max-width: 160px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Assignee chip */
@@ -920,7 +802,7 @@ button.comment-assignee-chip-main {
   }
 
   .wl-comment-action::after {
-    content: '';
+    content: "";
     position: absolute;
     inset: -4px;
   }
@@ -930,7 +812,7 @@ button.comment-assignee-chip-main {
   }
 
   .comment-assignee-chip-clear::after {
-    content: '';
+    content: "";
     position: absolute;
     inset: -4px;
   }
@@ -1137,4 +1019,265 @@ button.comment-assignee-chip-main {
 .theme-dark .rich-comment-rendered a:hover {
   color: #69b1ff;
   text-decoration-color: #4096ff;
+}
+
+/* ─── Unread ─────────────────────────────────────────────────────────────── */
+
+/* In the left gutter, level with the avatar. */
+.wl-unread-dot {
+  position: absolute;
+  top: 9px;
+  left: -10px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--wl-focus-ring);
+}
+
+.wl-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.wl-new-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  color: var(--wl-selected-text);
+}
+
+.wl-new-divider::before {
+  content: "";
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--wl-focus-ring);
+  opacity: 0.5;
+}
+
+/* ─── Thread pill: the collapsed replies in the feed ─────────────────────── */
+
+.wl-thread-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 32px);
+  height: 26px;
+  margin: 6px 0 0 32px;
+  padding: 0 10px 0 5px;
+  overflow: hidden;
+  border: 1px solid var(--wl-chip-border);
+  border-radius: 13px;
+  background: transparent;
+  color: var(--wl-text-meta);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.wl-thread-pill:hover {
+  border-color: var(--wl-chip-border-hover);
+  background: var(--wl-chip-bg);
+}
+
+.wl-thread-pill:active {
+  background: var(--wl-chip-bg-hover);
+}
+
+.wl-thread-pill:focus-visible,
+.wl-thread-back:focus-visible {
+  outline: var(--wl-focus-ring-width) solid var(--wl-focus-ring);
+  outline-offset: var(--wl-focus-ring-offset);
+}
+
+.wl-thread-pill-avatars {
+  display: inline-flex;
+  flex: none;
+}
+
+.wl-thread-pill-avatars .ant-avatar {
+  font-size: 9px;
+}
+
+.wl-thread-pill-avatars .ant-avatar + .ant-avatar {
+  margin-left: -4px;
+}
+
+.wl-thread-pill-count,
+.wl-thread-pill-unread {
+  flex: none;
+  font-weight: 600;
+  color: var(--wl-selected-text);
+}
+
+.wl-thread-pill-last {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ─── Thread view ────────────────────────────────────────────────────────── */
+
+.task-view-comments.wl-thread-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+}
+
+.wl-thread-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 40px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--wl-rail-divider);
+}
+
+.wl-thread-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 28px;
+  margin-left: -8px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--wl-text);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.wl-thread-back:hover {
+  background: var(--wl-fill-hover);
+}
+
+.wl-thread-back:active {
+  background: var(--wl-fill-active);
+}
+
+.wl-thread-bar-count,
+.wl-thread-empty {
+  font-size: 12px;
+  color: var(--wl-text-meta);
+}
+
+.wl-thread-bar-count {
+  flex: none;
+}
+
+.wl-thread-empty {
+  margin: 0;
+  text-align: center;
+}
+
+/* The pinned root scrolls in its body, so that nothing clips the hover bar above it. */
+.wl-thread-root {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  max-height: min(40%, 240px);
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--wl-rail-divider);
+}
+
+.wl-thread-root > .wl-comment-item,
+.wl-thread-root > .wl-comment-item > .comment-wrapper {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.wl-thread-root .wl-comment-header,
+.wl-thread-root .wl-comment-feedback,
+.wl-thread-root .wl-comment-resolved-line {
+  flex: none;
+}
+
+.wl-thread-root .wl-comment-body {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.wl-thread-root .comment-orphan-placeholder {
+  align-self: flex-start;
+}
+
+.wl-thread-replies {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 24px;
+}
+
+.wl-thread-replies-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Nothing above the first reply to float its bar over: it goes below. */
+.wl-thread-replies-list > li:first-child .comment-hover-bar {
+  top: 100%;
+  bottom: auto;
+  margin: 4px 0 0;
+}
+
+.wl-thread-replies-list > li:first-child .wl-comment-item:hover > .comment-wrapper::before {
+  top: 100%;
+  bottom: auto;
+}
+
+.wl-thread-notice {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--wl-rail-divider);
+  font-size: 13px;
+  color: var(--wl-text-secondary);
+}
+
+.wl-thread-notice-resolved {
+  color: var(--wl-success-glyph);
+}
+
+.wl-thread-notice .ant-btn {
+  margin-left: auto;
+}
+
+/* The narrow pill keeps the reply count and the new badge. */
+@container wl-comments (max-width: 299.98px) {
+  .wl-thread-pill-avatars,
+  .wl-thread-pill-last {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wl-thread-pill,
+  .wl-thread-back {
+    transition:
+      background-color var(--wl-motion-fast) ease,
+      border-color var(--wl-motion-fast) ease;
+  }
 }

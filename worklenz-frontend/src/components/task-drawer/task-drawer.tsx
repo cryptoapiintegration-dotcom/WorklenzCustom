@@ -20,6 +20,7 @@ import {
   setTargetDrawerTab,
   fetchTask,
   setTaskAccessFrom,
+  setCommentThread,
 } from '@/features/task-drawer/task-drawer.slice';
 
 import './task-drawer.css';
@@ -35,6 +36,7 @@ import { DEFAULT_TASK_NAME } from '@/shared/constants';
 import useTaskDrawerUrlSync from '@/hooks/useTaskDrawerUrlSync';
 import useTaskDrawerNavigation from '@/hooks/useTaskDrawerNavigation';
 import InfoTabFooter from './shared/info-tab/info-tab-footer';
+import { CommentThreadHostContext } from './shared/info-tab/comments/comment-thread-host';
 import { CrownOutlined } from '@ant-design/icons';
 import { useAuthService } from '@/hooks/useAuth';
 import { isFreeUser } from '@/utils/subscription-utils';
@@ -64,9 +66,17 @@ const TaskDrawer = () => {
   const selectedTaskId = useAppSelector(state => state.taskDrawerReducer.selectedTaskId);
   const projectId = useAppSelector(state => state.projectReducer.projectId);
   const project = useAppSelector(state => state.projectReducer.project);
-  const priorityCount = useAppSelector(state => state.taskDrawerReducer.showTaskDrawer ? state.priorityReducer.priorities.length : 0);
-  const labelCount = useAppSelector(state => state.taskDrawerReducer.showTaskDrawer ? state.taskLabelsReducer.labels.length : 0);
-  const memberCount = useAppSelector(state => state.taskDrawerReducer.showTaskDrawer ? (state.teamMembersReducer.teamMembers?.data?.length || 0) : 0);
+  const priorityCount = useAppSelector(state =>
+    state.taskDrawerReducer.showTaskDrawer ? state.priorityReducer.priorities.length : 0
+  );
+  const labelCount = useAppSelector(state =>
+    state.taskDrawerReducer.showTaskDrawer ? state.taskLabelsReducer.labels.length : 0
+  );
+  const memberCount = useAppSelector(state =>
+    state.taskDrawerReducer.showTaskDrawer
+      ? state.teamMembersReducer.teamMembers?.data?.length || 0
+      : 0
+  );
 
   const authService = useAuthService();
   const currentSession = authService.getCurrentSession();
@@ -75,6 +85,11 @@ const TaskDrawer = () => {
   const taskNameInputRef = useRef<InputRef>(null);
   const isClosingManually = useRef(false);
   const hydratedProjectIdRef = useRef<string | null>(null);
+
+  // A comment thread replaces the drawer body; the header and the composer stay.
+  const commentThread = useAppSelector(state => state.taskDrawerReducer.commentThread);
+  const [threadHost, setThreadHost] = useState<HTMLDivElement | null>(null);
+  const isThreadOpen = Boolean(commentThread) && !taskAccessDenied;
 
   // Check if user is a guest in this project
   const isGuest = project?.is_guest === true;
@@ -131,6 +146,11 @@ const TaskDrawer = () => {
     dispatch,
   ]);
 
+  // A deep link can switch tabs, which leaves the thread.
+  useEffect(() => {
+    if (activeTab !== 'info' && !isSoftwareProject) dispatch(setCommentThread(null));
+  }, [activeTab, isSoftwareProject, dispatch]);
+
   useEffect(() => {
     if (!showTaskDrawer || taskAccessDenied) return;
 
@@ -161,10 +181,7 @@ const TaskDrawer = () => {
       if (
         selectedTaskId &&
         selectedTaskId !== lastDeletedTaskId &&
-        (
-          taskFormViewModel?.task?.id !== selectedTaskId ||
-          taskFormViewModel?.task?.name == null
-        )
+        (taskFormViewModel?.task?.id !== selectedTaskId || taskFormViewModel?.task?.name == null)
       ) {
         dispatch(
           fetchTask({
@@ -327,7 +344,6 @@ const TaskDrawer = () => {
             initialValues={timeLogEditing.logBeingEdited || undefined}
             mode={timeLogEditing.logBeingEdited ? 'edit' : 'create'}
             allowReassign={!!timeLogEditing.logBeingEdited}
-
           />
         );
       }
@@ -356,7 +372,8 @@ const TaskDrawer = () => {
     onClose: handleOnClose,
     mask: true,
     maskClosable: true,
-    keyboard: true,
+    // The thread view takes Escape first and closes only itself.
+    keyboard: !isThreadOpen,
     afterOpenChange: handleAfterOpenChange,
     width: resize.width ?? '100vw',
     rootClassName: resize.isDragging ? 'wl-task-drawer--resizing' : undefined,
@@ -396,63 +413,79 @@ const TaskDrawer = () => {
         height: 'auto',
         boxSizing: 'border-box' as const,
         overflow: activeTab === 'timeLog' ? 'visible' : 'hidden',
+        // Resolved and read-only threads have no composer. It stays mounted.
+        ...(isThreadOpen && !commentThread?.canReply ? { display: 'none' } : {}),
       },
     },
   };
 
   return (
     <>
-      <DeferredMount isOpen={showTaskDrawer}><Drawer {...drawerProps}>
-        {taskAccessDenied ? (
-          <div style={{ padding: '48px 24px' }} role="status" aria-live="polite">
-            <Result
-              status="403"
-              title={t('taskAccessDenied.title', { defaultValue: 'No access' })}
-              subTitle={t('taskAccessDenied.subtitle', {
-                defaultValue:
-                  'You can only open tasks assigned to you in this project. Ask a project manager to assign you if you need access.',
-              })}
-              extra={
-                <Button type="primary" onClick={() => handleOnClose()}>
-                  {t('taskAccessDenied.close', { defaultValue: 'Close' })}
-                </Button>
-              }
-            />
-          </div>
-        ) : (
-          <>
-            {isAssigneeScopeReadonly && (
-              <div style={{ padding: '12px 24px 0' }} role="status">
-                <Alert
-                  type="info"
-                  showIcon
-                  message={t('assigneeScopeReadonly.title', {
-                    defaultValue: 'View only',
-                  })}
-                  description={t('assigneeScopeReadonly.description', {
-                    defaultValue:
-                      'You are assigned to a subtask of this task. You can view the parent for context but cannot edit it.',
-                  })}
-                />
-              </div>
-            )}
-            {/* Project name + task name — below the header, above the tabs */}
-            <TaskDrawerTitleSection
-              inputRef={taskNameInputRef}
-              t={t}
-              canCreateTask={canCreateTask && !isTaskReadOnly}
-            />
-
-            <div style={{ padding: '0 24px' }}>
-              {isSoftwareProject ? (
-                <TaskDrawerInfoTab t={t} canCreateTask={canCreateTask} isGuest={isTaskReadOnly} />
-              ) : (
-                <Tabs type="card" items={tabItems} onChange={handleTabChange} activeKey={activeTab} />
-              )}
+      <DeferredMount isOpen={showTaskDrawer}>
+        <Drawer {...drawerProps}>
+          {taskAccessDenied ? (
+            <div style={{ padding: '48px 24px' }} role="status" aria-live="polite">
+              <Result
+                status="403"
+                title={t('taskAccessDenied.title', { defaultValue: 'No access' })}
+                subTitle={t('taskAccessDenied.subtitle', {
+                  defaultValue:
+                    'You can only open tasks assigned to you in this project. Ask a project manager to assign you if you need access.',
+                })}
+                extra={
+                  <Button type="primary" onClick={() => handleOnClose()}>
+                    {t('taskAccessDenied.close', { defaultValue: 'Close' })}
+                  </Button>
+                }
+              />
             </div>
-          </>
-        )}
-      </Drawer></DeferredMount>
+          ) : (
+            <CommentThreadHostContext.Provider value={threadHost}>
+              <div ref={setThreadHost} className="wl-thread-host" hidden={!isThreadOpen} />
+              <div hidden={isThreadOpen}>
+                {isAssigneeScopeReadonly && (
+                  <div style={{ padding: '12px 24px 0' }} role="status">
+                    <Alert
+                      type="info"
+                      showIcon
+                      message={t('assigneeScopeReadonly.title', {
+                        defaultValue: 'View only',
+                      })}
+                      description={t('assigneeScopeReadonly.description', {
+                        defaultValue:
+                          'You are assigned to a subtask of this task. You can view the parent for context but cannot edit it.',
+                      })}
+                    />
+                  </div>
+                )}
+                {/* Project name + task name — below the header, above the tabs */}
+                <TaskDrawerTitleSection
+                  inputRef={taskNameInputRef}
+                  t={t}
+                  canCreateTask={canCreateTask && !isTaskReadOnly}
+                />
+
+                <div style={{ padding: '0 24px' }}>
+                  {isSoftwareProject ? (
+                    <TaskDrawerInfoTab
+                      t={t}
+                      canCreateTask={canCreateTask}
+                      isGuest={isTaskReadOnly}
+                    />
+                  ) : (
+                    <Tabs
+                      type="card"
+                      items={tabItems}
+                      onChange={handleTabChange}
+                      activeKey={activeTab}
+                    />
+                  )}
+                </div>
+              </div>
+            </CommentThreadHostContext.Provider>
+          )}
+        </Drawer>
+      </DeferredMount>
       {createPortal(
         <CustomColumnModal projectId={projectId} />,
         document.body,

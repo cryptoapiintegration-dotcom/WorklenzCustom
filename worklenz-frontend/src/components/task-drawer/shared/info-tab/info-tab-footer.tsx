@@ -27,7 +27,11 @@ import {
 import { QUOTE_EVENT, QuoteEventDetail } from './quote/quote-utils';
 import { useAppSumoTracking } from '@/hooks/useAppSumoTracking';
 import { AppSumoUpsellEvents } from '@/types/mixpanel-events.types';
-import { AssigneeChip, AssigneePicker, ICommentAssigneeOption } from './comments/comment-thread-parts';
+import {
+  AssigneeChip,
+  AssigneePicker,
+  ICommentAssigneeOption,
+} from './comments/comment-thread-parts';
 import {
   clearCommentDraft,
   commentDraftKey,
@@ -38,6 +42,7 @@ import {
   useCommentDraft,
   useCommentSending,
 } from './comments/comment-drafts';
+import { setCommentThread } from '@/features/task-drawer/task-drawer.slice';
 import './info-tab-footer.css';
 
 /**
@@ -82,10 +87,15 @@ const InfoTabFooter = () => {
   const { t, i18n } = useTranslation('task-drawer/task-drawer');
   const MAXIMUM_FILE_COUNT = 5;
 
-  // The task whose composer the user expanded; a draft keeps it expanded by itself.
-  const [openedTaskId, setOpenedTaskId] = useState<string | null>(null);
+  // The draft whose composer the user expanded; a draft keeps it expanded by itself.
+  const [openedKey, setOpenedKey] = useState<string | null>(null);
 
-  const { taskFormViewModel, selectedTaskId } = useAppSelector(state => state.taskDrawerReducer);
+  const { taskFormViewModel, selectedTaskId, commentThread } = useAppSelector(
+    state => state.taskDrawerReducer
+  );
+  // With a thread open this is the reply composer of that thread, with its own draft.
+  const threadRootId = commentThread?.rootId ?? null;
+  const focusComposer = Boolean(commentThread?.focusComposer);
   const { projectId, project } = useAppSelector(state => state.projectReducer);
   const isGuest = project?.is_guest === true;
   const isAssigneeScopeReadonly = !!taskFormViewModel?.task?.assignee_scope_readonly;
@@ -95,12 +105,18 @@ const InfoTabFooter = () => {
   const currentSession = useAuthService().getCurrentSession();
   const hasBusinessAccess = hasBusinessFeatureAccess(currentSession);
   const { trackAppSumoEvent } = useAppSumoTracking();
-  const isAppSumoUser = String(currentSession?.subscription_type || '').toLowerCase().includes('appsumo');
+  const isAppSumoUser = String(currentSession?.subscription_type || '')
+    .toLowerCase()
+    .includes('appsumo');
 
   const [members, setMembers] = useState<ITeamMember[]>([]);
   const [membersLoading, setMembersLoading] = useState<boolean>(false);
 
-  const draftKey = commentDraftKey(currentSession?.id, selectedTaskId, 'main');
+  const draftKey = commentDraftKey(
+    currentSession?.id,
+    selectedTaskId,
+    threadRootId ? `reply:${threadRootId}` : 'main'
+  );
   const {
     html: commentValue,
     text: commentText,
@@ -113,8 +129,15 @@ const InfoTabFooter = () => {
   const uploading = readingFiles || sending;
   const characterLength = commentText.trim().length;
   const hasDraft = Boolean(commentValue || draftAssignee || selectedFiles.length);
-  const isCommentBoxExpand = hasDraft || (!!selectedTaskId && openedTaskId === selectedTaskId);
-  const expandComposer = () => setOpenedTaskId(selectedTaskId);
+  const isCommentBoxExpand =
+    hasDraft || focusComposer || (!!selectedTaskId && openedKey === draftKey);
+  const expandComposer = () => setOpenedKey(draftKey);
+  const collapseComposer = (key: string) => {
+    setOpenedKey(current => (current === key ? null : current));
+    if (commentThread?.focusComposer) {
+      dispatch(setCommentThread({ ...commentThread, focusComposer: false }));
+    }
+  };
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
@@ -123,7 +146,9 @@ const InfoTabFooter = () => {
   const removedChipRef = useRef<number | null>(null);
 
   const themeMode = useAppSelector(state => state.themeReducer.mode);
-  const projectMembersList = useAppSelector(state => state.projectMemberReducer?.currentMembersList);
+  const projectMembersList = useAppSelector(
+    state => state.projectMemberReducer?.currentMembersList
+  );
 
   const createdFromNow = useMemo(() => {
     const createdAt = taskFormViewModel?.task?.created_at;
@@ -169,7 +194,7 @@ const InfoTabFooter = () => {
 
   const handleCancel = () => {
     clearCommentDraft(draftKey);
-    setOpenedTaskId(null);
+    collapseComposer(draftKey);
   };
 
   const isCommentValid = useCallback(() => {
@@ -210,8 +235,7 @@ const InfoTabFooter = () => {
     const projectMembers = Array.isArray(projectMembersList) ? projectMembersList : [];
     for (const member of projectMembers) {
       const id =
-        (member as { team_member_id?: string }).team_member_id ||
-        (member as { id?: string }).id;
+        (member as { team_member_id?: string }).team_member_id || (member as { id?: string }).id;
       const name = member.name;
       if (!id || !name || seen.has(id)) continue;
       seen.add(id);
@@ -261,9 +285,7 @@ const InfoTabFooter = () => {
   const selectAssignee = (id: string | null) => {
     const option = assigneeOptions.find(o => o.id === id);
     updateCommentDraft(draftKey, {
-      assignee: option
-        ? { id: option.id, name: option.name, avatar_url: option.avatar_url }
-        : null,
+      assignee: option ? { id: option.id, name: option.name, avatar_url: option.avatar_url } : null,
     });
   };
 
@@ -278,6 +300,15 @@ const InfoTabFooter = () => {
     },
     [draftKey]
   );
+
+  const sendErrorText = () =>
+    threadRootId
+      ? t('taskInfoTab.comments.replyFailed', {
+          defaultValue: 'Failed to send reply. Try again.',
+        })
+      : t('taskInfoTab.comments.saveCommentError', {
+          defaultValue: 'Failed to save comment. Please try again.',
+        });
 
   const handleSubmit = useCallback(async () => {
     // Synchronous guard: rapid Enter presses must not submit twice.
@@ -316,8 +347,12 @@ const InfoTabFooter = () => {
           })
         );
         if (isAppSumoUser) {
-          trackAppSumoEvent(AppSumoUpsellEvents.COMMENT_ATTACHMENT_REPLACED, { feature: 'comment_attachments' });
-          trackAppSumoEvent(AppSumoUpsellEvents.UPGRADE_PROMPT_SHOWN, { feature: 'comment_attachments' });
+          trackAppSumoEvent(AppSumoUpsellEvents.COMMENT_ATTACHMENT_REPLACED, {
+            feature: 'comment_attachments',
+          });
+          trackAppSumoEvent(AppSumoUpsellEvents.UPGRADE_PROMPT_SHOWN, {
+            feature: 'comment_attachments',
+          });
         }
         dispatch(toggleUpgradeModal());
         return;
@@ -331,39 +366,34 @@ const InfoTabFooter = () => {
           str => JSON.parse(str)
         ),
         attachments: selectedFiles,
-        ...(selectedAssignee && canAssignComments ? { assignee_id: selectedAssignee.id } : {}),
+        // Replies cannot carry an assignee.
+        ...(threadRootId
+          ? { parent_comment_id: threadRootId }
+          : selectedAssignee && canAssignComments
+            ? { assignee_id: selectedAssignee.id }
+            : {}),
       };
 
       // The composer reports failures itself, so the global toast would be a second one.
       const res = await taskCommentsApiService.create(body, { silent: true });
       if (res.done) {
         clearCommentDraft(draftKey);
-        setOpenedTaskId(current => (current === selectedTaskId ? null : current));
+        collapseComposer(draftKey);
 
         document.dispatchEvent(
           new CustomEvent('task-comment-create', {
-            detail: { taskId: selectedTaskId },
+            detail: { taskId: selectedTaskId, parentCommentId: threadRootId },
           })
         );
       } else {
-        message.error(
-          res.message ||
-            t('taskInfoTab.comments.saveCommentError', {
-              defaultValue: 'Failed to save comment. Please try again.',
-            })
-        );
+        message.error(res.message || sendErrorText());
       }
     } catch (error) {
       logger.error('Failed to create comment:', error);
       const serverMessage = axios.isAxiosError<{ message?: string }>(error)
         ? error.response?.data?.message
         : undefined;
-      message.error(
-        serverMessage ||
-          t('taskInfoTab.comments.saveCommentError', {
-            defaultValue: 'Failed to save comment. Please try again.',
-          })
-      );
+      message.error(serverMessage || sendErrorText());
     } finally {
       setCommentSending(draftKey, false);
     }
@@ -380,6 +410,7 @@ const InfoTabFooter = () => {
     dispatch,
     t,
     hasBusinessAccess,
+    commentThread,
   ]);
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -490,7 +521,7 @@ const InfoTabFooter = () => {
     const handleQuote = (event: Event) => {
       const { taskId, html } = (event as CustomEvent<QuoteEventDetail>).detail;
       if (taskId !== selectedTaskId || isCommentSending(draftKey)) return;
-      setOpenedTaskId(selectedTaskId);
+      setOpenedKey(draftKey);
       editorRef.current?.insertQuote(html);
     };
     document.addEventListener(QUOTE_EVENT, handleQuote);
@@ -510,6 +541,7 @@ const InfoTabFooter = () => {
   return (
     <Flex
       vertical
+      data-testid={threadRootId ? 'thread-composer' : 'task-composer'}
       style={{
         width: '100%',
         position: 'relative',
@@ -538,18 +570,19 @@ const InfoTabFooter = () => {
       />
 
       {/* One editor instance for both states, so the cursor stays where the user clicked. */}
-      <div
-        ref={composerRef}
-        className="task-comment-composer"
-        onClick={expandComposer}
-      >
+      <div ref={composerRef} className="task-comment-composer" onClick={expandComposer}>
         {/* A new editor per task: its undo history must not carry text into another task. */}
         <RichCommentEditor
           key={draftKey}
           ref={editorRef}
-          placeholder={t('taskInfoTab.comments.addCommentPlaceholder', {
-            defaultValue: 'Add a comment...',
-          })}
+          placeholder={
+            threadRootId
+              ? t('taskInfoTab.comments.replyPlaceholder', { defaultValue: 'Write a reply…' })
+              : t('taskInfoTab.comments.addCommentPlaceholder', {
+                  defaultValue: 'Add a comment...',
+                })
+          }
+          autoFocus={focusComposer}
           mentionOptions={mentionMemberOptions}
           value={commentValue}
           controlled
@@ -586,7 +619,7 @@ const InfoTabFooter = () => {
               })}
             </span>
           </div>
-          {canAssignComments && (
+          {canAssignComments && !threadRootId && (
             <AssigneePicker
               options={assigneeOptions}
               selectedId={selectedAssignee?.id ?? null}
@@ -622,15 +655,15 @@ const InfoTabFooter = () => {
             onClick={handleSubmit}
             loading={sending}
           >
-            {t('taskInfoTab.comments.commentButton', {
-              defaultValue: 'Comment',
-            })}
+            {threadRootId
+              ? t('taskInfoTab.comments.sendReply', { defaultValue: 'Reply' })
+              : t('taskInfoTab.comments.commentButton', { defaultValue: 'Comment' })}
           </Button>
         </div>
       )}
 
       <Flex align="center" justify="space-between" style={{ width: '100%', marginTop: 8 }}>
-        {taskFormViewModel?.task?.created_at && (
+        {!threadRootId && taskFormViewModel?.task?.created_at && (
           <Tooltip title={createdTooltip}>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               {taskFormViewModel.task.reporter
@@ -646,7 +679,7 @@ const InfoTabFooter = () => {
             </Typography.Text>
           </Tooltip>
         )}
-        {taskFormViewModel?.task?.updated_at && (
+        {!threadRootId && taskFormViewModel?.task?.updated_at && (
           <Tooltip title={updatedTooltip}>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               {t('taskInfoTab.comments.updatedTime', {

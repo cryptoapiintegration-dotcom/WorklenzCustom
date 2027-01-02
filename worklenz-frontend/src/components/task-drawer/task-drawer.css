@@ -88,3 +88,8 @@
   transition: background-color 0.15s ease;
   outline: none;
 }
+
+/* The comment thread view fills the drawer body. */
+.wl-thread-host {
+  height: 100%;
+}

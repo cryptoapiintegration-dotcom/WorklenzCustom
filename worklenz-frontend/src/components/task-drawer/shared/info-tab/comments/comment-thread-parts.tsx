@@ -10,7 +10,8 @@ import {
   LockOutlined,
 } from '@ant-design/icons';
 import { TFunction } from 'i18next';
-import { ITaskCommentAssignee } from '@/types/tasks/task-comments.types';
+import { ITaskCommentAssignee, ITaskCommentViewModel } from '@/types/tasks/task-comments.types';
+import { compactFromNow } from '@/utils/dateUtils';
 
 /** A selectable assignee; `id` is a users.id (what the API expects as assignee_id). */
 export interface ICommentAssigneeOption {
@@ -240,6 +241,8 @@ export const AssigneePicker = ({
       if (option) choose(option.id);
     } else if (e.key === 'Escape') {
       e.preventDefault();
+      // Only the picker closes: the thread view and the drawer stay.
+      e.stopPropagation();
       close();
     }
   };
@@ -429,6 +432,85 @@ export const ThreadActionFeedback = ({ t, actionState, onRetry }: ThreadActionFe
     </>
   );
 };
+
+const MAX_SHOWN_COUNT = 99;
+const MAX_PILL_AVATARS = 3;
+
+/** A pluralized count label; counts above 99 read "99+". */
+export const formatCount = (t: TFunction, key: string, count: number, defaultValue: string) => {
+  const label = t(key, { count, defaultValue }) as string;
+  return count > MAX_SHOWN_COUNT ? label.replace(String(count), `${MAX_SHOWN_COUNT}+`) : label;
+};
+
+/** The latest authors of a thread, one entry each, newest first. */
+const latestAuthors = (replies: ITaskCommentViewModel[]) => {
+  const authors = new Map<string, ITaskCommentViewModel>();
+  for (let i = replies.length - 1; i >= 0 && authors.size < MAX_PILL_AVATARS; i--) {
+    const reply = replies[i];
+    const key = reply.user_id ?? reply.member_name ?? '';
+    if (!authors.has(key)) authors.set(key, reply);
+  }
+  return [...authors.values()];
+};
+
+interface ThreadPillProps {
+  t: TFunction;
+  /** Ordered by creation time; never empty. */
+  replies: ITaskCommentViewModel[];
+  unreadCount: number;
+  onOpen: (opener: HTMLElement) => void;
+}
+
+/** The collapsed replies of a thread in the feed; opens the thread view. */
+export const ThreadPill = ({ t, replies, unreadCount, onOpen }: ThreadPillProps) => {
+  const count = formatCount(
+    t,
+    'taskInfoTab.comments.replyCount',
+    replies.length,
+    '{{count}} replies'
+  );
+  const lastReply = t('taskInfoTab.comments.lastReply', {
+    time: compactFromNow(replies[replies.length - 1].created_at ?? ''),
+    defaultValue: 'Last reply {{time}}',
+  }) as string;
+  const unread =
+    unreadCount > 0
+      ? formatCount(t, 'taskInfoTab.comments.newCount', unreadCount, '{{count}} new')
+      : '';
+  const summary = [count, lastReply, unread].filter(Boolean).join(' · ');
+
+  return (
+    <button
+      type="button"
+      className="wl-thread-pill"
+      data-testid="thread-pill"
+      aria-label={t('taskInfoTab.comments.openThread', {
+        summary,
+        defaultValue: 'Open thread: {{summary}}',
+        interpolation: { escapeValue: false },
+      })}
+      onClick={event => onOpen(event.currentTarget)}
+    >
+      <span className="wl-thread-pill-avatars" aria-hidden>
+        {latestAuthors(replies).map(reply => (
+          <Avatar key={reply.id} size={16} src={reply.avatar_url || undefined}>
+            {reply.member_name?.charAt(0)?.toUpperCase()}
+          </Avatar>
+        ))}
+      </span>
+      <span className="wl-thread-pill-count">{count}</span>
+      <span className="wl-thread-pill-last">· {lastReply}</span>
+      {unread && <span className="wl-thread-pill-unread">● {unread}</span>}
+    </button>
+  );
+};
+
+/** Marks the first unread comment of a view. */
+export const NewDivider = ({ t }: { t: TFunction }) => (
+  <div className="wl-new-divider" data-testid="new-divider">
+    <span>{t('taskInfoTab.comments.newDivider', { defaultValue: 'New' })}</span>
+  </div>
+);
 
 /** Placeholder for a thread whose root comment is not in the list (e.g. 90-day history lock). */
 export const OrphanPlaceholder = ({ t }: { t: TFunction }) => (
